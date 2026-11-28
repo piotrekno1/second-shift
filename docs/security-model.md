@@ -233,7 +233,9 @@ requests and issues use short-lived tokens.
   but a compromise of the control plane exposes them. Reading them from an
   [external credential manager](https://github.com/piotrekno1/second-shift/issues/60)
   is planned.
-- Limits apply per run. There are no rate limits per tool and no dollar budgets.
+- Limits apply per run. There are no rate limits per tool.
+  [Dollar caps per workspace and job](https://github.com/piotrekno1/second-shift/issues/83)
+  are planned.
 - Audit events live in the application database and follow run retention.
   [Exporting them to your own log system](https://github.com/piotrekno1/second-shift/issues/524)
   is planned.
