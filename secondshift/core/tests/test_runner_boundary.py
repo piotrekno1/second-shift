@@ -4,8 +4,8 @@ The runner never imports control plane apps, and the control plane never
 imports the runner. They meet through runner_protocol, which imports neither.
 The agent image is a third part. Its files use only the standard library,
 because the image has nothing else installed. The git package is a library
-that every part may use, and so is the docker package. They import no
-other part.
+that every part may use, and so are the docker and migration_history
+packages. They import no other part.
 """
 
 import ast
@@ -29,10 +29,12 @@ ALLOWED = {
         "secondshift.agent",
         "secondshift.git",
         "secondshift.docker",
+        "secondshift.migration_history",
     ),
     "agent": ("secondshift.agent", "secondshift.docker"),
     "git": ("secondshift.git",),
     "docker": ("secondshift.docker",),
+    "migration_history": ("secondshift.migration_history",),
 }
 # config starts every process, so it imports each one's entry point.
 NOT_CONTROL_PLANE = {*ALLOWED, "config"}
