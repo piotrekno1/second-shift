@@ -2,24 +2,51 @@
 
 [README](../README.md) · [Architecture](architecture.md) · [Security model](security-model.md)
 
-| | Best for | Credentials the agent holds | Who approves access |
-| --- | --- | --- | --- |
-| **SecondShift** | [Team jobs reviewed in Git](repository-configuration.md) | [None. A broker calls tools for it](architecture.md#the-security-boundary) | [An owner, per job](security-model.md#who-grants-what), [down to arguments](security-model.md#tool-restrictions) |
-| **[GitHub Actions](https://code.claude.com/docs/en/github-actions)** | A few jobs in one repository's CI | The job's secrets on the runner | Whoever merges the workflow |
-| **[Harness Agents](https://developer.harness.io/harness-platform/use-harness-ai/core-capabilities/in-your-pipelines/worker-agent)** | AI steps in an existing Harness pipeline | [Secrets set as env vars](https://developer.harness.io/harness-ai/use-harness-ai/core-capabilities/in-your-pipelines/worker-agent/configuration), plus a [scoped Harness token](https://developer.harness.io/harness-ai/use-harness-ai/core-capabilities/in-your-pipelines/worker-agent/permissions) | Pipeline RBAC and OPA policies |
-| **[OpenCode](https://opencode.ai/docs/github/)** | An open-source agent you run in CI or from cron | The runner's model key and GitHub token | Whoever merges the workflow |
-| **[Claude Code scheduled tasks](https://code.claude.com/docs/en/routines)** | Your own recurring work | Acts as you | No one. A classifier checks calls |
-| **[Grok Bot](https://docs.x.ai/grok-bot/overview)** | Browser work with persistent logins | Your logins on a hosted computer | Set up in the app |
-| **[Hermes Agent](https://hermes-agent.nousresearch.com/docs)** | A personal assistant you host | Depends on the backend | Whoever hosts it |
-| **[Viktor](https://viktor.com/)** | Work assigned from Slack or Teams | [Kept outside model context](https://viktor.com/security) | Access controls and approval gates |
-| **[Executor](https://executor.sh/docs)** | One MCP endpoint for the agents you already run | [None. Apps attach credentials](https://executor.sh/docs/author-an-app) | App editors, plus per-tool approval policies |
+SecondShift is built on a few ideas:
 
-OpenCode's [permissions](https://github.com/anomalyco/opencode/blob/dev/SECURITY.md)
-are a prompt, not a sandbox.
+- **Repositories ask, owners approve.** A job asks for tools in Git. Limits,
+  credentials and access live in SecondShift, where the people who govern
+  usage control them.
+- **The agent holds no keys.** A [broker](architecture.md#the-security-boundary)
+  calls tools for it, and an owner approves each job's access, down to
+  [arguments](security-model.md#tool-restrictions).
+- **Your models, your machines.** Use any API key, a
+  [Claude Code or Codex subscription](agent-subscriptions.md), or a local
+  model, on a server you host.
+- **Work goes where your team is.** GitHub, Slack, Linear, Sentry or any MCP
+  server.
 
-Executor runs no agent. Its schedules run app code, and the agent calling its
-tools runs unsandboxed wherever you run it.
+## How they compare
 
-An agent can still misuse a write tool an owner approved. See the
-[remaining risks](security-model.md#remaining-risks). To try SecondShift, start
-with [your first job](jobs.md#your-first-job).
+<div class="comparison">
+
+| | SecondShift | GitHub Agentic Workflows | Claude Code in Actions | Claude Code scheduled tasks |
+| --- | --- | --- | --- | --- |
+| Runs on | <ul><li>AWS</li><li>GCP</li><li>Azure</li><li>On premises</li></ul> | GitHub Actions runners | GitHub Actions runners | Anthropic's cloud |
+| Models | <ul><li><strong>Any API key</strong></li><li><strong>Claude Code or Codex subscription</strong></li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>Anthropic key</li><li>Bedrock</li><li>Vertex</li></ul> | Your Claude plan |
+| Services beyond GitHub | <ul><li>MCP servers</li><li>HTTP APIs</li></ul> | MCP servers | MCP servers | Connectors |
+| Agent holds credentials | No. A broker calls tools for it | No, by design | Yes, the job's secrets | Acts as you |
+| Who approves access | **An owner, per job, down to arguments** | Whoever merges the workflow | Whoever merges the workflow | No one |
+| Where limits and access are set | **By an owner in SecondShift** | In the workflow file | In the workflow file | In your account |
+| Spend limits | Per run:<ul><li>Tokens</li><li>Turns</li><li>Tool calls</li><li>Time</li></ul> | <ul><li>Dollars per run</li><li>Dollars per day</li></ul> | <ul><li>Turns</li><li>Time</li></ul> | Plan usage |
+
+</div>
+
+Links: [GitHub Agentic Workflows](https://github.github.com/gh-aw/) ·
+[Claude Code in Actions](https://code.claude.com/docs/en/github-actions) ·
+[Scheduled tasks](https://code.claude.com/docs/en/routines)
+
+Other tools people compare:
+
+- [Harness Agents](https://developer.harness.io/harness-platform/use-harness-ai/core-capabilities/in-your-pipelines/worker-agent)
+  add AI steps to a Harness pipeline. Pipeline RBAC and OPA policies govern them.
+- [OpenCode](https://opencode.ai/docs/github/) is an open-source agent you run
+  in CI or from cron. Its [permissions](https://github.com/anomalyco/opencode/blob/dev/SECURITY.md)
+  are a prompt, not a sandbox.
+- [Executor](https://executor.sh/docs) gives the agents you already run one MCP
+  endpoint. It runs no agent itself.
+- [Grok Bot](https://docs.x.ai/grok-bot/overview) does browser work with your
+  logins on a hosted computer.
+- [Hermes Agent](https://hermes-agent.nousresearch.com/docs) is a personal
+  assistant you host.
+- [Viktor](https://viktor.com/) takes work assigned from Slack or Teams.
