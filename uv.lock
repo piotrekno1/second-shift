@@ -1169,7 +1169,7 @@ wheels = [
 
 [[package]]
 name = "secondshift"
-version = "0.1.0b17"
+version = "0.1.0rc1"
 source = { editable = "." }
 default-groups = ["build", "dev"]
 dependencies = [
