@@ -137,9 +137,10 @@ jobs:
             --notes-file release-notes.md --generate-notes "${flags[@]}"
 
   # Uploads the same wheel to PyPI with trusted publishing. PyPI never takes a
-  # version twice, so this runs after the GitHub release succeeds.
+  # version twice, so this waits for the GitHub release and for the production
+  # smoke test of the published image. A broken image then never reaches PyPI.
   pypi:
-    needs: publish
+    needs: [publish, production-smoke]
     runs-on: ubuntu-latest
     environment:
       name: pypi

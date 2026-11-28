@@ -115,9 +115,6 @@ The Release workflow rejects tags outside `main` or versions that do not match
 `pyproject.toml`. It runs backend and frontend checks, builds the dashboard and
 wheel, verifies bundled assets, and runs the release smoke test. It then
 publishes the wheel and installation instructions to a GitHub release. Alpha, beta and release candidate tags become prereleases.
-It then uploads the same wheel to PyPI from the `pypi` environment with
-trusted publishing, so no PyPI token is stored. PyPI never accepts the same
-version twice.
 Use a new version and tag for each build. Do not move published tags.
 
 After publishing the wheel release, the release workflow calls **Publish container
@@ -125,6 +122,12 @@ image**. It builds the exact tagged commit on native amd64 and arm64 runners,
 checks the installed package and bundled dashboard, and publishes
 `ghcr.io/piotrekno1/second-shift:VERSION`. Stable versions also update `latest`;
 prereleases do not. Published version manifests must not be replaced.
+
+The release workflow then runs **Production smoke test** on the published
+image. Only when it passes does the workflow upload the same wheel to PyPI,
+from the `pypi` environment with trusted publishing, so no PyPI token is
+stored. PyPI never accepts the same version twice, so a broken image stops
+the release before PyPI. Fix it and release a new version.
 
 To add an image for an existing release, run **Publish container image** manually
 on `main` with its release tag (for example `v0.1.0b1`). It verifies that the tag
