@@ -234,8 +234,9 @@ requests and issues use short-lived tokens.
   [external credential manager](https://github.com/piotrekno1/second-shift/issues/60)
   is planned.
 - Limits apply per run. There are no rate limits per tool and no dollar budgets.
-- Audit events live in the application database. They are not kept in
-  tamper-evident storage.
+- Audit events live in the application database and follow run retention.
+  [Exporting them to your own log system](https://github.com/piotrekno1/second-shift/issues/524)
+  is planned.
 
 ## Remaining risks
 
