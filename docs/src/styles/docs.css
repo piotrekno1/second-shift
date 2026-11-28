@@ -68,6 +68,7 @@
 /* Starlight sizes the anchor icon from the wrapper, so it must match the heading. */
 .sl-markdown-content .sl-heading-wrapper { --sl-anchor-icon-gap: .4em; }
 .sl-markdown-content .sl-heading-wrapper.level-h2 { font-size: 1.6rem; }
+.sl-markdown-content h3, .sl-markdown-content .sl-heading-wrapper.level-h3 { font-size: 1.25rem; }
 .sl-markdown-content a { text-underline-offset: .18em; }
 .sl-markdown-content pre { border: 1px solid var(--sl-color-hairline-light); border-radius: 8px; }
 .sl-markdown-content :not(pre) > code { border: 1px solid var(--sl-color-hairline-light); border-radius: 4px; }

@@ -171,6 +171,66 @@ a **Tool restriction** error. Restrictions are copied into each run's plan when
 it starts, and `.secondshift.yaml` cannot set them. See
 [restrict arguments](services.md#restrict-arguments) for the rules.
 
+## Industry guidance
+
+Security reviews often ask how an agent platform maps to published guidance.
+This section maps SecondShift to three sources. It is a map, not a
+certification.
+
+### Separation of duties
+
+[NIST SP 800-53](https://doi.org/10.6028/NIST.SP.800-53r5) control AC-5 asks
+an organization to separate duties and set access to support that. ISO 27001
+and SOC 2 ask for the same. In many agent tools, whoever merges the config also
+grants the agent its access and secrets. GitHub notes that
+[anyone with write access](https://docs.github.com/en/actions/reference/security/secure-use)
+to a repository can read its Actions secrets.
+
+SecondShift splits these roles. A repository requests tools. An owner
+connects services, allows tools, approves jobs and restricts arguments. An
+admin runs and schedules jobs but cannot grant access. See [Trust](#trust).
+The split holds only when a connection has **Require approval for each job**
+turned on. Without it, merge rights are the gate.
+
+### OWASP Excessive Agency
+
+[OWASP LLM06:2025](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/)
+lists ways to stop an agent from doing more than it should.
+
+| OWASP mitigation | In SecondShift |
+| --- | --- |
+| Limit the tools an agent can call | A job gets only the tools it requests and an owner allows |
+| Limit what each tool can do | [Tool restrictions](#tool-restrictions) fix, limit or refuse arguments |
+| Avoid open-ended tools | The sandbox has no network. Commands cannot reach your services |
+| Limit the tool's permissions | The owner ticks the scopes at sign-in. A wider grant is flagged on the connection |
+| Authorize outside the model | The broker checks every call against the run's plan and grant |
+| Human approval for high-impact actions | Draft pull requests wait for review before CI runs. Not yet for tool calls during a run |
+| Rate limits and logging | Each run caps tool calls, turns, tokens and time. Audit events record each call |
+
+### OWASP Top 10 for Agentic Applications
+
+The [2026 list](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
+covers risks specific to agents. Two apply most to tool access.
+
+[ASI02 Tool Misuse](https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/)
+asks for a policy layer that checks each call and its arguments before it runs,
+sandboxes with egress allowlists, and usage budgets. SecondShift has the
+broker, the gVisor sandbox with its egress proxies, and run limits.
+
+[ASI03 Identity and Privilege Abuse](https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/)
+asks to check each privileged step with a central policy engine and to scope
+credentials to one task. The broker is that engine. Each run gets its own
+gateway and broker tokens, which stop working when it ends. Draft pull
+requests and issues use short-lived tokens.
+
+### Not covered yet
+
+- No human approval for a single tool call during a run.
+- MCP and API credentials are long-lived. They are not issued per run.
+- Limits apply per run. There are no rate limits per tool and no dollar budgets.
+- Audit events live in the application database. They are not kept in
+  tamper-evident storage.
+
 ## Remaining risks
 
 - **Approved tools can be misused.** A prompt injection in repository content,

@@ -6,7 +6,9 @@ SecondShift is built on a few ideas:
 
 - **Repositories ask, owners approve.** A job asks for tools in Git. Limits,
   credentials and access live in SecondShift, where the people who govern
-  usage control them.
+  usage control them. This follows
+  [separation of duties](security-model.md#separation-of-duties) and OWASP's
+  advice to [authorize outside the agent](security-model.md#owasp-excessive-agency).
 - **The agent holds no keys.** A [broker](architecture.md#the-security-boundary)
   calls tools for it, and an owner approves each job's access, down to
   [arguments](security-model.md#tool-restrictions).
