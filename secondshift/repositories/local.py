@@ -96,8 +96,14 @@ def locate_local_repository(
 
     Without a branch it follows the one checked out now.
     """
-    candidate = Path(raw_path).expanduser().resolve()
-    if not candidate.is_dir():
+    try:
+        # A name that is too long, a loop of links or a missing home folder
+        # raises here, and the owner gets a message instead of a server error.
+        candidate = Path(raw_path).expanduser().resolve()
+        is_directory = candidate.is_dir()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise LocalRepositoryError("Unable to open the selected path.") from error
+    if not is_directory:
         raise LocalRepositoryError("The selected path is not a directory.")
 
     try:

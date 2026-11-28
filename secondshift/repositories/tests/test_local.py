@@ -244,6 +244,23 @@ def test_local_repository_api_is_hidden_when_disabled(client) -> None:
 
 @pytest.mark.django_db
 @override_settings(LOCAL_REPOSITORIES_ENABLED=True)
+def test_a_path_too_long_to_open_is_a_clear_error(client, tmp_path: Path) -> None:
+    user = get_user_model().objects.create_user(username="owner")
+    create_workspace(name="Test", slug="test", owner=user)
+    client.force_login(user)
+
+    response = client.post(
+        "/api/repositories/local",
+        data=json.dumps({"path": str(tmp_path / ("a" * 300))}),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 422
+    assert "Unable to open the selected path." in response.content.decode()
+
+
+@pytest.mark.django_db
+@override_settings(LOCAL_REPOSITORIES_ENABLED=True)
 def test_workspace_owner_can_attach_local_repository_through_api(
     client,
     tmp_path: Path,
