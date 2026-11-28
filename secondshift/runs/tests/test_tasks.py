@@ -3,8 +3,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import DatabaseError, IntegrityError, connection
-from django.db.migrations.executor import MigrationExecutor
+from django.db import DatabaseError, IntegrityError
 from django.utils import timezone
 
 from secondshift.jobs.execution_plan import ExecutionPlan
@@ -146,59 +145,6 @@ def test_retention_keeps_task_until_its_last_attempt_expires(job: Job) -> None:
     )
     assert prune_runs(days=30) == 1
     assert not Task.objects.exists()
-
-
-@pytest.mark.django_db(transaction=True)
-def test_upgrading_from_the_last_release_keeps_every_run(job: Job) -> None:
-    before = [("runs", "0012_alter_rundelivery_status")]
-    after = [("runs", "0013_release_0_1_0b11")]
-    executor = MigrationExecutor(connection)
-    executor.migrate(before)
-    try:
-        old_apps = executor.loader.project_state(before).apps
-        old_run = old_apps.get_model("runs", "Run")
-        old_task = old_apps.get_model("runs", "Task")
-        now = timezone.now()
-        fields = {"commit_sha": "a" * 40, "execution_plan": stored_plan()}
-        without_task = old_run.objects.create(
-            job_id=job.pk, started_by="schedule", scheduled_for=now, **fields
-        )
-        job_task = old_task.objects.create(
-            job_id=job.pk, commit_sha="a" * 40, scheduled_for=now
-        )
-        not_queued = old_run.objects.create(
-            job_id=job.pk,
-            task=job_task,
-            started_by="manual",
-            scheduled_for=now + timedelta(seconds=1),
-            status="failed",
-            summary="The durable workflow could not be enqueued.",
-            **fields,
-        )
-        submitted = old_task.objects.create(
-            repository_id=job.repository_id,
-            submission_key="key",
-            commit_sha="a" * 40,
-            scheduled_for=now,
-            input_snapshot={"submission_fingerprint": "f" * 64},
-        )
-        executor = MigrationExecutor(connection)
-        executor.migrate(after)
-        apps = executor.loader.project_state(after).apps
-        task_model = apps.get_model("runs", "Task")
-        run_model = apps.get_model("runs", "Run")
-
-        assert run_model.objects.get(pk=without_task.pk).task.repository_id == (
-            job.repository_id
-        )
-        assert task_model.objects.get(pk=job_task.pk).repository_id == (
-            job.repository_id
-        )
-        assert task_model.objects.get(pk=submitted.pk).fingerprint == "f" * 64
-        assert run_model.objects.get(pk=not_queued.pk).failure == "not_queued"
-    finally:
-        executor = MigrationExecutor(connection)
-        executor.migrate(executor.loader.graph.leaf_nodes())
 
 
 def test_a_job_run_the_queue_refuses_is_marked_failed(

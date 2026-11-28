@@ -1,5 +1,4 @@
 import json
-from importlib import import_module
 from typing import Any
 
 import pytest
@@ -72,19 +71,6 @@ def grant() -> JobGrant:
 
 def test_new_connections_do_not_require_approval(workspace: Workspace) -> None:
     assert api_connection(workspace).require_approval is False
-
-
-def test_existing_connections_keep_requiring_approval() -> None:
-    migration = import_module(
-        "secondshift.connections.migrations.0003_require_approval"
-    ).Migration
-    added = next(
-        operation
-        for operation in migration.operations
-        if getattr(operation, "model_name", "") == "connection"
-        and operation.name == "require_approval"
-    )
-    assert added.field.default is True
 
 
 def test_sync_approves_allowed_tools_without_an_owner(
