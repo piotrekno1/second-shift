@@ -205,7 +205,7 @@ lists ways to stop an agent from doing more than it should.
 | Avoid open-ended tools | The sandbox has no network. Commands cannot reach your services |
 | Limit the tool's permissions | The owner ticks the scopes at sign-in. A wider grant is flagged on the connection |
 | Authorize outside the model | The broker checks every call against the run's plan and grant |
-| Human approval for high-impact actions | Draft pull requests wait for review before CI runs. Not yet for tool calls during a run |
+| Human approval for high-impact actions | Draft pull requests and issues are applied after the run, and pull requests wait for review before CI runs. Write tools on MCP and API connections run at once |
 | Rate limits and logging | Each run caps tool calls, turns, tokens and time. Audit events record each call |
 
 ### OWASP Top 10 for Agentic Applications
@@ -226,7 +226,9 @@ requests and issues use short-lived tokens.
 
 ### Not covered yet
 
-- No human approval for a single tool call during a run.
+- Write tools on MCP and API connections run as soon as the agent calls
+  them. [Staging chosen tools](https://github.com/piotrekno1/second-shift/issues/523)
+  until a person approves them after the run is planned.
 - Stored MCP and API credentials are long-lived. The agent never holds them,
   but a compromise of the control plane exposes them. Reading them from an
   [external credential manager](https://github.com/piotrekno1/second-shift/issues/60)
