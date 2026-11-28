@@ -65,6 +65,9 @@
 .site-title::before { display: inline-block; width: 1.65rem; height: 1.65rem; flex: none; background: url('/secondshift-mark.svg') center / contain no-repeat; content: ''; }
 .sl-markdown-content :is(h2, h3, h4) { letter-spacing: -.035em; font-weight: 500; }
 .sl-markdown-content h2 { font-size: 1.6rem; }
+/* Starlight sizes the anchor icon from the wrapper, so it must match the heading. */
+.sl-markdown-content .sl-heading-wrapper { --sl-anchor-icon-gap: .4em; }
+.sl-markdown-content .sl-heading-wrapper.level-h2 { font-size: 1.6rem; }
 .sl-markdown-content a { text-underline-offset: .18em; }
 .sl-markdown-content pre { border: 1px solid var(--sl-color-hairline-light); border-radius: 8px; }
 .sl-markdown-content :not(pre) > code { border: 1px solid var(--sl-color-hairline-light); border-radius: 4px; }
