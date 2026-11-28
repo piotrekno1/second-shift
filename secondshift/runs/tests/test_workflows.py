@@ -14,6 +14,7 @@ from secondshift.runner.tests.fakes import ClosableFake
 from secondshift.runner_protocol.sessions import CommandResult, RunnerSessionSpec
 from secondshift.runs.constants import RunSandbox, RunStart
 from secondshift.runs.dao import create_task
+from secondshift.runs.execution.result import AgentResult
 from secondshift.runs.models import Run, RunEvent, RunFailure
 from secondshift.runs.orchestration import workflows
 from secondshift.runs.orchestration.workflows import (
@@ -270,6 +271,44 @@ def test_a_notification_error_keeps_the_run_failure(
 
     with pytest.raises(RuntimeError, match="empty report"):
         workflows.execute_run(run.pk)
+
+
+@pytest.mark.django_db
+def test_a_finished_run_keeps_its_report_when_the_runner_stop_fails(
+    db, monkeypatch: pytest.MonkeyPatch, fake_stages: list[str]
+) -> None:
+    run = execution_run(db)
+    notified: list[int] = []
+    cleanups: list[str] = []
+
+    def broken_stop(run_id: int, session_id: str) -> None:
+        raise ConnectionError("runner went away")
+
+    monkeypatch.setattr(
+        workflows,
+        "execute_agent_run",
+        lambda run, session_id: AgentResult.success(run, "All checks passed."),
+    )
+    monkeypatch.setattr(workflows, "stop_runner_session_step", broken_stop)
+    monkeypatch.setattr(
+        workflows,
+        "queue_session_cleanup_step",
+        lambda run_id, session_id: cleanups.append(session_id),
+    )
+    monkeypatch.setattr(workflows, "notify", notified.append)
+
+    workflows.execute_run(run.pk)
+
+    run.refresh_from_db()
+    assert run.status == Run.Status.SUCCEEDED
+    assert run.summary == "All checks passed."
+    assert run.output_path
+    assert notified == [run.pk]
+    # The runner check stops the session later, and the timeline says so.
+    assert cleanups == [f"run-{run.pk}"]
+    assert RunEvent.objects.filter(
+        run=run, level="warning", message__startswith="The runner did not stop"
+    ).exists()
 
 
 class SetupRunnerClient(FakeRunnerClient):
