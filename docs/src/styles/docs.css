@@ -138,7 +138,7 @@
 .comparison thead th { text-align: center; vertical-align: middle; background: var(--sl-color-gray-6); color: var(--sl-color-white); font-weight: 600; }
 .comparison th:first-child, .comparison td:first-child { width: 9.5rem; color: var(--sl-color-gray-3); font-weight: 500; }
 .comparison thead th:first-child { background: var(--sl-color-gray-6); }
-.comparison th:nth-child(2), .comparison td:nth-child(2) { background: var(--sl-color-accent-low); color: var(--sl-color-white); }
+.comparison th:nth-child(2), .comparison td:nth-child(2) { background: color-mix(in srgb, var(--sl-color-accent-low) 40%, transparent); color: var(--sl-color-white); border-inline: 1px solid color-mix(in srgb, var(--sl-color-accent) 55%, transparent); }
 .comparison thead th:nth-child(2) { color: var(--sl-color-text-accent); box-shadow: inset 0 3px 0 var(--sl-color-accent); }
 .comparison td:nth-child(2) strong { color: var(--sl-color-text-accent); font-weight: 600; }
 .comparison td:not(:nth-child(2)) { color: var(--sl-color-gray-2); }
