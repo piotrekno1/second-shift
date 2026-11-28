@@ -189,8 +189,9 @@ to a repository can read its Actions secrets.
 SecondShift splits these roles. A repository requests tools. An owner
 connects services, allows tools, approves jobs and restricts arguments. An
 admin runs and schedules jobs but cannot grant access. See [Trust](#trust).
-The split holds only when a connection has **Require approval for each job**
-turned on. Without it, merge rights are the gate.
+An owner can let merge rights grant a connection's allowed tools by turning
+off **Require approval for each job**. Turning it back on makes new requests
+wait again.
 
 ### OWASP Excessive Agency
 
