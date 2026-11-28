@@ -227,7 +227,10 @@ requests and issues use short-lived tokens.
 ### Not covered yet
 
 - No human approval for a single tool call during a run.
-- MCP and API credentials are long-lived. They are not issued per run.
+- Stored MCP and API credentials are long-lived. The agent never holds them,
+  but a compromise of the control plane exposes them. Reading them from an
+  [external credential manager](https://github.com/piotrekno1/second-shift/issues/60)
+  is planned.
 - Limits apply per run. There are no rate limits per tool and no dollar budgets.
 - Audit events live in the application database. They are not kept in
   tamper-evident storage.
