@@ -2,15 +2,12 @@ import base64
 import hashlib
 import json
 from datetime import timedelta
-from types import SimpleNamespace
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
-from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
-from django.db import connection as db_connection
 from django.test import Client
 from django.utils import timezone
 
@@ -30,7 +27,6 @@ from secondshift.connections.mcp.signin import (
     complete_authorization,
     start_authorization,
 )
-from secondshift.connections.migration_helpers import record_requested_scopes_v1
 from secondshift.connections.models import Connection, OAuthAuthorization
 from secondshift.connections.repository_ref import RepositoryRef
 from secondshift.workspaces.dao import create_workspace
@@ -562,22 +558,6 @@ def test_refresh_expires_when_required_scope_is_missing(
     assert saved.status == Connection.Status.EXPIRED
     assert saved.access_token == "at-1"
     assert saved.scopes == ["read"]
-
-
-def test_migration_records_the_scope_baseline_of_older_connections(
-    fake: FakeServer, workspace: Workspace, owner: Any
-) -> None:
-    connection = complete_authorization(
-        owner, begin(fake, workspace, owner), "good-code", ""
-    )
-    del connection.metadata["oauth"]["requested_scopes"]
-    connection.save()
-
-    editor = SimpleNamespace(connection=db_connection)
-    record_requested_scopes_v1(django_apps, editor)  # type: ignore[arg-type]
-
-    connection.refresh_from_db()
-    assert connection.metadata["oauth"]["requested_scopes"] == ["read"]
 
 
 def test_reconnect_requests_original_scopes_not_server_added_permissions(

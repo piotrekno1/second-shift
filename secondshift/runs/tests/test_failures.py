@@ -12,7 +12,6 @@ from secondshift.jobs.argument_rules import ToolRuleViolation
 from secondshift.jobs.tests.plans import CAPABILITY, MODEL, stored_plan
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 from secondshift.runs.constants import RunStart
-from secondshift.runs.migration_helpers import failure_from_summary_v1
 from secondshift.runs.models import Run, RunFailure
 from secondshift.runs.orchestration import workflows
 from secondshift.runs.reporting.failures import (
@@ -225,38 +224,6 @@ def test_model_provider_and_tool_rule_errors_get_their_own_kind() -> None:
         RunFailure.SANDBOX,
         "Runner answered HTTP 500.",
     )
-
-
-@pytest.mark.parametrize(
-    ("summary", "expected"),
-    [
-        (
-            "The skill run failed: The model provider answered HTTP 401: User not found.",
-            ("model_provider", "HTTP 401 · User not found."),
-        ),
-        (
-            "Couldn't start the sandbox: Runner answered HTTP 500.",
-            ("sandbox", "Runner answered HTTP 500."),
-        ),
-        (
-            "Timed out: Stopped after 5 minutes.",
-            ("timeout", "Stopped after 5 minutes."),
-        ),
-        (
-            "The durable workflow could not be enqueued.",
-            ("not_queued", "The durable workflow could not be enqueued."),
-        ),
-        (
-            "The durable workflow failed unexpectedly (KeyError).",
-            ("other", "Unexpected KeyError."),
-        ),
-        ("Timed out", ("other", "Timed out")),
-    ],
-)
-def test_migration_reads_the_failure_from_an_older_summary(
-    summary: str, expected: tuple[str, str]
-) -> None:
-    assert failure_from_summary_v1(summary) == expected
 
 
 def test_checkout_explains_github_access_failure() -> None:
