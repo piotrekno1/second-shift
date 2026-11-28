@@ -311,6 +311,29 @@ def queue_session_cleanup_step(run_id: int, session_id: str) -> None:
         add_session_cleanup(run_id, run.runner_id, session_id)
 
 
+@durable.step(name="secondshift.record_stop_failure")
+def record_stop_failure_step(run_id: int) -> None:
+    add_event(
+        run_id,
+        "The runner did not stop the session. It will be stopped once the "
+        "runner answers.",
+        level="warning",
+    )
+
+
+def stop_finished_session(run_id: int, session_id: str) -> None:
+    """Stop the session of a run whose agent has finished.
+
+    The result is already in hand, so a failure here never changes the outcome.
+    """
+    try:
+        stop_runner_session_step(run_id, session_id)
+    except Exception:
+        logger.exception("failed to stop runner session %s", session_id)
+        queue_session_cleanup_step(run_id, session_id)
+        record_stop_failure_step(run_id)
+
+
 @durable.step(name="secondshift.close_mcp_sessions")
 def close_mcp_sessions_step(run_id: int) -> None:
     close_run_mcp_sessions(run_id)
@@ -535,8 +558,8 @@ def execute_run(run_id: int) -> None:
         stage = RunFailure.FINISHING
         close_mcp_sessions(run_id)
         collect_outputs(run_id, session_id)
-        stop_runner_session_step(run_id, session_id)
-        session_id = None
+        finished_session, session_id = session_id, None
+        stop_finished_session(run_id, finished_session)
         finish_run_step(run_id, result.model_dump(mode="json"))
     except Exception as error:
         if session_id is not None:
