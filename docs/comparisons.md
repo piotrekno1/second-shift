@@ -25,7 +25,7 @@ SecondShift is built on a few ideas:
 | | SecondShift | GitHub Agentic Workflows | Claude Code in Actions | Claude Code scheduled tasks |
 | --- | --- | --- | --- | --- |
 | Runs on | <ul><li>AWS</li><li>GCP</li><li>Azure</li><li>On premises</li></ul> | GitHub Actions runners | GitHub Actions runners | Anthropic's cloud |
-| Models | <ul><li><strong>Any API key</strong></li><li><strong>Claude Code or Codex subscription</strong></li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>Anthropic key</li><li>Bedrock</li><li>Vertex</li></ul> | Your Claude plan |
+| Models | <ul><li><strong>Any API key</strong></li><li><strong>Claude Code or Codex subscription</strong></li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>Anthropic key</li><li>Claude subscription</li><li>Bedrock, Google Cloud or Foundry</li></ul> | Your Claude plan |
 | Services beyond GitHub | <ul><li>MCP servers</li><li>HTTP APIs</li></ul> | MCP servers | MCP servers | Connectors |
 | Agent holds credentials | No. A broker calls tools for it | No, by design | Yes, the job's secrets | Acts as you |
 | Who approves access | **An owner, per job, down to arguments** | Whoever merges the workflow | Whoever merges the workflow | No one |
