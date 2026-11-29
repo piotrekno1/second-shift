@@ -59,6 +59,11 @@ install its dependencies with
 [setup commands](repository-configuration.md#setup-commands) if the server
 allows them.
 
+A recurring review can compare with its last run. Set
+[`history`](repository-configuration.md#run-history) and each run starts with
+the job's earlier reports and the files they saved, so it can say what is new,
+still open, or fixed.
+
 ## Start from an example
 
 The [skill catalog](../examples/README.md) has ready-made skills. Each example
