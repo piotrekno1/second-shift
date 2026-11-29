@@ -1,22 +1,24 @@
 from datetime import UTC, datetime
-from types import SimpleNamespace
-from typing import Any
 
 import anyio
 import pytest
 from pydantic_ai import ModelRetry, RunContext, RunUsage
 from pydantic_ai.models.test import TestModel
 
+from secondshift.github.errors import GitHubError
+from secondshift.github.issues import FoundIssue
 from secondshift.jobs.manifest import MAX_RUN_ISSUES
 from secondshift.jobs.models import Job
 from secondshift.runs.constants import RunStart
+from secondshift.runs.execution import issues
 from secondshift.runs.execution.agent_broker import broker_tools
 from secondshift.runs.execution.issues import (
     SEARCH_TOOL,
     TOOL_NAME,
-    can_search_issues,
+    find_issues,
     issue_tool,
     propose_issue,
+    search_tool,
 )
 from secondshift.runs.execution.run import run_prompt
 from secondshift.runs.execution.workspace_tools import WorkspaceToolDeps
@@ -55,11 +57,14 @@ def test_runs_without_issues_do_not_offer_the_tool(job: Job) -> None:  # noqa: F
 
     assert run.execution_plan["issues"] is None
     assert TOOL_NAME not in run_prompt(run)
+    assert SEARCH_TOOL not in run_prompt(run)
     assert anyio.run(issue_tool().prepare_tool_def, context(run, "1", 0)) is None
+    assert anyio.run(search_tool().prepare_tool_def, context(run, "1", 0)) is None
     assert TOOL_NAME not in broker_tools(run)
+    assert SEARCH_TOOL not in broker_tools(run)
 
 
-def test_a_filing_run_offers_the_tool(filing_run: Run) -> None:
+def test_a_filing_run_offers_the_tools(filing_run: Run) -> None:
     assert f"Call {TOOL_NAME}" in run_prompt(filing_run)
     # A maintainer ranks proposals by how likely and costly each problem is.
     assert "how likely the problem is" in run_prompt(filing_run)
@@ -68,22 +73,70 @@ def test_a_filing_run_offers_the_tool(filing_run: Run) -> None:
     assert TOOL_NAME in broker_tools(filing_run)
 
 
-def test_a_filing_run_without_search_is_not_told_to_search(
-    filing_run: Run,
+def test_a_filing_run_always_searches_first(filing_run: Run) -> None:
+    # No GitHub tool grant is needed.
+    assert f"Before each proposal, call {SEARCH_TOOL}" in run_prompt(filing_run)
+    assert anyio.run(search_tool().prepare_tool_def, context(filing_run, "1"))
+    assert SEARCH_TOOL in broker_tools(filing_run)
+
+
+def found_access(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str]]:
+    calls: list[tuple[str, str, str]] = []
+
+    def access(repository: object, permissions: dict[str, str]) -> object:
+        assert permissions == {"issues": "read"}
+        return type("Access", (), {"token": "token", "full_name": "owner/app"})()
+
+    def search(token: str, full_name: str, words: str) -> list[FoundIssue]:
+        calls.append((token, full_name, words))
+        return [FoundIssue(7, "Flaky login test", "closed", "https://x/7")]
+
+    monkeypatch.setattr(issues, "github_access", access)
+    monkeypatch.setattr(issues, "search_issues", search)
+    return calls
+
+
+def test_the_search_returns_matching_issues(
+    filing_run: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert SEARCH_TOOL not in run_prompt(filing_run)
+    calls = found_access(monkeypatch)
+
+    found = find_issues(context(filing_run, "a"), "flaky login")
+
+    assert calls == [("token", "owner/app", "flaky login")]
+    assert found == {
+        "issues": [
+            {
+                "number": 7,
+                "title": "Flaky login test",
+                "state": "closed",
+                "url": "https://x/7",
+            }
+        ]
+    }
 
 
-def plan_with(tools: tuple[str, ...], authorized: bool = True) -> Any:
-    capability = SimpleNamespace(authorized=authorized, effective_tools=tools)
-    return SimpleNamespace(capabilities=(capability,))
+def test_a_failed_search_tells_the_model_why(
+    filing_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(repository: object, permissions: dict[str, str]) -> object:
+        raise GitHubError("The GitHub connection is disconnected.")
+
+    monkeypatch.setattr(issues, "github_access", refuse)
+
+    found = find_issues(context(filing_run, "a"), "flaky login")
+
+    assert found == {"issues": [], "note": "The GitHub connection is disconnected."}
 
 
-def test_a_run_that_can_search_issues_checks_for_one_first() -> None:
-    assert can_search_issues(plan_with(("search_issues", "issue_read")))
-    # Requested but not approved, or not requested at all.
-    assert not can_search_issues(plan_with(("search_issues",), authorized=False))
-    assert not can_search_issues(plan_with(("list_issues",)))
+def test_a_local_repository_has_no_issues_to_search(
+    filing_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(type(filing_run.repository), "is_github", False)
+
+    found = find_issues(context(filing_run, "a"), "flaky login")
+
+    assert found["issues"] == []
 
 
 def test_proposals_are_kept_once_per_call(filing_run: Run) -> None:

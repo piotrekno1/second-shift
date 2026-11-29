@@ -1,25 +1,31 @@
 """Let the agent propose GitHub issues for SecondShift to open after the run.
 
-The agent never holds a GitHub write token. It only records proposals here.
-After a successful run, SecondShift opens them with a token for this one
+The agent never holds a GitHub token. It searches the repository's issues
+through SecondShift and only records proposals here. After a successful run, SecondShift opens them with a token for this one
 repository, if an owner allows issues there.
 """
 
+from dataclasses import asdict
 from typing import Annotated, Any
 
 from pydantic import Field
 from pydantic_ai import ModelRetry, RunContext, Tool
 from pydantic_ai.tools import ToolDefinition
 
-from secondshift.github.issues import MAX_TITLE_CHARS, same_title
+from secondshift.github import credentials
+from secondshift.github.errors import GitHubError
+from secondshift.github.issues import MAX_TITLE_CHARS, same_title, search_issues
 from secondshift.jobs.execution_plan import ExecutionPlan
+from secondshift.repositories.github.access import github_access
 from secondshift.runs.dao import (
     create_issue_proposal,
+    get_run,
     proposed_issue,
     proposed_issue_count,
     proposed_issue_titles,
 )
 from secondshift.runs.execution.workspace_tools import WorkspaceToolDeps
+from secondshift.runs.orchestration import durable
 
 TOOL_NAME = "propose_issue"
 # Long enough for steps to reproduce and a few log lines.
@@ -29,16 +35,19 @@ TitleArgument = Annotated[str, Field(min_length=1, max_length=MAX_TITLE_CHARS)]
 BodyArgument = Annotated[str, Field(max_length=MAX_BODY_CHARS)]
 
 
-# A GitHub tool that finds issues people or earlier runs already filed.
-SEARCH_TOOL = "search_issues"
+SEARCH_TOOL = "find_issues"
+SearchArgument = Annotated[str, Field(min_length=1, max_length=256)]
 
 
-def issues_note(limit: int, can_search: bool = False) -> str:
+def issues_note(limit: int) -> str:
     """The prompt lines for runs that may propose issues."""
-    note = (
-        f"Call {TOOL_NAME} once for each issue worth filing, at most {limit}. "
-        "SecondShift opens them on GitHub after the run, and skips any whose "
-        "title matches an open issue. Give each a specific title and a body "
+    return (
+        f"Before each proposal, call {SEARCH_TOOL} to look for open and "
+        "closed issues about the same problem. Skip a finding that already "
+        "has one, and name that issue in your report. "
+        f"Call {TOOL_NAME} once for each new issue worth filing, at most "
+        f"{limit}. SecondShift opens them on GitHub after the run. Give each "
+        "a specific title and a body "
         "someone can act on without this run. Start the body with how likely "
         "the problem is, what it costs when it happens, and how big the fix "
         "is: a small change to one place, or one that needs a design "
@@ -46,21 +55,33 @@ def issues_note(limit: int, can_search: bool = False) -> str:
         "each. List them in your report as "
         "proposed, because they open only after you finish."
     )
-    if can_search:
-        # The title check misses a reworded duplicate and closed issues.
-        note += (
-            f" Before each proposal, call {SEARCH_TOOL} for this repository's "
-            "open and closed issues about the same problem. Skip a finding "
-            "that already has one, and name that issue in your report."
-        )
-    return note
 
 
-def can_search_issues(plan: ExecutionPlan) -> bool:
-    return any(
-        capability.authorized and SEARCH_TOOL in capability.effective_tools
-        for capability in plan.capabilities
+def find_issues(
+    ctx: RunContext[WorkspaceToolDeps], words: SearchArgument
+) -> dict[str, Any]:
+    """Search this repository's open and closed issues for some words."""
+    return find_issues_step(ctx.deps.run_id, words)
+
+
+@durable.step(name="secondshift.find_issues")
+def find_issues_step(run_id: int, words: str) -> dict[str, Any]:
+    """The search, recorded once, so a replayed run sees the same issues."""
+    run = get_run(
+        run_id,
+        "job__repository__github_connection",
+        "task__repository__github_connection",
     )
+    repository = run.repository
+    if not repository.is_github:
+        return {"issues": [], "note": "This repository is not on GitHub."}
+    try:
+        access = github_access(repository, credentials.ISSUES_READ)
+        found = search_issues(access.token, access.full_name, words)
+    except GitHubError as error:
+        # These messages never contain the token.
+        return {"issues": [], "note": str(error)}
+    return {"issues": [asdict(issue) for issue in found]}
 
 
 def propose_issue(
@@ -110,6 +131,10 @@ async def only_with_issues(
 
 def issue_tool() -> Tool[WorkspaceToolDeps]:
     return Tool(propose_issue, name=TOOL_NAME, prepare=only_with_issues)
+
+
+def search_tool() -> Tool[WorkspaceToolDeps]:
+    return Tool(find_issues, name=SEARCH_TOOL, prepare=only_with_issues)
 
 
 def issue_labels(plan: ExecutionPlan) -> list[str]:

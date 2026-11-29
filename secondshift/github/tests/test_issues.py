@@ -80,6 +80,47 @@ def test_only_the_exact_title_counts(monkeypatch: pytest.MonkeyPatch) -> None:
     assert issues.open_issue_titled("token", "owner/project", "Flaky") is None
 
 
+def test_a_search_finds_open_and_closed_issues(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    send = Mock(
+        return_value=reply(
+            200,
+            {
+                "items": [
+                    {"number": 3, "html_url": URL, "title": "Flaky", "state": "closed"},
+                    {"title": "No number"},
+                ]
+            },
+        )
+    )
+    monkeypatch.setattr(issues, "send", send)
+    found = issues.search_issues("token", "owner/project", "flaky test")
+    assert found == [issues.FoundIssue(3, "Flaky", "closed", URL)]
+    assert send.call_args.kwargs["params"]["q"] == (
+        "repo:owner/project is:issue flaky test"
+    )
+
+
+def test_a_search_cannot_leave_the_repository(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    send = Mock(return_value=reply(200, {"items": []}))
+    monkeypatch.setattr(issues, "send", send)
+    issues.search_issues("token", "owner/project", 'leak OR repo:other/x "is:pr"')
+    assert send.call_args.kwargs["params"]["q"] == (
+        "repo:owner/project is:issue leak or repo other/x is pr"
+    )
+
+
+def test_a_refused_search_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        issues, "send", Mock(return_value=reply(403, {"message": "Forbidden"}))
+    )
+    with pytest.raises(GitHubError, match="Forbidden"):
+        issues.search_issues("token", "owner/project", "flaky")
+
+
 def test_labels_are_sent_when_given(monkeypatch: pytest.MonkeyPatch) -> None:
     send = Mock(return_value=reply(201, {"number": 12, "html_url": URL}))
     monkeypatch.setattr(issues, "send", send)

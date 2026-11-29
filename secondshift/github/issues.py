@@ -1,5 +1,6 @@
 """Open issues, comment on them and change their labels through the REST API."""
 
+import re
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
@@ -20,6 +21,55 @@ class Issue:
 
 def same_title(left: str, right: str) -> bool:
     return " ".join(left.split()).casefold() == " ".join(right.split()).casefold()
+
+
+# Enough to spot a duplicate without filling the model's context.
+MAX_FOUND_ISSUES = 10
+# Upper-case words that GitHub search reads as operators.
+SEARCH_OPERATORS = {"OR", "AND", "NOT"}
+
+
+@dataclass(frozen=True)
+class FoundIssue:
+    number: int
+    title: str
+    state: str
+    url: str
+
+
+def search_words(text: str) -> str:
+    """Plain words, so a search cannot add a qualifier such as repo: or an OR."""
+    words = re.sub(r'[:"]', " ", text).split()
+    return " ".join(
+        word.lower() if word in SEARCH_OPERATORS else word for word in words
+    )
+
+
+def search_issues(token: str, full_name: str, text: str) -> list[FoundIssue]:
+    """Open and closed issues in one repository that match the words."""
+    response = send(
+        "GET",
+        f"{GITHUB_API_URL}/search/issues",
+        token,
+        params={
+            "q": f"repo:{full_name} is:issue {search_words(text)}",
+            "per_page": MAX_FOUND_ISSUES,
+        },
+    )
+    if response.status_code != 200:
+        raise GitHubError(f"GitHub could not search issues: {reason(response)}")
+    payload = parsed(response)
+    items = payload.get("items") if isinstance(payload, dict) else None
+    return [
+        FoundIssue(
+            number=item["number"],
+            title=str(item.get("title", "")),
+            state=str(item.get("state", "")),
+            url=str(item.get("html_url", "")),
+        )
+        for item in (items if isinstance(items, list) else [])
+        if isinstance(item, dict) and isinstance(item.get("number"), int)
+    ][:MAX_FOUND_ISSUES]
 
 
 def open_issue_titled(token: str, full_name: str, title: str) -> Issue | None:
