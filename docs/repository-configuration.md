@@ -56,6 +56,30 @@ Skill paths must stay inside the repository. Unknown fields are rejected.
 Use separate job definitions for skills with different schedules or access
 requirements.
 
+## Skills installed with a package manager
+
+Skill package managers can install skills from other repositories into this
+one. Examples are the [`skills` CLI](https://github.com/vercel-labs/skills)
+(`npx skills add`) and [APM](https://microsoft.github.io/apm/). Commit the
+installed folder and point `skill` at its `SKILL.md`:
+
+```yaml
+version: 1
+jobs:
+  docs-review:
+    name: Review docs
+    skill: .agents/skills/docs-review/SKILL.md
+    schedule: "0 9 * * 1"
+```
+
+SecondShift does not need its own lock file for this. The package manager's
+lock file records where each skill came from. The commit SecondShift syncs
+pins the exact files that run. To take a newer version, run the tool's update
+command and commit the result. The change shows up in review like any other.
+
+Sync reads only committed files. Some tools add the installed folder to
+`.gitignore`. Remove it from there, or use `skill_source` below instead.
+
 ## Skills from another repository
 
 A job can run a skill kept in another GitHub repository. Name the repository
@@ -101,6 +125,32 @@ to the new name.
 To try a skill once before you schedule it, use a task. See
 [Try a skill from GitHub](tasks.md#try-a-skill-from-github). A server can turn
 this off with `SECONDSHIFT_EXTERNAL_SKILLS_ENABLED=false`.
+
+### Keep a pinned skill up to date
+
+[Renovate](https://docs.renovatebot.com/) can open a pull request when the
+skill's branch moves. Add a custom manager to `renovate.json`. This one
+follows `main` in each skill repository:
+
+```json
+{
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)\\.secondshift\\.yaml$/"],
+      "matchStrings": [
+        "repository:\\s*(?<depName>[\\w.-]+/[\\w.-]+)\\s+ref:\\s*(?<currentDigest>[0-9a-f]{40})"
+      ],
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://github.com/{{{depName}}}",
+      "currentValueTemplate": "main"
+    }
+  ]
+}
+```
+
+The pattern expects `ref` on the line after `repository`, as in the example
+above. Renovate needs read access to a private skill repository.
 
 ## Run history
 
