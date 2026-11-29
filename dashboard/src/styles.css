@@ -3,6 +3,9 @@
 :root {
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* Strong curves for things that open. Built-in ease starts too softly. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   font-family: var(--font-sans);
   color: #ededed;
   background: #131313;
@@ -1772,6 +1775,16 @@ body .account-menu {
 .list-toolbar .p-select-dropdown,
 .list-toolbar .p-select-clear-icon {
   color: var(--subtle);
+}
+/* PrimeVue opens and closes menus and dropdowns in 300ms. People open these
+   many times a day, so they open in 180ms and close faster than they open. */
+body .p-anchored-overlay-enter-active {
+  animation-duration: 180ms;
+  animation-timing-function: var(--ease-out);
+}
+body .p-anchored-overlay-leave-active {
+  animation-duration: 120ms;
+  animation-timing-function: var(--ease-out);
 }
 body .p-select-overlay {
   color: var(--ink);
