@@ -32,6 +32,7 @@ export default defineConfig({
       { label: 'Use', items: [
           { label: 'Tasks', slug: 'docs/tasks', attrs: { 'data-icon': 'play' } },
           { label: 'Jobs', slug: 'docs/jobs', attrs: { 'data-icon': 'clock' } },
+          { label: 'Skills', slug: 'docs/skills', attrs: { 'data-icon': 'package' } },
           { label: 'Models', slug: 'docs/models', attrs: { 'data-icon': 'sparkle' } },
           { label: 'Connections', slug: 'docs/connections', attrs: { 'data-icon': 'plug' } },
           { label: 'Subscriptions', slug: 'docs/agent-subscriptions', attrs: { 'data-icon': 'key' } },
