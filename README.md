@@ -4,7 +4,7 @@
   SecondShift
 </h1>
 
-<p align="center"><strong>Give your skills a second shift. Self-hosted, with owners in control.</strong></p>
+<p align="center"><strong>Give your skills a second shift.</strong></p>
 
 <p align="center">
   <a href="https://github.com/piotrekno1/second-shift/actions/workflows/ci.yml"><img src="https://github.com/piotrekno1/second-shift/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
@@ -23,7 +23,7 @@ or **from a webhook**. Jobs live in `.secondshift.yaml`.
 
 The agent runs in a **sandbox without direct network access**. A broker
 enforces which tools it can call, and service credentials stay outside the sandbox.
-A repository asks for tools, and **an owner approves** each job's access.
+A job lists the tools it needs, and **an owner approves** them.
 
 https://github.com/user-attachments/assets/2e48124d-489f-449b-be66-25107697e9b0
 

@@ -4,7 +4,7 @@ const site = 'https://second-shift.app/';
 const shareImage = new URL(shareImageAsset.src, site).href;
 const headline = 'Give your skills';
 const headlineAccent = 'a second shift.';
-const lead = 'Open source and self-hosted. Run any SKILL.md on your repositories on demand, on a schedule, or from a webhook. The agent holds no credentials and calls only the tools an owner approved.';
+const lead = 'Open source and self-hosted. Run any SKILL.md on demand, on a schedule, or from a webhook. The agent holds no credentials and calls only the tools an owner approved.';
 const title = `SecondShift | ${headline} ${headlineAccent}`;
 const description = 'Unattended agent jobs for your team, defined in Git. The agent never holds your service credentials and calls only the tools an owner approved. Open source and self-hosted.';
 const quickstart = '/docs/quickstart/';
@@ -321,7 +321,7 @@ const stackRows = [
             <li>
               <div class="step-top"><span class="step-number">02</span><span class="step-label">Workspace owners</span></div>
               <h3>Try it on your repo.</h3>
-              <p>Review the skill’s access and inspect the first result before anything runs unattended.</p>
+              <p>Review the tools the skill asks for and read its first report.</p>
               <a href="/docs/security-model/">See the security model →</a>
             </li>
             <li>
@@ -334,23 +334,23 @@ const stackRows = [
         </section>
         <section class="workflow control" aria-labelledby="control-title">
           <div class="example-heading">
-            <h2 id="control-title">Control stays with owners</h2>
+            <h2 id="control-title">Owners decide what the agent can do</h2>
             <a href="/docs/comparisons/">Compare with GitHub and GitLab →</a>
           </div>
           <ul class="workflow-steps" role="list">
             <li>
-              <h3>Repositories ask, owners approve.</h3>
-              <p>Merging a job does not grant access. An owner approves each job’s tools, down to their arguments.</p>
+              <h3>Merging a job grants nothing.</h3>
+              <p>A job lists the tools it needs. An owner approves them in SecondShift, down to their arguments.</p>
               <a href="/docs/access/">How approval works →</a>
             </li>
             <li>
-              <h3>The agent holds no keys.</h3>
-              <p>A broker calls tools for it. Claude Code, Codex and local models all run in the same sandbox.</p>
+              <h3>No credentials in the sandbox.</h3>
+              <p>A broker makes each tool call for the agent. Claude Code, Codex and local models run in the same sandbox.</p>
               <a href="/docs/sandbox/">See the sandbox →</a>
             </li>
             <li>
-              <h3>Limits on every run.</h3>
-              <p>Cap tokens, turns, tool calls and time, so one run cannot use up the month’s budget.</p>
+              <h3>A budget for each run.</h3>
+              <p>Set the most model calls, tool calls, tokens and minutes a run may use.</p>
               <a href="/docs/spend/">Set spend limits →</a>
             </li>
           </ul>
