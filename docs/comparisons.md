@@ -52,3 +52,7 @@ Other tools people compare:
 - [Hermes Agent](https://hermes-agent.nousresearch.com/docs) is a personal
   assistant you host.
 - [Viktor](https://viktor.com/) takes work assigned from Slack or Teams.
+- The [`skills` CLI](https://github.com/vercel-labs/skills) and
+  [APM](https://microsoft.github.io/apm/) install skills into the agents you
+  run yourself. They don't run them. SecondShift runs what they install. See
+  [Skills](skills.md).
