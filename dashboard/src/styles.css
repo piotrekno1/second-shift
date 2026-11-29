@@ -149,7 +149,10 @@ h3 {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: 0.18s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .workspace-switcher:hover,
 .workspace-switcher.is-open {
@@ -231,7 +234,11 @@ h3 {
   color: #c4c4c4;
   font-weight: 500;
   font-size: var(--text-md);
-  transition: 0.18s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .sidebar nav a .app-icon {
   width: var(--marker);
