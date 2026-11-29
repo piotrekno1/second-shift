@@ -45,3 +45,28 @@ logging.getLogger('mcp.client').error('sensitive-payload')
     assert all(line[:4].isdigit() for line in lines)
     assert "sensitive" not in result.stderr
     assert result.stdout == ""
+
+
+def test_dbos_records_use_the_shared_format() -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import logging
+from django.utils.log import configure_logging
+from dbos._logger import init_logger
+from secondshift.config.logging import logging_config
+configure_logging('logging.config.dictConfig', logging_config('INFO', 'worker'))
+init_logger()
+logging.getLogger('dbos').info('dbos-event')
+""",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    [line] = result.stderr.splitlines()
+    assert line[:4].isdigit()
+    assert "worker[" in line
+    assert "dbos: dbos-event" in line

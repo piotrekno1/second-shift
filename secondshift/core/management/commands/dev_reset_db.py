@@ -86,6 +86,8 @@ def seed_demo_data() -> None:
             clone_url=clone_url(name),
             default_branch=branch,
             enabled=enabled,
+            # The demo GitHub connection has no real installation to poll.
+            auto_sync=False,
             config_sha=commit_sha,
             last_synced_at=now - timedelta(minutes=index * 7),
         )
