@@ -36,5 +36,8 @@ def logging_config(level: str, service: str) -> dict[str, Any]:
             # The SDK can log raw payloads and session identifiers. The broker
             # emits bounded audit events and sanitized errors instead.
             "mcp": {"handlers": ["null"], "propagate": False},
+            # DBOS adds its own console handler when its logger has none.
+            # This one keeps its records in the same format as the rest.
+            "dbos": {"handlers": ["console"], "propagate": False},
         },
     }
