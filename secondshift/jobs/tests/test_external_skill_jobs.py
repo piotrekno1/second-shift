@@ -10,6 +10,7 @@ from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.repository_sync import attach_local_repository
 from secondshift.repositories.tests.fixtures import PATH, REPOSITORY, run_git
+from secondshift.repositories.tests.test_autosync import sync_moved_repositories
 from secondshift.workspaces.models import Workspace
 
 pytestmark = pytest.mark.django_db
@@ -83,3 +84,46 @@ def test_a_missing_skill_is_a_sync_error(
 
     assert "Could not fetch" in repository.last_sync_error
     assert not Job.objects.exists()
+
+
+def test_autosync_retries_a_linked_skill_that_could_not_be_fetched(
+    workspace: Workspace, vendor: Path, tmp_path: Path
+) -> None:
+    served = tmp_path / "github" / "vendor" / "skills.git"
+    hidden = tmp_path / "unreachable.git"
+    served.rename(hidden)
+    root = project(tmp_path, head(vendor))
+
+    repository = attach_local_repository(workspace, str(root))
+
+    assert "Could not fetch" in repository.last_sync_error
+    assert "tries again" in repository.last_sync_error
+    assert repository.retry_sync
+    assert repository.checked_sha == head(root)
+    assert not Job.objects.exists()
+
+    # Still unreachable. The same commit is tried and keeps the flag.
+    assert sync_moved_repositories() == 0
+    repository.refresh_from_db()
+    assert repository.retry_sync
+
+    hidden.rename(served)
+    assert sync_moved_repositories() == 1
+    repository.refresh_from_db()
+    assert repository.last_sync_error == ""
+    assert not repository.retry_sync
+    assert repository.config_sha == head(root)
+    assert Job.objects.get(repository=repository).skill_text.startswith("---")
+
+    # Once it works, the unchanged commit is not synced again.
+    assert sync_moved_repositories() == 0
+
+
+def test_an_invalid_manifest_waits_for_a_new_commit(
+    workspace: Workspace, vendor: Path, tmp_path: Path
+) -> None:
+    repository = attach_local_repository(workspace, str(project(tmp_path, "main")))
+
+    assert repository.last_sync_error
+    assert not repository.retry_sync
+    assert sync_moved_repositories() == 0

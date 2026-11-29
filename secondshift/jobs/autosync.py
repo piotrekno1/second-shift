@@ -56,7 +56,9 @@ def branch_head(repository: Repository) -> str:
 def request_moved_syncs() -> int:
     """Ask for a sync of each repository whose branch has a new commit.
 
-    Returns how many. The worker runs them with the other requested syncs.
+    A repository whose linked skill could not be fetched is asked for again
+    on each check, without a new commit, until the fetch works. Returns how
+    many. The worker runs them with the other requested syncs.
     """
     requested = 0
     for repository in repositories_to_sync(settings.LOCAL_REPOSITORIES_ENABLED):
@@ -64,7 +66,10 @@ def request_moved_syncs() -> int:
         if is_github and not can_check(repository.github_connection):
             continue
         try:
-            if branch_head(repository) == repository.checked_sha:
+            if (
+                not repository.retry_sync
+                and branch_head(repository) == repository.checked_sha
+            ):
                 continue
         except (LocalRepositoryError, GitHubError) as error:
             # The repository page shows the same problem when opened. Runs

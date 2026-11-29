@@ -16,7 +16,9 @@ from secondshift.github import repos, rest
 from secondshift.github.errors import GitHubError
 from secondshift.jobs import autosync, repository_sync
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
+from secondshift.jobs.tests.test_external_skill_jobs import head, project
 from secondshift.repositories.dao import requested_syncs
+from secondshift.repositories.external_skills import SkillReader
 from secondshift.repositories.github import sync as github_sync
 from secondshift.repositories.github.access import github_access
 from secondshift.repositories.github.views import STATE_KEY
@@ -313,6 +315,49 @@ def test_autosync_picks_up_the_first_manifest_of_a_disabled_repository(
     assert repository.last_sync_error == ""
     assert repository.jobs.get().key == "review"
     assert repository.enabled is False
+
+
+def test_autosync_retries_a_linked_skill_on_an_unchanged_commit(
+    workspace: Any,
+    source_connection: Any,
+    app_settings: Any,
+    vendor: Path,
+    tmp_path: Path,
+    monkeypatch: Any,
+    settings: Any,
+) -> None:
+    source = project(tmp_path, head(vendor))
+    fetch_from_local_source(monkeypatch, source, settings, tmp_path)
+    monkeypatch.setattr(
+        repository_sync,
+        "skill_readers",
+        lambda workspace_id, names: {name: SkillReader(name) for name in names},
+    )
+    monkeypatch.setattr(repos, "branch_head", lambda *args: head(source))
+    served = tmp_path / "github" / "vendor" / "skills.git"
+    hidden = tmp_path / "unreachable.git"
+    served.rename(hidden)
+    repository = Repository.objects.create(
+        workspace=workspace,
+        github_connection=source_connection,
+        full_name="owner/project",
+        external_id="7",
+    )
+
+    repository = repository_sync.sync_github_repository(repository)
+
+    assert "Could not fetch" in repository.last_sync_error
+    assert repository.retry_sync
+    assert repository.checked_sha == head(source)
+    assert repository.config_sha == ""
+
+    hidden.rename(served)
+    assert sync_moved_repositories() == 1
+    repository.refresh_from_db()
+    assert repository.last_sync_error == ""
+    assert not repository.retry_sync
+    assert repository.config_sha == head(source)
+    assert repository.jobs.get().key == "triage"
 
 
 def test_revoked_connection_blocks_sync(workspace: Any, source_connection: Any) -> None:

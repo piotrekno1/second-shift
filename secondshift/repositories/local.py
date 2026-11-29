@@ -147,8 +147,12 @@ def save_local_location(
     config_error: str,
     config_read: bool,
     restore: bool,
+    retry: bool = False,
 ) -> tuple[Repository, bool]:
     """Save what was found in the folder.
+
+    `retry` says the error came from a linked skill that could not be
+    fetched, so autosync tries the same commit again.
 
     Returns the repository and whether its GitHub origin changed. A removed
     repository comes back only with `restore`, when someone adds it again.
@@ -181,6 +185,7 @@ def save_local_location(
                 "config_path": MANIFEST_FILE,
                 "checked_sha": location.revision,
                 "last_sync_error": config_error[:SYNC_ERROR_MAX_CHARS],
+                "retry_sync": retry,
                 **added,
                 **synced,
             },

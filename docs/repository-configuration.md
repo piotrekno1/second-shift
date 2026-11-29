@@ -20,7 +20,9 @@ A local repository follows the branch that was checked out when it was added.
 SecondShift reads the manifest and skills from that branch's newest commit, so
 edits in the folder and other branches never change what runs. The worker
 checks the branch every five minutes and syncs new commits on its own. A commit
-with a broken manifest is skipped, and runs keep the last good sync. Owners and
+with a broken manifest is skipped, and runs keep the last good sync. If a
+linked skill could not be fetched, the worker tries the same commit again on
+each check until the fetch works. Owners and
 admins can turn auto-sync off on the repository's page and press **Resync**
 instead. Syncing grants access only through connections that do not require
 approval, and only for tools the owner allowed. Other requests wait for an

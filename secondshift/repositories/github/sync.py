@@ -75,8 +75,15 @@ def record_synced_revision(repository_id: int, revision: str) -> Repository | No
     locked.config_sha = revision
     locked.checked_sha = revision
     locked.last_sync_error = ""
+    locked.retry_sync = False
     locked.save(
-        update_fields=["config_sha", "checked_sha", "last_sync_error", "updated_at"]
+        update_fields=[
+            "config_sha",
+            "checked_sha",
+            "last_sync_error",
+            "retry_sync",
+            "updated_at",
+        ]
     )
     return locked
 
