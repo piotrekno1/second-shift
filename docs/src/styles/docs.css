@@ -137,9 +137,9 @@
 
 /* Comparison table: SecondShift column highlighted, headers centered. */
 .comparison table { display: table; width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: .875rem; line-height: 1.5; }
-.comparison { overflow-x: auto; border: 1px solid var(--sl-color-hairline); border-radius: .5rem; }
+.comparison { overflow-x: auto; border: 1px solid var(--sl-color-hairline); border-bottom: 0; border-radius: .5rem; }
 .comparison th, .comparison td { padding: .7rem .8rem; border: 0; border-bottom: 1px solid var(--sl-color-hairline); vertical-align: top; text-align: start; }
-.comparison tbody tr:last-child td { border-bottom: 0; }
+.comparison tbody tr:last-child td:nth-child(2) { border-bottom-color: color-mix(in srgb, var(--sl-color-accent) 55%, transparent); }
 .comparison thead th { text-align: center; vertical-align: middle; background: var(--sl-color-gray-6); color: var(--sl-color-white); font-weight: 600; }
 .comparison th:first-child, .comparison td:first-child { width: 9.5rem; color: var(--sl-color-gray-3); font-weight: 500; }
 .comparison thead th:first-child { background: var(--sl-color-gray-6); }
@@ -153,3 +153,4 @@
 .comparison td li + li { margin-top: .15rem; }
 .comparison td li::marker { color: var(--sl-color-gray-4); }
 .comparison td:nth-child(2) li::marker { color: var(--sl-color-accent); }
+.sl-markdown-content .comparison-checked { margin-top: .5rem; color: var(--sl-color-gray-3); font-size: .8rem; }

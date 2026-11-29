@@ -22,32 +22,31 @@ SecondShift is built on a few ideas:
 
 <div class="comparison">
 
-| | SecondShift | GitHub Agentic Workflows | GitLab Duo Agent Platform | Claude Code in Actions | Claude Code scheduled tasks |
-| --- | --- | --- | --- | --- | --- |
-| Runs on | <ul><li>AWS</li><li>GCP</li><li>Azure</li><li>On premises</li></ul> | GitHub Actions runners | GitLab runners, hosted or your own | GitHub Actions runners | Anthropic's cloud |
-| Models | <ul><li><strong>Any API key or local model</strong></li><li>Claude Code or Codex subscription</li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>GitLab's models</li><li>Self-hosted models</li><li>Claude Code or Codex, through GitLab</li></ul> | <ul><li>Anthropic key</li><li>Claude subscription</li><li>Bedrock, Google Cloud or Foundry</li></ul> | Your Claude plan |
-| Other services | <ul><li>MCP servers</li><li>HTTP APIs</li></ul> | MCP servers | Approved MCP servers from GitLab's catalog | MCP servers | Connectors |
-| Agent holds credentials | No. A broker calls tools for it | No, by design | A GitLab token limited to the lower of the user's and the agent's roles | Yes, the job's secrets | Acts as you |
-| Who approves access | **An owner, per job, down to arguments** | Whoever merges the workflow | A Maintainer who turns on the flow | Whoever merges the workflow | No one |
-| Where limits and access are set | **By an owner in SecondShift** | In the workflow file | <ul><li>In the repository's agent config</li><li>In GitLab settings</li></ul> | In the workflow file | In your account |
-| Spend limits | Per run:<ul><li>Tokens</li><li>Turns</li><li>Tool calls</li><li>Time</li></ul> | <ul><li>Dollars per run</li><li>Dollars per day</li></ul> | Credits per month:<ul><li>Per subscription</li><li>Per user</li></ul> | <ul><li>Turns</li><li>Time</li></ul> | Plan usage |
+| | SecondShift | GitHub Agentic Workflows | GitLab Duo Agent Platform | Harness Agents |
+| --- | --- | --- | --- | --- |
+| Runs on | <ul><li>AWS</li><li>GCP</li><li>Azure</li><li>On premises</li></ul> | GitHub Actions runners | GitLab runners, hosted or your own | Harness Cloud, or your own Kubernetes |
+| Models | <ul><li><strong>Any API key or local model</strong></li><li>Claude Code or Codex subscription</li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>GitLab's models</li><li>Self-hosted models</li><li>Claude Code or Codex, through GitLab</li></ul> | <ul><li>Harness's managed models</li><li>Your Anthropic, OpenAI or Copilot key</li></ul> |
+| Other services | <ul><li>MCP servers</li><li>HTTP APIs</li></ul> | MCP servers | Approved MCP servers from GitLab's catalog | MCP servers |
+| Agent holds credentials | No. A broker calls tools for it | No, by design | A GitLab token limited to the lower of the user's and the agent's roles | Yes, a token limited to the pipeline's grants and the user's roles |
+| Who approves access | **An owner, per job, down to arguments** | Whoever merges the workflow | A Maintainer who turns on the flow | Whoever edits the pipeline, within admin policies |
+| Where limits and access are set | **By an owner in SecondShift** | In the workflow file | <ul><li>In the repository's agent config</li><li>In GitLab settings</li></ul> | <ul><li>In the pipeline</li><li>In OPA policies</li></ul> |
+| Spend limits | Per run:<ul><li>Tokens</li><li>Turns</li><li>Tool calls</li><li>Time</li></ul> | <ul><li>Dollars per run</li><li>Dollars per day</li></ul> | Credits per month:<ul><li>Per subscription</li><li>Per user</li></ul> | Turns |
 
 </div>
 
-GitLab runs its own flows in a sandbox. Its docs say external agents, such as
-Claude Code and Codex, do not get the same network isolation. SecondShift runs
-every agent in the same [sandbox](sandbox.md). The table was checked against
-each product's docs in November 2026.
+<p class="comparison-checked">Checked against each product&rsquo;s docs in November 2026.</p>
 
 Links: [GitHub Agentic Workflows](https://github.github.com/gh-aw/) ·
 [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/) ·
-[Claude Code in Actions](https://code.claude.com/docs/en/github-actions) ·
-[Scheduled tasks](https://code.claude.com/docs/en/routines)
+[Harness Agents](https://developer.harness.io/harness-platform/use-harness-ai/core-capabilities/in-your-pipelines/worker-agent)
 
 Other tools people compare:
 
-- [Harness Agents](https://developer.harness.io/harness-platform/use-harness-ai/core-capabilities/in-your-pipelines/worker-agent)
-  add AI steps to a Harness pipeline. Pipeline RBAC and OPA policies govern them.
+- [Claude Code in Actions](https://code.claude.com/docs/en/github-actions)
+  runs the agent in your workflow with the job's secrets in reach. Whoever
+  merges the workflow decides what it can access.
+- [Claude Code scheduled tasks](https://code.claude.com/docs/en/routines) run
+  in Anthropic's cloud and act as you. No one else approves what they reach.
 - [OpenCode](https://opencode.ai/docs/github/) is an open-source agent you run
   in CI or from cron. Its [permissions](https://github.com/anomalyco/opencode/blob/dev/SECURITY.md)
   are a prompt, not a sandbox.
