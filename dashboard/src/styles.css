@@ -1869,7 +1869,7 @@ body .p-select-overlay .p-select-header .p-inputtext {
     left: 0;
     transform: translateX(-105%);
     width: 264px;
-    transition: transform 0.2s ease;
+    transition: transform 0.25s var(--ease-drawer);
   }
   .sidebar.open {
     transform: translateX(0);
@@ -1920,6 +1920,17 @@ body .p-select-overlay .p-select-header .p-inputtext {
     z-index: 19;
     display: block;
     background: rgba(0, 0, 0, 0.55);
+  }
+  /* The backdrop fades with the drawer instead of appearing at full strength. */
+  .backdrop-enter-active {
+    transition: opacity 0.25s var(--ease-drawer);
+  }
+  .backdrop-leave-active {
+    transition: opacity 0.2s var(--ease-out);
+  }
+  .backdrop-enter-from,
+  .backdrop-leave-to {
+    opacity: 0;
   }
   .sidebar {
     top: 56px;
