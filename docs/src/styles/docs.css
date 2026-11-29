@@ -146,7 +146,7 @@
 .comparison thead th:nth-child(2) { color: var(--sl-color-text-accent); box-shadow: inset 0 3px 0 var(--sl-color-accent); }
 .comparison td:nth-child(2) strong { color: var(--sl-color-text-accent); font-weight: 600; }
 .comparison td:not(:nth-child(2)) { color: var(--sl-color-gray-2); }
-@media (max-width: 50rem) { .comparison table { width: 46rem; } }
+@media (max-width: 50rem) { .comparison table { width: 54rem; } }
 .comparison td ul { margin: 0; padding-inline-start: 1rem; }
 .comparison td li { margin: 0; padding: 0; }
 .comparison td li + li { margin-top: .15rem; }

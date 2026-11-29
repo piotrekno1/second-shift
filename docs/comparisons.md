@@ -22,19 +22,25 @@ SecondShift is built on a few ideas:
 
 <div class="comparison">
 
-| | SecondShift | GitHub Agentic Workflows | Claude Code in Actions | Claude Code scheduled tasks |
-| --- | --- | --- | --- | --- |
-| Runs on | <ul><li>AWS</li><li>GCP</li><li>Azure</li><li>On premises</li></ul> | GitHub Actions runners | GitHub Actions runners | Anthropic's cloud |
-| Models | <ul><li><strong>Any API key or local model</strong></li><li>Claude Code or Codex subscription</li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>Anthropic key</li><li>Claude subscription</li><li>Bedrock, Google Cloud or Foundry</li></ul> | Your Claude plan |
-| Services beyond GitHub | <ul><li>MCP servers</li><li>HTTP APIs</li></ul> | MCP servers | MCP servers | Connectors |
-| Agent holds credentials | No. A broker calls tools for it | No, by design | Yes, the job's secrets | Acts as you |
-| Who approves access | **An owner, per job, down to arguments** | Whoever merges the workflow | Whoever merges the workflow | No one |
-| Where limits and access are set | **By an owner in SecondShift** | In the workflow file | In the workflow file | In your account |
-| Spend limits | Per run:<ul><li>Tokens</li><li>Turns</li><li>Tool calls</li><li>Time</li></ul> | <ul><li>Dollars per run</li><li>Dollars per day</li></ul> | <ul><li>Turns</li><li>Time</li></ul> | Plan usage |
+| | SecondShift | GitHub Agentic Workflows | GitLab Duo Agent Platform | Claude Code in Actions | Claude Code scheduled tasks |
+| --- | --- | --- | --- | --- | --- |
+| Runs on | <ul><li>AWS</li><li>GCP</li><li>Azure</li><li>On premises</li></ul> | GitHub Actions runners | GitLab runners, hosted or your own | GitHub Actions runners | Anthropic's cloud |
+| Models | <ul><li><strong>Any API key or local model</strong></li><li>Claude Code or Codex subscription</li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>GitLab's models</li><li>Self-hosted models</li><li>Claude Code or Codex, through GitLab</li></ul> | <ul><li>Anthropic key</li><li>Claude subscription</li><li>Bedrock, Google Cloud or Foundry</li></ul> | Your Claude plan |
+| Other services | <ul><li>MCP servers</li><li>HTTP APIs</li></ul> | MCP servers | Approved MCP servers from GitLab's catalog | MCP servers | Connectors |
+| Agent holds credentials | No. A broker calls tools for it | No, by design | A GitLab token limited to the lower of the user's and the agent's roles | Yes, the job's secrets | Acts as you |
+| Who approves access | **An owner, per job, down to arguments** | Whoever merges the workflow | A Maintainer who turns on the flow | Whoever merges the workflow | No one |
+| Where limits and access are set | **By an owner in SecondShift** | In the workflow file | <ul><li>In the repository's agent config</li><li>In GitLab settings</li></ul> | In the workflow file | In your account |
+| Spend limits | Per run:<ul><li>Tokens</li><li>Turns</li><li>Tool calls</li><li>Time</li></ul> | <ul><li>Dollars per run</li><li>Dollars per day</li></ul> | Credits per month:<ul><li>Per subscription</li><li>Per user</li></ul> | <ul><li>Turns</li><li>Time</li></ul> | Plan usage |
 
 </div>
 
+GitLab runs its own flows in a sandbox. Its docs say external agents, such as
+Claude Code and Codex, do not get the same network isolation. SecondShift runs
+every agent in the same [sandbox](sandbox.md). The table was checked against
+each product's docs in November 2026.
+
 Links: [GitHub Agentic Workflows](https://github.github.com/gh-aw/) ·
+[GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/) ·
 [Claude Code in Actions](https://code.claude.com/docs/en/github-actions) ·
 [Scheduled tasks](https://code.claude.com/docs/en/routines)
 
