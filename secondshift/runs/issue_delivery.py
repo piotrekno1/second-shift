@@ -11,7 +11,7 @@ from secondshift.connections.github import shows_attribution
 from secondshift.connections.models import Connection
 from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
-from secondshift.github.issues import open_issue, open_issue_titled
+from secondshift.github.issues import open_issue
 from secondshift.repositories.github.access import github_access
 from secondshift.repositories.models import Repository
 from secondshift.runs.dao import (
@@ -104,19 +104,15 @@ def open_run_issues(run_id: int) -> None:
     try:
         # Issues opened by an earlier attempt keep their number.
         for issue in unopened_issues(run):
-            found = open_issue_titled(access.token, access.full_name, issue.title)
-            if found is None:
-                found = open_issue(
-                    access.token,
-                    access.full_name,
-                    issue.title,
-                    issue_body(run, issue),
-                    issue_labels(run.plan),
-                )
-            else:
-                issue.already_open = True
-            issue.number, issue.url = found.number, found.url
-            issue.save(update_fields=["number", "url", "already_open"])
+            opened = open_issue(
+                access.token,
+                access.full_name,
+                issue.title,
+                issue_body(run, issue),
+                issue_labels(run.plan),
+            )
+            issue.number, issue.url = opened.number, opened.url
+            issue.save(update_fields=["number", "url"])
     except GitHubError as error:
         # These messages never contain the token.
         finish_delivery(
@@ -136,13 +132,5 @@ def open_run_issues(run_id: int) -> None:
 
 def done(run: Run) -> str:
     """What has happened so far, as a sentence or two followed by a space."""
-    issues = opened_issues(run)
-    opened = sum(1 for issue in issues if not issue.already_open)
-    already = len(issues) - opened
-    parts = []
-    if opened:
-        parts.append(f"Opened {plural(opened, 'issue')}.")
-    if already:
-        verb = "was" if already == 1 else "were"
-        parts.append(f"{plural(already, 'issue')} {verb} already open.")
-    return " ".join(parts) + " " if parts else ""
+    opened = len(opened_issues(run))
+    return f"Opened {plural(opened, 'issue')}. " if opened else ""

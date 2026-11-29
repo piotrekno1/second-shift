@@ -112,7 +112,7 @@ def has_issues(run: Run) -> bool:
 
 
 def issue_links(run: Run) -> list[dict[str, Any]] | None:
-    """The run's issues on GitHub, opened now or already open. None if not asked."""
+    """The issues the run opened on GitHub. None if it did not ask to."""
     if not has_issues(run):
         return None
     return [
@@ -120,7 +120,6 @@ def issue_links(run: Run) -> list[dict[str, Any]] | None:
             "number": issue.number,
             "title": issue.title,
             "url": issue.url,
-            "already_open": issue.already_open,
         }
         for issue in opened_issues(run)
     ]
@@ -149,8 +148,7 @@ def issues_line(run: Run) -> str:
         else f"Some issues could not open. {delivery.message}".strip()
     ]
     for issue in opened_issues(run):
-        note = " (already open)" if issue.already_open else ""
-        lines.append(f"• <{issue.url}|#{issue.number} {slack_text(issue.title)}>{note}")
+        lines.append(f"• <{issue.url}|#{issue.number} {slack_text(issue.title)}>")
     return "\n".join(lines)
 
 

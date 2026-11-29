@@ -247,7 +247,6 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
                 title=issue.title,
                 number=issue.number,
                 url=issue.url,
-                already_open=issue.already_open,
             )
             for issue in run.issues.all()
         ],

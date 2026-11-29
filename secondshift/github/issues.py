@@ -72,32 +72,6 @@ def search_issues(token: str, full_name: str, text: str) -> list[FoundIssue]:
     ][:MAX_FOUND_ISSUES]
 
 
-def open_issue_titled(token: str, full_name: str, title: str) -> Issue | None:
-    """An open issue with this exact title, so a weekly job does not repeat it.
-
-    Search is a little behind new issues, so this catches older duplicates,
-    not one opened seconds ago.
-    """
-    words = title.replace('"', " ").strip()
-    response = send(
-        "GET",
-        f"{GITHUB_API_URL}/search/issues",
-        token,
-        params={
-            "q": f'repo:{full_name} is:issue is:open in:title "{words}"',
-            "per_page": 20,
-        },
-    )
-    if response.status_code != 200:
-        raise GitHubError(f"GitHub could not search issues: {reason(response)}")
-    payload = parsed(response)
-    items = payload.get("items") if isinstance(payload, dict) else None
-    for item in items if isinstance(items, list) else []:
-        if isinstance(item, dict) and same_title(str(item.get("title", "")), title):
-            return checked(item)
-    return None
-
-
 def open_issue(
     token: str, full_name: str, title: str, body: str, labels: list[str]
 ) -> Issue:

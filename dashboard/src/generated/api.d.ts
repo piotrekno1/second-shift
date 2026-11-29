@@ -311,8 +311,6 @@ export interface components {
       number: number | null
       /** Url */
       url: string
-      /** Already Open */
-      already_open: boolean
     }
     /** RunChangesSchema */
     RunChangesSchema: {
