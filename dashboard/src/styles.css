@@ -2778,11 +2778,10 @@ body .p-select-overlay .p-select-header .p-inputtext {
   background: var(--white-6);
   color: var(--muted);
   font-size: var(--text-sm);
-  transition: transform 0.12s ease;
 }
+/* A ring, not a lift. Motion on keyboard focus slows people down. */
 .outcome-mark:hover,
 .outcome-mark:focus-visible {
-  transform: translateY(-2px);
   outline: none;
   box-shadow:
     0 0 0 2px var(--night-850),
