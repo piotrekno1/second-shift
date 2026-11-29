@@ -4,7 +4,7 @@ const site = 'https://second-shift.app/';
 const shareImage = new URL(shareImageAsset.src, site).href;
 const headline = 'Automate recurring';
 const headlineAccent = 'engineering work.';
-const lead = 'Open-source platform for running AI agent jobs on your repositories. Define jobs in Git → run them on demand, on a schedule, or from a webhook.';
+const lead = 'Open-source platform for running agent skills on your repositories. Define jobs in Git → run any SKILL.md on demand, on a schedule, or from a webhook.';
 const title = `SecondShift | ${headline} ${headlineAccent}`;
 const description = 'Unattended agent jobs for your team, defined in Git. The agent never holds your service credentials and calls only the tools an owner approved. Open source and self-hosted.';
 const quickstart = '/docs/quickstart/';
@@ -33,6 +33,11 @@ import basetenIcon from '../assets/brands/baseten.svg';
 import coreWeaveIcon from '../assets/brands/coreweave.svg';
 import nebiusIcon from '../assets/brands/nebius.svg';
 const stackRows = [
+  { label: 'Skills', href: '/docs/skills/', brands: [
+    { name: 'SKILL.md' },
+    { name: 'npx skills' },
+    { name: 'APM' },
+  ] },
   { label: 'Models', href: '/docs/models/', brands: [
     { name: 'OpenAI', icon: openAiIcon.src, color: '#ededed' },
     { name: 'Anthropic', icon: anthropicIcon.src, color: '#ededed' },
@@ -158,7 +163,7 @@ const stackRows = [
       .stack-strip { display: flex; align-items: center; gap: 22px; min-width: 0; padding: 0 0 14px; }
       .stack-intro { flex: none; color: #ffb454; font: 11px 'Geist Mono', ui-monospace, monospace; white-space: nowrap; }
       .stack-window { height: 42px; flex: 1; min-width: 0; overflow: hidden; }
-      .stack-track { animation: stack-scroll 20s linear infinite; }
+      .stack-track { animation: stack-scroll 25s linear infinite; }
       .stack-strip:hover .stack-track { animation-play-state: paused; }
       .stack-strip:focus-within .stack-window { height: auto; overflow: visible; }
       .stack-strip:focus-within .stack-track { animation: none; }
@@ -170,17 +175,19 @@ const stackRows = [
       .stack-brands { display: flex; align-items: center; gap: 18px; min-width: 0; }
       .stack-brand { display: inline-flex; align-items: center; gap: 6px; color: #bdbdbd; font-size: 12px; white-space: nowrap; }
       .stack-more { color: #ffb454; font-size: 12px; white-space: nowrap; }
+      .stack-tag { padding: 2px 7px; border: 1px solid #3a3a3a; border-radius: 4px; color: #bdbdbd; font: 12px 'Geist Mono', ui-monospace, monospace; white-space: nowrap; }
       .stack-brand-icon { width: 18px; height: 18px; flex: none; background: var(--brand-color); -webkit-mask: var(--icon-url) center / contain no-repeat; mask: var(--icon-url) center / contain no-repeat; }
       .stack-brand-icon.wide { width: 25px; }
       .stack-brand-icon.full-color { background: none; -webkit-mask: none; mask: none; object-fit: contain; }
       .stack-arrow { margin-left: auto; color: #999; font-size: 17px; }
       .stack-row:hover .stack-arrow { color: #ffb454; }
       @keyframes stack-scroll {
-        0%, 16% { transform: translateY(0); }
-        24%, 40% { transform: translateY(-42px); }
-        48%, 64% { transform: translateY(-84px); }
-        72%, 88% { transform: translateY(-126px); }
-        96%, 100% { transform: translateY(-168px); }
+        0%, 13% { transform: translateY(0); }
+        20%, 33% { transform: translateY(-42px); }
+        40%, 53% { transform: translateY(-84px); }
+        60%, 73% { transform: translateY(-126px); }
+        80%, 93% { transform: translateY(-168px); }
+        100% { transform: translateY(-210px); }
       }
       @media (prefers-reduced-motion: reduce) {
         .stack-window { height: auto; }
@@ -231,6 +238,7 @@ const stackRows = [
         .stack-strip { display: block; }
         .stack-intro { display: block; margin-bottom: 4px; }
         .stack-brands { gap: 6px; }
+        .stack-tag { padding: 1px 4px; font-size: 11px; }
       }
       @media (max-width: 560px) {
         .stack-more-detail { position: absolute; clip-path: inset(50%); }
@@ -270,7 +278,7 @@ const stackRows = [
             <figcaption><a href="/docs/explore/">CI failures → draft fix → scheduled skill</a></figcaption>
           </figure>
         </div>
-        <div class="stack-strip" aria-label="Services that work with SecondShift">
+        <div class="stack-strip" aria-label="Skills, models and services that work with SecondShift">
           <span class="stack-intro">Works with</span>
           <div class="stack-window">
             <div class="stack-track">
@@ -278,7 +286,9 @@ const stackRows = [
                 <a class="stack-row" href={row.href} aria-hidden={index === stackRows.length ? 'true' : undefined} tabindex={index === stackRows.length ? -1 : undefined}>
                   <span class="stack-kind">{row.label}</span>
                   <span class="stack-brands">
-                    {row.brands.map((brand) => (
+                    {row.brands.map((brand) => !brand.icon ? (
+                      <span class="stack-tag">{brand.name}</span>
+                    ) : (
                       <span class="stack-brand" role="img" aria-label={brand.name}>
                         {brand.fullColor
                           ? <img class:list={['stack-brand-icon', 'full-color', { wide: brand.wide }]} src={brand.icon} alt="" aria-hidden="true" />
@@ -302,8 +312,8 @@ const stackRows = [
             <li>
               <div class="step-top"><span class="step-number">01</span><span class="step-label">Developers</span></div>
               <h3>Pick a skill.</h3>
-              <p>Browse curated skills that explain failed CI, trace Sentry errors to code, or spot stale docs. See what each skill needs and what it produces.</p>
-              <a href="/docs/skill-catalog/">Browse the skill catalog →</a>
+              <p>Start from curated skills that explain failed CI, trace Sentry errors to code, or spot stale docs. Or bring the skills your team already uses with Claude Code or Codex.</p>
+              <span class="step-links"><a href="/docs/skill-catalog/">Browse the skill catalog →</a><a href="/docs/skills/">Bring your own →</a></span>
             </li>
             <li>
               <div class="step-top"><span class="step-number">02</span><span class="step-label">Workspace owners</span></div>
