@@ -682,4 +682,4 @@ def test_a_local_repository_is_added_only_with_its_sync_request(
     added = add_local_repository(workspace, str(root))
 
     assert added.removed_at is None
-    assert added.pk in [row.pk for row in requested_syncs()]
+    assert added.pk in [row.pk for row in requested_syncs(10)]

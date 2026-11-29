@@ -884,4 +884,4 @@ def test_a_github_repository_is_added_only_with_its_sync_request(
 
     added = repository_sync.add_github_repository(workspace, source_connection, 7, "")
 
-    assert added.pk in [row.pk for row in requested_syncs()]
+    assert added.pk in [row.pk for row in requested_syncs(10)]

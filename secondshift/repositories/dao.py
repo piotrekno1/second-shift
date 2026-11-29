@@ -116,14 +116,14 @@ def sync_pending(repository_id: int) -> bool:
     ).exists()
 
 
-def requested_syncs() -> list[Repository]:
-    """Repositories waiting for a sync, oldest request first."""
+def requested_syncs(limit: int) -> list[Repository]:
+    """Up to `limit` repositories waiting for a sync, oldest request first."""
     return list(
         Repository.objects.filter(
             sync_requested_at__isnull=False, removed_at__isnull=True
         )
         .select_related("workspace", "github_connection")
-        .order_by("sync_requested_at")
+        .order_by("sync_requested_at")[:limit]
     )
 
 

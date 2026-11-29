@@ -69,6 +69,10 @@ class LinkedSkillUnavailable(RepositoryConfigError):
 
 
 UNEXPECTED_SYNC_ERROR = "The sync failed unexpectedly. The worker log has details."
+# Syncs share the worker's thread with dispatch and schedule updates. One per
+# pass keeps a slow fetch from holding those back for a whole backlog. The
+# worker comes back for the next one within a second.
+SYNCS_PER_PASS = 1
 
 
 def read_committed_config(
@@ -236,14 +240,15 @@ def sync_repository(repository: Repository) -> Repository:
     )
 
 
-def run_requested_syncs() -> int:
-    """Run each sync that was asked for, one at a time. Returns how many.
+def run_requested_syncs(limit: int = SYNCS_PER_PASS) -> int:
+    """Run the oldest syncs that were asked for, up to `limit`. Returns how
+    many succeeded.
 
-    A failure is saved on the repository, as a broken manifest is, and the
-    worker moves on to the next one.
+    The rest wait for the next pass. A failure is saved on the repository,
+    as a broken manifest is, and the worker moves on to the next one.
     """
     synced = 0
-    for repository in requested_syncs():
+    for repository in requested_syncs(limit):
         requested_at = repository.sync_requested_at
         assert requested_at is not None
         try:

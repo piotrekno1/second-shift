@@ -43,6 +43,33 @@ def test_a_second_request_joins_the_waiting_sync(
     assert repository.sync_requested_at is None
 
 
+def test_each_pass_runs_one_sync_so_the_worker_moves_on(
+    workspace: Workspace,
+    repository: Repository,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    create_local_repository(tmp_path / "other")
+    other = attach_local_repository(workspace, str(tmp_path / "other"))
+    syncs = []
+
+    def sync(row: Repository) -> Repository:
+        syncs.append(row)
+        return row
+
+    monkeypatch.setattr(repository_sync, "sync_repository", sync)
+    request_sync(repository.pk)
+    request_sync(other.pk)
+
+    # Dispatch and schedule updates run between passes, so a backlog of
+    # slow syncs never holds them back for more than one.
+    assert run_requested_syncs() == 1
+    assert syncs == [repository]
+    assert run_requested_syncs() == 1
+    assert syncs == [repository, other]
+    assert run_requested_syncs() == 0
+
+
 def test_a_request_made_during_a_sync_runs_after_it(
     repository: Repository, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
