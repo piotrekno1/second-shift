@@ -185,7 +185,14 @@ async function handleSignOut(): Promise<void> {
         <AppIcon :name="mobileOpen ? 'close' : 'menu'" />
       </button>
     </header>
-    <div v-if="mobileOpen" class="mobile-backdrop" aria-hidden="true" @click="mobileOpen = false" />
+    <Transition name="backdrop">
+      <div
+        v-if="mobileOpen"
+        class="mobile-backdrop"
+        aria-hidden="true"
+        @click="mobileOpen = false"
+      />
+    </Transition>
     <!-- A closed drawer is off screen, so it is inert: Tab skips its links. -->
     <aside
       id="sidebar"
