@@ -99,8 +99,6 @@ class RunIssueSchema(Schema):
     # Empty until the issue opens on GitHub.
     number: int | None
     url: str
-    # An open issue already had this title, so none was opened.
-    already_open: bool
 
 
 class RunChangesSchema(Schema):

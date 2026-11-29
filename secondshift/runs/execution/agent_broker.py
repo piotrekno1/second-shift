@@ -22,7 +22,7 @@ from secondshift.runs.execution.agent_progress import record_progress
 from secondshift.runs.execution.deadlines import check_deadline, run_deadline
 from secondshift.runs.execution.external_tools import external_tools
 from secondshift.runs.execution.hand_back import hand_back_tool
-from secondshift.runs.execution.issues import issue_limit, issue_tool
+from secondshift.runs.execution.issues import issue_limit, issue_tool, search_tool
 from secondshift.runs.execution.payload import payload_tool
 from secondshift.runs.execution.workspace_tools import (
     MODEL_TOOL_NAMES,
@@ -75,7 +75,7 @@ def broker_tools(run: Run) -> dict[str, Tool[WorkspaceToolDeps]]:
     if run_payload(run):
         tools.append(payload_tool())
     if issue_limit(run.plan):
-        tools.append(issue_tool())
+        tools.extend((issue_tool(), search_tool()))
     if run.plan.approved_issues:
         tools.append(hand_back_tool())
     tools.append(access_tool())

@@ -7,6 +7,7 @@ from secondshift.github import app
 READ = {"contents": "read"}
 METADATA_READ = {"metadata": "read"}
 WRITE = {"contents": "write", "pull_requests": "write"}
+ISSUES_READ = {"issues": "read"}
 ISSUES_WRITE = {"issues": "write"}
 
 

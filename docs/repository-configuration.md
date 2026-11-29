@@ -294,11 +294,12 @@ jobs:
 | `max` | `10` | How many issues one run may propose, from 1 to 10. |
 
 The agent gets a `propose_issue` tool and can propose up to `max` issues per run.
-It never gets write access to GitHub. After a successful run, SecondShift opens
-each proposed issue in the job's repository, with a footer naming the run. It
-skips a proposal when an open issue has the same title, so a weekly job does
-not file the same finding twice. The run page and the webhook message link
-each issue.
+It also gets a `find_issues` tool, which searches the repository's open and
+closed issues. The prompt tells the agent to search before each proposal and
+to skip a finding that already has an issue. The job needs no GitHub tool in
+`requires` for this. The agent never gets a GitHub token. After a successful
+run, SecondShift opens each proposed issue in the job's repository, with a
+footer naming the run. The run page and the webhook message link each issue.
 
 The configuration only asks. A workspace owner allows issues in the
 repository's settings, and the GitHub App or token needs write access to
@@ -513,7 +514,7 @@ After each run, the server sends one `POST` with a JSON body like this:
 - `pull_request` holds the `url` of the draft a task opened, or `null`.
   `text` links to it too, or says why no draft opened.
 - `issues` lists the issues a job opened, each with its `number`, `title`,
-  `url` and `already_open`, or is `null` when the job does not open issues.
+  and `url`, or is `null` when the job does not open issues.
   `text` links to each one, or says why none opened.
 - No secrets, connection details, tool calls or file contents are sent.
 

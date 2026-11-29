@@ -824,7 +824,6 @@ onUnmounted(stopPolling)
                       >#{{ issue.number }} {{ issue.title }}<AppIcon name="open-in-new"
                     /></a>
                     <span v-else>{{ issue.title }}</span>
-                    <span v-if="issue.already_open" class="run-details-muted"> · already open</span>
                   </li>
                 </ul>
                 <Button

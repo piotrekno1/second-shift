@@ -26,10 +26,9 @@ ACCESS = GitHubAccess(42, "current/project", "ghs_token", {})
 
 
 class GitHub:
-    """Open issues and earlier ones, by title. Fails a title on request."""
+    """Opens issues. Fails a title on request."""
 
-    def __init__(self, already_open: dict[str, int] | None = None) -> None:
-        self.already_open = already_open or {}
+    def __init__(self) -> None:
         self.opened: list[tuple[str, str]] = []
         self.refuse: set[str] = set()
         self.permissions: list[dict[str, str]] = []
@@ -37,10 +36,6 @@ class GitHub:
     def access(self, repository: Repository, permissions: dict[str, str]) -> Any:
         self.permissions.append(permissions)
         return ACCESS
-
-    def find(self, token: str, full_name: str, title: str) -> Issue | None:
-        number = self.already_open.get(title)
-        return Issue(number, url(number)) if number else None
 
     def open(
         self, token: str, full_name: str, title: str, body: str, labels: list[str]
@@ -61,9 +56,8 @@ def url(number: int) -> str:
 
 @pytest.fixture
 def github(monkeypatch: pytest.MonkeyPatch) -> GitHub:
-    fake = GitHub({"Old bug": 7})
+    fake = GitHub()
     monkeypatch.setattr(issue_delivery, "github_access", fake.access)
-    monkeypatch.setattr(issue_delivery, "open_issue_titled", fake.find)
     monkeypatch.setattr(issue_delivery, "open_issue", fake.open)
     return fake
 
@@ -91,32 +85,26 @@ def delivery(run: Run) -> RunDelivery:
     return RunDelivery.objects.get(run=run, kind=RunDelivery.Kind.ISSUES)
 
 
-def test_proposals_open_unless_already_open(run: Run, github: GitHub) -> None:
+def test_each_proposal_opens(run: Run, github: GitHub) -> None:
     workflows.open_issues_step(run.pk)
 
-    [(title, body)] = github.opened
-    assert title == "Flaky login test"
+    # The agent searched for duplicates. SecondShift opens what it proposed.
+    (title, body), (other, _) = github.opened
+    assert (title, other) == ("Flaky login test", "Old bug")
     assert body.startswith("Steps\n\n---\n\n")
     assert f"run {run.pk}" in body
     # Only issues, never contents or pull requests.
     assert github.permissions == [{"issues": "write"}]
     done = delivery(run)
     assert done.status == RunDelivery.Status.DELIVERED
-    assert done.message == "Opened 1 issue. 1 issue was already open."
-    old = RunIssue.objects.get(run=run, title="Old bug")
-    assert (old.number, old.already_open) == (7, True)
+    assert done.message == "Opened 2 issues."
     payload = run_report_payload(run)
     assert payload["issues"] == [
-        {
-            "number": 101,
-            "title": "Flaky login test",
-            "url": url(101),
-            "already_open": False,
-        },
-        {"number": 7, "title": "Old bug", "url": url(7), "already_open": True},
+        {"number": 101, "title": "Flaky login test", "url": url(101)},
+        {"number": 102, "title": "Old bug", "url": url(102)},
     ]
     assert f"• <{url(101)}|#101 Flaky login test>" in payload["text"]
-    assert f"• <{url(7)}|#7 Old bug> (already open)" in payload["text"]
+    assert f"• <{url(102)}|#102 Old bug>" in payload["text"]
 
 
 def test_titles_cannot_break_the_chat_link(run: Run, github: GitHub) -> None:
@@ -173,8 +161,7 @@ def test_a_retry_opens_only_the_rest(
     failed = delivery(run)
     assert failed.status == RunDelivery.Status.FAILED
     assert failed.message == (
-        "Opened 1 issue. 1 issue was already open. "
-        "GitHub did not open the issue: Validation Failed"
+        "Opened 2 issues. GitHub did not open the issue: Validation Failed"
     )
     assert "Some issues could not open." in run_report_payload(run)["text"]
     assert deliveries.retryable(failed)
@@ -186,7 +173,11 @@ def test_a_retry_opens_only_the_rest(
     github.refuse = set()
     workflows.open_issues_step(run.pk)
 
-    assert [title for title, _ in github.opened] == ["Flaky login test", "Slow build"]
+    assert [title for title, _ in github.opened] == [
+        "Flaky login test",
+        "Old bug",
+        "Slow build",
+    ]
     assert delivery(run).status == RunDelivery.Status.DELIVERED
     assert delivery(run).attempts == 2
 
@@ -247,8 +238,7 @@ def test_the_job_and_run_pages_show_issues(
 
     assert job["open_issues"] == {"max": MAX_RUN_ISSUES, "labels": []}
     assert job["issues_allowed"] is True
-    assert [issue["number"] for issue in detail["issues"]] == [101, 7]
-    assert detail["issues"][1]["already_open"] is True
+    assert [issue["number"] for issue in detail["issues"]] == [101, 102]
 
 
 def test_a_token_issue_is_the_agents_text_alone(run: Run, github: GitHub) -> None:
@@ -256,4 +246,4 @@ def test_a_token_issue_is_the_agents_text_alone(run: Run, github: GitHub) -> Non
 
     workflows.open_issues_step(run.pk)
 
-    assert github.opened == [("Flaky login test", "Steps")]
+    assert github.opened[0] == ("Flaky login test", "Steps")

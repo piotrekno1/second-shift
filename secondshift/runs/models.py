@@ -336,8 +336,6 @@ class RunIssue(models.Model):
     body = models.TextField(blank=True)
     number = models.PositiveIntegerField(null=True, blank=True)
     url = models.URLField(max_length=500, blank=True)
-    # An open issue already had this title, so none was opened.
-    already_open = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
