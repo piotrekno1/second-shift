@@ -72,10 +72,8 @@ jobs:
     schedule: "0 9 * * 1"
 ```
 
-SecondShift does not need its own lock file for this. The package manager's
-lock file records where each skill came from. The commit SecondShift syncs
-pins the exact files that run. To take a newer version, run the tool's update
-command and commit the result. The change shows up in review like any other.
+Runs use the files in the commit SecondShift syncs. To take a newer version,
+run the tool's update command and commit the result.
 
 Sync reads only committed files. Some tools add the installed folder to
 `.gitignore`. Remove it from there, or use `skill_source` below instead.
