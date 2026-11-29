@@ -2,9 +2,9 @@
 const github = 'https://github.com/piotrekno1/second-shift';
 const site = 'https://second-shift.app/';
 const shareImage = new URL(shareImageAsset.src, site).href;
-const headline = 'Automate recurring';
-const headlineAccent = 'engineering work.';
-const lead = 'Open-source platform for running agent skills on your repositories. Define jobs in Git → run any SKILL.md on demand, on a schedule, or from a webhook.';
+const headline = 'Give your skills';
+const headlineAccent = 'a second shift.';
+const lead = 'Open source and self-hosted. Run any SKILL.md on your repositories on demand, on a schedule, or from a webhook. The agent holds no credentials and calls only the tools an owner approved.';
 const title = `SecondShift | ${headline} ${headlineAccent}`;
 const description = 'Unattended agent jobs for your team, defined in Git. The agent never holds your service credentials and calls only the tools an owner approved. Open source and self-hosted.';
 const quickstart = '/docs/quickstart/';
@@ -151,6 +151,9 @@ const stackRows = [
       .step-number { color: #ffb454; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
       .step-label { color: #b5b5b5; font-size: 13px; font-weight: 400; }
       .workflow-steps h3 { margin: 12px 0 8px; font-size: 21px; }
+      .control .example-heading { margin-bottom: 18px; }
+      .control h2 { margin: 0; }
+      .control .workflow-steps h3 { margin-top: 4px; }
       .workflow-steps li > a, .step-links { margin-top: auto; padding-top: 4px; }
       .step-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
       @media (max-width: 700px) {
@@ -318,7 +321,7 @@ const stackRows = [
             <li>
               <div class="step-top"><span class="step-number">02</span><span class="step-label">Workspace owners</span></div>
               <h3>Try it on your repo.</h3>
-              <p>Review the skill’s access and inspect the first result. Each run uses an isolated sandbox and approved tools. Service credentials stay outside the agent.</p>
+              <p>Review the skill’s access and inspect the first result before anything runs unattended.</p>
               <a href="/docs/security-model/">See the security model →</a>
             </li>
             <li>
@@ -329,9 +332,32 @@ const stackRows = [
             </li>
           </ol>
         </section>
+        <section class="workflow control" aria-labelledby="control-title">
+          <div class="example-heading">
+            <h2 id="control-title">Control stays with owners</h2>
+            <a href="/docs/comparisons/">Compare with GitHub and GitLab →</a>
+          </div>
+          <ul class="workflow-steps" role="list">
+            <li>
+              <h3>Repositories ask, owners approve.</h3>
+              <p>Merging a job does not grant access. An owner approves each job’s tools, down to their arguments.</p>
+              <a href="/docs/access/">How approval works →</a>
+            </li>
+            <li>
+              <h3>The agent holds no keys.</h3>
+              <p>A broker calls tools for it. Claude Code, Codex and local models all run in the same sandbox.</p>
+              <a href="/docs/sandbox/">See the sandbox →</a>
+            </li>
+            <li>
+              <h3>Limits on every run.</h3>
+              <p>Cap tokens, turns, tool calls and time, so one run cannot use up the month’s budget.</p>
+              <a href="/docs/spend/">Set spend limits →</a>
+            </li>
+          </ul>
+        </section>
         <section class="example" aria-labelledby="example-title">
           <div class="example-heading">
-            <h2 id="example-title">Simplest example</h2>
+            <h2 id="example-title">A weekly review in two files</h2>
             <span class="example-links"><a href="/docs/repository-configuration/">How jobs work →</a><a href="/docs/skill-catalog/">Browse the skill catalog →</a></span>
           </div>
           <div class="files">
@@ -370,6 +396,7 @@ Do not modify files.</code></pre>
           <div class="actions">
             <a class="button" href={quickstart}>{quickstartLabel}</a>
             <a class="secondary-action" href={deployment}>Deploy for your team →</a>
+            <a class="secondary-action" href="/docs/security-model/">Read the security model →</a>
           </div>
         </section>
       </main>
