@@ -56,6 +56,9 @@ Skill paths must stay inside the repository. Unknown fields are rejected.
 Use separate job definitions for skills with different schedules or access
 requirements.
 
+To use a skill installed by a package manager, or to find one, see
+[Skills](skills.md).
+
 ## Skills from another repository
 
 A job can run a skill kept in another GitHub repository. Name the repository
@@ -79,6 +82,8 @@ jobs:
 
 `ref` must be a full commit SHA. A branch could change what runs without
 anyone reviewing it. To take a newer version, change the SHA in a commit.
+Renovate can open that pull request for you. See
+[keep skills up to date](skills.md#keep-skills-up-to-date).
 
 The run still works on this repository. SecondShift fetches the skill's folder,
 the `SKILL.md` and the files beside it, at that commit. The sandbox reads it at
