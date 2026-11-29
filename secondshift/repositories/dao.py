@@ -87,11 +87,17 @@ def repositories_to_sync(include_local: bool) -> list[Repository]:
     )
 
 
-def set_sync_error(repository_id: int, error: str, checked_sha: str = "") -> None:
-    """Record a failed sync. The last good sync stays in place."""
-    fields: dict[str, str] = {"last_sync_error": error[:SYNC_ERROR_MAX_CHARS]}
+def set_sync_error(
+    repository_id: int, error: str, checked_sha: str = "", retry: bool = False
+) -> None:
+    """Record a failed sync. The last good sync stays in place.
+
+    `retry` belongs to the checked commit, so it is saved only with one.
+    """
+    fields: dict[str, str | bool] = {"last_sync_error": error[:SYNC_ERROR_MAX_CHARS]}
     if checked_sha:
         fields["checked_sha"] = checked_sha
+        fields["retry_sync"] = retry
     Repository.objects.filter(pk=repository_id).update(**fields)
 
 

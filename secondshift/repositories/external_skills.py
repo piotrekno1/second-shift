@@ -58,6 +58,14 @@ class ExternalSkillError(ValueError):
     """Worded for the person who named the skill."""
 
 
+class SkillFetchError(ExternalSkillError):
+    """GitHub did not return the skill's commit.
+
+    The repository may be down, out of reach or no longer readable by any
+    connection. All of these can recover without a new commit.
+    """
+
+
 @dataclass(frozen=True)
 class ExternalSkill:
     repository: str
@@ -240,7 +248,7 @@ def fetch(mirror: Path, reader: SkillReader, ref: str) -> str:
         )
         commit = public_git(mirror, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
     except GitHubError as error:
-        raise ExternalSkillError(
+        raise SkillFetchError(
             f"Could not fetch {ref} from {repository}. The repository must be "
             "public, or readable by a GitHub connection in this workspace. "
             "The branch, tag or commit must exist."

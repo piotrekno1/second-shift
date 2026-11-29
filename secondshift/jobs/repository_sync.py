@@ -30,6 +30,7 @@ from secondshift.repositories.dao import (
 )
 from secondshift.repositories.external_skills import (
     ExternalSkillError,
+    SkillFetchError,
     resolve_external_skill,
     skill_readers,
 )
@@ -57,6 +58,13 @@ class RepositoryConfigError(LocalRepositoryError):
     """The branch's manifest, or a skill it names, is missing or invalid.
 
     The repository can still be added. Its page shows the problem.
+    """
+
+
+class LinkedSkillUnavailable(RepositoryConfigError):
+    """A linked skill could not be fetched. The manifest itself may be fine.
+
+    Autosync tries the same commit again on its next check.
     """
 
 
@@ -96,6 +104,10 @@ def read_committed_config(
                 ).text
             else:
                 skills[skill_key(job)] = committed_file(root, revision, job.skill)
+    except SkillFetchError as error:
+        raise LinkedSkillUnavailable(
+            f"{error} SecondShift tries again on its next check."
+        ) from error
     except ExternalSkillError as error:
         raise RepositoryConfigError(f"Invalid {MANIFEST_FILE}: {error}") from error
     except LocalRepositoryError as error:
@@ -121,10 +133,18 @@ def attach_local_repository(
         config_error = ""
     except RepositoryConfigError as error:
         manifest, skills, config_error = None, {}, str(error)
+        retry = isinstance(error, LinkedSkillUnavailable)
+    else:
+        retry = False
     try:
         with transaction.atomic():
             repository, origin_changed = save_local_location(
-                workspace, location, config_error, manifest is not None, restore=False
+                workspace,
+                location,
+                config_error,
+                manifest is not None,
+                restore=False,
+                retry=retry,
             )
             if manifest is not None:
                 sync_jobs(repository, manifest, skills)
@@ -155,7 +175,12 @@ def sync_github_repository(repository: Repository) -> Repository:
             )
         except RepositoryConfigError as error:
             # Keep the last good sync. Runs go on using it.
-            set_sync_error(repository.pk, str(error), checked_sha=branch.revision)
+            set_sync_error(
+                repository.pk,
+                str(error),
+                checked_sha=branch.revision,
+                retry=isinstance(error, LinkedSkillUnavailable),
+            )
             repository.refresh_from_db()
             return repository
         branch.mark_synced()
