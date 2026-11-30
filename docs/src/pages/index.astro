@@ -231,7 +231,7 @@ const stackRows = [
       .section-lead { max-width: 560px; margin: 14px 0 0; color: #b5b5b5; font-size: 16px; line-height: 1.6; }
       .files { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 16px; }
       .file { min-width: 0; border: 1px solid #303030; border-radius: 8px; background: #191919; }
-      .file-tabs { display: flex; gap: 4px; padding: 0 10px; border-bottom: 1px solid #303030; overflow-x: auto; }
+      .file-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px; border-bottom: 1px solid #303030; }
       .file-tab { position: relative; padding: 13px 8px 12px; border: 0; background: none; color: #8f8f8f; font: 12px 'Geist Mono', ui-monospace, monospace; white-space: nowrap; cursor: pointer; }
       .file-tab:hover { color: #ededed; }
       .file-tab[aria-selected="true"] { color: #ededed; }
