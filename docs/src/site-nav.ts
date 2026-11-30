@@ -11,5 +11,5 @@ export const docsLink: NavLink = { label: 'Docs', href: '/docs/overview/' };
 
 export const siteLinks: NavLink[] = [
   { label: 'Catalog', href: '/docs/skill-catalog/' },
-  { label: 'Releases', href: `${github}/releases`, external: true },
+  { label: 'Changelog', href: '/docs/changelog/' },
 ];

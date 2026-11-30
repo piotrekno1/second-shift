@@ -174,7 +174,6 @@ const stackRows = [
       .workflow-steps li { position: relative; min-width: 0; padding: 16px 0 4px; border-top: 1px solid #45413a; display: flex; flex-direction: column; }
       .step-top { display: flex; align-items: center; gap: 10px; }
       .step-number { color: #ffb454; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-      .step-label { color: #b5b5b5; font-size: 13px; font-weight: 400; }
       .workflow-steps h3 { margin: 14px 0 10px; font-size: 22px; letter-spacing: -.025em; }
       .control .example-heading { margin-bottom: 40px; }
       .control h2 { margin: 0; }
@@ -406,17 +405,17 @@ const stackRows = [
           <p class="section-lead">Review, triage, follow-ups, briefings. One server, one approval flow, one bill, any model.</p>
           <div class="step-tabs" role="tablist" aria-label="How it works, shown with an alert triage job">
             <button class="step-tab" type="button" role="tab" id="tab-skill" aria-controls="panel-skill" aria-selected="true">
-              <span class="step-top"><span class="step-number">01</span><span class="step-label">Developers</span></span>
+              <span class="step-top"><span class="step-number">01</span></span>
               <span class="step-title">Pick a skill.</span>
               <span class="step-text">From the catalog, or one your team already uses.</span>
             </button>
             <button class="step-tab" type="button" role="tab" id="tab-approval" aria-controls="panel-approval" aria-selected="false" tabindex="-1">
-              <span class="step-top"><span class="step-number">02</span><span class="step-label">Workspace owners</span></span>
+              <span class="step-top"><span class="step-number">02</span></span>
               <span class="step-title">Approve its access.</span>
               <span class="step-text">Allow the tools it asks for and lock their arguments.</span>
             </button>
             <button class="step-tab" type="button" role="tab" id="tab-manifest" aria-controls="panel-manifest" aria-selected="false" tabindex="-1">
-              <span class="step-top"><span class="step-number">03</span><span class="step-label">Your team</span></span>
+              <span class="step-top"><span class="step-number">03</span></span>
               <span class="step-title">Keep it running.</span>
               <span class="step-text">Run it on a schedule or from a webhook.</span>
             </button>

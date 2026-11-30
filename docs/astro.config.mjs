@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import starlightLlmsTxt from 'starlight-llms-txt';
 
 export default defineConfig({
   site: 'https://second-shift.app',
@@ -12,6 +13,14 @@ export default defineConfig({
   },
   integrations: [starlight({
     title: 'SecondShift',
+    description: 'Run agent skills on demand, on a schedule or from a webhook, on your own server. The agent holds no credentials and calls only the tools an owner approved.',
+    // Agents read the guides first. The changelog sits at the end of the full
+    // file and is left out of the small one.
+    plugins: [starlightLlmsTxt({
+      demote: ['docs/changelog'],
+      exclude: ['docs/changelog'],
+      customSelectors: { all: ['.sl-anchor-link'] },
+    })],
     customCss: ['./src/styles/docs.css'],
     components: { SocialIcons: './src/components/SocialIcons.astro' },
     head: [
@@ -57,6 +66,7 @@ export default defineConfig({
           { label: 'Manifest', slug: 'docs/repository-configuration', attrs: { 'data-icon': 'file-code' } },
           { label: 'Catalog', slug: 'docs/skill-catalog', attrs: { 'data-icon': 'book' } },
           { label: 'Alternatives', slug: 'docs/comparisons', attrs: { 'data-icon': 'scale' } },
+          { label: 'Changelog', slug: 'docs/changelog', attrs: { 'data-icon': 'history' } },
       ] },
       { label: 'How it works', items: [
           { label: 'Architecture', slug: 'docs/architecture', attrs: { 'data-icon': 'layers' } },
