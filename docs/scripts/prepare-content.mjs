@@ -40,3 +40,30 @@ catalogBody = catalogBody.replace(/\]\(([\w-]+)\/README\.md\)/g, (_, name) => `]
 await writeFile(new URL('skill-catalog.md', output), `---\ntitle: ${JSON.stringify(catalogHeading?.[1] ?? 'Skill catalog')}\n---\n\n${catalogBody}`);
 await cp(new URL('../screenshots/', import.meta.url), publicScreenshots, { recursive: true });
 await cp(new URL('../images/', import.meta.url), publicImages, { recursive: true });
+// The changelog page joins the release notes in docs/releases/, newest first.
+// Each release's title becomes a section, and links between release notes stay
+// on the page.
+const releasesDir = new URL('releases/', root);
+const stages = { a: 0, b: 1, rc: 2 };
+const versionKey = (version) => {
+  const [, base, stage = '', number = '0'] = version.match(/^([\d.]+)(?:(a|b|rc)(\d+))?$/) ?? [];
+  const parts = base.split('.').map(Number);
+  return [...parts, stage ? stages[stage] : 3, Number(number)];
+};
+const compareVersions = (left, right) => {
+  const a = versionKey(left), b = versionKey(right);
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return b[i] - a[i];
+  return 0;
+};
+const releaseAnchor = (version) => version.toLowerCase().replace(/[^\w-]/g, '');
+const versions = (await readdir(releasesDir)).filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3)).sort(compareVersions);
+const releaseSections = [];
+for (const version of versions) {
+  let notes = await readFile(new URL(`${version}.md`, releasesDir), 'utf8');
+  notes = notes.replace(/^# [^\n]*\n+/, '').replace(/^(#{2,5}) /gm, '#$1 ');
+  notes = notes.replace(/https:\/\/github\.com\/piotrekno1\/second-shift\/blob\/main\/docs\/releases\/([\w.]+)\.md/g, (_, linked) => `#${releaseAnchor(linked)}`);
+  notes = notes.replace(/\]\(\.\.\/([\w-]+)\.md(#[^)]*)?\)/g, (_, slug, hash = '') => `](/docs/${slug}/${hash})`);
+  releaseSections.push(`## ${version}\n\n${notes.trim()}`);
+}
+const changelogIntro = 'Each release, newest first. Its wheel and install steps are on [GitHub releases](https://github.com/piotrekno1/second-shift/releases).';
+await writeFile(new URL('changelog.md', output), `---\ntitle: "Changelog"\ndescription: "What changed in each SecondShift release, newest first."\ntableOfContents:\n  maxHeadingLevel: 2\n---\n\n${changelogIntro}\n\n${releaseSections.join('\n\n')}\n`);

@@ -1,5 +1,5 @@
 ---
-const github = 'https://github.com/piotrekno1/second-shift';
+import { github, docsLink, siteLinks } from '../site-nav';
 const site = 'https://second-shift.app/';
 const shareImage = new URL(shareImageAsset.src, site).href;
 const headline = 'Give your skills';
@@ -8,10 +8,38 @@ const lead = 'Run any SKILL.md on demand, on a schedule, or from a webhook. The 
 const title = `SecondShift | ${headline} ${headlineAccent}`;
 const description = 'Unattended agent jobs for your team, defined in Git. The agent never holds your service credentials and calls only the tools an owner approved. Open source and self-hosted.';
 const quickstart = '/docs/quickstart/';
-const quickstartLabel = 'Try it locally →';
+const quickstartAction = 'Try it locally';
+const quickstartLabel = `${quickstartAction} →`;
 const installCommands = ['uv tool install secondshift', 'secondshift up'];
 const uvInstall = 'https://docs.astral.sh/uv/getting-started/installation/';
+// A prompt for a coding agent that installs SecondShift and drafts a first
+// job. Steps that need a person, like model keys and tokens, stay with them.
+const agentPrompt = `Set up SecondShift and draft a first job for this repository.
+Docs: https://second-shift.app/llms-small.txt
+
+1. Check that Docker and uv are installed. If either is missing, stop and tell me.
+2. Run \`uv tool install secondshift\`. Start \`secondshift up --no-browser\` in the background or a separate terminal, because it keeps running. Wait until \`secondshift status\` shows the dashboard address, then give me the sign-in link it printed. \`secondshift login\` prints a new one.
+3. Ask me to sign in, add this repository under Repositories → Add repository → Local folder, and add a model API key or a Claude Code or Codex subscription under Models. Never ask for, read or handle the key yourself.
+4. Ask me to create a token under the account menu → Connect your agent, and to run the setup it shows. Then use the SecondShift MCP tools.
+5. Read this repository and pick one skill from https://second-shift.app/docs/skill-catalog/ that fits it. Copy its SKILL.md into .agents/skills/<name>/ and write .secondshift.yaml with one job for it. Check the file with the check_manifest tool and fix any errors. Do not commit. Show me both files.`;
 const deployment = '/docs/production-deployment/';
+const footerColumns = [
+  { title: 'Product', links: [
+    { label: 'Overview', href: docsLink.href },
+    { label: 'Quickstart', href: quickstart },
+    ...siteLinks,
+  ] },
+  { title: 'Operate', links: [
+    { label: 'Deploy', href: deployment },
+    { label: 'Security model', href: '/docs/security-model/' },
+    { label: 'Report a vulnerability', href: `${github}/blob/main/SECURITY.md`, external: true },
+  ] },
+  { title: 'Community', links: [
+    { label: 'GitHub', href: github, external: true },
+    { label: 'Request a feature', href: `${github}/issues/new`, external: true },
+    { label: 'Contributing', href: `${github}/blob/main/CONTRIBUTING.md`, external: true },
+  ] },
+];
 import demoPoster from '../assets/ci-fixer-walkthrough.jpg';
 import demoCaptions from '../assets/ci-fixer-walkthrough.vtt?url&no-inline';
 import shareImageAsset from '../assets/og.png';
@@ -32,6 +60,10 @@ import togetherIcon from '../assets/brands/together.svg';
 import basetenIcon from '../assets/brands/baseten.svg';
 import coreWeaveIcon from '../assets/brands/coreweave.svg';
 import nebiusIcon from '../assets/brands/nebius.svg';
+import { Image } from 'astro:assets';
+import approvalShot from '../../screenshots/landing/require-approval.png';
+import sandboxShot from '../../screenshots/landing/sandbox.png';
+import budgetShot from '../../screenshots/landing/run-budget.png';
 const stackRows = [
   { label: 'Skills', href: '/docs/skills/', brands: [
     { name: 'SKILL.md' },
@@ -105,23 +137,26 @@ const stackRows = [
       body { min-width: 320px; margin: 0; }
       a { color: inherit; text-decoration: none; }
       .shell { width: min(100% - 48px, 1280px); margin: auto; }
-      header { display: flex; align-items: center; justify-content: flex-end; height: 60px; }
-      nav { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
-      nav a { display: inline-flex; align-items: center; min-height: 38px; border-radius: 6px; }
-      .docs-link { padding: 0 15px; color: #ededed; }
-      .docs-link:hover { background: #252525; }
-      .star-link { gap: 8px; padding: 0 12px; border: 1px solid #555; background: #242424; color: #f3f3f3; }
+      .site-header { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid #262626; background: rgb(19 19 19 / .82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+      .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
+      .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
+      .brand img { width: 24px; height: 24px; flex: none; }
+      nav { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; }
+      nav a { display: inline-flex; align-items: center; min-height: 36px; border-radius: 6px; white-space: nowrap; }
+      .nav-link { padding: 0 12px; color: #b5b5b5; }
+      .nav-link:hover { background: #252525; color: #ededed; }
+      .button.nav-cta { min-height: 36px; margin-left: 8px; padding: 0 14px; transition: opacity .2s, visibility .2s; }
+      .site-header[data-hero-visible] .nav-cta { visibility: hidden; opacity: 0; }
+      .star-link { gap: 8px; margin-left: 8px; padding: 0 12px; border: 1px solid #555; background: #242424; color: #f3f3f3; }
       .star-link:hover { border-color: #ffb454; background: #303030; }
       .star-link svg { width: 16px; height: 16px; fill: none; stroke: #ffb454; stroke-width: 1.8; stroke-linejoin: round; }
       .star-count { padding-left: 8px; border-left: 1px solid #555; color: #ededed; font: 12px 'Geist Mono', ui-monospace, monospace; }
-      main { padding: 0 0 56px; }
-      .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: clamp(30px, 5vw, 64px); padding: 30px 0 36px; }
+      main { padding: 0 0 72px; }
+      .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: clamp(30px, 5vw, 64px); padding: clamp(48px, 7vw, 96px) 0 56px; }
       .hero-copy { min-width: 0; }
-      h1 { max-width: 570px; margin: 0; font-size: clamp(42px, 4.2vw, 60px); font-weight: 500; line-height: 1.02; letter-spacing: -.07em; text-wrap: balance; }
-      .hero-wordmark { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font-size: clamp(25px, 2.4vw, 32px); font-weight: 600; letter-spacing: -.035em; }
-      .hero-wordmark img { width: 34px; height: 34px; flex: none; }
+      h1 { max-width: 600px; margin: 0; font-size: clamp(44px, 4.8vw, 68px); font-weight: 500; line-height: 1.02; letter-spacing: -.05em; text-wrap: balance; }
       .hero-accent { color: #ffb454; }
-      .lead { max-width: 470px; margin: 18px 0 0; color: #b5b5b5; font-size: 16px; line-height: 1.6; }
+      .lead { max-width: 480px; margin: 22px 0 0; color: #b5b5b5; font-size: 17px; line-height: 1.6; }
       .install { position: relative; max-width: 470px; margin-top: 24px; border: 1px solid #303030; border-radius: 8px; background: #191919; }
       .install-copy { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; color: #8f8f8f; cursor: pointer; transition: color .15s, background-color .15s; }
       .install-copy:hover { background: #252525; color: #ededed; }
@@ -130,6 +165,11 @@ const stackRows = [
       .install-copy .icon-check { opacity: 0; transform: scale(.6); stroke: #ffb454; stroke-width: 2; }
       .install-copy[data-copied] .icon-copy { opacity: 0; transform: scale(.6); }
       .install-copy[data-copied] .icon-check { opacity: 1; transform: none; }
+      .prompt-copy { padding: 0; border: 0; background: none; color: #b5b5b5; font: inherit; text-decoration: underline; text-decoration-color: #555; text-underline-offset: 3px; cursor: pointer; }
+      .prompt-copy:hover { color: #ededed; text-decoration-color: currentColor; }
+      .prompt-copy:focus-visible { outline: 2px solid #ffb454; outline-offset: 2px; border-radius: 2px; }
+      .prompt-copy-done, .prompt-copy[data-copied] .prompt-copy-idle { display: none; }
+      .prompt-copy[data-copied] .prompt-copy-done { display: inline; color: #ffb454; }
       .install pre { margin: 0; padding: 16px 52px 16px 18px; overflow-x: auto; color: #ededed; font: 13px/1.85 'Geist Mono', ui-monospace, monospace; }
       .install-prompt { color: #ffb454; user-select: none; }
       .install-note { margin: 10px 0 0; color: #8f8f8f; font-size: 13px; }
@@ -138,33 +178,35 @@ const stackRows = [
       .actions { margin-top: 22px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
       .secondary-action { font-size: 13px; color: #ededed; }
       .secondary-action:hover { color: #ffb454; }
-      .workflow { padding: 28px 0; border-top: 1px solid #303030; }
-      .workflow h2 { margin: 0 0 18px; font-size: 25px; font-weight: 500; letter-spacing: -.035em; }
+      .eyebrow { margin: 0 0 14px; color: #ffb454; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+      .section-title { margin: 0; font-size: clamp(30px, 3.2vw, 44px); font-weight: 500; line-height: 1.1; letter-spacing: -.045em; text-wrap: balance; }
+      .workflow { padding: clamp(56px, 8vw, 104px) 0; border-top: 1px solid #262626; }
+      .workflow h2 { margin: 0 0 40px; }
       .workflow h3 { margin: 16px 0 10px; font-size: 23px; font-weight: 500; }
-      .workflow p { margin: 0 0 12px; color: #b5b5b5; font-size: 14px; line-height: 1.65; }
-      .workflow a { color: #ffb454; font-size: 13px; }
-      .workflow a:hover { text-decoration: underline; }
+      .workflow p { margin: 0 0 14px; color: #b5b5b5; font-size: 15px; line-height: 1.65; }
+      .workflow a { color: #a3a3a3; font-size: 13px; }
+      .workflow a:hover { color: #ededed; }
       .workflow p a { font-size: inherit; }
-      .workflow-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; gap: 30px; }
-      .workflow-steps li { position: relative; min-width: 0; padding: 12px 0 4px; border-top: 1px solid #45413a; display: flex; flex-direction: column; }
+      .workflow-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; gap: 40px; }
+      .workflow-steps li { position: relative; min-width: 0; padding: 16px 0 4px; border-top: 1px solid #45413a; display: flex; flex-direction: column; }
       .step-top { display: flex; align-items: center; gap: 10px; }
       .step-number { color: #ffb454; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-      .step-label { color: #b5b5b5; font-size: 13px; font-weight: 400; }
-      .workflow-steps h3 { margin: 12px 0 8px; font-size: 21px; }
-      .control .example-heading { margin-bottom: 18px; }
+      .workflow-steps h3 { margin: 14px 0 10px; font-size: 22px; letter-spacing: -.025em; }
+      .control .example-heading { margin-bottom: 40px; }
       .control h2 { margin: 0; }
       .control .workflow-steps h3 { margin-top: 4px; }
+      .control-shot { display: flex; align-items: center; height: 240px; margin: 0 0 18px; padding: 16px; overflow: hidden; border: 1px solid #262626; border-radius: 8px; background: #121212; }
+      .control-shot img { display: block; max-width: 100%; height: auto; }
       .workflow-steps li > a, .step-links { margin-top: auto; padding-top: 4px; }
       .step-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
       @media (max-width: 700px) {
         .workflow-steps { grid-template-columns: 1fr; gap: 18px; }
-        .workflow h2 { font-size: 23px; }
       }
       .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 17px; border-radius: 8px; background: #ededed; color: #0d0d0d; font-size: 13px; font-weight: 600; }
       .button:hover { background: #fff; }
       a:focus-visible { outline: 2px solid #ffb454; outline-offset: 4px; }
-      .stack-strip { display: flex; align-items: center; gap: 22px; min-width: 0; padding: 0 0 14px; }
-      .stack-intro { flex: none; color: #ffb454; font: 11px 'Geist Mono', ui-monospace, monospace; white-space: nowrap; }
+      .stack-strip { display: flex; align-items: center; gap: 22px; min-width: 0; padding: 0 0 32px; }
+      .stack-intro { flex: none; color: #ffb454; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
       .stack-window { height: 42px; flex: 1; min-width: 0; overflow: hidden; }
       .stack-track { animation: stack-scroll 25s linear infinite; }
       .stack-strip:hover .stack-track { animation-play-state: paused; }
@@ -201,24 +243,83 @@ const stackRows = [
       .showcase figcaption { margin-top: 20px; color: #bbb; font-size: 14px; }
       .showcase figcaption a { color: inherit; }
       .showcase video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid #373737; border-radius: 4px; background: #0d0d0d; object-fit: contain; box-shadow: 12px 12px 0 #222; }
-      .closing { padding-top: 24px; border-top: 1px solid #303030; }
-      .closing h2 { margin: 0; font-size: 25px; font-weight: 500; letter-spacing: -.035em; }
-      .closing .actions { margin-top: 12px; }
-      .example { padding: 24px 0 32px; border-top: 1px solid #303030; }
-      .example-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
-      .example h2 { margin: 0; font-size: 25px; font-weight: 500; letter-spacing: -.045em; }
+      .closing { padding: clamp(56px, 8vw, 104px) 0 24px; border-top: 1px solid #262626; }
+      .closing .actions { margin-top: 28px; }
+      .how { padding: clamp(56px, 8vw, 104px) 0; border-top: 1px solid #262626; }
+      .example-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
       .example-heading a { color: #a3a3a3; font-size: 13px; white-space: nowrap; }
       .example-heading a:hover { color: #ededed; }
       .example-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
-      .files { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .section-lead { max-width: 560px; margin: 14px 0 0; color: #b5b5b5; font-size: 16px; line-height: 1.6; }
+      .step-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 40px 0 16px; }
+      .step-tab { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px 0 6px; border: 0; border-top: 1px solid #303030; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      .step-tab::before { position: absolute; top: -1px; right: 0; left: 0; height: 2px; background: transparent; content: ''; }
+      .step-tab[aria-selected="true"]::before { background: #ffb454; }
+      .step-tab:focus-visible { outline: 2px solid #ffb454; outline-offset: 4px; border-radius: 4px; }
+      .step-title { margin-top: 6px; color: #b5b5b5; font-size: 20px; font-weight: 500; letter-spacing: -.02em; }
+      .step-text { color: #808080; font-size: 14px; line-height: 1.55; }
+      .step-tab:hover .step-title, .step-tab[aria-selected="true"] .step-title { color: #ededed; }
+      .step-tab[aria-selected="true"] .step-text { color: #b5b5b5; }
+      .night-note { max-width: 860px; margin: clamp(56px, 8vw, 96px) 0 0; color: #8f8f8f; font-size: clamp(22px, 2.6vw, 32px); font-weight: 500; line-height: 1.3; letter-spacing: -.03em; text-wrap: pretty; }
+      .night-note span { color: #ffb454; }
+      .how-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 20px 0 0; }
+      .how-links a { color: #a3a3a3; font-size: 13px; }
+      .how-links a:hover { color: #ededed; }
+      .files { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 16px; }
       .file { min-width: 0; border: 1px solid #303030; border-radius: 8px; background: #191919; }
-      .file-name { display: flex; align-items: center; gap: 10px; padding: 13px 17px; border-bottom: 1px solid #303030; color: #c4c4c4; font: 12px 'Geist Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
-      .file-name::before { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #ffb454; content: ''; }
+      .file-path { padding: 14px 18px 0; color: #808080; font: 11px 'Geist Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
+      .delivery { min-width: 0; margin: 0; border: 1px solid #303030; border-radius: 8px; background: #191919; }
+      .delivery-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; white-space: nowrap; padding: 13px 17px 12px; border-bottom: 1px solid #303030; color: #c4c4c4; font: 12px 'Geist Mono', ui-monospace, monospace; }
+      .delivery-time { color: #808080; }
+      .message { display: flex; gap: 12px; padding: 18px 18px 8px; }
+      .message-avatar { width: 34px; height: 34px; flex: none; padding: 5px; border-radius: 7px; background: #242424; }
+      .message-body { min-width: 0; color: #d0d0d0; font-size: 13.5px; line-height: 1.55; }
+      .message-body p { margin: 0 0 10px; }
+      .message-body ul { margin: -4px 0 10px; padding-left: 18px; }
+      .message-body li { margin-bottom: 6px; }
+      .message-body code { padding: 1px 4px; border: 1px solid #333; border-radius: 4px; background: #222; color: #e0e0e0; font: 12px 'Geist Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
+      .message-meta { display: flex; align-items: center; gap: 7px; }
+      .message-meta strong { color: #ededed; }
+      .app-badge { padding: 0 4px; border-radius: 3px; background: #2a2a2a; color: #9a9a9a; font-size: 10px; font-weight: 600; }
+      .tag { padding: 0 6px; border: 1px solid #45413a; border-radius: 999px; color: #b5b5b5; font-size: 11px; font-style: normal; white-space: nowrap; }
+      .tag-new { border-color: #ffb454; color: #ffb454; }
+      .message-link { color: #6cb6ff; }
+      .screen { margin: 18px; border: 1px solid #333; border-radius: 8px; background: #121212; box-shadow: 0 10px 30px rgb(0 0 0 / .35); overflow: hidden; }
+      .screen p { margin: 0; }
+      .screen-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #262626; background: #1c1c1c; color: #808080; font: 11px 'Geist Mono', ui-monospace, monospace; }
+      .screen-dots { width: 36px; height: 8px; flex: none; background: radial-gradient(circle 4px at 4px 4px, #3a3a3a 98%, transparent) 0 0 / 14px 8px repeat-x; }
+      .screen-title { padding: 14px 14px 0; color: #ededed; font-size: 14px; font-weight: 600; }
+      .grants { margin: 0; padding: 4px 14px 2px; list-style: none; }
+      .grant { padding: 12px 0; border-bottom: 1px solid #262626; }
+      .grant:last-child { border-bottom: 0; }
+      .grant p { margin: 0; }
+      .grant code { color: #ededed; font: 12px 'Geist Mono', ui-monospace, monospace; }
+      .grant-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .grant-state { display: inline-flex; align-items: center; gap: 6px; color: #b5b5b5; font-size: 12px; white-space: nowrap; }
+      .grant-state::before { width: 6px; height: 6px; border-radius: 50%; background: #71dbb6; content: ''; }
+      .grant-via { margin-top: 2px !important; color: #808080; font-size: 12px; }
+      .grant-tool { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px !important; }
+      .grant-tool code { margin-right: 2px; color: #c4c4c4; }
+      .lock { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; background: #242424; color: #a3a3a3; font-size: 11.5px; }
+      .lock::before { width: 9px; height: 10px; background: currentColor; content: ''; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 10'%3E%3Cpath d='M2 4V3a2.5 2.5 0 0 1 5 0v1h1v6H1V4zm1 0h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 10'%3E%3Cpath d='M2 4V3a2.5 2.5 0 0 1 5 0v1h1v6H1V4zm1 0h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; }
       .file pre { margin: 0; padding: 19px 18px 23px; overflow-x: auto; color: #d0d0d0; font: 12px/1.8 'Geist Mono', ui-monospace, monospace; tab-size: 2; }
       .file .key { color: #ffb454; }
       .file .muted { color: #808080; }
+      .site-footer { border-top: 1px solid #262626; }
+      .footer-inner { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 32px; padding: 56px 0 64px; }
+      .footer-brand p { max-width: 280px; margin: 14px 0 0; color: #8f8f8f; font-size: 13px; line-height: 1.6; }
+      .footer-brand p a { color: #b5b5b5; text-decoration: underline; text-decoration-color: #555; text-underline-offset: 3px; }
+      .footer-brand p a:hover { color: #ffb454; }
+      .footer-column h2 { margin: 0 0 14px; color: #8f8f8f; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+      .footer-column ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+      .footer-column a { color: #b5b5b5; font-size: 14px; }
+      .footer-column a:hover { color: #ffb454; }
+      @media (max-width: 760px) { .footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 24px; padding: 44px 0 48px; } .footer-brand { grid-column: 1 / -1; } }
       @media (min-width: 1600px) { .shell { width: min(100% - 96px, 1440px); } }
       @media (max-width: 900px) { .hero { gap: 30px; } h1 { font-size: 44px; } }
+      @media (max-width: 760px) { .nav-wide { display: none; } .site-header[data-hero-visible] .nav-cta { display: none; } }
+      @media (max-width: 760px) { .control-shot { height: auto; } }
+      @media (max-width: 400px) { .site-header .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } }
       @media (max-width: 1050px) {
         .stack-brand-name { display: none; }
       }
@@ -226,16 +327,15 @@ const stackRows = [
         .shell { width: calc(100% - 36px); }
         .hero { grid-template-columns: 1fr; gap: 26px; padding: 24px 0 28px; }
         h1 { font-size: clamp(38px, 9vw, 48px); }
-        .hero-wordmark { font-size: 24px; margin-bottom: 14px; }
-        .hero-wordmark img { width: 28px; height: 28px; }
-        .lead { margin-top: 16px; }
+        .lead { margin-top: 16px; font-size: 16px; }
         .showcase video { box-shadow: 6px 7px 0 #222; }
         .stack-strip { gap: 8px; }
         .stack-row { gap: 8px; padding: 0 4px; }
         .stack-kind { width: 51px; font-size: 11px; }
         .stack-brands { gap: 12px; }
-        .example-heading { align-items: start; flex-direction: column; gap: 10px; }
-        .files { grid-template-columns: 1fr; }
+        .example-heading { align-items: start; flex-direction: column; gap: 16px; }
+        .files, .step-tabs { grid-template-columns: 1fr; }
+        .step-tabs { gap: 4px; margin-top: 28px; }
       }
       @media (max-width: 440px) {
         .stack-strip { display: block; }
@@ -249,28 +349,37 @@ const stackRows = [
     </style>
   </head>
   <body>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/"><img src="/secondshift-mark.svg" alt="" /><span>SecondShift</span></a>
+        <nav aria-label="Site">
+          <a class="nav-link" href={docsLink.href}>{docsLink.label}</a>
+          {siteLinks.map(({ label, href, external }) => (
+            <a class="nav-link nav-wide" href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{label}</a>
+          ))}
+          <a class="star-link" href={github} target="_blank" rel="noopener noreferrer" aria-label="Star SecondShift on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6 1-4.8 4.7 1.1 6.7-5.8-3.1-5.8 3.1 1.1-6.7-4.8-4.7 6.6-1z"/></svg><span>Star</span><span class="star-count" id="star-count" hidden></span></a>
+          <a class="button nav-cta" href={quickstart}>{quickstartAction}</a>
+        </nav>
+      </div>
+    </header>
     <div class="shell">
-      <header>
-        <nav><a class="docs-link" href="/docs/overview/">Docs</a><a class="star-link" href={github} target="_blank" rel="noopener noreferrer" aria-label="Star SecondShift on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6 1-4.8 4.7 1.1 6.7-5.8-3.1-5.8 3.1 1.1-6.7-4.8-4.7 6.6-1z"/></svg><span>Star</span><span class="star-count" id="star-count" hidden></span></a></nav>
-      </header>
       <main>
         <div class="hero">
           <div class="hero-copy">
-            <p class="hero-wordmark"><img src="/secondshift-mark.svg" alt="" />SecondShift</p>
             <h1>{headline} <span class="hero-accent">{headlineAccent}</span></h1>
             <p class="lead">{lead}</p>
             <div class="actions">
-              <a class="button" href="#workflow-title">Explore skills →</a>
-              <a class="secondary-action" href={quickstart}>{quickstartLabel}</a>
+              <a class="button" href={quickstart} data-hero-cta>{quickstartLabel}</a>
+              <a class="secondary-action" href="/docs/skill-catalog/">Browse skills →</a>
             </div>
             <div class="install">
               <pre>{installCommands.map((command) => <div><span class="install-prompt">$ </span>{command}</div>)}</pre>
               <button class="install-copy" type="button" data-copy={installCommands.join('\n')} aria-label="Copy install commands" title="Copy">
                 <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>
-                <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                  <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
               </button>
             </div>
-            <p class="install-note">Needs <a href={uvInstall} target="_blank" rel="noopener noreferrer">uv</a> and Docker.</p>
+            <p class="install-note">Needs <a href={uvInstall} target="_blank" rel="noopener noreferrer">uv</a> and Docker. <button class="prompt-copy" type="button" data-copy={agentPrompt}><span class="prompt-copy-idle">Or copy a setup prompt for your coding agent</span><span class="prompt-copy-done">Prompt copied</span></button></p>
           </div>
           <figure class="showcase">
             <video controls playsinline preload="metadata" poster={demoPoster.src} aria-label="From a CI check failing on two pull requests to a draft fix and a scheduled skill">
@@ -278,7 +387,7 @@ const stackRows = [
               <track kind="captions" src={demoCaptions} srclang="en" label="English" />
               <a href="https://github.com/user-attachments/assets/2e48124d-489f-449b-be66-25107697e9b0">Watch the walkthrough</a>
             </video>
-            <figcaption><a href="/docs/explore/">CI failures → draft fix → scheduled skill</a></figcaption>
+            <figcaption><a href="/docs/explore/">Demo: the CI failure fixer turns failing checks into a draft fix</a></figcaption>
           </figure>
         </div>
         <div class="stack-strip" aria-label="Skills, models and services that work with SecondShift">
@@ -309,107 +418,210 @@ const stackRows = [
             </div>
           </div>
         </div>
-        <section class="workflow" aria-labelledby="workflow-title">
-          <h2 id="workflow-title">From first run to recurring job</h2>
-          <ol class="workflow-steps" role="list">
-            <li>
-              <div class="step-top"><span class="step-number">01</span><span class="step-label">Developers</span></div>
-              <h3>Pick a skill.</h3>
-              <p>Start from curated skills that explain failed CI, trace Sentry errors to code, or spot stale docs. Or bring the skills your team already uses with Claude Code or Codex.</p>
-              <span class="step-links"><a href="/docs/skill-catalog/">Browse the skill catalog →</a><a href="/docs/skills/">Bring your own →</a></span>
-            </li>
-            <li>
-              <div class="step-top"><span class="step-number">02</span><span class="step-label">Workspace owners</span></div>
-              <h3>Try it on your repo.</h3>
-              <p>Review the tools the skill asks for and read its first report.</p>
-              <a href="/docs/security-model/">See the security model →</a>
-            </li>
-            <li>
-              <div class="step-top"><span class="step-number">03</span><span class="step-label">Your team</span></div>
-              <h3>Keep it running.</h3>
-              <p>Use a draft pull request to add the pinned skill and schedule to your repository. Run jobs on demand, by cron, or when a webhook arrives.</p>
-              <a href="/docs/explore/#keep-it-running">See how scheduling works →</a>
-            </li>
-          </ol>
+        <section class="how" aria-labelledby="workflow-title" data-tabs>
+          <p class="eyebrow">How it works</p>
+          <h2 class="section-title" id="workflow-title">The agents you'd buy one at a time, as skills you own.</h2>
+          <p class="section-lead">Review, triage, follow-ups, briefings. One server, one approval flow, one bill, any model.</p>
+          <div class="step-tabs" role="tablist" aria-label="How it works, shown with an alert triage job">
+            <button class="step-tab" type="button" role="tab" id="tab-skill" aria-controls="panel-skill" aria-selected="true">
+              <span class="step-top"><span class="step-number">01</span></span>
+              <span class="step-title">Pick a skill.</span>
+              <span class="step-text">From the catalog, or one your team already uses.</span>
+            </button>
+            <button class="step-tab" type="button" role="tab" id="tab-approval" aria-controls="panel-approval" aria-selected="false" tabindex="-1">
+              <span class="step-top"><span class="step-number">02</span></span>
+              <span class="step-title">Approve its access.</span>
+              <span class="step-text">Allow the tools it asks for and lock their arguments.</span>
+            </button>
+            <button class="step-tab" type="button" role="tab" id="tab-manifest" aria-controls="panel-manifest" aria-selected="false" tabindex="-1">
+              <span class="step-top"><span class="step-number">03</span></span>
+              <span class="step-title">Keep it running.</span>
+              <span class="step-text">Run it on a schedule or from a webhook.</span>
+            </button>
+          </div>
+          <div class="files">
+            <div class="file">
+              <div class="file-panel" role="tabpanel" id="panel-skill" aria-labelledby="tab-skill">
+                <div class="file-path">.agents/skills/alert-triage/SKILL.md</div>
+                <pre><code><span class="muted">---</span>
+<span class="key">name:</span> alert-triage
+<span class="key">description:</span> Find out why an alert fired.
+<span class="muted">---</span>
+
+# Alert triage
+
+Read the alert that started this run.
+Check metrics, logs and errors around it.
+Report a likely cause with its evidence.
+Use read-only tools. Change nothing.</code></pre>
+              </div>
+              <div class="file-panel" role="tabpanel" id="panel-approval" aria-labelledby="tab-approval" hidden>
+                <figure class="screen" aria-label="The Access panel in the SecondShift dashboard">
+                  <p class="screen-bar"><span class="screen-dots" aria-hidden="true"></span>SecondShift · Alert triage</p>
+                  <p class="screen-title">Access and connections</p>
+                  <ul class="grants" role="list">
+                    <li class="grant">
+                      <p class="grant-head"><code>grafana</code><span class="grant-state">Approved</span></p>
+                      <p class="grant-via">Grafana · grafana.acme.internal</p>
+                      <p class="grant-tool"><code>query_prometheus</code><span class="lock">datasourceUid is always prom-prod</span></p>
+                      <p class="grant-tool"><code>query_loki_logs</code><span class="lock">datasourceUid is always loki-prod</span></p>
+                    </li>
+                    <li class="grant">
+                      <p class="grant-head"><code>sentry</code><span class="grant-state">Approved</span></p>
+                      <p class="grant-via">Sentry · mcp.sentry.dev</p>
+                      <p class="grant-tool"><code>search_issues</code><span class="lock">organization is always acme</span><span class="lock">limit is at most 25</span></p>
+                    </li>
+                    <li class="grant">
+                      <p class="grant-head"><code>alerts-slack</code><span class="grant-state">Approved</span></p>
+                      <p class="grant-via">Slack · #alerts</p>
+                    </li>
+                  </ul>
+                </figure>
+              </div>
+              <div class="file-panel" role="tabpanel" id="panel-manifest" aria-labelledby="tab-manifest" hidden>
+                <div class="file-path">.secondshift.yaml</div>
+                <pre><code><span class="key">version:</span> 1
+
+<span class="key">jobs:</span>
+  <span class="key">alert-triage:</span>
+    <span class="key">name:</span> Alert triage
+    <span class="key">skill:</span> .agents/skills/alert-triage/SKILL.md
+    <span class="key">triggers:</span> [webhook]  <span class="muted"># Grafana alerting</span>
+    <span class="key">webhook:</span>
+      <span class="key">skip_when:</span>
+        <span class="key">status:</span> resolved
+      <span class="key">repeat_key:</span> groupKey  <span class="muted"># one run per alert group</span>
+    <span class="key">requires:</span>
+      <span class="key">mcps:</span>
+        - <span class="key">binding:</span> grafana
+          <span class="key">tools:</span> [query_prometheus, query_loki_logs]
+        - <span class="key">binding:</span> sentry
+          <span class="key">tools:</span> [search_issues]
+    <span class="key">notify:</span>
+      - <span class="key">binding:</span> alerts-slack</code></pre>
+              </div>
+            </div>
+            <figure class="delivery">
+              <figcaption class="delivery-head"><span class="delivery-channel"># alerts</span><span class="delivery-time">Tuesday 14:09</span></figcaption>
+              <div class="message">
+                <img class="message-avatar" src="/secondshift-mark.svg" alt="" />
+                <div class="message-body">
+                  <p class="message-meta"><strong>SecondShift</strong><span class="app-badge">APP</span></p>
+                  <p>✅ Alert triage succeeded · acme/checkout</p>
+                  <p><strong>What fired:</strong> <code>HighErrorRate</code> on <code>checkout-api</code> since 14:04 UTC. 5xx rate 4.8%, threshold 2%.</p>
+                  <ul role="list">
+                    <li><strong>Metrics:</strong> p95 of <code>POST /orders</code> rose from 180 ms to 2.1 s at 14:03.</li>
+                    <li><strong>Logs:</strong> 312 <code>connection pool exhausted</code> errors, the first at 14:03:12.</li>
+                    <li><strong>Errors:</strong> new issue <code>TimeoutError in OrderRepository.save</code>, 1,204 events, first seen in release <code>4f2a1c</code>.</li>
+                  </ul>
+                  <p><strong>Likely cause</strong> <em class="tag tag-new">medium confidence</em> Release <code>4f2a1c</code>, deployed at 14:02, holds database connections longer.</p>
+                  <p><strong>Next step:</strong> compare the pool settings in <code>4f2a1c</code> with the previous release.</p>
+                  <p><span class="message-link">Open run #1187</span></p>
+                </div>
+              </div>
+            </figure>
+          </div>
+          <p class="how-links"><a href="/docs/skill-catalog/">Browse the skill catalog →</a><a href="/docs/skills/">Bring your own →</a><a href="/docs/access/">How access works →</a><a href="/docs/repository-configuration/">How jobs work →</a></p>
+          <p class="night-note">While you were away, six runs finished. One left a draft fix for you to review, and one stopped at its budget. <span>Your shift.</span></p>
         </section>
         <section class="workflow control" aria-labelledby="control-title">
           <div class="example-heading">
-            <h2 id="control-title">Owners decide what the agent can do</h2>
+            <div><p class="eyebrow">Control</p><h2 class="section-title" id="control-title">Owners decide what the agent can do</h2></div>
             <a href="/docs/comparisons/">Compare with GitHub and GitLab →</a>
           </div>
           <ul class="workflow-steps" role="list">
             <li>
-              <h3>Merging a job grants nothing.</h3>
-              <p>A job lists the tools it needs. An owner approves them in SecondShift, down to their arguments.</p>
+              <figure class="control-shot"><Image src={approvalShot} alt="A connection's Require approval for each job setting, turned on" width={308} densities={[1, 2]} /></figure>
+              <h3>A merge can't widen access.</h3>
+              <p>A job only asks for tools. Owners choose what each connection allows, lock arguments, and can make every job wait for their approval.</p>
               <a href="/docs/access/">How approval works →</a>
             </li>
             <li>
+              <figure class="control-shot"><Image src={sandboxShot} alt="Server settings: gVisor isolation, and no network for skills" width={346} densities={[1, 2]} /></figure>
               <h3>No credentials in the sandbox.</h3>
               <p>A broker makes each tool call for the agent. Claude Code, Codex and local models run in the same sandbox.</p>
               <a href="/docs/sandbox/">See the sandbox →</a>
             </li>
             <li>
+              <figure class="control-shot"><Image src={budgetShot} alt="A failed run marked Budget used up at 2.1M of its 2M token budget" width={388} densities={[1, 2]} /></figure>
               <h3>A budget for each run.</h3>
               <p>Set the most model calls, tool calls, tokens and minutes a run may use.</p>
               <a href="/docs/spend/">Set spend limits →</a>
             </li>
           </ul>
         </section>
-        <section class="example" aria-labelledby="example-title">
-          <div class="example-heading">
-            <h2 id="example-title">A weekly review in two files</h2>
-            <span class="example-links"><a href="/docs/repository-configuration/">How jobs work →</a><a href="/docs/skill-catalog/">Browse the skill catalog →</a></span>
-          </div>
-          <div class="files">
-            <div class="file">
-              <div class="file-name">.agents/skills/docs-drift/SKILL.md</div>
-              <pre><code><span class="muted">---</span>
-<span class="key">name:</span> docs-drift
-<span class="key">description:</span> Find stale documentation.
-<span class="muted">---</span>
-
-# Documentation drift
-
-Check docs against the repository.
-Report broken links, paths, and commands.
-Say what changed since the last report.
-Do not modify files.</code></pre>
-            </div>
-            <div class="file">
-              <div class="file-name">.secondshift.yaml</div>
-              <pre><code><span class="key">version:</span> 1
-
-<span class="key">jobs:</span>
-  <span class="key">docs-drift:</span>
-    <span class="key">name:</span> Documentation drift
-    <span class="key">skill:</span> .agents/skills/docs-drift/SKILL.md
-    <span class="key">schedule:</span> "0 8 * * 1"  <span class="muted"># Mondays at 08:00</span>
-    <span class="key">timezone:</span> UTC
-    <span class="key">history:</span> 1  <span class="muted"># reads the last report</span>
-    <span class="key">notify:</span>  <span class="muted"># posts to Slack</span>
-      - <span class="key">binding:</span> engineering-reports</code></pre>
-            </div>
-          </div>
-        </section>
         <section class="closing" aria-labelledby="closing-title">
-          <h2 id="closing-title">Try running your first skill</h2>
+          <p class="eyebrow">Get started</p>
+          <h2 class="section-title" id="closing-title">Try running your first skill</h2>
           <div class="actions">
             <a class="button" href={quickstart}>{quickstartLabel}</a>
             <a class="secondary-action" href={deployment}>Deploy for your team →</a>
-            <a class="secondary-action" href="/docs/security-model/">Read the security model →</a>
           </div>
         </section>
       </main>
     </div>
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <div class="footer-brand">
+          <a class="brand" href="/"><img src="/secondshift-mark.svg" alt="" /><span>SecondShift</span></a>
+          <p>Scheduled agent skills on your own server. Open source under <a href={`${github}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">Apache 2.0</a>.</p>
+        </div>
+        {footerColumns.map((column) => (
+          <div class="footer-column">
+            <h2>{column.title}</h2>
+            <ul role="list">
+              {column.links.map(({ label, href, external }) => (
+                <li><a href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{label}</a></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </footer>
     <script>
-      document.querySelectorAll<HTMLButtonElement>('.install-copy').forEach((button) => {
+      // The header's button appears once the hero's own button scrolls away,
+      // so only one primary button is on screen at a time.
+      const heroCta = document.querySelector('[data-hero-cta]');
+      const header = document.querySelector<HTMLElement>('.site-header');
+      if (heroCta && header && 'IntersectionObserver' in window) {
+        new IntersectionObserver(([entry]) => {
+          header.toggleAttribute('data-hero-visible', entry.isIntersecting);
+        }).observe(heroCta);
+      }
+    </script>
+    <script>
+      document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((group) => {
+        const tabs = [...group.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        const select = (tab: HTMLButtonElement) => {
+          tabs.forEach((other) => {
+            const selected = other === tab;
+            other.setAttribute('aria-selected', String(selected));
+            other.tabIndex = selected ? 0 : -1;
+            const panel = document.getElementById(other.getAttribute('aria-controls') ?? '');
+            if (panel) panel.hidden = !selected;
+          });
+        };
+        tabs.forEach((tab, index) => {
+          tab.addEventListener('click', () => select(tab));
+          tab.addEventListener('keydown', (event) => {
+            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+            if (!step) return;
+            const next = tabs[(index + step + tabs.length) % tabs.length];
+            select(next);
+            next.focus();
+          });
+        });
+      });
+    </script>
+    <script>
+      document.querySelectorAll<HTMLButtonElement>('.install-copy, .prompt-copy').forEach((button) => {
         let timer: number | undefined;
         button.addEventListener('click', () => {
           navigator.clipboard?.writeText(button.dataset.copy ?? '').then(() => {
             button.dataset.copied = '';
-            button.title = 'Copied';
+            if (button.title) button.title = 'Copied';
             clearTimeout(timer);
-            timer = window.setTimeout(() => { delete button.dataset.copied; button.title = 'Copy'; }, 1600);
+            timer = window.setTimeout(() => { delete button.dataset.copied; if (button.title) button.title = 'Copy'; }, 1600);
           }).catch(() => {});
         });
       });

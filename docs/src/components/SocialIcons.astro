@@ -1,0 +1,20 @@
+---
+// Adds the landing page's site links next to Starlight's GitHub icon.
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+import { siteLinks } from '../site-nav';
+---
+
+{siteLinks.map(({ label, href, external }) => (
+  <a class="site-link" href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{label}</a>
+))}
+<Default />
+
+<style>
+  .site-link {
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .site-link:hover { color: var(--sl-color-white); }
+</style>
