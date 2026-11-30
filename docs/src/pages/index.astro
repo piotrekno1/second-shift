@@ -158,6 +158,8 @@ const stackRows = [
       .secondary-action { font-size: 13px; color: #ededed; }
       .secondary-action:hover { color: #ffb454; }
       .eyebrow { margin: 0 0 14px; color: #ffb454; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+      .pitch { max-width: 920px; margin: 0; padding: clamp(48px, 7vw, 88px) 0; color: #8f8f8f; font-size: clamp(24px, 2.8vw, 36px); font-weight: 500; line-height: 1.25; letter-spacing: -.035em; text-wrap: pretty; }
+      .pitch span { color: #ededed; }
       .section-title { margin: 0; font-size: clamp(30px, 3.2vw, 44px); font-weight: 500; line-height: 1.1; letter-spacing: -.045em; text-wrap: balance; }
       .workflow { padding: clamp(56px, 8vw, 104px) 0; border-top: 1px solid #262626; }
       .workflow h2 { margin: 0 0 40px; }
@@ -241,7 +243,7 @@ const stackRows = [
       .delivery { min-width: 0; margin: 0; border: 1px solid #303030; border-radius: 8px; background: #191919; }
       .delivery-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; white-space: nowrap; padding: 13px 17px 12px; border-bottom: 1px solid #303030; color: #c4c4c4; font: 12px 'Geist Mono', ui-monospace, monospace; }
       .delivery-time { color: #808080; }
-      .message { display: flex; gap: 12px; padding: 18px 18px 4px; }
+      .message { display: flex; gap: 12px; padding: 18px 18px 8px; }
       .message-avatar { width: 34px; height: 34px; flex: none; padding: 5px; border-radius: 7px; background: #242424; }
       .message-body { min-width: 0; color: #d0d0d0; font-size: 13.5px; line-height: 1.55; }
       .message-body p { margin: 0 0 10px; }
@@ -254,7 +256,26 @@ const stackRows = [
       .tag { padding: 0 6px; border: 1px solid #45413a; border-radius: 999px; color: #b5b5b5; font-size: 11px; font-style: normal; white-space: nowrap; }
       .tag-new { border-color: #ffb454; color: #ffb454; }
       .message-link { color: #6cb6ff; }
-      .delivery-note { margin: 0; padding: 10px 18px 16px; color: #808080; font-size: 12px; }
+      .screen { margin: 14px 18px 0; border: 1px solid #333; border-radius: 8px; background: #121212; box-shadow: 0 10px 30px rgb(0 0 0 / .35); overflow: hidden; }
+      .screen p { margin: 0; }
+      .screen-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #262626; background: #1c1c1c; color: #808080; font: 11px 'Geist Mono', ui-monospace, monospace; }
+      .screen-dots { width: 36px; height: 8px; flex: none; background: radial-gradient(circle 4px at 4px 4px, #3a3a3a 98%, transparent) 0 0 / 14px 8px repeat-x; }
+      .screen-title { padding: 14px 14px 0; color: #ededed; font-size: 14px; font-weight: 600; }
+      .grants { margin: 0; padding: 4px 14px 2px; list-style: none; }
+      .grant { padding: 12px 0; border-bottom: 1px solid #262626; }
+      .grant:last-child { border-bottom: 0; }
+      .grant p { margin: 0; }
+      .grant code { color: #ededed; font: 12px 'Geist Mono', ui-monospace, monospace; }
+      .grant-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .grant-state { display: inline-flex; align-items: center; gap: 6px; color: #b5b5b5; font-size: 12px; white-space: nowrap; }
+      .grant-state::before { width: 6px; height: 6px; border-radius: 50%; background: #71dbb6; content: ''; }
+      .grant-via { margin-top: 2px !important; color: #808080; font-size: 12px; }
+      .grant-tool { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px !important; }
+      .grant-tool code { margin-right: 2px; color: #c4c4c4; }
+      .lock { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; background: #242424; color: #a3a3a3; font-size: 11.5px; }
+      .lock::before { width: 9px; height: 10px; background: currentColor; content: ''; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 10'%3E%3Cpath d='M2 4V3a2.5 2.5 0 0 1 5 0v1h1v6H1V4zm1 0h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 10'%3E%3Cpath d='M2 4V3a2.5 2.5 0 0 1 5 0v1h1v6H1V4zm1 0h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; }
+      .grants-intro { margin: 0; padding: 16px 18px 0; color: #b5b5b5; font-size: 13px; line-height: 1.55; }
+      .grants-note { margin: 0; padding: 14px 18px 18px; color: #8f8f8f; font-size: 12.5px; line-height: 1.55; }
       .file pre { margin: 0; padding: 19px 18px 23px; overflow-x: auto; color: #d0d0d0; font: 12px/1.8 'Geist Mono', ui-monospace, monospace; tab-size: 2; }
       .file .key { color: #ffb454; }
       .file .muted { color: #808080; }
@@ -271,7 +292,7 @@ const stackRows = [
       @media (min-width: 1600px) { .shell { width: min(100% - 96px, 1440px); } }
       @media (max-width: 900px) { .hero { gap: 30px; } h1 { font-size: 44px; } }
       @media (max-width: 760px) { .nav-wide { display: none; } }
-      @media (max-width: 400px) { .site-header .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } }
+      @media (max-width: 400px) { .site-header .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } .file-tabs { gap: 0; padding: 0 6px; } .file-tab { padding-inline: 6px; } .file-tab[aria-selected="true"]::after { right: 6px; left: 6px; } }
       @media (max-width: 1050px) {
         .stack-brand-name { display: none; }
       }
@@ -369,6 +390,7 @@ const stackRows = [
             </div>
           </div>
         </div>
+        <p class="pitch"><span>Review, triage, follow-ups, briefings:</span> the agents you'd buy one at a time, as skills you own. One server, one approval flow, one bill, any model.</p>
         <section class="workflow" aria-labelledby="workflow-title">
           <p class="eyebrow">How it works</p>
           <h2 class="section-title" id="workflow-title">From first run to recurring job</h2>
@@ -418,63 +440,96 @@ const stackRows = [
         </section>
         <section class="example" aria-labelledby="example-title">
           <div class="example-heading">
-            <div><p class="eyebrow">Example</p><h2 class="section-title" id="example-title">A weekly review in two files</h2><p class="section-lead">The skill and its schedule live in your repository. The report lands where your team already reads.</p></div>
-            <span class="example-links"><a href="/docs/repository-configuration/">How jobs work →</a><a href="/docs/skill-catalog/">Browse the skill catalog →</a></span>
+            <div><p class="eyebrow">Example</p><h2 class="section-title" id="example-title">An alert fires. The agent finds out why.</h2><p class="section-lead">Grafana starts the run. The agent reads metrics, logs and errors through tools an owner approved, and never holds their keys.</p></div>
+            <span class="example-links"><a href="/docs/repository-configuration/">How jobs work →</a><a href="/docs/access/">How access works →</a></span>
           </div>
           <div class="files">
             <div class="file" data-tabs>
-              <div class="file-tabs" role="tablist" aria-label="Example files">
-                <button class="file-tab" type="button" role="tab" id="tab-skill" aria-controls="panel-skill" aria-selected="true">SKILL.md</button>
-                <button class="file-tab" type="button" role="tab" id="tab-manifest" aria-controls="panel-manifest" aria-selected="false" tabindex="-1">.secondshift.yaml</button>
+              <div class="file-tabs" role="tablist" aria-label="Example job">
+                <button class="file-tab" type="button" role="tab" id="tab-manifest" aria-controls="panel-manifest" aria-selected="true">.secondshift.yaml</button>
+                <button class="file-tab" type="button" role="tab" id="tab-skill" aria-controls="panel-skill" aria-selected="false" tabindex="-1">SKILL.md</button>
+                <button class="file-tab" type="button" role="tab" id="tab-approval" aria-controls="panel-approval" aria-selected="false" tabindex="-1">Access</button>
               </div>
-              <div class="file-panel" role="tabpanel" id="panel-skill" aria-labelledby="tab-skill">
-                <div class="file-path">.agents/skills/docs-drift/SKILL.md</div>
-                <pre><code><span class="muted">---</span>
-<span class="key">name:</span> docs-drift
-<span class="key">description:</span> Find stale documentation.
-<span class="muted">---</span>
-
-# Documentation drift
-
-Check docs against the repository.
-Report broken links, paths, and commands.
-Say what changed since the last report.
-Do not modify files.</code></pre>
-              </div>
-              <div class="file-panel" role="tabpanel" id="panel-manifest" aria-labelledby="tab-manifest" hidden>
-                <div class="file-path">.secondshift.yaml</div>
+              <div class="file-panel" role="tabpanel" id="panel-manifest" aria-labelledby="tab-manifest">
                 <pre><code><span class="key">version:</span> 1
 
 <span class="key">jobs:</span>
-  <span class="key">docs-drift:</span>
-    <span class="key">name:</span> Documentation drift
-    <span class="key">skill:</span> .agents/skills/docs-drift/SKILL.md
-    <span class="key">schedule:</span> "0 8 * * 1"  <span class="muted"># Mondays at 08:00</span>
-    <span class="key">timezone:</span> UTC
-    <span class="key">history:</span> 1  <span class="muted"># reads the last report</span>
-    <span class="key">notify:</span>  <span class="muted"># posts to Slack</span>
-      - <span class="key">binding:</span> engineering-reports</code></pre>
+  <span class="key">alert-triage:</span>
+    <span class="key">name:</span> Alert triage
+    <span class="key">skill:</span> .agents/skills/alert-triage/SKILL.md
+    <span class="key">triggers:</span> [webhook]  <span class="muted"># Grafana alerting</span>
+    <span class="key">webhook:</span>
+      <span class="key">skip_when:</span>
+        <span class="key">status:</span> resolved
+      <span class="key">repeat_key:</span> groupKey  <span class="muted"># one run per alert group</span>
+      <span class="key">repeat_window:</span> 1h
+    <span class="key">requires:</span>
+      <span class="key">mcps:</span>  <span class="muted"># asks; an owner decides</span>
+        - <span class="key">binding:</span> grafana
+          <span class="key">tools:</span> [query_prometheus, query_loki_logs]
+        - <span class="key">binding:</span> sentry
+          <span class="key">tools:</span> [search_issues]
+    <span class="key">notify:</span>
+      - <span class="key">binding:</span> alerts-slack</code></pre>
+              </div>
+              <div class="file-panel" role="tabpanel" id="panel-skill" aria-labelledby="tab-skill" hidden>
+                <div class="file-path">.agents/skills/alert-triage/SKILL.md</div>
+                <pre><code><span class="muted">---</span>
+<span class="key">name:</span> alert-triage
+<span class="key">description:</span> Find out why an alert fired.
+<span class="muted">---</span>
+
+# Alert triage
+
+Read the alert that started this run.
+Check metrics, logs and errors around it.
+Report a likely cause with its evidence.
+Use read-only tools. Change nothing.</code></pre>
+              </div>
+              <div class="file-panel" role="tabpanel" id="panel-approval" aria-labelledby="tab-approval" hidden>
+                <p class="grants-intro">Repository content is untrusted, so the manifest can only request tools. It cannot pick a credential or endpoint, use a tool the owner did not allow, or loosen a restriction set here:</p>
+                <figure class="screen" aria-label="The Access panel in the SecondShift dashboard">
+                  <p class="screen-bar"><span class="screen-dots" aria-hidden="true"></span>SecondShift · Alert triage</p>
+                  <p class="screen-title">Access and connections</p>
+                  <ul class="grants" role="list">
+                    <li class="grant">
+                      <p class="grant-head"><code>grafana</code><span class="grant-state">Approved</span></p>
+                      <p class="grant-via">Grafana · grafana.acme.internal</p>
+                      <p class="grant-tool"><code>query_prometheus</code><span class="lock">datasourceUid is always prom-prod</span></p>
+                      <p class="grant-tool"><code>query_loki_logs</code><span class="lock">datasourceUid is always loki-prod</span></p>
+                    </li>
+                    <li class="grant">
+                      <p class="grant-head"><code>sentry</code><span class="grant-state">Approved</span></p>
+                      <p class="grant-via">Sentry · mcp.sentry.dev</p>
+                      <p class="grant-tool"><code>search_issues</code><span class="lock">organization is always acme</span><span class="lock">limit is at most 25</span></p>
+                    </li>
+                    <li class="grant">
+                      <p class="grant-head"><code>alerts-slack</code><span class="grant-state">Approved</span></p>
+                      <p class="grant-via">Slack · #alerts</p>
+                    </li>
+                  </ul>
+                </figure>
+                <p class="grants-note">Credentials stay in the control plane. It checks each tool call against the run’s frozen plan, so the agent never holds a token.</p>
               </div>
             </div>
             <figure class="delivery">
-              <figcaption class="delivery-head"><span class="delivery-channel"># engineering-reports</span><span class="delivery-time">Monday 08:06</span></figcaption>
+              <figcaption class="delivery-head"><span class="delivery-channel"># alerts</span><span class="delivery-time">Tuesday 14:09</span></figcaption>
               <div class="message">
                 <img class="message-avatar" src="/secondshift-mark.svg" alt="" />
                 <div class="message-body">
                   <p class="message-meta"><strong>SecondShift</strong><span class="app-badge">APP</span></p>
-                  <p>✅ Documentation drift succeeded · acme/storefront</p>
-                  <p><strong>Summary:</strong> Checked 18 documents. Two broken references, one stale version.</p>
-                  <p><strong>Broken</strong></p>
+                  <p>✅ Alert triage succeeded · acme/checkout</p>
+                  <p><strong>What fired:</strong> <code>HighErrorRate</code> on <code>checkout-api</code> since 14:04 UTC. 5xx rate 4.8%, threshold 2%.</p>
                   <ul role="list">
-                    <li><code>CONTRIBUTING.md:41</code> runs <code>make lint-js</code>, which no longer exists. Use <code>make check-frontend</code>. <em class="tag tag-new">new</em></li>
-                    <li><code>docs/deploy.md:12</code> links to <code>compose.prod.yaml</code>. The file is now <code>compose.production.yaml</code>. <em class="tag">still open since 3 Nov</em></li>
+                    <li><strong>Metrics:</strong> p95 of <code>POST /orders</code> rose from 180 ms to 2.1 s at 14:03.</li>
+                    <li><strong>Logs:</strong> 312 <code>connection pool exhausted</code> errors, the first at 14:03:12.</li>
+                    <li><strong>Errors:</strong> new issue <code>TimeoutError in OrderRepository.save</code>, 1,204 events, first seen in release <code>4f2a1c</code>.</li>
                   </ul>
-                  <p><strong>Likely stale:</strong> README says Python 3.11. <code>pyproject.toml</code> requires 3.12.</p>
-                  <p><strong>Fixed since last report:</strong> the broken link in <code>docs/api.md</code>.</p>
-                  <p><span class="message-link">Open run #482</span></p>
+                  <p><strong>Likely cause</strong> <em class="tag tag-new">medium confidence</em> Release <code>4f2a1c</code>, deployed at 14:02, holds database connections longer.</p>
+                  <p><strong>Next step:</strong> compare the pool settings in <code>4f2a1c</code> with the previous release.</p>
+                  <p><span class="message-link">Open run #1187</span></p>
                 </div>
               </div>
-              <p class="delivery-note">An example report. The job posts it through a webhook an owner approved.</p>
             </figure>
           </div>
         </section>
