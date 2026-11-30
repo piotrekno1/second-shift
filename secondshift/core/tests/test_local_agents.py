@@ -49,28 +49,31 @@ def test_failed_build_uses_the_last_image_or_explains(
 
 
 @pytest.mark.parametrize(
-    ("platform", "operating_system", "expected"),
+    ("platform", "owned", "expected"),
     [
-        ("darwin", "Docker Desktop", None),
-        ("linux", "Docker Desktop", None),
-        ("linux", "Ubuntu 24.04 LTS", "172.17.0.1"),
+        ("darwin", True, None),
+        ("linux", False, None),
+        ("linux", True, "172.17.0.1"),
     ],
 )
-def test_gateway_opens_to_the_bridge_only_on_native_linux_docker(
-    monkeypatch: pytest.MonkeyPatch,
-    platform: str,
-    operating_system: str,
-    expected: str | None,
+def test_gateway_opens_to_the_bridge_only_when_this_host_owns_it(
+    monkeypatch: pytest.MonkeyPatch, platform: str, owned: bool, expected: str | None
 ) -> None:
-    def run(argv: list[str], **kwargs: object) -> Mock:
-        if argv[1] == "info":
-            return Mock(returncode=0, stdout=operating_system + "\n")
-        return Mock(returncode=0, stdout="0.0.0.0 172.17.0.1 fd00::1 ")
-
+    # Docker Desktop under WSL2 reports "Docker Desktop (containerized)", and
+    # Colima, OrbStack and Podman machines name themselves differently again.
+    # Their bridge lives in a VM, so this host can't listen on it.
+    run = Mock(return_value=Mock(returncode=0, stdout="0.0.0.0 172.17.0.1 fd00::1 "))
     monkeypatch.setattr(local_agents.sys, "platform", platform)
     monkeypatch.setattr(commands.subprocess, "run", run)
+    monkeypatch.setattr(local_agents, "is_local_address", lambda address: owned)
 
     assert local_agents.container_gateway_host() == expected
+
+
+def test_only_addresses_on_this_host_count_as_local() -> None:
+    assert local_agents.is_local_address("127.0.0.1")
+    # TEST-NET-1 is reserved for documentation and never assigned.
+    assert not local_agents.is_local_address("192.0.2.1")
 
 
 @pytest.mark.parametrize(

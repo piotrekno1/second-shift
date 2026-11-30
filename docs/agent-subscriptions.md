@@ -52,8 +52,9 @@ container on that network that can reach the internet and the Docker host.
 - Agents reach the gateway at `host.docker.internal`. In the agent container
   that name points at the proxy, which passes the gateway's port through to
   the host.
-- With Docker Desktop, the proxy reaches the host's loopback. The gateway stays
-  on `127.0.0.1`.
+- When Docker runs in a VM, as Docker Desktop, Colima, OrbStack and Podman
+  machines do, the proxy reaches the host's loopback. The gateway stays on
+  `127.0.0.1`.
 - With native Linux Docker, the gateway also listens on the Docker bridge
   address, usually `172.17.0.1`. Other machines can't route to it.
 
