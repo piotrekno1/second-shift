@@ -8,7 +8,8 @@ const lead = 'Run any SKILL.md on demand, on a schedule, or from a webhook. The 
 const title = `SecondShift | ${headline} ${headlineAccent}`;
 const description = 'Unattended agent jobs for your team, defined in Git. The agent never holds your service credentials and calls only the tools an owner approved. Open source and self-hosted.';
 const quickstart = '/docs/quickstart/';
-const quickstartLabel = 'Try it locally →';
+const quickstartAction = 'Try it locally';
+const quickstartLabel = `${quickstartAction} →`;
 const installCommands = ['uv tool install secondshift', 'secondshift up'];
 const uvInstall = 'https://docs.astral.sh/uv/getting-started/installation/';
 const deployment = '/docs/production-deployment/';
@@ -134,7 +135,8 @@ const stackRows = [
       nav a { display: inline-flex; align-items: center; min-height: 36px; border-radius: 6px; white-space: nowrap; }
       .nav-link { padding: 0 12px; color: #b5b5b5; }
       .nav-link:hover { background: #252525; color: #ededed; }
-      .button.nav-cta { min-height: 36px; margin-left: 8px; padding: 0 14px; }
+      .button.nav-cta { min-height: 36px; margin-left: 8px; padding: 0 14px; transition: opacity .2s, visibility .2s; }
+      .site-header[data-hero-visible] .nav-cta { visibility: hidden; opacity: 0; }
       .star-link { gap: 8px; margin-left: 8px; padding: 0 12px; border: 1px solid #555; background: #242424; color: #f3f3f3; }
       .star-link:hover { border-color: #ffb454; background: #303030; }
       .star-link svg { width: 16px; height: 16px; fill: none; stroke: #ffb454; stroke-width: 1.8; stroke-linejoin: round; }
@@ -167,8 +169,8 @@ const stackRows = [
       .workflow h2 { margin: 0 0 40px; }
       .workflow h3 { margin: 16px 0 10px; font-size: 23px; font-weight: 500; }
       .workflow p { margin: 0 0 14px; color: #b5b5b5; font-size: 15px; line-height: 1.65; }
-      .workflow a { color: #ffb454; font-size: 13px; }
-      .workflow a:hover { text-decoration: underline; }
+      .workflow a { color: #a3a3a3; font-size: 13px; }
+      .workflow a:hover { color: #ededed; }
       .workflow p a { font-size: inherit; }
       .workflow-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; gap: 40px; }
       .workflow-steps li { position: relative; min-width: 0; padding: 16px 0 4px; border-top: 1px solid #45413a; display: flex; flex-direction: column; }
@@ -339,7 +341,7 @@ const stackRows = [
             <a class="nav-link nav-wide" href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{label}</a>
           ))}
           <a class="star-link" href={github} target="_blank" rel="noopener noreferrer" aria-label="Star SecondShift on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6 1-4.8 4.7 1.1 6.7-5.8-3.1-5.8 3.1 1.1-6.7-4.8-4.7 6.6-1z"/></svg><span>Star</span><span class="star-count" id="star-count" hidden></span></a>
-          <a class="button nav-cta nav-wide" href={quickstart}>Quickstart</a>
+          <a class="button nav-cta nav-wide" href={quickstart}>{quickstartAction}</a>
         </nav>
       </div>
     </header>
@@ -350,8 +352,8 @@ const stackRows = [
             <h1>{headline} <span class="hero-accent">{headlineAccent}</span></h1>
             <p class="lead">{lead}</p>
             <div class="actions">
-              <a class="button" href="#workflow-title">Explore skills →</a>
-              <a class="secondary-action" href={quickstart}>{quickstartLabel}</a>
+              <a class="button" href={quickstart} data-hero-cta>{quickstartLabel}</a>
+              <a class="secondary-action" href="/docs/skill-catalog/">Browse skills →</a>
             </div>
             <div class="install">
               <pre>{installCommands.map((command) => <div><span class="install-prompt">$ </span>{command}</div>)}</pre>
@@ -536,7 +538,6 @@ Use read-only tools. Change nothing.</code></pre>
           <div class="actions">
             <a class="button" href={quickstart}>{quickstartLabel}</a>
             <a class="secondary-action" href={deployment}>Deploy for your team →</a>
-            <a class="secondary-action" href="/docs/security-model/">Read the security model →</a>
           </div>
         </section>
       </main>
@@ -559,6 +560,17 @@ Use read-only tools. Change nothing.</code></pre>
         ))}
       </div>
     </footer>
+    <script>
+      // The header's button appears once the hero's own button scrolls away,
+      // so only one primary button is on screen at a time.
+      const heroCta = document.querySelector('[data-hero-cta]');
+      const header = document.querySelector<HTMLElement>('.site-header');
+      if (heroCta && header && 'IntersectionObserver' in window) {
+        new IntersectionObserver(([entry]) => {
+          header.toggleAttribute('data-hero-visible', entry.isIntersecting);
+        }).observe(heroCta);
+      }
+    </script>
     <script>
       document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((group) => {
         const tabs = [...group.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
