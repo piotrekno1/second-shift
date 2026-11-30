@@ -1,5 +1,5 @@
 ---
-const github = 'https://github.com/piotrekno1/second-shift';
+import { github, docsLink, siteLinks } from '../site-nav';
 const site = 'https://second-shift.app/';
 const shareImage = new URL(shareImageAsset.src, site).href;
 const headline = 'Give your skills';
@@ -105,23 +105,25 @@ const stackRows = [
       body { min-width: 320px; margin: 0; }
       a { color: inherit; text-decoration: none; }
       .shell { width: min(100% - 48px, 1280px); margin: auto; }
-      header { display: flex; align-items: center; justify-content: flex-end; height: 60px; }
-      nav { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
-      nav a { display: inline-flex; align-items: center; min-height: 38px; border-radius: 6px; }
-      .docs-link { padding: 0 15px; color: #ededed; }
-      .docs-link:hover { background: #252525; }
-      .star-link { gap: 8px; padding: 0 12px; border: 1px solid #555; background: #242424; color: #f3f3f3; }
+      .site-header { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid #262626; background: rgb(19 19 19 / .82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+      .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
+      .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
+      .brand img { width: 24px; height: 24px; flex: none; }
+      nav { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; }
+      nav a { display: inline-flex; align-items: center; min-height: 36px; border-radius: 6px; white-space: nowrap; }
+      .nav-link { padding: 0 12px; color: #b5b5b5; }
+      .nav-link:hover { background: #252525; color: #ededed; }
+      .button.nav-cta { min-height: 36px; margin-left: 8px; padding: 0 14px; }
+      .star-link { gap: 8px; margin-left: 8px; padding: 0 12px; border: 1px solid #555; background: #242424; color: #f3f3f3; }
       .star-link:hover { border-color: #ffb454; background: #303030; }
       .star-link svg { width: 16px; height: 16px; fill: none; stroke: #ffb454; stroke-width: 1.8; stroke-linejoin: round; }
       .star-count { padding-left: 8px; border-left: 1px solid #555; color: #ededed; font: 12px 'Geist Mono', ui-monospace, monospace; }
-      main { padding: 0 0 56px; }
-      .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: clamp(30px, 5vw, 64px); padding: 30px 0 36px; }
+      main { padding: 0 0 72px; }
+      .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: clamp(30px, 5vw, 64px); padding: clamp(48px, 7vw, 96px) 0 56px; }
       .hero-copy { min-width: 0; }
-      h1 { max-width: 570px; margin: 0; font-size: clamp(42px, 4.2vw, 60px); font-weight: 500; line-height: 1.02; letter-spacing: -.07em; text-wrap: balance; }
-      .hero-wordmark { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font-size: clamp(25px, 2.4vw, 32px); font-weight: 600; letter-spacing: -.035em; }
-      .hero-wordmark img { width: 34px; height: 34px; flex: none; }
+      h1 { max-width: 600px; margin: 0; font-size: clamp(44px, 4.8vw, 68px); font-weight: 500; line-height: 1.02; letter-spacing: -.05em; text-wrap: balance; }
       .hero-accent { color: #ffb454; }
-      .lead { max-width: 470px; margin: 18px 0 0; color: #b5b5b5; font-size: 16px; line-height: 1.6; }
+      .lead { max-width: 480px; margin: 22px 0 0; color: #b5b5b5; font-size: 17px; line-height: 1.6; }
       .install { position: relative; max-width: 470px; margin-top: 24px; border: 1px solid #303030; border-radius: 8px; background: #191919; }
       .install-copy { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; color: #8f8f8f; cursor: pointer; transition: color .15s, background-color .15s; }
       .install-copy:hover { background: #252525; color: #ededed; }
@@ -138,33 +140,34 @@ const stackRows = [
       .actions { margin-top: 22px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
       .secondary-action { font-size: 13px; color: #ededed; }
       .secondary-action:hover { color: #ffb454; }
-      .workflow { padding: 28px 0; border-top: 1px solid #303030; }
-      .workflow h2 { margin: 0 0 18px; font-size: 25px; font-weight: 500; letter-spacing: -.035em; }
+      .eyebrow { margin: 0 0 14px; color: #ffb454; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+      .section-title { margin: 0; font-size: clamp(30px, 3.2vw, 44px); font-weight: 500; line-height: 1.1; letter-spacing: -.045em; text-wrap: balance; }
+      .workflow { padding: clamp(56px, 8vw, 104px) 0; border-top: 1px solid #262626; }
+      .workflow h2 { margin: 0 0 40px; }
       .workflow h3 { margin: 16px 0 10px; font-size: 23px; font-weight: 500; }
-      .workflow p { margin: 0 0 12px; color: #b5b5b5; font-size: 14px; line-height: 1.65; }
+      .workflow p { margin: 0 0 14px; color: #b5b5b5; font-size: 15px; line-height: 1.65; }
       .workflow a { color: #ffb454; font-size: 13px; }
       .workflow a:hover { text-decoration: underline; }
       .workflow p a { font-size: inherit; }
-      .workflow-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; gap: 30px; }
-      .workflow-steps li { position: relative; min-width: 0; padding: 12px 0 4px; border-top: 1px solid #45413a; display: flex; flex-direction: column; }
+      .workflow-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; padding: 0; margin: 0; gap: 40px; }
+      .workflow-steps li { position: relative; min-width: 0; padding: 16px 0 4px; border-top: 1px solid #45413a; display: flex; flex-direction: column; }
       .step-top { display: flex; align-items: center; gap: 10px; }
       .step-number { color: #ffb454; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
       .step-label { color: #b5b5b5; font-size: 13px; font-weight: 400; }
-      .workflow-steps h3 { margin: 12px 0 8px; font-size: 21px; }
-      .control .example-heading { margin-bottom: 18px; }
+      .workflow-steps h3 { margin: 14px 0 10px; font-size: 22px; letter-spacing: -.025em; }
+      .control .example-heading { margin-bottom: 40px; }
       .control h2 { margin: 0; }
       .control .workflow-steps h3 { margin-top: 4px; }
       .workflow-steps li > a, .step-links { margin-top: auto; padding-top: 4px; }
       .step-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
       @media (max-width: 700px) {
         .workflow-steps { grid-template-columns: 1fr; gap: 18px; }
-        .workflow h2 { font-size: 23px; }
       }
       .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 17px; border-radius: 8px; background: #ededed; color: #0d0d0d; font-size: 13px; font-weight: 600; }
       .button:hover { background: #fff; }
       a:focus-visible { outline: 2px solid #ffb454; outline-offset: 4px; }
-      .stack-strip { display: flex; align-items: center; gap: 22px; min-width: 0; padding: 0 0 14px; }
-      .stack-intro { flex: none; color: #ffb454; font: 11px 'Geist Mono', ui-monospace, monospace; white-space: nowrap; }
+      .stack-strip { display: flex; align-items: center; gap: 22px; min-width: 0; padding: 0 0 32px; }
+      .stack-intro { flex: none; color: #ffb454; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
       .stack-window { height: 42px; flex: 1; min-width: 0; overflow: hidden; }
       .stack-track { animation: stack-scroll 25s linear infinite; }
       .stack-strip:hover .stack-track { animation-play-state: paused; }
@@ -201,12 +204,10 @@ const stackRows = [
       .showcase figcaption { margin-top: 20px; color: #bbb; font-size: 14px; }
       .showcase figcaption a { color: inherit; }
       .showcase video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid #373737; border-radius: 4px; background: #0d0d0d; object-fit: contain; box-shadow: 12px 12px 0 #222; }
-      .closing { padding-top: 24px; border-top: 1px solid #303030; }
-      .closing h2 { margin: 0; font-size: 25px; font-weight: 500; letter-spacing: -.035em; }
-      .closing .actions { margin-top: 12px; }
-      .example { padding: 24px 0 32px; border-top: 1px solid #303030; }
-      .example-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
-      .example h2 { margin: 0; font-size: 25px; font-weight: 500; letter-spacing: -.045em; }
+      .closing { padding: clamp(56px, 8vw, 104px) 0 24px; border-top: 1px solid #262626; }
+      .closing .actions { margin-top: 28px; }
+      .example { padding: clamp(56px, 8vw, 104px) 0; border-top: 1px solid #262626; }
+      .example-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
       .example-heading a { color: #a3a3a3; font-size: 13px; white-space: nowrap; }
       .example-heading a:hover { color: #ededed; }
       .example-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
@@ -219,6 +220,8 @@ const stackRows = [
       .file .muted { color: #808080; }
       @media (min-width: 1600px) { .shell { width: min(100% - 96px, 1440px); } }
       @media (max-width: 900px) { .hero { gap: 30px; } h1 { font-size: 44px; } }
+      @media (max-width: 760px) { .nav-wide { display: none; } }
+      @media (max-width: 400px) { .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } }
       @media (max-width: 1050px) {
         .stack-brand-name { display: none; }
       }
@@ -226,15 +229,13 @@ const stackRows = [
         .shell { width: calc(100% - 36px); }
         .hero { grid-template-columns: 1fr; gap: 26px; padding: 24px 0 28px; }
         h1 { font-size: clamp(38px, 9vw, 48px); }
-        .hero-wordmark { font-size: 24px; margin-bottom: 14px; }
-        .hero-wordmark img { width: 28px; height: 28px; }
-        .lead { margin-top: 16px; }
+        .lead { margin-top: 16px; font-size: 16px; }
         .showcase video { box-shadow: 6px 7px 0 #222; }
         .stack-strip { gap: 8px; }
         .stack-row { gap: 8px; padding: 0 4px; }
         .stack-kind { width: 51px; font-size: 11px; }
         .stack-brands { gap: 12px; }
-        .example-heading { align-items: start; flex-direction: column; gap: 10px; }
+        .example-heading { align-items: start; flex-direction: column; gap: 16px; }
         .files { grid-template-columns: 1fr; }
       }
       @media (max-width: 440px) {
@@ -249,14 +250,23 @@ const stackRows = [
     </style>
   </head>
   <body>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/"><img src="/secondshift-mark.svg" alt="" /><span>SecondShift</span></a>
+        <nav aria-label="Site">
+          <a class="nav-link" href={docsLink.href}>{docsLink.label}</a>
+          {siteLinks.map(({ label, href, external }) => (
+            <a class="nav-link nav-wide" href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{label}</a>
+          ))}
+          <a class="star-link" href={github} target="_blank" rel="noopener noreferrer" aria-label="Star SecondShift on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6 1-4.8 4.7 1.1 6.7-5.8-3.1-5.8 3.1 1.1-6.7-4.8-4.7 6.6-1z"/></svg><span>Star</span><span class="star-count" id="star-count" hidden></span></a>
+          <a class="button nav-cta nav-wide" href={quickstart}>Quickstart</a>
+        </nav>
+      </div>
+    </header>
     <div class="shell">
-      <header>
-        <nav><a class="docs-link" href="/docs/overview/">Docs</a><a class="star-link" href={github} target="_blank" rel="noopener noreferrer" aria-label="Star SecondShift on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6 1-4.8 4.7 1.1 6.7-5.8-3.1-5.8 3.1 1.1-6.7-4.8-4.7 6.6-1z"/></svg><span>Star</span><span class="star-count" id="star-count" hidden></span></a></nav>
-      </header>
       <main>
         <div class="hero">
           <div class="hero-copy">
-            <p class="hero-wordmark"><img src="/secondshift-mark.svg" alt="" />SecondShift</p>
             <h1>{headline} <span class="hero-accent">{headlineAccent}</span></h1>
             <p class="lead">{lead}</p>
             <div class="actions">
@@ -310,7 +320,8 @@ const stackRows = [
           </div>
         </div>
         <section class="workflow" aria-labelledby="workflow-title">
-          <h2 id="workflow-title">From first run to recurring job</h2>
+          <p class="eyebrow">How it works</p>
+          <h2 class="section-title" id="workflow-title">From first run to recurring job</h2>
           <ol class="workflow-steps" role="list">
             <li>
               <div class="step-top"><span class="step-number">01</span><span class="step-label">Developers</span></div>
@@ -334,7 +345,7 @@ const stackRows = [
         </section>
         <section class="workflow control" aria-labelledby="control-title">
           <div class="example-heading">
-            <h2 id="control-title">Owners decide what the agent can do</h2>
+            <div><p class="eyebrow">Control</p><h2 class="section-title" id="control-title">Owners decide what the agent can do</h2></div>
             <a href="/docs/comparisons/">Compare with GitHub and GitLab →</a>
           </div>
           <ul class="workflow-steps" role="list">
@@ -357,7 +368,7 @@ const stackRows = [
         </section>
         <section class="example" aria-labelledby="example-title">
           <div class="example-heading">
-            <h2 id="example-title">A weekly review in two files</h2>
+            <div><p class="eyebrow">Example</p><h2 class="section-title" id="example-title">A weekly review in two files</h2></div>
             <span class="example-links"><a href="/docs/repository-configuration/">How jobs work →</a><a href="/docs/skill-catalog/">Browse the skill catalog →</a></span>
           </div>
           <div class="files">
@@ -392,7 +403,8 @@ Do not modify files.</code></pre>
           </div>
         </section>
         <section class="closing" aria-labelledby="closing-title">
-          <h2 id="closing-title">Try running your first skill</h2>
+          <p class="eyebrow">Get started</p>
+          <h2 class="section-title" id="closing-title">Try running your first skill</h2>
           <div class="actions">
             <a class="button" href={quickstart}>{quickstartLabel}</a>
             <a class="secondary-action" href={deployment}>Deploy for your team →</a>

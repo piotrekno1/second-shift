@@ -13,6 +13,7 @@ export default defineConfig({
   integrations: [starlight({
     title: 'SecondShift',
     customCss: ['./src/styles/docs.css'],
+    components: { SocialIcons: './src/components/SocialIcons.astro' },
     head: [
       { tag: 'meta', attrs: { property: 'og:image', content: 'https://second-shift.app/og.png' } },
       { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
