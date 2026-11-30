@@ -65,8 +65,10 @@ The Markdown files in `docs/` are the source for the published guides. Restart
 the docs dev server after editing one of those files so it regenerates the pages.
 Run `npm --prefix docs run build` to check the production site.
 
-The dashboard screenshots in `docs/screenshots/control` and
-`docs/screenshots/use` come from `scripts/docs_screenshots/run.sh`. It seeds a
+The dashboard screenshots in `docs/screenshots/control`,
+`docs/screenshots/use` and `docs/screenshots/landing` come from
+`scripts/docs_screenshots/run.sh`. The `landing` crops appear on the landing
+page's control cards. It seeds a
 throwaway database with the Acme workspace and photographs it in headless
 Chrome. Run it after a UI change those screenshots show, or pass part of a
 shot's name to retake only that one. Add new shots to `shots.json`.

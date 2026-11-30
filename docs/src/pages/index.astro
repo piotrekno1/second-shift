@@ -300,7 +300,7 @@ const stackRows = [
       @media (max-width: 760px) { .footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 24px; padding: 44px 0 48px; } .footer-brand { grid-column: 1 / -1; } }
       @media (min-width: 1600px) { .shell { width: min(100% - 96px, 1440px); } }
       @media (max-width: 900px) { .hero { gap: 30px; } h1 { font-size: 44px; } }
-      @media (max-width: 760px) { .nav-wide { display: none; } }
+      @media (max-width: 760px) { .nav-wide { display: none; } .site-header[data-hero-visible] .nav-cta { display: none; } }
       @media (max-width: 760px) { .control-shot { height: auto; } }
       @media (max-width: 400px) { .site-header .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } }
       @media (max-width: 1050px) {
@@ -341,7 +341,7 @@ const stackRows = [
             <a class="nav-link nav-wide" href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{label}</a>
           ))}
           <a class="star-link" href={github} target="_blank" rel="noopener noreferrer" aria-label="Star SecondShift on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6 1-4.8 4.7 1.1 6.7-5.8-3.1-5.8 3.1 1.1-6.7-4.8-4.7 6.6-1z"/></svg><span>Star</span><span class="star-count" id="star-count" hidden></span></a>
-          <a class="button nav-cta nav-wide" href={quickstart}>{quickstartAction}</a>
+          <a class="button nav-cta" href={quickstart}>{quickstartAction}</a>
         </nav>
       </div>
     </header>
@@ -370,7 +370,7 @@ const stackRows = [
               <track kind="captions" src={demoCaptions} srclang="en" label="English" />
               <a href="https://github.com/user-attachments/assets/2e48124d-489f-449b-be66-25107697e9b0">Watch the walkthrough</a>
             </video>
-            <figcaption><a href="/docs/explore/">CI failures → draft fix → scheduled skill</a></figcaption>
+            <figcaption><a href="/docs/explore/">Demo: the CI failure fixer turns failing checks into a draft fix</a></figcaption>
           </figure>
         </div>
         <div class="stack-strip" aria-label="Skills, models and services that work with SecondShift">
