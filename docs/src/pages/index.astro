@@ -228,10 +228,33 @@ const stackRows = [
       .example-heading a { color: #a3a3a3; font-size: 13px; white-space: nowrap; }
       .example-heading a:hover { color: #ededed; }
       .example-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
-      .files { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .section-lead { max-width: 560px; margin: 14px 0 0; color: #b5b5b5; font-size: 16px; line-height: 1.6; }
+      .files { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 16px; }
       .file { min-width: 0; border: 1px solid #303030; border-radius: 8px; background: #191919; }
-      .file-name { display: flex; align-items: center; gap: 10px; padding: 13px 17px; border-bottom: 1px solid #303030; color: #c4c4c4; font: 12px 'Geist Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
-      .file-name::before { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #ffb454; content: ''; }
+      .file-tabs { display: flex; gap: 4px; padding: 0 10px; border-bottom: 1px solid #303030; overflow-x: auto; }
+      .file-tab { position: relative; padding: 13px 8px 12px; border: 0; background: none; color: #8f8f8f; font: 12px 'Geist Mono', ui-monospace, monospace; white-space: nowrap; cursor: pointer; }
+      .file-tab:hover { color: #ededed; }
+      .file-tab[aria-selected="true"] { color: #ededed; }
+      .file-tab[aria-selected="true"]::after { position: absolute; right: 8px; bottom: -1px; left: 8px; height: 2px; background: #ffb454; content: ''; }
+      .file-tab:focus-visible { outline: 2px solid #ffb454; outline-offset: -2px; border-radius: 4px; }
+      .file-path { padding: 14px 18px 0; color: #808080; font: 11px 'Geist Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
+      .delivery { min-width: 0; margin: 0; border: 1px solid #303030; border-radius: 8px; background: #191919; }
+      .delivery-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; white-space: nowrap; padding: 13px 17px 12px; border-bottom: 1px solid #303030; color: #c4c4c4; font: 12px 'Geist Mono', ui-monospace, monospace; }
+      .delivery-time { color: #808080; }
+      .message { display: flex; gap: 12px; padding: 18px 18px 4px; }
+      .message-avatar { width: 34px; height: 34px; flex: none; padding: 5px; border-radius: 7px; background: #242424; }
+      .message-body { min-width: 0; color: #d0d0d0; font-size: 13.5px; line-height: 1.55; }
+      .message-body p { margin: 0 0 10px; }
+      .message-body ul { margin: -4px 0 10px; padding-left: 18px; }
+      .message-body li { margin-bottom: 6px; }
+      .message-body code { padding: 1px 4px; border: 1px solid #333; border-radius: 4px; background: #222; color: #e0e0e0; font: 12px 'Geist Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
+      .message-meta { display: flex; align-items: center; gap: 7px; }
+      .message-meta strong { color: #ededed; }
+      .app-badge { padding: 0 4px; border-radius: 3px; background: #2a2a2a; color: #9a9a9a; font-size: 10px; font-weight: 600; }
+      .tag { padding: 0 6px; border: 1px solid #45413a; border-radius: 999px; color: #b5b5b5; font-size: 11px; font-style: normal; white-space: nowrap; }
+      .tag-new { border-color: #ffb454; color: #ffb454; }
+      .message-link { color: #6cb6ff; }
+      .delivery-note { margin: 0; padding: 10px 18px 16px; color: #808080; font-size: 12px; }
       .file pre { margin: 0; padding: 19px 18px 23px; overflow-x: auto; color: #d0d0d0; font: 12px/1.8 'Geist Mono', ui-monospace, monospace; tab-size: 2; }
       .file .key { color: #ffb454; }
       .file .muted { color: #808080; }
@@ -395,13 +418,18 @@ const stackRows = [
         </section>
         <section class="example" aria-labelledby="example-title">
           <div class="example-heading">
-            <div><p class="eyebrow">Example</p><h2 class="section-title" id="example-title">A weekly review in two files</h2></div>
+            <div><p class="eyebrow">Example</p><h2 class="section-title" id="example-title">A weekly review in two files</h2><p class="section-lead">The skill and its schedule live in your repository. The report lands where your team already reads.</p></div>
             <span class="example-links"><a href="/docs/repository-configuration/">How jobs work →</a><a href="/docs/skill-catalog/">Browse the skill catalog →</a></span>
           </div>
           <div class="files">
-            <div class="file">
-              <div class="file-name">.agents/skills/docs-drift/SKILL.md</div>
-              <pre><code><span class="muted">---</span>
+            <div class="file" data-tabs>
+              <div class="file-tabs" role="tablist" aria-label="Example files">
+                <button class="file-tab" type="button" role="tab" id="tab-skill" aria-controls="panel-skill" aria-selected="true">SKILL.md</button>
+                <button class="file-tab" type="button" role="tab" id="tab-manifest" aria-controls="panel-manifest" aria-selected="false" tabindex="-1">.secondshift.yaml</button>
+              </div>
+              <div class="file-panel" role="tabpanel" id="panel-skill" aria-labelledby="tab-skill">
+                <div class="file-path">.agents/skills/docs-drift/SKILL.md</div>
+                <pre><code><span class="muted">---</span>
 <span class="key">name:</span> docs-drift
 <span class="key">description:</span> Find stale documentation.
 <span class="muted">---</span>
@@ -412,10 +440,10 @@ Check docs against the repository.
 Report broken links, paths, and commands.
 Say what changed since the last report.
 Do not modify files.</code></pre>
-            </div>
-            <div class="file">
-              <div class="file-name">.secondshift.yaml</div>
-              <pre><code><span class="key">version:</span> 1
+              </div>
+              <div class="file-panel" role="tabpanel" id="panel-manifest" aria-labelledby="tab-manifest" hidden>
+                <div class="file-path">.secondshift.yaml</div>
+                <pre><code><span class="key">version:</span> 1
 
 <span class="key">jobs:</span>
   <span class="key">docs-drift:</span>
@@ -426,7 +454,28 @@ Do not modify files.</code></pre>
     <span class="key">history:</span> 1  <span class="muted"># reads the last report</span>
     <span class="key">notify:</span>  <span class="muted"># posts to Slack</span>
       - <span class="key">binding:</span> engineering-reports</code></pre>
+              </div>
             </div>
+            <figure class="delivery">
+              <figcaption class="delivery-head"><span class="delivery-channel"># engineering-reports</span><span class="delivery-time">Monday 08:06</span></figcaption>
+              <div class="message">
+                <img class="message-avatar" src="/secondshift-mark.svg" alt="" />
+                <div class="message-body">
+                  <p class="message-meta"><strong>SecondShift</strong><span class="app-badge">APP</span></p>
+                  <p>✅ Documentation drift succeeded · acme/storefront</p>
+                  <p><strong>Summary:</strong> Checked 18 documents. Two broken references, one stale version.</p>
+                  <p><strong>Broken</strong></p>
+                  <ul role="list">
+                    <li><code>CONTRIBUTING.md:41</code> runs <code>make lint-js</code>, which no longer exists. Use <code>make check-frontend</code>. <em class="tag tag-new">new</em></li>
+                    <li><code>docs/deploy.md:12</code> links to <code>compose.prod.yaml</code>. The file is now <code>compose.production.yaml</code>. <em class="tag">still open since 3 Nov</em></li>
+                  </ul>
+                  <p><strong>Likely stale:</strong> README says Python 3.11. <code>pyproject.toml</code> requires 3.12.</p>
+                  <p><strong>Fixed since last report:</strong> the broken link in <code>docs/api.md</code>.</p>
+                  <p><span class="message-link">Open run #482</span></p>
+                </div>
+              </div>
+              <p class="delivery-note">An example report. The job posts it through a webhook an owner approved.</p>
+            </figure>
           </div>
         </section>
         <section class="closing" aria-labelledby="closing-title">
@@ -458,6 +507,30 @@ Do not modify files.</code></pre>
         ))}
       </div>
     </footer>
+    <script>
+      document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((group) => {
+        const tabs = [...group.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        const select = (tab: HTMLButtonElement) => {
+          tabs.forEach((other) => {
+            const selected = other === tab;
+            other.setAttribute('aria-selected', String(selected));
+            other.tabIndex = selected ? 0 : -1;
+            const panel = document.getElementById(other.getAttribute('aria-controls') ?? '');
+            if (panel) panel.hidden = !selected;
+          });
+        };
+        tabs.forEach((tab, index) => {
+          tab.addEventListener('click', () => select(tab));
+          tab.addEventListener('keydown', (event) => {
+            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+            if (!step) return;
+            const next = tabs[(index + step + tabs.length) % tabs.length];
+            select(next);
+            next.focus();
+          });
+        });
+      });
+    </script>
     <script>
       document.querySelectorAll<HTMLButtonElement>('.install-copy').forEach((button) => {
         let timer: number | undefined;
