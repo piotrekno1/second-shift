@@ -12,6 +12,23 @@ const quickstartLabel = 'Try it locally →';
 const installCommands = ['uv tool install secondshift', 'secondshift up'];
 const uvInstall = 'https://docs.astral.sh/uv/getting-started/installation/';
 const deployment = '/docs/production-deployment/';
+const footerColumns = [
+  { title: 'Product', links: [
+    { label: 'Overview', href: docsLink.href },
+    { label: 'Quickstart', href: quickstart },
+    ...siteLinks,
+  ] },
+  { title: 'Operate', links: [
+    { label: 'Deploy', href: deployment },
+    { label: 'Security model', href: '/docs/security-model/' },
+    { label: 'Report a vulnerability', href: `${github}/blob/main/SECURITY.md`, external: true },
+  ] },
+  { title: 'Community', links: [
+    { label: 'GitHub', href: github, external: true },
+    { label: 'Request a feature', href: `${github}/issues/new`, external: true },
+    { label: 'Contributing', href: `${github}/blob/main/CONTRIBUTING.md`, external: true },
+  ] },
+];
 import demoPoster from '../assets/ci-fixer-walkthrough.jpg';
 import demoCaptions from '../assets/ci-fixer-walkthrough.vtt?url&no-inline';
 import shareImageAsset from '../assets/og.png';
@@ -218,10 +235,20 @@ const stackRows = [
       .file pre { margin: 0; padding: 19px 18px 23px; overflow-x: auto; color: #d0d0d0; font: 12px/1.8 'Geist Mono', ui-monospace, monospace; tab-size: 2; }
       .file .key { color: #ffb454; }
       .file .muted { color: #808080; }
+      .site-footer { border-top: 1px solid #262626; }
+      .footer-inner { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 32px; padding: 56px 0 64px; }
+      .footer-brand p { max-width: 280px; margin: 14px 0 0; color: #8f8f8f; font-size: 13px; line-height: 1.6; }
+      .footer-brand p a { color: #b5b5b5; text-decoration: underline; text-decoration-color: #555; text-underline-offset: 3px; }
+      .footer-brand p a:hover { color: #ffb454; }
+      .footer-column h2 { margin: 0 0 14px; color: #8f8f8f; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+      .footer-column ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+      .footer-column a { color: #b5b5b5; font-size: 14px; }
+      .footer-column a:hover { color: #ffb454; }
+      @media (max-width: 760px) { .footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 24px; padding: 44px 0 48px; } .footer-brand { grid-column: 1 / -1; } }
       @media (min-width: 1600px) { .shell { width: min(100% - 96px, 1440px); } }
       @media (max-width: 900px) { .hero { gap: 30px; } h1 { font-size: 44px; } }
       @media (max-width: 760px) { .nav-wide { display: none; } }
-      @media (max-width: 400px) { .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } }
+      @media (max-width: 400px) { .site-header .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } }
       @media (max-width: 1050px) {
         .stack-brand-name { display: none; }
       }
@@ -413,6 +440,24 @@ Do not modify files.</code></pre>
         </section>
       </main>
     </div>
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <div class="footer-brand">
+          <a class="brand" href="/"><img src="/secondshift-mark.svg" alt="" /><span>SecondShift</span></a>
+          <p>Scheduled agent skills on your own server. Open source under <a href={`${github}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">Apache 2.0</a>.</p>
+        </div>
+        {footerColumns.map((column) => (
+          <div class="footer-column">
+            <h2>{column.title}</h2>
+            <ul role="list">
+              {column.links.map(({ label, href, external }) => (
+                <li><a href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{label}</a></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </footer>
     <script>
       document.querySelectorAll<HTMLButtonElement>('.install-copy').forEach((button) => {
         let timer: number | undefined;
