@@ -12,6 +12,16 @@ const quickstartAction = 'Try it locally';
 const quickstartLabel = `${quickstartAction} →`;
 const installCommands = ['uv tool install secondshift', 'secondshift up'];
 const uvInstall = 'https://docs.astral.sh/uv/getting-started/installation/';
+// A prompt for a coding agent that installs SecondShift and drafts a first
+// job. Steps that need a person, like model keys and tokens, stay with them.
+const agentPrompt = `Set up SecondShift and draft a first job for this repository.
+Docs: https://second-shift.app/llms-small.txt
+
+1. Check that Docker and uv are installed. If either is missing, stop and tell me.
+2. Run \`uv tool install secondshift\`. Start \`secondshift up --no-browser\` in the background or a separate terminal, because it keeps running. Wait until \`secondshift status\` shows the dashboard address, then give me the sign-in link it printed. \`secondshift login\` prints a new one.
+3. Ask me to sign in, add this repository under Repositories → Add repository → Local folder, and add a model API key or a Claude Code or Codex subscription under Models. Never ask for, read or handle the key yourself.
+4. Ask me to create a token under the account menu → Connect your agent, and to run the setup it shows. Then use the SecondShift MCP tools.
+5. Read this repository and pick one skill from https://second-shift.app/docs/skill-catalog/ that fits it. Copy its SKILL.md into .agents/skills/<name>/ and write .secondshift.yaml with one job for it. Check the file with the check_manifest tool and fix any errors. Do not commit. Show me both files.`;
 const deployment = '/docs/production-deployment/';
 const footerColumns = [
   { title: 'Product', links: [
@@ -155,6 +165,11 @@ const stackRows = [
       .install-copy .icon-check { opacity: 0; transform: scale(.6); stroke: #ffb454; stroke-width: 2; }
       .install-copy[data-copied] .icon-copy { opacity: 0; transform: scale(.6); }
       .install-copy[data-copied] .icon-check { opacity: 1; transform: none; }
+      .prompt-copy { padding: 0; border: 0; background: none; color: #b5b5b5; font: inherit; text-decoration: underline; text-decoration-color: #555; text-underline-offset: 3px; cursor: pointer; }
+      .prompt-copy:hover { color: #ededed; text-decoration-color: currentColor; }
+      .prompt-copy:focus-visible { outline: 2px solid #ffb454; outline-offset: 2px; border-radius: 2px; }
+      .prompt-copy-done, .prompt-copy[data-copied] .prompt-copy-idle { display: none; }
+      .prompt-copy[data-copied] .prompt-copy-done { display: inline; color: #ffb454; }
       .install pre { margin: 0; padding: 16px 52px 16px 18px; overflow-x: auto; color: #ededed; font: 13px/1.85 'Geist Mono', ui-monospace, monospace; }
       .install-prompt { color: #ffb454; user-select: none; }
       .install-note { margin: 10px 0 0; color: #8f8f8f; font-size: 13px; }
@@ -361,10 +376,10 @@ const stackRows = [
               <pre>{installCommands.map((command) => <div><span class="install-prompt">$ </span>{command}</div>)}</pre>
               <button class="install-copy" type="button" data-copy={installCommands.join('\n')} aria-label="Copy install commands" title="Copy">
                 <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>
-                <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                  <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
               </button>
             </div>
-            <p class="install-note">Needs <a href={uvInstall} target="_blank" rel="noopener noreferrer">uv</a> and Docker.</p>
+            <p class="install-note">Needs <a href={uvInstall} target="_blank" rel="noopener noreferrer">uv</a> and Docker. <button class="prompt-copy" type="button" data-copy={agentPrompt}><span class="prompt-copy-idle">Or copy a setup prompt for your coding agent</span><span class="prompt-copy-done">Prompt copied</span></button></p>
           </div>
           <figure class="showcase">
             <video controls playsinline preload="metadata" poster={demoPoster.src} aria-label="From a CI check failing on two pull requests to a draft fix and a scheduled skill">
@@ -599,14 +614,14 @@ Use read-only tools. Change nothing.</code></pre>
       });
     </script>
     <script>
-      document.querySelectorAll<HTMLButtonElement>('.install-copy').forEach((button) => {
+      document.querySelectorAll<HTMLButtonElement>('.install-copy, .prompt-copy').forEach((button) => {
         let timer: number | undefined;
         button.addEventListener('click', () => {
           navigator.clipboard?.writeText(button.dataset.copy ?? '').then(() => {
             button.dataset.copied = '';
-            button.title = 'Copied';
+            if (button.title) button.title = 'Copied';
             clearTimeout(timer);
-            timer = window.setTimeout(() => { delete button.dataset.copied; button.title = 'Copy'; }, 1600);
+            timer = window.setTimeout(() => { delete button.dataset.copied; if (button.title) button.title = 'Copy'; }, 1600);
           }).catch(() => {});
         });
       });
