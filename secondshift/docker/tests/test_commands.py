@@ -67,7 +67,6 @@ def test_docker_is_unavailable_when_it_cannot_answer(
     fail_with(monkeypatch, error)
 
     assert not commands.available()
-    assert not commands.is_docker_desktop()
     with pytest.raises(DockerError):
         commands.output("info")
 
@@ -76,15 +75,3 @@ def test_docker_is_unavailable_when_the_daemon_is_down(monkeypatch: Any) -> None
     answer(monkeypatch, returncode=1, stderr="Cannot connect to the Docker daemon")
 
     assert not commands.available()
-
-
-@pytest.mark.parametrize(
-    ("operating_system", "expected"),
-    [("Docker Desktop", True), ("Ubuntu 24.04 LTS", False)],
-)
-def test_recognizes_docker_desktop(
-    monkeypatch: Any, operating_system: str, expected: bool
-) -> None:
-    answer(monkeypatch, stdout=operating_system + "\n")
-
-    assert commands.is_docker_desktop() is expected

@@ -7,7 +7,6 @@ from pathlib import Path
 DEFAULT_TIMEOUT_SECONDS = 30
 INFO_TIMEOUT_SECONDS = 15
 IMAGE_ID_PATTERN = r"sha256:[0-9a-f]{64}"
-DOCKER_DESKTOP = "Docker Desktop"
 
 
 class DockerError(Exception):
@@ -59,20 +58,6 @@ def available() -> bool:
     """Whether Docker is installed and its daemon answers."""
     try:
         return run("info", timeout=INFO_TIMEOUT_SECONDS).returncode == 0
-    except DockerError:
-        return False
-
-
-def operating_system() -> str:
-    """What Docker runs on, like "Docker Desktop". Raises DockerError."""
-    return output(
-        "info", "--format", "{{.OperatingSystem}}", timeout=INFO_TIMEOUT_SECONDS
-    )
-
-
-def is_docker_desktop() -> bool:
-    try:
-        return operating_system() == DOCKER_DESKTOP
     except DockerError:
         return False
 
