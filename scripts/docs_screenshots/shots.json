@@ -30,5 +30,8 @@
    "steps": ["document.querySelectorAll('.stats-grid ~ *').forEach((el) => { if (el.id !== 'spend') el.style.display = 'none' })"]},
   {"name": "control/runs-by-cost", "path": "/runs?period=7d&sort=cost", "width": 1440, "height": 740, "selector": "main"},
   {"name": "control/runs-limits", "path": "/runs", "width": 1440, "height": 740},
-  {"name": "control/run-budget-used-up", "path": "/runs/4", "width": 1440, "height": 860}
+  {"name": "control/run-budget-used-up", "path": "/runs/4", "width": 1440, "height": 860},
+  {"name": "landing/require-approval", "path": "/connections", "width": 420, "height": 860, "scale": 2, "selector": ".approval-setting", "steps": [{"click": "[aria-label='More actions for Sentry']"}, {"click": "[role=menuitem] a, [role=menuitem] div", "text": "Edit"}, "new Promise((r) => setTimeout(r, 1000))", "document.activeElement?.blur()"]},
+  {"name": "landing/sandbox", "path": "/settings", "width": 420, "height": 860, "scale": 2, "selector": [".server-group .server-row:nth-of-type(1)", ".server-group .server-row:nth-of-type(2)"]},
+  {"name": "landing/run-budget", "path": "/runs/4", "width": 420, "height": 860, "scale": 2, "selector": ".run-status-panel"}
 ]

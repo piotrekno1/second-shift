@@ -49,6 +49,10 @@ import togetherIcon from '../assets/brands/together.svg';
 import basetenIcon from '../assets/brands/baseten.svg';
 import coreWeaveIcon from '../assets/brands/coreweave.svg';
 import nebiusIcon from '../assets/brands/nebius.svg';
+import { Image } from 'astro:assets';
+import approvalShot from '../../screenshots/landing/require-approval.png';
+import sandboxShot from '../../screenshots/landing/sandbox.png';
+import budgetShot from '../../screenshots/landing/run-budget.png';
 const stackRows = [
   { label: 'Skills', href: '/docs/skills/', brands: [
     { name: 'SKILL.md' },
@@ -158,8 +162,6 @@ const stackRows = [
       .secondary-action { font-size: 13px; color: #ededed; }
       .secondary-action:hover { color: #ffb454; }
       .eyebrow { margin: 0 0 14px; color: #ffb454; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
-      .pitch { max-width: 920px; margin: 0; padding: clamp(48px, 7vw, 88px) 0; color: #8f8f8f; font-size: clamp(24px, 2.8vw, 36px); font-weight: 500; line-height: 1.25; letter-spacing: -.035em; text-wrap: pretty; }
-      .pitch span { color: #ededed; }
       .section-title { margin: 0; font-size: clamp(30px, 3.2vw, 44px); font-weight: 500; line-height: 1.1; letter-spacing: -.045em; text-wrap: balance; }
       .workflow { padding: clamp(56px, 8vw, 104px) 0; border-top: 1px solid #262626; }
       .workflow h2 { margin: 0 0 40px; }
@@ -177,6 +179,8 @@ const stackRows = [
       .control .example-heading { margin-bottom: 40px; }
       .control h2 { margin: 0; }
       .control .workflow-steps h3 { margin-top: 4px; }
+      .control-shot { display: flex; align-items: center; height: 240px; margin: 0 0 18px; padding: 16px; overflow: hidden; border: 1px solid #262626; border-radius: 8px; background: #121212; }
+      .control-shot img { display: block; max-width: 100%; height: auto; }
       .workflow-steps li > a, .step-links { margin-top: auto; padding-top: 4px; }
       .step-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
       @media (max-width: 700px) {
@@ -225,20 +229,26 @@ const stackRows = [
       .showcase video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid #373737; border-radius: 4px; background: #0d0d0d; object-fit: contain; box-shadow: 12px 12px 0 #222; }
       .closing { padding: clamp(56px, 8vw, 104px) 0 24px; border-top: 1px solid #262626; }
       .closing .actions { margin-top: 28px; }
-      .example { padding: clamp(56px, 8vw, 104px) 0; border-top: 1px solid #262626; }
+      .how { padding: clamp(56px, 8vw, 104px) 0; border-top: 1px solid #262626; }
       .example-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
       .example-heading a { color: #a3a3a3; font-size: 13px; white-space: nowrap; }
       .example-heading a:hover { color: #ededed; }
       .example-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
       .section-lead { max-width: 560px; margin: 14px 0 0; color: #b5b5b5; font-size: 16px; line-height: 1.6; }
+      .step-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 40px 0 16px; }
+      .step-tab { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px 0 6px; border: 0; border-top: 1px solid #303030; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      .step-tab::before { position: absolute; top: -1px; right: 0; left: 0; height: 2px; background: transparent; content: ''; }
+      .step-tab[aria-selected="true"]::before { background: #ffb454; }
+      .step-tab:focus-visible { outline: 2px solid #ffb454; outline-offset: 4px; border-radius: 4px; }
+      .step-title { margin-top: 6px; color: #b5b5b5; font-size: 20px; font-weight: 500; letter-spacing: -.02em; }
+      .step-text { color: #808080; font-size: 14px; line-height: 1.55; }
+      .step-tab:hover .step-title, .step-tab[aria-selected="true"] .step-title { color: #ededed; }
+      .step-tab[aria-selected="true"] .step-text { color: #b5b5b5; }
+      .how-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 20px 0 0; }
+      .how-links a { color: #a3a3a3; font-size: 13px; }
+      .how-links a:hover { color: #ededed; }
       .files { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 16px; }
       .file { min-width: 0; border: 1px solid #303030; border-radius: 8px; background: #191919; }
-      .file-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px; border-bottom: 1px solid #303030; }
-      .file-tab { position: relative; padding: 13px 8px 12px; border: 0; background: none; color: #8f8f8f; font: 12px 'Geist Mono', ui-monospace, monospace; white-space: nowrap; cursor: pointer; }
-      .file-tab:hover { color: #ededed; }
-      .file-tab[aria-selected="true"] { color: #ededed; }
-      .file-tab[aria-selected="true"]::after { position: absolute; right: 8px; bottom: -1px; left: 8px; height: 2px; background: #ffb454; content: ''; }
-      .file-tab:focus-visible { outline: 2px solid #ffb454; outline-offset: -2px; border-radius: 4px; }
       .file-path { padding: 14px 18px 0; color: #808080; font: 11px 'Geist Mono', ui-monospace, monospace; overflow-wrap: anywhere; }
       .delivery { min-width: 0; margin: 0; border: 1px solid #303030; border-radius: 8px; background: #191919; }
       .delivery-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; white-space: nowrap; padding: 13px 17px 12px; border-bottom: 1px solid #303030; color: #c4c4c4; font: 12px 'Geist Mono', ui-monospace, monospace; }
@@ -256,7 +266,7 @@ const stackRows = [
       .tag { padding: 0 6px; border: 1px solid #45413a; border-radius: 999px; color: #b5b5b5; font-size: 11px; font-style: normal; white-space: nowrap; }
       .tag-new { border-color: #ffb454; color: #ffb454; }
       .message-link { color: #6cb6ff; }
-      .screen { margin: 14px 18px 0; border: 1px solid #333; border-radius: 8px; background: #121212; box-shadow: 0 10px 30px rgb(0 0 0 / .35); overflow: hidden; }
+      .screen { margin: 18px; border: 1px solid #333; border-radius: 8px; background: #121212; box-shadow: 0 10px 30px rgb(0 0 0 / .35); overflow: hidden; }
       .screen p { margin: 0; }
       .screen-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #262626; background: #1c1c1c; color: #808080; font: 11px 'Geist Mono', ui-monospace, monospace; }
       .screen-dots { width: 36px; height: 8px; flex: none; background: radial-gradient(circle 4px at 4px 4px, #3a3a3a 98%, transparent) 0 0 / 14px 8px repeat-x; }
@@ -274,8 +284,6 @@ const stackRows = [
       .grant-tool code { margin-right: 2px; color: #c4c4c4; }
       .lock { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; background: #242424; color: #a3a3a3; font-size: 11.5px; }
       .lock::before { width: 9px; height: 10px; background: currentColor; content: ''; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 10'%3E%3Cpath d='M2 4V3a2.5 2.5 0 0 1 5 0v1h1v6H1V4zm1 0h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 10'%3E%3Cpath d='M2 4V3a2.5 2.5 0 0 1 5 0v1h1v6H1V4zm1 0h3V3a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; }
-      .grants-intro { margin: 0; padding: 16px 18px 0; color: #b5b5b5; font-size: 13px; line-height: 1.55; }
-      .grants-note { margin: 0; padding: 14px 18px 18px; color: #8f8f8f; font-size: 12.5px; line-height: 1.55; }
       .file pre { margin: 0; padding: 19px 18px 23px; overflow-x: auto; color: #d0d0d0; font: 12px/1.8 'Geist Mono', ui-monospace, monospace; tab-size: 2; }
       .file .key { color: #ffb454; }
       .file .muted { color: #808080; }
@@ -292,7 +300,8 @@ const stackRows = [
       @media (min-width: 1600px) { .shell { width: min(100% - 96px, 1440px); } }
       @media (max-width: 900px) { .hero { gap: 30px; } h1 { font-size: 44px; } }
       @media (max-width: 760px) { .nav-wide { display: none; } }
-      @media (max-width: 400px) { .site-header .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } .file-tabs { gap: 0; padding: 0 6px; } .file-tab { padding-inline: 6px; } .file-tab[aria-selected="true"]::after { right: 6px; left: 6px; } }
+      @media (max-width: 760px) { .control-shot { height: auto; } }
+      @media (max-width: 400px) { .site-header .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } }
       @media (max-width: 1050px) {
         .stack-brand-name { display: none; }
       }
@@ -307,7 +316,8 @@ const stackRows = [
         .stack-kind { width: 51px; font-size: 11px; }
         .stack-brands { gap: 12px; }
         .example-heading { align-items: start; flex-direction: column; gap: 16px; }
-        .files { grid-template-columns: 1fr; }
+        .files, .step-tabs { grid-template-columns: 1fr; }
+        .step-tabs { gap: 4px; margin-top: 28px; }
       }
       @media (max-width: 440px) {
         .stack-strip { display: block; }
@@ -390,89 +400,30 @@ const stackRows = [
             </div>
           </div>
         </div>
-        <p class="pitch"><span>Review, triage, follow-ups, briefings:</span> the agents you'd buy one at a time, as skills you own. One server, one approval flow, one bill, any model.</p>
-        <section class="workflow" aria-labelledby="workflow-title">
+        <section class="how" aria-labelledby="workflow-title" data-tabs>
           <p class="eyebrow">How it works</p>
-          <h2 class="section-title" id="workflow-title">From first run to recurring job</h2>
-          <ol class="workflow-steps" role="list">
-            <li>
-              <div class="step-top"><span class="step-number">01</span><span class="step-label">Developers</span></div>
-              <h3>Pick a skill.</h3>
-              <p>Start from curated skills that explain failed CI, trace Sentry errors to code, or spot stale docs. Or bring the skills your team already uses with Claude Code or Codex.</p>
-              <span class="step-links"><a href="/docs/skill-catalog/">Browse the skill catalog →</a><a href="/docs/skills/">Bring your own →</a></span>
-            </li>
-            <li>
-              <div class="step-top"><span class="step-number">02</span><span class="step-label">Workspace owners</span></div>
-              <h3>Try it on your repo.</h3>
-              <p>Review the tools the skill asks for and read its first report.</p>
-              <a href="/docs/security-model/">See the security model →</a>
-            </li>
-            <li>
-              <div class="step-top"><span class="step-number">03</span><span class="step-label">Your team</span></div>
-              <h3>Keep it running.</h3>
-              <p>Use a draft pull request to add the pinned skill and schedule to your repository. Run jobs on demand, by cron, or when a webhook arrives.</p>
-              <a href="/docs/explore/#keep-it-running">See how scheduling works →</a>
-            </li>
-          </ol>
-        </section>
-        <section class="workflow control" aria-labelledby="control-title">
-          <div class="example-heading">
-            <div><p class="eyebrow">Control</p><h2 class="section-title" id="control-title">Owners decide what the agent can do</h2></div>
-            <a href="/docs/comparisons/">Compare with GitHub and GitLab →</a>
-          </div>
-          <ul class="workflow-steps" role="list">
-            <li>
-              <h3>Merging a job grants nothing.</h3>
-              <p>A job lists the tools it needs. An owner approves them in SecondShift, down to their arguments.</p>
-              <a href="/docs/access/">How approval works →</a>
-            </li>
-            <li>
-              <h3>No credentials in the sandbox.</h3>
-              <p>A broker makes each tool call for the agent. Claude Code, Codex and local models run in the same sandbox.</p>
-              <a href="/docs/sandbox/">See the sandbox →</a>
-            </li>
-            <li>
-              <h3>A budget for each run.</h3>
-              <p>Set the most model calls, tool calls, tokens and minutes a run may use.</p>
-              <a href="/docs/spend/">Set spend limits →</a>
-            </li>
-          </ul>
-        </section>
-        <section class="example" aria-labelledby="example-title">
-          <div class="example-heading">
-            <div><p class="eyebrow">Example</p><h2 class="section-title" id="example-title">An alert fires. The agent finds out why.</h2><p class="section-lead">Grafana starts the run. The agent reads metrics, logs and errors through tools an owner approved, and never holds their keys.</p></div>
-            <span class="example-links"><a href="/docs/repository-configuration/">How jobs work →</a><a href="/docs/access/">How access works →</a></span>
+          <h2 class="section-title" id="workflow-title">The agents you'd buy one at a time, as skills you own.</h2>
+          <p class="section-lead">Review, triage, follow-ups, briefings. One server, one approval flow, one bill, any model.</p>
+          <div class="step-tabs" role="tablist" aria-label="How it works, shown with an alert triage job">
+            <button class="step-tab" type="button" role="tab" id="tab-skill" aria-controls="panel-skill" aria-selected="true">
+              <span class="step-top"><span class="step-number">01</span><span class="step-label">Developers</span></span>
+              <span class="step-title">Pick a skill.</span>
+              <span class="step-text">From the catalog, or one your team already uses.</span>
+            </button>
+            <button class="step-tab" type="button" role="tab" id="tab-approval" aria-controls="panel-approval" aria-selected="false" tabindex="-1">
+              <span class="step-top"><span class="step-number">02</span><span class="step-label">Workspace owners</span></span>
+              <span class="step-title">Approve its access.</span>
+              <span class="step-text">Allow the tools it asks for and lock their arguments.</span>
+            </button>
+            <button class="step-tab" type="button" role="tab" id="tab-manifest" aria-controls="panel-manifest" aria-selected="false" tabindex="-1">
+              <span class="step-top"><span class="step-number">03</span><span class="step-label">Your team</span></span>
+              <span class="step-title">Keep it running.</span>
+              <span class="step-text">Run it on a schedule or from a webhook.</span>
+            </button>
           </div>
           <div class="files">
-            <div class="file" data-tabs>
-              <div class="file-tabs" role="tablist" aria-label="Example job">
-                <button class="file-tab" type="button" role="tab" id="tab-manifest" aria-controls="panel-manifest" aria-selected="true">.secondshift.yaml</button>
-                <button class="file-tab" type="button" role="tab" id="tab-skill" aria-controls="panel-skill" aria-selected="false" tabindex="-1">SKILL.md</button>
-                <button class="file-tab" type="button" role="tab" id="tab-approval" aria-controls="panel-approval" aria-selected="false" tabindex="-1">Access</button>
-              </div>
-              <div class="file-panel" role="tabpanel" id="panel-manifest" aria-labelledby="tab-manifest">
-                <pre><code><span class="key">version:</span> 1
-
-<span class="key">jobs:</span>
-  <span class="key">alert-triage:</span>
-    <span class="key">name:</span> Alert triage
-    <span class="key">skill:</span> .agents/skills/alert-triage/SKILL.md
-    <span class="key">triggers:</span> [webhook]  <span class="muted"># Grafana alerting</span>
-    <span class="key">webhook:</span>
-      <span class="key">skip_when:</span>
-        <span class="key">status:</span> resolved
-      <span class="key">repeat_key:</span> groupKey  <span class="muted"># one run per alert group</span>
-      <span class="key">repeat_window:</span> 1h
-    <span class="key">requires:</span>
-      <span class="key">mcps:</span>  <span class="muted"># asks; an owner decides</span>
-        - <span class="key">binding:</span> grafana
-          <span class="key">tools:</span> [query_prometheus, query_loki_logs]
-        - <span class="key">binding:</span> sentry
-          <span class="key">tools:</span> [search_issues]
-    <span class="key">notify:</span>
-      - <span class="key">binding:</span> alerts-slack</code></pre>
-              </div>
-              <div class="file-panel" role="tabpanel" id="panel-skill" aria-labelledby="tab-skill" hidden>
+            <div class="file">
+              <div class="file-panel" role="tabpanel" id="panel-skill" aria-labelledby="tab-skill">
                 <div class="file-path">.agents/skills/alert-triage/SKILL.md</div>
                 <pre><code><span class="muted">---</span>
 <span class="key">name:</span> alert-triage
@@ -487,7 +438,6 @@ Report a likely cause with its evidence.
 Use read-only tools. Change nothing.</code></pre>
               </div>
               <div class="file-panel" role="tabpanel" id="panel-approval" aria-labelledby="tab-approval" hidden>
-                <p class="grants-intro">Repository content is untrusted, so the manifest can only request tools. It cannot pick a credential or endpoint, use a tool the owner did not allow, or loosen a restriction set here:</p>
                 <figure class="screen" aria-label="The Access panel in the SecondShift dashboard">
                   <p class="screen-bar"><span class="screen-dots" aria-hidden="true"></span>SecondShift · Alert triage</p>
                   <p class="screen-title">Access and connections</p>
@@ -509,7 +459,28 @@ Use read-only tools. Change nothing.</code></pre>
                     </li>
                   </ul>
                 </figure>
-                <p class="grants-note">Credentials stay in the control plane. It checks each tool call against the run’s frozen plan, so the agent never holds a token.</p>
+              </div>
+              <div class="file-panel" role="tabpanel" id="panel-manifest" aria-labelledby="tab-manifest" hidden>
+                <div class="file-path">.secondshift.yaml</div>
+                <pre><code><span class="key">version:</span> 1
+
+<span class="key">jobs:</span>
+  <span class="key">alert-triage:</span>
+    <span class="key">name:</span> Alert triage
+    <span class="key">skill:</span> .agents/skills/alert-triage/SKILL.md
+    <span class="key">triggers:</span> [webhook]  <span class="muted"># Grafana alerting</span>
+    <span class="key">webhook:</span>
+      <span class="key">skip_when:</span>
+        <span class="key">status:</span> resolved
+      <span class="key">repeat_key:</span> groupKey  <span class="muted"># one run per alert group</span>
+    <span class="key">requires:</span>
+      <span class="key">mcps:</span>
+        - <span class="key">binding:</span> grafana
+          <span class="key">tools:</span> [query_prometheus, query_loki_logs]
+        - <span class="key">binding:</span> sentry
+          <span class="key">tools:</span> [search_issues]
+    <span class="key">notify:</span>
+      - <span class="key">binding:</span> alerts-slack</code></pre>
               </div>
             </div>
             <figure class="delivery">
@@ -532,6 +503,33 @@ Use read-only tools. Change nothing.</code></pre>
               </div>
             </figure>
           </div>
+          <p class="how-links"><a href="/docs/skill-catalog/">Browse the skill catalog →</a><a href="/docs/skills/">Bring your own →</a><a href="/docs/access/">How access works →</a><a href="/docs/repository-configuration/">How jobs work →</a></p>
+        </section>
+        <section class="workflow control" aria-labelledby="control-title">
+          <div class="example-heading">
+            <div><p class="eyebrow">Control</p><h2 class="section-title" id="control-title">Owners decide what the agent can do</h2></div>
+            <a href="/docs/comparisons/">Compare with GitHub and GitLab →</a>
+          </div>
+          <ul class="workflow-steps" role="list">
+            <li>
+              <figure class="control-shot"><Image src={approvalShot} alt="A connection's Require approval for each job setting, turned on" width={308} densities={[1, 2]} /></figure>
+              <h3>A merge can't widen access.</h3>
+              <p>A job only asks for tools. Owners choose what each connection allows, lock arguments, and can make every job wait for their approval.</p>
+              <a href="/docs/access/">How approval works →</a>
+            </li>
+            <li>
+              <figure class="control-shot"><Image src={sandboxShot} alt="Server settings: gVisor isolation, and no network for skills" width={346} densities={[1, 2]} /></figure>
+              <h3>No credentials in the sandbox.</h3>
+              <p>A broker makes each tool call for the agent. Claude Code, Codex and local models run in the same sandbox.</p>
+              <a href="/docs/sandbox/">See the sandbox →</a>
+            </li>
+            <li>
+              <figure class="control-shot"><Image src={budgetShot} alt="A failed run marked Budget used up at 2.1M of its 2M token budget" width={388} densities={[1, 2]} /></figure>
+              <h3>A budget for each run.</h3>
+              <p>Set the most model calls, tool calls, tokens and minutes a run may use.</p>
+              <a href="/docs/spend/">Set spend limits →</a>
+            </li>
+          </ul>
         </section>
         <section class="closing" aria-labelledby="closing-title">
           <p class="eyebrow">Get started</p>
