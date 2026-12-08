@@ -21,6 +21,7 @@ from secondshift.runs.execution.workspace_tools import (
     write_file,
 )
 from secondshift.runs.models import Run, RunEvent
+from secondshift.runs.serialization import serialize_run_detail
 
 LATER = datetime(2100, 1, 1, tzinfo=UTC)
 
@@ -101,3 +102,41 @@ def test_a_retried_step_records_its_call_once(agent_run: tuple[Run, User]) -> No
         ("Ran a shell command · timed out", "warning"),
     ]
     assert "file contents" not in str([event.metadata for event in events])
+
+
+@pytest.mark.django_db
+def test_a_program_the_image_lacks_is_a_warning_the_run_page_lists(
+    agent_run: tuple[Run, User],
+) -> None:
+    run, _ = agent_run
+    missing = CommandResult(call_id="c", exit_code=127, output="rg: not found")
+    record_command(run.pk, "call-1", "Ran rg", missing, ["rg", "-n", "TODO"])
+    record_command(run.pk, "call-2", "Ran git", missing, ["/usr/bin/git", "log"])
+    record_command(run.pk, "call-3", "Ran rg", missing, ["rg", "x"])
+    record_command(
+        run.pk, "call-4", "Ran a shell command", missing, ["bash", "-c", "jq . a"]
+    )
+    record_command(
+        run.pk,
+        "call-5",
+        "Ran tool.sh",
+        CommandResult(call_id="c", exit_code=126, output=""),
+        ["./tool.sh"],
+    )
+
+    events = list(RunEvent.objects.filter(run=run).order_by("pk"))
+    assert [(event.message, event.level) for event in events] == [
+        ("Ran rg · not in the sandbox image", "warning"),
+        ("Ran git · not in the sandbox image", "warning"),
+        ("Ran rg · not in the sandbox image", "warning"),
+        (
+            "Ran a shell command · a program it ran is not in the sandbox image",
+            "warning",
+        ),
+        ("Ran tool.sh · could not start in the sandbox image", "warning"),
+    ]
+    detail = serialize_run_detail(run)
+    assert detail.missing_commands == ["rg", "git"]
+    assert detail.shell_command_missing is True
+    assert detail.environment == "default"
+    assert "not found" not in str([event.metadata for event in events])

@@ -18,6 +18,7 @@ from secondshift.runner_protocol.sandbox import (
     SANDBOX_WORKSPACE_DIR,
 )
 from secondshift.runner_protocol.sessions import CommandRequest, CommandResult
+from secondshift.runs.constants import MISSING_COMMAND
 from secondshift.runs.dao import add_command_event
 from secondshift.runs.execution.deadlines import (
     check_deadline,
@@ -144,28 +145,55 @@ def execute_runner_command_step(
             ),
         )
     if label:
-        record_command(run_id, call_id, label, result)
+        record_command(run_id, call_id, label, result, argv)
     return result
 
 
+# Shell exit codes for a program the sandbox image lacks or can't start.
+COMMAND_NOT_FOUND = 127
+COMMAND_NOT_EXECUTABLE = 126
+SHELLS = frozenset({"sh", "bash"})
+
+
+def shell_line(argv: list[str]) -> bool:
+    return len(argv) > 1 and program_label(argv) in SHELLS and argv[1] == "-c"
+
+
 def record_command(
-    run_id: int, call_id: str, label: str, result: CommandResult
+    run_id: int,
+    call_id: str,
+    label: str,
+    result: CommandResult,
+    argv: list[str] | None = None,
 ) -> None:
     """One timeline line for a workspace tool call: what it did, and how it
-    ended when that wasn't plainly. Never its output or file contents."""
+    ended when that wasn't plainly. Never its output or file contents.
+
+    A program the image lacks is a warning that names it, so the run says what
+    the environment needs. Other exit codes are often normal, like grep's 1.
+    """
+    metadata: dict[str, Any] = {
+        "exit_code": result.exit_code,
+        "timed_out": result.timed_out,
+    }
+    shell = shell_line(argv or [])
     if result.timed_out:
         message, level = f"{label} · timed out", "warning"
+    elif result.exit_code == COMMAND_NOT_FOUND and argv:
+        if shell:
+            message = f"{label} · a program it ran is not in the sandbox image"
+        else:
+            message = f"{label} · not in the sandbox image"
+        level = "warning"
+        metadata[MISSING_COMMAND] = "" if shell else program_label(argv)
+    elif result.exit_code == COMMAND_NOT_EXECUTABLE and argv and not shell:
+        message = f"{label} · could not start in the sandbox image"
+        level = "warning"
     elif result.exit_code:
         message, level = f"{label} · exit {result.exit_code}", "info"
     else:
         message, level = label, "info"
-    add_command_event(
-        run_id,
-        call_id,
-        message,
-        level=level,
-        metadata={"exit_code": result.exit_code, "timed_out": result.timed_out},
-    )
+    add_command_event(run_id, call_id, message, level=level, metadata=metadata)
 
 
 # Long enough to tell files apart, short enough for one timeline line.

@@ -5,6 +5,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import PageHeader from '../components/PageHeader.vue'
+import RunTimeline from '../components/RunTimeline.vue'
 import StatusPill from '../components/StatusPill.vue'
 import DocsLink from '../components/DocsLink.vue'
 import { DocsPage } from '../utils/docs'
@@ -25,15 +26,7 @@ import {
 import { useAppStore } from '../stores/app'
 import type { RunDelivery, RunDetail } from '../types'
 import { Action } from '../utils/permissions'
-import {
-  countLabel,
-  formatBytes,
-  formatDate,
-  formatTime,
-  runStats,
-  utcTitle,
-  zoneName,
-} from '../utils/format'
+import { countLabel, formatBytes, formatDate, runStats, utcTitle, zoneName } from '../utils/format'
 import { renderMarkdown } from '../utils/markdown'
 import { runModelLabel } from '../utils/models'
 import { runOutputLink } from '../utils/runOutputLink'
@@ -528,22 +521,50 @@ onUnmounted(stopPolling)
               it again. Tasks can use a connection when it does not require approval.
             </p>
           </section>
+          <section
+            v-if="run.missing_commands.length || run.shell_command_missing"
+            class="panel job-runs-panel run-access-panel"
+          >
+            <div class="panel-heading">
+              <div>
+                <h2>Missing from the sandbox</h2>
+                <p>
+                  The agent ran commands that the
+                  <code>{{ run.environment }}</code> environment's image does not have.
+                </p>
+              </div>
+            </div>
+            <ul class="run-access-needs">
+              <li v-for="command in run.missing_commands" :key="command">
+                <span class="run-access-service"
+                  ><AppIcon name="alert-outline" class="run-missing-icon" /><code>{{
+                    command
+                  }}</code></span
+                >
+              </li>
+              <li v-if="run.shell_command_missing">
+                <span class="run-access-service run-missing-shell"
+                  ><AppIcon name="alert-outline" class="run-missing-icon" /><span
+                    >A shell command ran a program the image lacks. The shell did not say
+                    which.</span
+                  ></span
+                >
+              </li>
+            </ul>
+            <p class="run-details-muted run-access-next">
+              Pick an environment that has them with <code>environment:</code>, or ask the server
+              admin to add them to this one's image.
+              <DocsLink :page="DocsPage.RepositoryConfiguration" section="environments"
+                >Environments</DocsLink
+              >
+            </p>
+          </section>
           <section v-if="timelineOpen" class="panel job-runs-panel">
             <div class="panel-heading">
               <h2>Timeline</h2>
               <span class="run-details-muted">Times in {{ timelineZone }}</span>
             </div>
-            <ol v-if="run.events.length" class="run-timeline">
-              <li v-for="event in run.events" :key="event.id" :class="event.level">
-                <time :datetime="event.created_at" :title="utcTitle(event.created_at)">{{
-                  formatTime(event.created_at)
-                }}</time>
-                <span>{{ event.message }}</span>
-              </li>
-              <li v-if="active" class="pending">
-                <time>…</time><span>Waiting for the next step</span>
-              </li>
-            </ol>
+            <RunTimeline v-if="run.events.length" :events="run.events" :pending="active" />
             <div v-else class="empty-state compact">
               <AppIcon name="timer-sand" /><strong>Nothing has happened yet</strong
               ><span>Steps appear here once the run starts.</span>
@@ -667,14 +688,7 @@ onUnmounted(stopPolling)
             <summary>
               Timeline · {{ run.events.length }} steps · times in {{ timelineZone }}
             </summary>
-            <ol class="run-timeline">
-              <li v-for="event in run.events" :key="event.id" :class="event.level">
-                <time :datetime="event.created_at" :title="utcTitle(event.created_at)">{{
-                  formatTime(event.created_at)
-                }}</time>
-                <span>{{ event.message }}</span>
-              </li>
-            </ol>
+            <RunTimeline :events="run.events" />
           </details>
         </div>
 
@@ -963,6 +977,14 @@ onUnmounted(stopPolling)
   color: var(--muted);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
+}
+.run-missing-icon {
+  flex: none;
+  color: var(--amber);
+}
+.run-missing-shell {
+  flex-wrap: nowrap;
+  align-items: flex-start;
 }
 .run-access-next {
   margin: 12px 0 0;

@@ -14,6 +14,13 @@ RETRY_HAND_BACK_WORKFLOW = "secondshift.retry_hand_back"
 # its command call, so a retried step records it once.
 AGENT_PROGRESS = "agent_progress"
 COMMAND_CALL = "command_call"
+# A connection tool call's event names the tool and, when it failed or was
+# refused, a reason that is safe to show.
+EVENT_TOOL = "tool"
+EVENT_REASON = "reason"
+# A workspace command the sandbox image lacks, by program name. Empty when a
+# shell line ran it, since only the shell knows which program it was.
+MISSING_COMMAND = "missing_command"
 
 
 class RunStart(StrEnum):

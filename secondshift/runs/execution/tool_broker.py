@@ -13,6 +13,7 @@ from secondshift.connections.mcp.base import CustomMCPToolError
 from secondshift.jobs.argument_rules import ToolRuleViolation, apply_rules
 from secondshift.jobs.tool_policy import AuthorizedTool, resolve_tool
 from secondshift.repositories.github.scope import repository_ref
+from secondshift.runs.constants import EVENT_REASON, EVENT_TOOL
 from secondshift.runs.dao import add_event, get_run
 from secondshift.runs.execution.consent import approved_connection
 from secondshift.runs.execution.mcp_sessions import RunMCPSessions
@@ -79,7 +80,7 @@ def call_external_tool_step(
             run.pk,
             f"Tool blocked by a restriction: {name}",
             level="warning",
-            metadata={"tool": name, "ok": False, "reason": str(error)},
+            metadata={EVENT_TOOL: name, "ok": False, EVENT_REASON: str(error)},
         )
         raise
     try:
@@ -89,11 +90,15 @@ def call_external_tool_step(
             run.pk,
             f"Tool arguments refused: {name}",
             level="warning",
-            metadata={"tool": name, "ok": False, "reason": schema_problem(error)},
+            metadata={
+                EVENT_TOOL: name,
+                "ok": False,
+                EVENT_REASON: schema_problem(error),
+            },
         )
         raise ToolArgumentError(schema_problem(error)) from None
     evidence = {
-        "tool": name,
+        EVENT_TOOL: name,
         "connection_id": authorization.connection.pk,
         "call_id": hashlib.sha256(call_id.encode()).hexdigest(),
     }
@@ -106,7 +111,9 @@ def call_external_tool_step(
             run.pk,
             f"Tool failed: {name}",
             level="warning",
-            metadata={**evidence, "ok": False},
+            # ExternalToolError messages are written to be shown. A custom
+            # server's own reason goes only to the model, never in the audit.
+            metadata={**evidence, "ok": False, EVENT_REASON: str(error)},
         )
         if isinstance(error, CustomMCPToolError):
             # Store the reason as a step result so DBOS treats it as tool data.

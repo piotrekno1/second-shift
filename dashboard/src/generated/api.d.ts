@@ -225,6 +225,12 @@ export interface components {
       skipped_files: components['schemas']['RunSkippedFileSchema'][]
       /** Access Needs */
       access_needs: components['schemas']['RunAccessNeedSchema'][]
+      /** Environment */
+      environment: string
+      /** Missing Commands */
+      missing_commands: string[]
+      /** Shell Command Missing */
+      shell_command_missing: boolean
     }
     /**
      * Status
@@ -257,6 +263,16 @@ export interface components {
        * Format: date-time
        */
       created_at: string
+      /**
+       * Tool
+       * @default
+       */
+      tool: string
+      /**
+       * Detail
+       * @default
+       */
+      detail: string
     }
     /** RunFileSchema */
     RunFileSchema: {
