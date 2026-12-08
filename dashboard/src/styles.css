@@ -1244,17 +1244,12 @@ body .account-menu {
 .capability-tools .tool-rule-form {
   grid-column: 1 / -1;
 }
+/* Takes the connection picker's place, at its height, so the row keeps its
+   shape and the tool list stays under the binding's name. */
 .connection-required {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-  padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--white-3);
-}
-.connection-required strong {
-  font-size: var(--text-xs);
+  display: flex;
+  align-items: center;
+  min-height: 38px;
 }
 .connection-required code {
   color: var(--ink);
@@ -1270,7 +1265,6 @@ body .account-menu {
 }
 .connection-setup-action {
   min-height: 34px;
-  margin-top: 4px;
   padding: 0 12px;
   font-size: var(--text-xs);
 }
@@ -3518,7 +3512,7 @@ body .p-select-overlay .p-select-header .p-inputtext {
   line-height: 1.5;
 }
 .connection-required {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .review-actions {
   align-items: center;

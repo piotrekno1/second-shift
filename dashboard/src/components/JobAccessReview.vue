@@ -148,26 +148,24 @@ async function reviewCapability(
         @update:model-value="chooseConnection(capability.id, $event)"
       />
       <div v-else-if="!matchingConnections(capability).length" class="connection-required">
-        <strong
-          >No workspace connection matches <code>{{ capability.binding }}</code>.</strong
-        >
-        <small
-          >Create {{ withArticle(kindLabel(capability.kind)) }} connection with this binding name,
-          then come back to approve it.</small
-        >
         <RouterLink
           v-if="app.can(Action.AddConnections)"
           :to="{ path: '/connections', query: connectionSetupQuery(job, capability) }"
           class="secondary-action connection-setup-action"
+          :title="`Create ${withArticle(kindLabel(capability.kind))} connection named ${capability.binding}`"
         >
-          <AppIcon name="link-plus" /> Set up {{ capability.binding }}
+          <AppIcon name="link-plus" /> Set up connection
         </RouterLink>
+        <small v-else
+          >Ask a workspace admin to add {{ withArticle(kindLabel(capability.kind)) }} connection
+          named <code>{{ capability.binding }}</code>.</small
+        >
       </div>
-      <!-- The box above already says a binding is not connected. -->
       <StatusPill
-        v-if="matchingConnections(capability).length"
-        :status="capability.grant_status"
-        :label="accessLabel(capability.grant_status)"
+        :status="matchingConnections(capability).length ? capability.grant_status : 'unconfigured'"
+        :label="
+          matchingConnections(capability).length ? accessLabel(capability.grant_status) : undefined
+        "
       />
       <div v-if="app.can(Action.ReviewCapabilities)" class="review-actions">
         <Button
@@ -178,8 +176,9 @@ async function reviewCapability(
           :loading="action === `denied-${capability.id}`"
           @click="reviewCapability(capability, 'denied')"
         />
+        <!-- Nothing to approve until a connection exists. -->
         <Button
-          v-if="reviewNeeded(capability)"
+          v-if="reviewNeeded(capability) && matchingConnections(capability).length"
           :label="approveLabel(capability)"
           size="small"
           :disabled="!selectedConnection(capability) || capability.access?.ok === false"
@@ -214,7 +213,10 @@ async function reviewCapability(
             />
           </li>
         </ul>
-        <small v-else>No tool list. It can use the whole connection</small>
+        <small v-else-if="capability.kind === 'notification'"
+          >Gets the job's report after each run.</small
+        >
+        <small v-else>No tool list. It can use the whole connection.</small>
         <small v-if="capability.access" :class="{ 'field-error': !capability.access?.ok }">{{
           capability.access?.text
         }}</small>
