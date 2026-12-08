@@ -445,7 +445,7 @@ def test_job_calls_an_approved_operation(fake: FakeAPI, api_run: Run) -> None:
         repository_ref(api_run.job.repository),
     )
     assert access and access.text == (
-        "Allow these operations to use anything the credential can reach on api.example.com."
+        "These operations can use anything the credential can reach on api.example.com."
     )
     [tool] = external_tools(api_run)
     assert tool.name.startswith("api_listCharges_")

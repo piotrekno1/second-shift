@@ -127,9 +127,10 @@ function remove(name: string): void {
       v-else-if="editable && free.length"
       type="button"
       class="link-button tool-rule-add"
+      :aria-label="`Add a restriction to ${tool}`"
       @click="adding = true"
     >
-      <AppIcon name="plus" /> Add restriction
+      Restrict
     </button>
   </div>
 </template>

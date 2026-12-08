@@ -208,7 +208,7 @@ def test_full_sign_in_flow(fake: FakeServer, workspace: Workspace, owner: Any) -
     assert fake.mcp_auth[-1] == "Bearer at-1"
     repository = RepositoryRef(workspace.pk, "a/b")
     assert external_access(connection, repository).text == (
-        "Allow these tools to use anything the credential can reach on mcp.example.com."
+        "These tools can use anything the credential can reach on mcp.example.com."
     )
 
 

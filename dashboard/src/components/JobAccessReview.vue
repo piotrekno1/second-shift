@@ -77,8 +77,9 @@ function approveLabel(capability: Capability): string {
     : 'Save restrictions'
 }
 
-function ruleTools(capability: Capability): string[] {
-  return capability.requested_tools.filter((tool) => capability.tool_inputs?.[tool])
+/** A tool name in parts that each end after an underscore, so it wraps there. */
+function nameParts(tool: string): string[] {
+  return tool.split(/(?<=_)/)
 }
 
 async function reviewCapability(
@@ -140,41 +141,6 @@ async function reviewCapability(
           >{{ kindLabel(capability.kind) }} ·
           {{ capability.required ? 'Required' : 'Optional' }}</span
         >
-        <small v-if="capability.requested_tools.length" class="requested-tools">
-          <span v-for="tool in capability.requested_tools" :key="tool">
-            {{ tool
-            }}<span
-              v-if="capability.changing_tools?.includes(tool)"
-              class="mcp-flag"
-              title="The service does not mark this as read-only"
-              >May change data</span
-            >
-          </span>
-        </small>
-        <small v-else>No tool list. It can use the whole connection</small>
-        <div
-          v-if="
-            ruleTools(capability).length &&
-            (app.can(Action.ReviewCapabilities) || Object.keys(draftRules(capability)).length)
-          "
-          class="tool-rule-grid"
-        >
-          <div v-for="tool in ruleTools(capability)" :key="tool" class="tool-rule-tool">
-            <code v-if="app.can(Action.ReviewCapabilities) || draftRules(capability)[tool]">{{
-              tool
-            }}</code>
-            <ToolRulesEditor
-              :tool="tool"
-              :input="capability.tool_inputs![tool]"
-              :rules="draftRules(capability)"
-              :editable="app.can(Action.ReviewCapabilities)"
-              @update:rules="ruleDrafts[capability.id] = $event"
-            />
-          </div>
-        </div>
-        <small v-if="capability.access" :class="{ 'field-error': !capability.access?.ok }">{{
-          capability.access?.text
-        }}</small>
       </div>
       <Select
         v-if="matchingConnections(capability).length && app.can(Action.ReviewCapabilities)"
@@ -232,6 +198,38 @@ async function reviewCapability(
         >
           <template #icon><AppIcon name="check" /></template>
         </Button>
+      </div>
+      <div class="capability-detail">
+        <ul v-if="capability.requested_tools.length" class="capability-tools">
+          <li v-for="tool in capability.requested_tools" :key="tool">
+            <span class="capability-tool"
+              ><code
+                ><template v-for="(part, index) in nameParts(tool)" :key="index"
+                  >{{ part }}<wbr /></template></code
+              ><span
+                v-if="capability.changing_tools?.includes(tool)"
+                class="mcp-flag"
+                title="The service does not mark this as read-only"
+                ><AppIcon name="alert-outline" />May change data</span
+              ></span
+            >
+            <ToolRulesEditor
+              v-if="
+                capability.tool_inputs?.[tool] &&
+                (app.can(Action.ReviewCapabilities) || draftRules(capability)[tool])
+              "
+              :tool="tool"
+              :input="capability.tool_inputs[tool]"
+              :rules="draftRules(capability)"
+              :editable="app.can(Action.ReviewCapabilities)"
+              @update:rules="ruleDrafts[capability.id] = $event"
+            />
+          </li>
+        </ul>
+        <small v-else>No tool list. It can use the whole connection</small>
+        <small v-if="capability.access" :class="{ 'field-error': !capability.access?.ok }">{{
+          capability.access?.text
+        }}</small>
       </div>
     </div>
   </div>

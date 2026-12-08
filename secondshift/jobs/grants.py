@@ -68,8 +68,15 @@ def granted_tools(
             raise GrantError(
                 422, "Approve every requested tool or deny the capability."
             )
-        if connection and requested - set(connection.available_tools):
-            raise GrantError(409, "The connection lacks a requested tool.")
+        if connection and (missing := requested - set(connection.available_tools)):
+            # A custom server's tools start allowed only when marked read-only,
+            # so the owner may need to allow the rest on the connection.
+            raise GrantError(
+                409,
+                f"{connection.display_name} does not allow "
+                f"{', '.join(sorted(missing))}. Allow them on the connection "
+                "in Connections, then approve again.",
+            )
     return allowed
 
 

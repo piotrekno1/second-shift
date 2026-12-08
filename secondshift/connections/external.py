@@ -132,8 +132,7 @@ class MCPKind:
         return Access(
             True,
             scope,
-            f"Allow these tools to {provider.access_verb} "
-            f"{provider.describe_scope(scope)}.",
+            f"These tools can {provider.access_verb} {provider.describe_scope(scope)}.",
         )
 
     def freeze(
@@ -242,7 +241,7 @@ class APIKind:
         return Access(
             True,
             host,
-            f"Allow these operations to use anything the credential can reach on {host}.",
+            f"These operations can use anything the credential can reach on {host}.",
         )
 
     def freeze(
