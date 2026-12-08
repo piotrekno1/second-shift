@@ -571,6 +571,25 @@ def timelines(runs: dict[str, Run]) -> None:
             ok=True,
             result_bytes=9000,
         )
+    # Programs the python sandbox lacks, for the run page's missing panel.
+    event(
+        traced,
+        250,
+        "Ran rg · not in the sandbox image",
+        "warning",
+        exit_code=127,
+        timed_out=False,
+        missing_command="rg",
+    )
+    event(
+        traced,
+        262,
+        "Ran a shell command · a program it ran is not in the sandbox image",
+        "warning",
+        exit_code=127,
+        timed_out=False,
+        missing_command="",
+    )
     event(traced, 340, "Agent execution finished.", reason="completed")
     event(traced, 352, "Run succeeded. The report is stored as the run's output.")
 
@@ -669,7 +688,10 @@ def main() -> None:
     trigger_requests(all_jobs["errors"], recent["traced"])
     runners()
     api_tokens(ws, owner)
-    print(f"Seeded. The budget run is /runs/{recent['budget'].pk}.")
+    print(
+        f"Seeded. The budget run is /runs/{recent['budget'].pk},"
+        f" the traced run /runs/{recent['traced'].pk}."
+    )
 
 
 main()

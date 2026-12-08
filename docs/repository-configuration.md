@@ -209,7 +209,8 @@ jobs:
   server lacks can't be enabled or run, and its page says why.
 - When the agent runs a program the image doesn't have, the run's timeline
   marks that call, and the run page lists the missing programs with the
-  environment it used.
+  environment it used. See [sandbox images](runners.md#sandbox-images) for
+  adding them.
 
 ## Setup commands
 

@@ -70,6 +70,13 @@ offers. An image must:
   `HOME=/tmp` and the repository mounted at `/workspace`
 - contain no credentials, Docker client or SecondShift code.
 
+To see what an image is missing, run the job once. When the agent calls a
+program the image lacks, the run page lists it under **Missing from the
+sandbox**, with the environment the run used. A program called from a shell
+line can't be named, so the page says only that one was missing.
+
+![A run's Missing from the sandbox panel listing rg in the default environment, and a shell command that ran a missing program](screenshots/control/run-missing-commands.png)
+
 Rules the runner checks when it starts:
 
 - A name has letters, digits and underscores, and starts with a letter.
