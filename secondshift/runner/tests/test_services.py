@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -81,6 +82,10 @@ def test_container_flags_are_server_owned(settings, tmp_path: Path) -> None:
     assert "--network=none" in command
     assert "--read-only" in command
     assert "--cap-drop=ALL" in command
+    assert "--security-opt=no-new-privileges:true" in command
+    # Docker's default seccomp profile applies. Nothing replaces or turns it off.
+    assert not any("seccomp" in part for part in command)
+    assert "--privileged" not in command
     assert "--memory=1g" in command
     assert "--memory-swap=1g" in command
     assert "--user=65534:65534" in command
@@ -106,6 +111,79 @@ def test_container_flags_are_server_owned(settings, tmp_path: Path) -> None:
 
 def completed(code: int, stderr: str = "") -> Mock:
     return Mock(returncode=code, stdout="", stderr=stderr)
+
+
+def docker_info(security_options: list[str], runtimes: list[str]) -> Mock:
+    info = {
+        "SecurityOptions": security_options,
+        "Runtimes": {name: {"path": name} for name in runtimes},
+    }
+    return Mock(returncode=0, stdout=json.dumps(info), stderr="")
+
+
+def answer_info(monkeypatch, reply: Mock) -> None:
+    def run(command: list[str], timeout: int = 30) -> Mock:
+        assert command[:2] == ["docker", "info"]
+        return reply
+
+    monkeypatch.setattr(DockerRunnerService, "run_command", staticmethod(run))
+
+
+@pytest.mark.parametrize(
+    "security_options",
+    [
+        ["name=seccomp,profile=builtin", "name=cgroupns"],
+        ["name=apparmor", "name=seccomp,profile=/etc/docker/seccomp.json"],
+    ],
+)
+def test_plain_docker_starts_when_seccomp_confines_containers(
+    settings, monkeypatch, security_options: list[str]
+) -> None:
+    settings.RUNNER_RUNTIME = "docker"
+    answer_info(monkeypatch, docker_info(security_options, ["runc"]))
+
+    DockerRunnerService().verify_runtime()
+
+
+@pytest.mark.parametrize(
+    "security_options",
+    [
+        ["name=cgroupns"],
+        ["name=seccomp,profile=unconfined"],
+        [],
+    ],
+)
+def test_plain_docker_refuses_to_start_without_seccomp(
+    settings, monkeypatch, security_options: list[str]
+) -> None:
+    settings.RUNNER_RUNTIME = "docker"
+    answer_info(monkeypatch, docker_info(security_options, ["runc"]))
+
+    with pytest.raises(RunnerConfigurationError, match="without seccomp"):
+        DockerRunnerService().verify_runtime()
+
+
+def test_gvisor_does_not_depend_on_docker_seccomp(settings, monkeypatch) -> None:
+    settings.RUNNER_RUNTIME = "runsc"
+    answer_info(monkeypatch, docker_info(["name=cgroupns"], ["runc", "runsc"]))
+
+    DockerRunnerService().verify_runtime()
+
+
+def test_runner_refuses_a_missing_gvisor_runtime(settings, monkeypatch) -> None:
+    settings.RUNNER_RUNTIME = "runsc"
+    answer_info(monkeypatch, docker_info(["name=seccomp,profile=builtin"], ["runc"]))
+
+    with pytest.raises(RunnerConfigurationError, match="runsc is not registered"):
+        DockerRunnerService().verify_runtime()
+
+
+def test_runner_refuses_unreadable_docker_info(settings, monkeypatch) -> None:
+    settings.RUNNER_RUNTIME = "docker"
+    answer_info(monkeypatch, Mock(returncode=0, stdout="not json", stderr=""))
+
+    with pytest.raises(RunnerConfigurationError, match="invalid information"):
+        DockerRunnerService().verify_runtime()
 
 
 def test_runner_pulls_a_missing_sandbox_image(settings, monkeypatch) -> None:

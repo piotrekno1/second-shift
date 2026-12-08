@@ -242,6 +242,17 @@ requests and issues use short-lived tokens.
 
 ## Remaining risks
 
+- **The sandbox runs on the host's kernel.** Under gVisor, the agent's system
+  calls reach gVisor's own kernel, which runs as an ordinary process. The host
+  kernel sees only the few calls gVisor itself makes. With plain Docker, every
+  call the sandbox may make runs host kernel code, and a kernel bug it can
+  reach takes over the host and every other run on it. Docker's default
+  seccomp profile, the dropped capabilities and `no-new-privileges` narrow
+  what it can reach. For example, they stop it from creating the user
+  namespaces most netfilter exploits rely on. A runner on plain Docker refuses
+  to start if Docker applies no seccomp profile. Use plain Docker only for
+  trusted, single-tenant setups, and keep the host kernel patched either way.
+
 - **Approved tools can be misused.** A prompt injection in repository content,
   a tool result or a trigger payload can make the model call any approved tool with any arguments
   its schema and restrictions allow. An approved tool that changes data can be used to change

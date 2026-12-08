@@ -89,6 +89,21 @@ def sandbox_flags() -> list[str]:
     ]
 
 
+def seccomp_confines(security_options: object) -> bool:
+    """Whether Docker applies a seccomp profile to the containers it starts.
+
+    Docker lists it as `name=seccomp,profile=builtin`, or names the operator's
+    own profile. A daemon set to `unconfined` filters nothing.
+    """
+    if not isinstance(security_options, list):
+        return False
+    for option in security_options:
+        fields = dict(field.partition("=")[::2] for field in str(option).split(","))
+        if fields.get("name") == "seccomp":
+            return fields.get("profile") != "unconfined"
+    return False
+
+
 def enabled_images() -> list[str]:
     """The images this runner pulls and runs. Nothing else runs."""
     return list(dict.fromkeys(settings.RUNNER_ENVIRONMENTS.images.values()))
@@ -127,18 +142,30 @@ class DockerRunnerService:
 
     def verify_runtime(self) -> None:
         completed = self.run_command(
-            ["docker", "info", "--format", "{{json .Runtimes}}"], timeout=15
+            ["docker", "info", "--format", "{{json .}}"], timeout=15
         )
         if completed.returncode:
             raise RunnerConfigurationError("Docker is unavailable to the runner.")
-        if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
-            return
         try:
-            runtimes = json.loads(completed.stdout)
+            info = json.loads(completed.stdout)
         except (TypeError, ValueError) as error:
             raise RunnerConfigurationError(
-                "Docker returned an invalid runtime list."
+                "Docker returned invalid information."
             ) from error
+        if not isinstance(info, dict):
+            raise RunnerConfigurationError("Docker returned invalid information.")
+        if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
+            # Without gVisor the sandbox shares the host kernel. Docker's
+            # default seccomp profile is what keeps most of it out of reach,
+            # such as the user namespaces most netfilter exploits rely on.
+            if not seccomp_confines(info.get("SecurityOptions")):
+                raise RunnerConfigurationError(
+                    "Docker runs containers without seccomp. Enable it, or use runsc."
+                )
+            return
+        runtimes = info.get("Runtimes")
+        if not isinstance(runtimes, dict):
+            raise RunnerConfigurationError("Docker returned an invalid runtime list.")
         if settings.RUNNER_RUNTIME not in runtimes:
             raise RunnerConfigurationError(
                 f"Docker runtime {settings.RUNNER_RUNTIME} is not registered."
