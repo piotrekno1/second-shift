@@ -18,6 +18,7 @@ from secondshift.runs.execution.workspace_tools import (
     run_command,
     run_shell,
     search_text,
+    shell_missing_program,
     write_file,
 )
 from secondshift.runs.models import Run, RunEvent
@@ -140,3 +141,43 @@ def test_a_program_the_image_lacks_is_a_warning_the_run_page_lists(
     assert detail.shell_command_missing is True
     assert detail.environment == "default"
     assert "not found" not in str([event.metadata for event in events])
+
+
+@pytest.mark.parametrize(
+    ("output", "program"),
+    [
+        ("bash: line 1: jq: command not found\n", "jq"),
+        ("/bin/bash: jq: command not found", "jq"),
+        ("x\nsh: 1: bc: not found\n", "bc"),
+        ("sh: psql: not found", "psql"),
+        ("/bin/sh: 3: /opt/tools/bin/duckdb: not found", "duckdb"),
+        ("zsh:1: command not found: rg", "rg"),
+        ("cat: missing.txt: No such file or directory", ""),
+        ("", ""),
+    ],
+)
+def test_a_shell_names_the_program_it_could_not_find(output: str, program: str) -> None:
+    assert shell_missing_program(output) == program
+
+
+@pytest.mark.django_db
+def test_the_run_page_lists_a_program_a_shell_could_not_find(
+    agent_run: tuple[Run, User],
+) -> None:
+    run, _ = agent_run
+    record_command(
+        run.pk,
+        "call-1",
+        "Ran a shell command",
+        CommandResult(
+            call_id="c",
+            exit_code=127,
+            output="secret line\nbash: line 1: jq: command not found",
+        ),
+        ["bash", "-c", "cat secrets | jq ."],
+    )
+
+    detail = serialize_run_detail(run)
+    assert detail.missing_commands == ["jq"]
+    assert detail.shell_command_missing is False
+    assert "secret" not in str(RunEvent.objects.get(run=run).metadata)

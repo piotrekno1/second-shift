@@ -545,8 +545,8 @@ onUnmounted(stopPolling)
               <li v-if="run.shell_command_missing">
                 <span class="run-access-service run-missing-shell"
                   ><AppIcon name="alert-outline" class="run-missing-icon" /><span
-                    >A shell command ran a program the image lacks. The shell did not say
-                    which.</span
+                    >A shell command ran a program the image lacks. Its output did not name
+                    it.</span
                   ></span
                 >
               </li>

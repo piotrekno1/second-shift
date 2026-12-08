@@ -72,8 +72,9 @@ offers. An image must:
 
 To see what an image is missing, run the job once. When the agent calls a
 program the image lacks, the run page lists it under **Missing from the
-sandbox**, with the environment the run used. A program called from a shell
-line can't be named, so the page says only that one was missing.
+sandbox**, with the environment the run used. For a shell line, the program
+is named from the shell's "not found" message. If the output doesn't name
+one, the page says only that one was missing.
 
 ![A run's Missing from the sandbox panel listing rg in the default environment, and a shell command that ran a missing program](screenshots/control/run-missing-commands.png)
 

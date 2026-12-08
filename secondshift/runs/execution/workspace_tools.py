@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -155,6 +156,26 @@ COMMAND_NOT_EXECUTABLE = 126
 SHELLS = frozenset({"sh", "bash"})
 
 
+# What a shell prints when a program is not on the PATH: bash's
+# "bash: line 1: jq: command not found", dash's "sh: 1: jq: not found",
+# busybox's "sh: jq: not found" and zsh's "zsh:1: command not found: jq".
+SHELL_NOT_FOUND = re.compile(
+    r"^\S*sh:(?: line)? ?(?:\d+: )?([^\s:]{1,200}): (?:command )?not found\s*$"
+    r"|^\S*zsh:\d+: command not found: (\S{1,200})\s*$",
+    re.MULTILINE,
+)
+
+
+def shell_missing_program(output: str) -> str:
+    """The program a shell reported as not found, or "" if it named none.
+
+    Only that name is kept from the output.
+    """
+    if match := SHELL_NOT_FOUND.search(output):
+        return program_label([match.group(1) or match.group(2)])
+    return ""
+
+
 def shell_line(argv: list[str]) -> bool:
     return len(argv) > 1 and program_label(argv) in SHELLS and argv[1] == "-c"
 
@@ -167,7 +188,8 @@ def record_command(
     argv: list[str] | None = None,
 ) -> None:
     """One timeline line for a workspace tool call: what it did, and how it
-    ended when that wasn't plainly. Never its output or file contents.
+    ended when that wasn't plainly. Never its output or file contents, apart
+    from the name of a program a shell reported as not found.
 
     A program the image lacks is a warning that names it, so the run says what
     the environment needs. Other exit codes are often normal, like grep's 1.
@@ -185,7 +207,9 @@ def record_command(
         else:
             message = f"{label} · not in the sandbox image"
         level = "warning"
-        metadata[MISSING_COMMAND] = "" if shell else program_label(argv)
+        metadata[MISSING_COMMAND] = (
+            shell_missing_program(result.output) if shell else program_label(argv)
+        )
     elif result.exit_code == COMMAND_NOT_EXECUTABLE and argv and not shell:
         message = f"{label} · could not start in the sandbox image"
         level = "warning"
