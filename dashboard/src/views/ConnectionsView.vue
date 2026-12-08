@@ -225,6 +225,19 @@ function repositoriesLine(connection: Connection): string {
     : names.join(', ')
 }
 
+/**
+ * A GitHub App account on a server with no App. It can never sync, so the row
+ * says so instead of offering checks that cannot pass.
+ */
+function appUnavailable(connection: Connection): boolean {
+  return (
+    connection.kind === 'source' &&
+    connection.auth === 'app' &&
+    connection.status === 'connected' &&
+    !app.user?.github_app_configured
+  )
+}
+
 /** What disconnecting a GitHub account stops. It cannot be turned back on. */
 function sourceDisconnectLine(connection: Connection): string {
   const count = sourceRepositories(connection).length
@@ -237,6 +250,8 @@ function sourceDisconnectLine(connection: Connection): string {
 
 /** What stops working while this account's access is broken. */
 function sourceImpact(connection: Connection): string {
+  if (appUnavailable(connection))
+    return 'This server has no GitHub App, so this account cannot sync. Disconnect it, then delete it. Add a personal token for its repositories.'
   if (connection.status === 'connected' && connection.last_check?.ok !== false) return ''
   // The repositories are named on the line above, so this only says what happens to them.
   const count = sourceRepositories(connection).length
@@ -383,6 +398,7 @@ function fixLabel(connection: Connection): string | null {
     connection.auth !== 'token' &&
     connection.status === 'connected' &&
     connection.last_check?.ok === false &&
+    !appUnavailable(connection) &&
     canTest.value
   )
     return 'Check access'
@@ -400,7 +416,7 @@ function fix(connection: Connection): void {
 }
 
 function testLabel(connection: Connection): string | null {
-  if (!canTest.value || connection.status !== 'connected') return null
+  if (!canTest.value || connection.status !== 'connected' || appUnavailable(connection)) return null
   if (connection.kind === 'mcp') return 'Check tools'
   if (connection.kind === 'api') return 'Check operations'
   if (connection.provider === 'webhook') return 'Send test'
@@ -435,7 +451,12 @@ function rowMenuFor(connection: Connection): MenuItem[] {
     })
   // GitHub sources: whether pull requests, issues and commits name SecondShift.
   // A disconnected source opens nothing, so the setting means nothing there.
-  if (connection.kind === 'source' && connection.status === 'connected' && canEdit.value)
+  if (
+    connection.kind === 'source' &&
+    connection.status === 'connected' &&
+    !appUnavailable(connection) &&
+    canEdit.value
+  )
     items.push({
       label: connection.attribution ? "Don't mention SecondShift" : 'Mention SecondShift',
       appIcon: 'check-decagram-outline',
@@ -982,8 +1003,9 @@ onMounted(async () => {
                     </button>
                   </small>
                 </div>
+                <StatusPill v-if="appUnavailable(connection)" status="error" label="Cannot sync" />
                 <StatusPill
-                  v-if="
+                  v-else-if="
                     connection.status === 'connected' &&
                     connection.last_check &&
                     !connection.last_check.ok
@@ -1043,7 +1065,7 @@ onMounted(async () => {
                 {{ notices[`connection-${connection.id}`].text }}
               </p>
               <p
-                v-else-if="connection.last_check"
+                v-else-if="connection.last_check && !appUnavailable(connection)"
                 class="need-notice"
                 :class="{ ok: connection.last_check.ok }"
                 :title="`${formatDate(connection.last_check.checked_at)} · ${utcTitle(connection.last_check.checked_at)}`"
@@ -1061,7 +1083,8 @@ onMounted(async () => {
                 v-if="
                   connection.kind === 'source' &&
                   connection.status === 'connected' &&
-                  connection.last_check
+                  connection.last_check &&
+                  !appUnavailable(connection)
                 "
                 :check="connection.last_check"
               />
