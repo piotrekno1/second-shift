@@ -225,6 +225,16 @@ function repositoriesLine(connection: Connection): string {
     : names.join(', ')
 }
 
+/** What disconnecting a GitHub account stops. It cannot be turned back on. */
+function sourceDisconnectLine(connection: Connection): string {
+  const count = sourceRepositories(connection).length
+  const stops = count
+    ? ` ${repositoriesLine(connection)} stop${count === 1 ? 's' : ''} syncing.`
+    : ''
+  const instead = replaceable(connection) ? ' To change the token, use Replace token instead.' : ''
+  return `Disconnecting discards this account's access for good.${stops}${instead}`
+}
+
 /** What stops working while this account's access is broken. */
 function sourceImpact(connection: Connection): string {
   if (connection.status === 'connected' && connection.last_check?.ok !== false) return ''
@@ -1062,6 +1072,9 @@ onMounted(async () => {
                   <code>{{ connection.binding_key }}</code> until you turn them on again. Repository
                   access stays as it is.</span
                 >
+                <span v-else-if="connection.kind === 'source'">{{
+                  sourceDisconnectLine(connection)
+                }}</span>
                 <span v-else
                   >Disconnecting discards the stored URL or token.
                   {{
