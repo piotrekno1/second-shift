@@ -1,6 +1,6 @@
 [project]
 name = "secondshift"
-version = "0.1.0rc4"
+version = "0.1.0rc5"
 description = "Unattended agent jobs for your team, defined in Git."
 readme = "README.md"
 license = "Apache-2.0"
