@@ -67,6 +67,10 @@ class RunEventSchema(Schema):
     level: str
     message: str
     created_at: datetime
+    # The connection tool the event is about, so the timeline can group calls.
+    tool: str = ""
+    # Why a tool call failed or was refused, when SecondShift knows.
+    detail: str = ""
 
 
 RunFileName = Literal["input", "output"]

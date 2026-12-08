@@ -40,6 +40,7 @@ from secondshift.runs.reporting.notifications import (
     notification_targets,
     run_report_payload,
 )
+from secondshift.runs.serialization import serialize_run_detail
 from secondshift.runs.tests.test_execution import tool_context
 from secondshift.workspaces.dao import create_workspace, workspace_owner
 
@@ -183,6 +184,9 @@ def test_custom_mcp_failure_reaches_model_as_bounded_untrusted_data(
     event = planned_run.events.get()
     assert event.metadata["ok"] is False
     assert "time range exceeds" not in str(event.metadata)
+    shown = serialize_run_detail(planned_run).events[-1]
+    assert shown.tool == event.metadata["tool"]
+    assert shown.detail.endswith("could not complete this tool call.")
     assert "time range exceeds" not in caplog.text
 
 

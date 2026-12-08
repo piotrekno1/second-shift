@@ -1,5 +1,6 @@
 from secondshift.agent.image.outcomes import cache_reads, usage_budget
 from secondshift.github.urls import blob_url
+from secondshift.runs.constants import EVENT_REASON, EVENT_TOOL
 from secondshift.runs.dao import run_events, several_runners
 from secondshift.runs.deliveries import retryable
 from secondshift.runs.models import Run, RunDelivery, RunFailure
@@ -237,6 +238,10 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
                 level=event.level,
                 message=event.message,
                 created_at=event.created_at,
+                tool=event.metadata.get(EVENT_TOOL, ""),
+                detail=event.metadata.get(EVENT_REASON, "")
+                if event.metadata.get(EVENT_TOOL)
+                else "",
             )
             for event in run_events(run)
         ],

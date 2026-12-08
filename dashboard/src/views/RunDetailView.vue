@@ -5,6 +5,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import PageHeader from '../components/PageHeader.vue'
+import RunTimeline from '../components/RunTimeline.vue'
 import StatusPill from '../components/StatusPill.vue'
 import DocsLink from '../components/DocsLink.vue'
 import { DocsPage } from '../utils/docs'
@@ -25,15 +26,7 @@ import {
 import { useAppStore } from '../stores/app'
 import type { RunDelivery, RunDetail } from '../types'
 import { Action } from '../utils/permissions'
-import {
-  countLabel,
-  formatBytes,
-  formatDate,
-  formatTime,
-  runStats,
-  utcTitle,
-  zoneName,
-} from '../utils/format'
+import { countLabel, formatBytes, formatDate, runStats, utcTitle, zoneName } from '../utils/format'
 import { renderMarkdown } from '../utils/markdown'
 import { runModelLabel } from '../utils/models'
 import { runOutputLink } from '../utils/runOutputLink'
@@ -533,17 +526,7 @@ onUnmounted(stopPolling)
               <h2>Timeline</h2>
               <span class="run-details-muted">Times in {{ timelineZone }}</span>
             </div>
-            <ol v-if="run.events.length" class="run-timeline">
-              <li v-for="event in run.events" :key="event.id" :class="event.level">
-                <time :datetime="event.created_at" :title="utcTitle(event.created_at)">{{
-                  formatTime(event.created_at)
-                }}</time>
-                <span>{{ event.message }}</span>
-              </li>
-              <li v-if="active" class="pending">
-                <time>…</time><span>Waiting for the next step</span>
-              </li>
-            </ol>
+            <RunTimeline v-if="run.events.length" :events="run.events" :pending="active" />
             <div v-else class="empty-state compact">
               <AppIcon name="timer-sand" /><strong>Nothing has happened yet</strong
               ><span>Steps appear here once the run starts.</span>
@@ -667,14 +650,7 @@ onUnmounted(stopPolling)
             <summary>
               Timeline · {{ run.events.length }} steps · times in {{ timelineZone }}
             </summary>
-            <ol class="run-timeline">
-              <li v-for="event in run.events" :key="event.id" :class="event.level">
-                <time :datetime="event.created_at" :title="utcTitle(event.created_at)">{{
-                  formatTime(event.created_at)
-                }}</time>
-                <span>{{ event.message }}</span>
-              </li>
-            </ol>
+            <RunTimeline :events="run.events" />
           </details>
         </div>
 

@@ -257,6 +257,16 @@ export interface components {
        * Format: date-time
        */
       created_at: string
+      /**
+       * Tool
+       * @default
+       */
+      tool: string
+      /**
+       * Detail
+       * @default
+       */
+      detail: string
     }
     /** RunFileSchema */
     RunFileSchema: {
