@@ -10,6 +10,7 @@ export const DocsPage = {
   RepositoryConfiguration: 'repository-configuration',
   SecurityModel: 'security-model',
   GitHubAccess: 'github-app',
+  EnvironmentVariables: 'environment-variables',
 } as const
 export type DocsPage = (typeof DocsPage)[keyof typeof DocsPage]
 

@@ -241,17 +241,14 @@ function appUnavailable(connection: Connection): boolean {
 /** What disconnecting a GitHub account stops. It cannot be turned back on. */
 function sourceDisconnectLine(connection: Connection): string {
   const count = sourceRepositories(connection).length
-  const stops = count
-    ? ` ${repositoriesLine(connection)} stop${count === 1 ? 's' : ''} syncing.`
-    : ''
-  const instead = replaceable(connection) ? ' To change the token, use Replace token instead.' : ''
-  return `Disconnecting discards this account's access for good.${stops}${instead}`
+  const stops = count ? `${repositoriesLine(connection)} will stop syncing. ` : ''
+  const instead = replaceable(connection) ? ' To change the token, use Replace token.' : ''
+  return `${stops}This cannot be undone.${instead}`
 }
 
 /** What stops working while this account's access is broken. */
 function sourceImpact(connection: Connection): string {
-  if (appUnavailable(connection))
-    return 'This server has no GitHub App set up, so this account cannot sync until its operator adds one.'
+  if (appUnavailable(connection)) return 'This server has no GitHub App configured.'
   if (connection.status === 'connected' && connection.last_check?.ok !== false) return ''
   // The repositories are named on the line above, so this only says what happens to them.
   const count = sourceRepositories(connection).length
@@ -946,7 +943,13 @@ onMounted(async () => {
                       v-if="appUnavailable(connection)"
                       :page="DocsPage.GitHubAccess"
                       section="register-the-app"
-                      >Setting up the App</DocsLink
+                      >Setup guide</DocsLink
+                    ><template v-if="appUnavailable(connection)"> · </template
+                    ><DocsLink
+                      v-if="appUnavailable(connection)"
+                      :page="DocsPage.EnvironmentVariables"
+                      section="github-app-repository-access"
+                      >Configuration</DocsLink
                     ></small
                   >
                   <small
@@ -1142,7 +1145,7 @@ onMounted(async () => {
                   history stays, and adding a repository again brings it back.</span
                 >
                 <span v-else-if="connection.kind === 'source'"
-                  >Deleting removes this account. No repository uses it.</span
+                  >No repository uses this account.</span
                 >
                 <span v-else
                   >Deleting removes the connection. Jobs that used it go back to awaiting
