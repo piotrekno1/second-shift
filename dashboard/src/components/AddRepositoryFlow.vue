@@ -6,6 +6,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import AppIcon from './AppIcon.vue'
+import DocsLink from './DocsLink.vue'
 import GitHubTokenForm from './GitHubTokenForm.vue'
 import LocalDirectoryPicker from './LocalDirectoryPicker.vue'
 import SearchInput from './SearchInput.vue'
@@ -15,6 +16,7 @@ import { createLocalRepository } from '../services/repositories'
 import { useAppStore } from '../stores/app'
 import { useGitHubRepositoriesStore } from '../stores/githubRepositories'
 import type { GitHubSource } from '../types'
+import { DocsPage } from '../utils/docs'
 import { Action } from '../utils/permissions'
 
 /**
@@ -215,13 +217,28 @@ function chooseDirectory(path: string): void {
             <template #icon><AppIcon name="github" /></template>
           </Button>
         </div>
+        <div v-else class="add-repository-option">
+          <div>
+            <strong>GitHub App</strong
+            ><span
+              >Not configured on this server.
+              <DocsLink :page="DocsPage.GitHubAccess" section="register-the-app"
+                >Setup guide</DocsLink
+              >
+              ·
+              <DocsLink :page="DocsPage.EnvironmentVariables" section="github-app-repository-access"
+                >Configuration</DocsLink
+              ></span
+            >
+          </div>
+        </div>
         <div class="add-repository-option" :class="{ open: useToken }">
           <div>
             <strong>Personal access token</strong
             ><span>{{
               githubConfigured
                 ? 'For an organization where you cannot install apps. Stored encrypted.'
-                : 'This server has no GitHub App, so connect with a fine-grained token. Stored encrypted.'
+                : 'A fine-grained token. Stored encrypted.'
             }}</span>
           </div>
           <Button

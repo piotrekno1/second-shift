@@ -223,9 +223,8 @@ def check_source(connection: Connection) -> SourceCheck:
         if isinstance(source, credentials.AppInstallation) and not app.configured():
             # Without the App's key, no installation token can be made.
             raise GitHubError(
-                "This server has no GitHub App configured, so this connection "
-                "cannot sync. Ask the server's operator to configure the App, "
-                "or connect a personal access token instead."
+                "This server has no GitHub App configured. "
+                "Ask its operator to set one up."
             )
         if isinstance(source, credentials.PersonalToken):
             result = check_token(connection, source, repositories)

@@ -283,9 +283,9 @@ GITHUB_MCP = MCPProvider(
     token_label="Fine-grained personal access token",
     setup_url=f"{GITHUB_BASE_URL}/settings/personal-access-tokens/new",
     setup_help=(
-        "Pick your jobs' repositories and grant read-only Pull requests, "
-        "Commit statuses, and Contents. Add read-only Actions for jobs that "
-        "read CI runs and logs."
+        "Pick your jobs' repositories and grant read-only Contents, Pull "
+        "requests, Issues, and Commit statuses. Add read-only Actions for jobs "
+        "that read CI runs and logs."
     ),
     auth_methods=("token", SOURCE_AUTH),
     source_token=github_source_token,

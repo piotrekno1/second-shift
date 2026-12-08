@@ -225,8 +225,30 @@ function repositoriesLine(connection: Connection): string {
     : names.join(', ')
 }
 
+/**
+ * A GitHub App account on a server with no App. It can never sync, so the row
+ * says so instead of offering checks that cannot pass.
+ */
+function appUnavailable(connection: Connection): boolean {
+  return (
+    connection.kind === 'source' &&
+    connection.auth === 'app' &&
+    connection.status === 'connected' &&
+    !app.user?.github_app_configured
+  )
+}
+
+/** What disconnecting a GitHub account stops. It cannot be turned back on. */
+function sourceDisconnectLine(connection: Connection): string {
+  const count = sourceRepositories(connection).length
+  const stops = count ? `${repositoriesLine(connection)} will stop syncing. ` : ''
+  const instead = replaceable(connection) ? ' To change the token, use Replace token.' : ''
+  return `${stops}This cannot be undone.${instead}`
+}
+
 /** What stops working while this account's access is broken. */
 function sourceImpact(connection: Connection): string {
+  if (appUnavailable(connection)) return 'This server has no GitHub App configured.'
   if (connection.status === 'connected' && connection.last_check?.ok !== false) return ''
   // The repositories are named on the line above, so this only says what happens to them.
   const count = sourceRepositories(connection).length
@@ -373,6 +395,7 @@ function fixLabel(connection: Connection): string | null {
     connection.auth !== 'token' &&
     connection.status === 'connected' &&
     connection.last_check?.ok === false &&
+    !appUnavailable(connection) &&
     canTest.value
   )
     return 'Check access'
@@ -390,7 +413,7 @@ function fix(connection: Connection): void {
 }
 
 function testLabel(connection: Connection): string | null {
-  if (!canTest.value || connection.status !== 'connected') return null
+  if (!canTest.value || connection.status !== 'connected' || appUnavailable(connection)) return null
   if (connection.kind === 'mcp') return 'Check tools'
   if (connection.kind === 'api') return 'Check operations'
   if (connection.provider === 'webhook') return 'Send test'
@@ -425,14 +448,23 @@ function rowMenuFor(connection: Connection): MenuItem[] {
     })
   // GitHub sources: whether pull requests, issues and commits name SecondShift.
   // A disconnected source opens nothing, so the setting means nothing there.
-  if (connection.kind === 'source' && connection.status === 'connected' && canEdit.value)
+  if (
+    connection.kind === 'source' &&
+    connection.status === 'connected' &&
+    !appUnavailable(connection) &&
+    canEdit.value
+  )
     items.push({
       label: connection.attribution ? "Don't mention SecondShift" : 'Mention SecondShift',
       appIcon: 'check-decagram-outline',
       command: () => setAttribution(connection, !connection.attribution),
     })
   const danger: MenuItem[] = []
-  if (connection.status !== 'revoked' && app.can(Action.DisconnectConnections))
+  if (
+    connection.status !== 'revoked' &&
+    !appUnavailable(connection) &&
+    app.can(Action.DisconnectConnections)
+  )
     danger.push({
       label: connection.auth === 'source' ? 'Turn off…' : 'Disconnect…',
       appIcon: 'power-plug-off-outline',
@@ -442,7 +474,11 @@ function rowMenuFor(connection: Connection): MenuItem[] {
         confirmDelete.value = null
       },
     })
-  if (connection.status === 'revoked' && app.can(Action.DeleteConnections))
+  // An App account this server cannot use has nothing to disconnect, so it is deleted at once.
+  if (
+    (connection.status === 'revoked' || appUnavailable(connection)) &&
+    app.can(Action.DeleteConnections)
+  )
     danger.push({
       label: 'Delete…',
       appIcon: 'trash-can-outline',
@@ -812,10 +848,13 @@ onMounted(async () => {
           <template v-for="section in group.sections" :key="section.key">
             <p v-if="section.label" class="provider-section-label">{{ section.label }}</p>
             <p
-              v-if="section.key === 'access' && !section.connections.length"
+              v-if="
+                section.key === 'access' &&
+                (!section.connections.length || app.can(Action.AddGitHubRepositories))
+              "
               class="provider-group-hint"
             >
-              Connect GitHub on
+              {{ section.connections.length ? 'Add an account on' : 'Connect GitHub on' }}
               <RouterLink
                 :to="
                   app.can(Action.AddGitHubRepositories)
@@ -823,8 +862,7 @@ onMounted(async () => {
                     : '/repositories'
                 "
                 >Repositories</RouterLink
-              >
-              to sync code and enable job tools.
+              >, with the GitHub App or a personal token.
             </p>
             <!-- GitHub tools are off until someone turns them on. Then they list as a connection below. -->
             <div v-if="section.key === 'tools' && !githubTools" class="need">
@@ -902,7 +940,19 @@ onMounted(async () => {
                   <small
                     v-if="connection.kind === 'source' && sourceImpact(connection)"
                     class="expired"
-                    >{{ sourceImpact(connection) }}</small
+                    >{{ sourceImpact(connection) }}
+                    <DocsLink
+                      v-if="appUnavailable(connection)"
+                      :page="DocsPage.GitHubAccess"
+                      section="register-the-app"
+                      >Setup guide</DocsLink
+                    ><template v-if="appUnavailable(connection)"> · </template
+                    ><DocsLink
+                      v-if="appUnavailable(connection)"
+                      :page="DocsPage.EnvironmentVariables"
+                      section="github-app-repository-access"
+                      >Configuration</DocsLink
+                    ></small
                   >
                   <small
                     v-if="connection.kind === 'source' && connection.auth === 'token'"
@@ -972,8 +1022,9 @@ onMounted(async () => {
                     </button>
                   </small>
                 </div>
+                <StatusPill v-if="appUnavailable(connection)" status="error" label="Cannot sync" />
                 <StatusPill
-                  v-if="
+                  v-else-if="
                     connection.status === 'connected' &&
                     connection.last_check &&
                     !connection.last_check.ok
@@ -1033,7 +1084,7 @@ onMounted(async () => {
                 {{ notices[`connection-${connection.id}`].text }}
               </p>
               <p
-                v-else-if="connection.last_check"
+                v-else-if="connection.last_check && !appUnavailable(connection)"
                 class="need-notice"
                 :class="{ ok: connection.last_check.ok }"
                 :title="`${formatDate(connection.last_check.checked_at)} · ${utcTitle(connection.last_check.checked_at)}`"
@@ -1051,7 +1102,8 @@ onMounted(async () => {
                 v-if="
                   connection.kind === 'source' &&
                   connection.status === 'connected' &&
-                  connection.last_check
+                  connection.last_check &&
+                  !appUnavailable(connection)
                 "
                 :check="connection.last_check"
               />
@@ -1062,6 +1114,9 @@ onMounted(async () => {
                   <code>{{ connection.binding_key }}</code> until you turn them on again. Repository
                   access stays as it is.</span
                 >
+                <span v-else-if="connection.kind === 'source'">{{
+                  sourceDisconnectLine(connection)
+                }}</span>
                 <span v-else
                   >Disconnecting discards the stored URL or token.
                   {{
@@ -1090,6 +1145,9 @@ onMounted(async () => {
                 <span v-if="connection.kind === 'source' && sourceRepositories(connection).length"
                   >Deleting also removes {{ repositoriesLine(connection) }} from SecondShift. Run
                   history stays, and adding a repository again brings it back.</span
+                >
+                <span v-else-if="connection.kind === 'source'"
+                  >No repository uses this account.</span
                 >
                 <span v-else
                   >Deleting removes the connection. Jobs that used it go back to awaiting
@@ -1132,10 +1190,6 @@ onMounted(async () => {
         ><span v-if="!canEdit">Workspace owners add connections.</span>
       </div>
     </section>
-
-    <p v-if="!app.needs.length" class="quiet-line">
-      <AppIcon name="check-decagram-outline" /> No job needs a connection yet.
-    </p>
 
     <Menu ref="rowMenu" :model="rowMenuItems" popup class="row-menu">
       <template #item="{ item, props }">
