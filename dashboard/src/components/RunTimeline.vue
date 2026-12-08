@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { RunEvent } from '../types'
 import { formatTime, utcTitle } from '../utils/format'
-import { timelineEntries, toolCountsLabel } from '../utils/timeline'
+import { timelineEntries, toolCountsLabel, toolGroupLabel } from '../utils/timeline'
 
 const props = defineProps<{ events: RunEvent[]; pending?: boolean }>()
 
@@ -28,12 +28,8 @@ const entries = computed(() => timelineEntries(props.events))
           formatTime(entry.first.created_at)
         }}</time>
         <span
-          >{{ entry.count }} tool calls completed, the last at
-          <time :datetime="entry.last.created_at" :title="utcTitle(entry.last.created_at)">{{
-            formatTime(entry.last.created_at)
-          }}</time><small class="run-timeline-detail">{{
-            toolCountsLabel(entry.tools)
-          }}</small></span
+          >{{ toolGroupLabel(entry)
+          }}<small class="run-timeline-detail">{{ toolCountsLabel(entry.tools) }}</small></span
         >
       </li>
     </template>

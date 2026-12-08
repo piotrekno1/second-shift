@@ -18,6 +18,9 @@ COMMAND_CALL = "command_call"
 # refused, a reason that is safe to show.
 EVENT_TOOL = "tool"
 EVENT_REASON = "reason"
+# A workspace command the sandbox image lacks, by program name. Empty when a
+# shell line ran it, since only the shell knows which program it was.
+MISSING_COMMAND = "missing_command"
 
 
 class RunStart(StrEnum):

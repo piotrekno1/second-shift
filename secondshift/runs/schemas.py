@@ -168,6 +168,11 @@ class RunDetailSchema(RunSchema):
     skipped_files: list[RunSkippedFileSchema]
     # Access the agent reported it needed and did not have.
     access_needs: list[RunAccessNeedSchema]
+    # The sandbox environment the run used, and the programs its image lacked.
+    environment: str
+    missing_commands: list[str]
+    # A shell line ran a program the image lacks. The shell didn't say which.
+    shell_command_missing: bool
 
 
 class RunListQuery(Schema):

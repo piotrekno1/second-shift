@@ -207,6 +207,9 @@ jobs:
   same mounts. Only the installed tools differ.
 - The server's settings page lists its environments. A job that names one the
   server lacks can't be enabled or run, and its page says why.
+- When the agent runs a program the image doesn't have, the run's timeline
+  marks that call, and the run page lists the missing programs with the
+  environment it used.
 
 ## Setup commands
 

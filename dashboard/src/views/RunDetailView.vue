@@ -521,6 +521,44 @@ onUnmounted(stopPolling)
               it again. Tasks can use a connection when it does not require approval.
             </p>
           </section>
+          <section
+            v-if="run.missing_commands.length || run.shell_command_missing"
+            class="panel job-runs-panel run-access-panel"
+          >
+            <div class="panel-heading">
+              <div>
+                <h2>Missing from the sandbox</h2>
+                <p>
+                  The agent ran commands that the
+                  <code>{{ run.environment }}</code> environment's image does not have.
+                </p>
+              </div>
+            </div>
+            <ul class="run-access-needs">
+              <li v-for="command in run.missing_commands" :key="command">
+                <span class="run-access-service"
+                  ><AppIcon name="alert-outline" class="run-missing-icon" /><code>{{
+                    command
+                  }}</code></span
+                >
+              </li>
+              <li v-if="run.shell_command_missing">
+                <span class="run-access-service run-missing-shell"
+                  ><AppIcon name="alert-outline" class="run-missing-icon" /><span
+                    >A shell command ran a program the image lacks. The shell did not say
+                    which.</span
+                  ></span
+                >
+              </li>
+            </ul>
+            <p class="run-details-muted run-access-next">
+              Pick an environment that has them with <code>environment:</code>, or ask the server
+              admin to add them to this one's image.
+              <DocsLink :page="DocsPage.RepositoryConfiguration" section="environments"
+                >Environments</DocsLink
+              >
+            </p>
+          </section>
           <section v-if="timelineOpen" class="panel job-runs-panel">
             <div class="panel-heading">
               <h2>Timeline</h2>
@@ -939,6 +977,14 @@ onUnmounted(stopPolling)
   color: var(--muted);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
+}
+.run-missing-icon {
+  flex: none;
+  color: var(--amber);
+}
+.run-missing-shell {
+  flex-wrap: nowrap;
+  align-items: flex-start;
 }
 .run-access-next {
   margin: 12px 0 0;

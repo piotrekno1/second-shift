@@ -1,4 +1,5 @@
 import type { RunEvent } from '../types'
+import { formatSeconds } from './format'
 
 export interface ToolCount {
   name: string
@@ -59,4 +60,11 @@ export function timelineEntries(events: RunEvent[]): TimelineEntry[] {
 
 export function toolCountsLabel(tools: ToolCount[]): string {
   return tools.map(({ name, count }) => (count > 1 ? `${name} ×${count}` : name)).join(', ')
+}
+
+/** "12 tool calls completed over 33s", leaving out a span under a second. */
+export function toolGroupLabel(entry: { count: number; first: RunEvent; last: RunEvent }): string {
+  const seconds = (Date.parse(entry.last.created_at) - Date.parse(entry.first.created_at)) / 1000
+  const calls = `${entry.count} tool calls completed`
+  return seconds >= 1 ? `${calls} over ${formatSeconds(seconds)}` : calls
 }

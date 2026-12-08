@@ -225,6 +225,12 @@ export interface components {
       skipped_files: components['schemas']['RunSkippedFileSchema'][]
       /** Access Needs */
       access_needs: components['schemas']['RunAccessNeedSchema'][]
+      /** Environment */
+      environment: string
+      /** Missing Commands */
+      missing_commands: string[]
+      /** Shell Command Missing */
+      shell_command_missing: boolean
     }
     /**
      * Status

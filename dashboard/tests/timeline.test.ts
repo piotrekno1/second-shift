@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { RunEvent } from '../src/types'
-import { timelineEntries, toolCountsLabel } from '../src/utils/timeline'
+import { timelineEntries, toolCountsLabel, toolGroupLabel } from '../src/utils/timeline'
 
 let next = 0
 function event(message: string, tool = '', level = 'info', detail = ''): RunEvent {
   next += 1
-  return { id: next, level, message, tool, detail, created_at: `2026-12-08T18:09:${next}Z` }
+  return {
+    id: next,
+    level,
+    message,
+    tool,
+    detail,
+    created_at: `2026-12-08T18:09:${String(next).padStart(2, '0')}Z`,
+  }
 }
 
 test('back-to-back completed tool calls become one entry', () => {
@@ -29,6 +36,8 @@ test('back-to-back completed tool calls become one entry', () => {
     toolCountsLabel(group.tools),
     'mcp.grafana.query_loki_logs ×2, mcp.grafana.query_prometheus',
   )
+  assert.equal(toolGroupLabel(group), '3 tool calls completed over 2s')
+  assert.equal(toolGroupLabel({ ...group, last: group.first }), '3 tool calls completed')
 })
 
 test('a failed call stays on its own line and splits the group', () => {

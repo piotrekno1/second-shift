@@ -1,9 +1,9 @@
 from secondshift.agent.image.outcomes import cache_reads, usage_budget
 from secondshift.github.urls import blob_url
-from secondshift.runs.constants import EVENT_REASON, EVENT_TOOL
+from secondshift.runs.constants import EVENT_REASON, EVENT_TOOL, MISSING_COMMAND
 from secondshift.runs.dao import run_events, several_runners
 from secondshift.runs.deliveries import retryable
-from secondshift.runs.models import Run, RunDelivery, RunFailure
+from secondshift.runs.models import Run, RunDelivery, RunEvent, RunFailure
 from secondshift.runs.outputs import RunOutputs
 from secondshift.runs.reporting.failures import (
     TOOL_RULE_NEXT_STEP,
@@ -214,9 +214,26 @@ def runner_name(run: Run) -> str | None:
     return run.runner.name if run.runner else None
 
 
+def missing_commands(events: list[RunEvent]) -> tuple[list[str], bool]:
+    """Programs the sandbox image lacked, and whether a shell line hit one."""
+    named: list[str] = []
+    shell = False
+    for event in events:
+        if MISSING_COMMAND not in event.metadata:
+            continue
+        if name := event.metadata[MISSING_COMMAND]:
+            if name not in named:
+                named.append(name)
+        else:
+            shell = True
+    return named, shell
+
+
 def serialize_run_detail(run: Run) -> RunDetailSchema:
     model = run.plan.model
     outputs = run.collected or RunOutputs()
+    events = list(run_events(run))
+    missing, shell_missing = missing_commands(events)
     return RunDetailSchema(
         **serialize_run(run).model_dump(),
         submission_input=run.inputs.submission_input,
@@ -243,7 +260,7 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
                 if event.metadata.get(EVENT_TOOL)
                 else "",
             )
-            for event in run_events(run)
+            for event in events
         ],
         files=run_files(run),
         deliveries=[serialize_delivery(item) for item in run.deliveries.all()],
@@ -270,6 +287,9 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
             )
             for need in run.access_needs.all()
         ],
+        environment=run.plan.runner.environment,
+        missing_commands=missing,
+        shell_command_missing=shell_missing,
     )
 
 
