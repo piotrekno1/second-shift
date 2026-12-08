@@ -848,10 +848,13 @@ onMounted(async () => {
           <template v-for="section in group.sections" :key="section.key">
             <p v-if="section.label" class="provider-section-label">{{ section.label }}</p>
             <p
-              v-if="section.key === 'access' && !section.connections.length"
+              v-if="
+                section.key === 'access' &&
+                (!section.connections.length || app.can(Action.AddGitHubRepositories))
+              "
               class="provider-group-hint"
             >
-              Connect GitHub on
+              {{ section.connections.length ? 'Add an account on' : 'Connect GitHub on' }}
               <RouterLink
                 :to="
                   app.can(Action.AddGitHubRepositories)
@@ -859,8 +862,7 @@ onMounted(async () => {
                     : '/repositories'
                 "
                 >Repositories</RouterLink
-              >
-              to sync code and enable job tools.
+              >, with the GitHub App or a personal token.
             </p>
             <!-- GitHub tools are off until someone turns them on. Then they list as a connection below. -->
             <div v-if="section.key === 'tools' && !githubTools" class="need">

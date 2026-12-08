@@ -822,6 +822,7 @@ body .account-menu {
 }
 .github-token-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .github-token-row {
@@ -4877,7 +4878,7 @@ details.source-access-wrap[open] .source-access {
   border-top: 0;
 }
 .provider-group-hint {
-  margin: 0 4px 14px 60px;
+  margin: 0 4px 14px 52px;
   color: var(--muted);
   font-size: var(--text-xs);
 }
