@@ -3477,16 +3477,38 @@ body .p-select-overlay .p-select-header .p-inputtext {
     align-items: stretch;
     flex-direction: column;
   }
+  /* The status and the actions share one line under the text, actions on the right. */
   .need-row {
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 8px;
   }
-  .need-row > .status-pill,
-  .need-row > .need-actions {
+  .need-row > .row-glyph {
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .need-row > .need-primary {
+    grid-column: 2 / -1;
+  }
+  .need-row > .status-pill {
     grid-column: 2;
+    grid-row: 2;
     justify-self: start;
   }
   .need-row > .need-actions {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
     flex-wrap: wrap;
+  }
+  /* Labelled buttons do not fit beside the status, so they get their own line. */
+  .need-row > .need-actions:has(> .p-button) {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    justify-self: start;
+  }
+  .need-row > .row-glyph:has(~ .need-actions > .p-button) {
+    grid-row: 1 / span 3;
   }
 }
 /* Run limits on the settings and job pages */
