@@ -484,6 +484,19 @@ def test_unapproved_operations_and_changed_base_urls_stop_the_call(
     assert all(request.url.host == "api.example.com" for request in fake.requests)
 
 
+def test_a_slow_api_says_it_took_too_long(
+    fake: FakeAPI, workspace: Workspace, monkeypatch
+) -> None:
+    connection = connect(workspace)
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    monkeypatch.setattr(fake, "handle", slow)
+    with pytest.raises(ExternalToolError, match="took longer than 30 seconds"):
+        async_to_sync(send)(connection, APIRequest("GET", f"{BASE}/charges"))
+
+
 def test_redirects_are_not_followed(fake: FakeAPI, workspace: Workspace) -> None:
     connection = connect(workspace)
     result = async_to_sync(send)(connection, APIRequest("GET", f"{BASE}/redirect"))

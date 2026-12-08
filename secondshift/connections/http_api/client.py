@@ -17,7 +17,12 @@ from secondshift.connections.http_api.spec import (
     APIRequestError,
 )
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import RESPONSE_MAX_BYTES, outbound_client
+from secondshift.connections.outbound import (
+    RESPONSE_MAX_BYTES,
+    outbound_client,
+    timed_out,
+    took_too_long,
+)
 
 BEARER = "bearer"
 HEADER = "header"
@@ -125,15 +130,19 @@ async def send(connection: Connection, request: APIRequest) -> dict[str, Any]:
         "Accept": "application/json, text/plain;q=0.5",
     }
     try:
-        with anyio.fail_after(settings.OUTBOUND_TIMEOUT_SECONDS):
-            async with outbound_client(headers) as client:
+        with anyio.fail_after(settings.TOOL_CALL_TIMEOUT_SECONDS):
+            async with outbound_client(
+                headers, settings.TOOL_CALL_TIMEOUT_SECONDS
+            ) as client:
                 response = await client.request(
                     request.method,
                     request.url,
                     json=request.body if request.body is not None else None,
                 )
                 raw = await response.aread()
-    except Exception:
+    except Exception as error:
+        if timed_out(error):
+            raise APIRequestError(took_too_long("The API")) from None
         raise APIRequestError(
             "The API request failed. Check the service and token."
         ) from None

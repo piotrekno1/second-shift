@@ -327,6 +327,18 @@ def test_failures_do_not_expose_token_or_remote_error(
     assert "secret remote detail" not in str(caught.value)
 
 
+def test_a_slow_server_says_it_took_too_long(monkeypatch, github_connection) -> None:
+    def slow(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    monkeypatch.setattr(
+        "secondshift.connections.outbound.BoundedTransport",
+        lambda: httpx.MockTransport(slow),
+    )
+    with pytest.raises(MCPRequestError, match="took longer than 30 seconds"):
+        discover_tools(github_connection)
+
+
 @pytest.mark.django_db
 def test_owner_setup_api_encrypts_token_and_does_not_return_it(
     client: Client, mcp_http

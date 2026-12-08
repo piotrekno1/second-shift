@@ -489,6 +489,9 @@ OUTBOUND_ALLOW_LOCAL = SINGLE_HOST and env.bool(
     "SECONDSHIFT_OUTBOUND_ALLOW_LOCAL", default=True
 )
 OUTBOUND_TIMEOUT_SECONDS = 10
+# A job's tool call to an MCP server or HTTP API. Search tools run a query on
+# the service, and some first turn the request into one with a model.
+TOOL_CALL_TIMEOUT_SECONDS = 30
 # Inbound job triggers: the largest request body accepted, how old a signed
 # timestamp may be, and how many received requests each trigger keeps.
 TRIGGER_MAX_BODY_BYTES = 1024 * 1024

@@ -5,7 +5,8 @@
 Jobs reach outside services only through connections. A workspace owner adds
 them under **Connections**, signs in or enters a credential, and chooses which
 tools jobs may use. The credential stays in the control plane. A broker makes
-every call for the agent, outside the sandbox.
+every call for the agent, outside the sandbox. A call that gets no answer
+within 30 seconds fails, and the agent is told the service took too long.
 
 ![The Connections page: two bindings waiting for approval above the workspace's connections](screenshots/control/connections.png)
 
