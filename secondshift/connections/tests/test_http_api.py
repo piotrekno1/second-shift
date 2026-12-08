@@ -28,7 +28,6 @@ from secondshift.connections.models import Connection
 from secondshift.connections.services import connection_target
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.jobs.planner import build_execution_plan
-from secondshift.jobs.serialization import serialize_job
 from secondshift.repositories.github.scope import repository_ref
 from secondshift.repositories.models import Repository
 from secondshift.runs.constants import RunStart
@@ -491,45 +490,3 @@ def test_redirects_are_not_followed(fake: FakeAPI, workspace: Workspace) -> None
     assert result["status"] == 302
     assert "evil.example" not in json.dumps(result)
     assert all(request.url.host != "evil.example" for request in fake.requests)
-
-
-def test_access_review_flags_operations_that_change_data(
-    fake: FakeAPI, workspace: Workspace
-) -> None:
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project"
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="cleanup",
-        name="Cleanup",
-        skill_path=".agents/skills/cleanup/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-    )
-    connect(workspace)
-    CapabilityRequest.objects.create(
-        job=job,
-        kind="api",
-        binding="billing",
-        requested_tools=["listCharges", "deleteCharge"],
-    )
-    Connection.objects.create(
-        workspace=workspace,
-        provider=Connection.Provider.GITHUB,
-        kind=Connection.Kind.MCP,
-        binding_key="github",
-        display_name="GitHub",
-        available_tools=["get_commit"],
-        metadata={"tools": {"get_commit": {"readOnly": False}}},
-    )
-    CapabilityRequest.objects.create(
-        job=job, kind="mcp", binding="github", requested_tools=["get_commit"]
-    )
-
-    capabilities = {item.binding: item for item in serialize_job(job).capabilities}
-
-    assert capabilities["billing"].changing_tools == ["deleteCharge"]
-    # Built-in providers only offer allowlisted read tools.
-    assert capabilities["github"].changing_tools == []

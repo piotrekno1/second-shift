@@ -3,7 +3,7 @@ from secondshift.connections.execution import (
     ExecutionSelection,
     workspace_execution,
 )
-from secondshift.connections.external import changing_tools, external_access
+from secondshift.connections.external import external_access
 from secondshift.connections.models import Connection
 from secondshift.github.urls import blob_url
 from secondshift.jobs.dao import active_jobs_with_grants
@@ -79,11 +79,6 @@ def serialize_job(
                 kind=capability.kind,
                 requested_tools=capability.requested_tools,
                 required=capability.required,
-                changing_tools=(
-                    changing_tools(connection, capability.requested_tools)
-                    if connection and connection.kind == capability.kind
-                    else []
-                ),
                 access=(
                     AccessSchema(**vars(access))
                     if connection

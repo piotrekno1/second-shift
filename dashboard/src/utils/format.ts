@@ -592,3 +592,8 @@ export function expiresSoon(expiresAt: string | null, now: number = Date.now()):
   if (!expiresAt) return false
   return new Date(expiresAt).getTime() - now < TOKEN_WARNING_DAYS * 24 * 60 * 60 * 1000
 }
+
+/** A tool name in parts that each end after an underscore, so it wraps there. */
+export function nameParts(tool: string): string[] {
+  return tool.split(/(?<=_)/)
+}

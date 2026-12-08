@@ -17,7 +17,7 @@ import { DocsPage } from '../utils/docs'
 import { Action } from '../utils/permissions'
 import { approvalPending, connectionSetupQuery } from '../utils/readiness'
 import { sameRules } from '../utils/toolRules'
-import { accessLabel, kindLabel, withArticle } from '../utils/format'
+import { accessLabel, kindLabel, nameParts, withArticle } from '../utils/format'
 
 const props = withDefaults(
   defineProps<{
@@ -75,11 +75,6 @@ function approveLabel(capability: Capability): string {
   return approvalPending(capability, selectedConnection(capability))
     ? 'Approve change'
     : 'Save restrictions'
-}
-
-/** A tool name in parts that each end after an underscore, so it wraps there. */
-function nameParts(tool: string): string[] {
-  return tool.split(/(?<=_)/)
 }
 
 async function reviewCapability(
@@ -202,17 +197,10 @@ async function reviewCapability(
       <div class="capability-detail">
         <ul v-if="capability.requested_tools.length" class="capability-tools">
           <li v-for="tool in capability.requested_tools" :key="tool">
-            <span class="capability-tool"
-              ><code
-                ><template v-for="(part, index) in nameParts(tool)" :key="index"
-                  >{{ part }}<wbr /></template></code
-              ><span
-                v-if="capability.changing_tools?.includes(tool)"
-                class="mcp-flag"
-                title="The service does not mark this as read-only"
-                ><AppIcon name="alert-outline" />May change data</span
-              ></span
-            >
+            <code class="capability-tool"
+              ><template v-for="(part, index) in nameParts(tool)" :key="index"
+                >{{ part }}<wbr /></template
+            ></code>
             <ToolRulesEditor
               v-if="
                 capability.tool_inputs?.[tool] &&
