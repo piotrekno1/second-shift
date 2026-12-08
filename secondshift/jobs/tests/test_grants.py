@@ -72,7 +72,12 @@ def test_denying_grants_nothing(job: Job, capability: CapabilityRequest) -> None
         ({"status": Connection.Status.REVOKED}, None, 409, "is not connected"),
         ({}, ["query_metrics", "drop_tables"], 422, "must be requested by the job"),
         ({}, ["query_metrics"], 422, "Approve every requested tool"),
-        ({"available_tools": ["query_metrics"]}, None, 409, "lacks a requested tool"),
+        (
+            {"available_tools": ["query_metrics"]},
+            None,
+            409,
+            "does not allow list_alerts. Allow them on the connection",
+        ),
         ({"metadata": {}}, None, 409, "has no server URL"),
     ],
 )

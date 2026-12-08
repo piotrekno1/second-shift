@@ -87,7 +87,7 @@ class MCPProvider:
     scope: Callable[[MCPSettings, RepositoryRef], str | None]
     # Forces model arguments into the approved scope, or raises MCPError.
     scope_arguments: Callable[[str, str, dict[str, Any]], dict[str, Any]]
-    # Completes "Allow these tools to read ...".
+    # Completes "These tools can read ...".
     describe_scope: Callable[[str], str]
     access_verb: str = "read"
     scope_label: str = "scope"

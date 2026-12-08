@@ -1143,7 +1143,9 @@ body .account-menu {
 .capability-review-row {
   display: grid;
   grid-template-columns: minmax(180px, 0.75fr) minmax(300px, 1.25fr) auto auto;
-  align-items: center;
+  /* The connection and its status sit beside the binding name, not halfway
+     down a long tool list. */
+  align-items: start;
   gap: 16px;
   padding: 16px 0;
   border-top: 1px solid var(--white-8);
@@ -1179,6 +1181,86 @@ body .account-menu {
 }
 .connection-select .p-select-dropdown {
   color: var(--subtle);
+}
+.capability-review-row > .status-pill,
+.capability-review-row > .review-actions {
+  min-height: 38px;
+  align-self: start;
+}
+.capability-review-row > .status-pill {
+  display: inline-flex;
+  align-items: center;
+}
+/* The tool list gets its own row under the binding, at one width for every
+   binding, so long names fit and the Restrict links line up. */
+.capability-review-row > .capability-detail {
+  display: grid;
+  gap: 4px;
+  grid-column: 1 / -1;
+  max-width: 560px;
+}
+.capability-detail > small {
+  color: var(--subtle);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.capability-detail > small.field-error {
+  color: var(--danger);
+}
+.capability-tools {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.capability-tools li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 4px 0;
+}
+.capability-tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  grid-row: 1;
+  grid-column: 1;
+}
+.capability-tool code {
+  color: var(--ink);
+  font-size: var(--text-xs);
+  /* Break only at the underscores the template marks, and keep the column's
+     minimum width from shrinking to a single letter. */
+  overflow-wrap: break-word;
+}
+.capability-tools .mcp-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: none;
+  white-space: nowrap;
+}
+.capability-tools .mcp-flag .app-icon {
+  width: 12px;
+  height: 12px;
+}
+/* The editor's parts join the tool's row: the link beside the name, its
+   restrictions and form below it. */
+.capability-tools .tool-rules {
+  display: contents;
+}
+.capability-tools .tool-rule-add {
+  grid-row: 1;
+  grid-column: 2;
+  color: var(--muted);
+}
+.capability-tools .tool-rule-list,
+.capability-tools .tool-rule-form {
+  grid-column: 1 / -1;
 }
 .connection-required {
   display: grid;
@@ -1539,16 +1621,6 @@ body .account-menu {
 .link-button:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.requested-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-}
-.requested-tools > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 .api-method {
   min-width: 44px;
@@ -2554,10 +2626,26 @@ body .p-select-overlay .p-select-header .p-inputtext {
   font-size: 12px;
 }
 .failure-reason {
+  /* A flex item only shrinks below its text with min-width 0, so without it a
+     long reason ran past the row instead of ending in an ellipsis. */
+  min-width: 0;
   overflow: hidden;
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A run's own stats column has room for the whole reason, which says what to
+   do next, so it wraps there. Compact rows keep the ellipsis. */
+.run-stats .run-failure {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+/* Beside the label when there is room, otherwise on its own line below it. */
+.run-stats .failure-reason {
+  flex: 1 1 240px;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .run-failure.canceled .failure-label {
   border-color: var(--border);
@@ -3407,7 +3495,7 @@ body .p-select-overlay .p-select-header .p-inputtext {
   flex: 1 1 240px;
 }
 .capability-review-row {
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 260px) auto auto;
   gap: 16px;
   padding: 16px 0;
 }
@@ -3416,7 +3504,8 @@ body .p-select-overlay .p-select-header .p-inputtext {
 }
 .capability-summary {
   gap: 4px;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: anywhere lets the column shrink to one letter. */
+  overflow-wrap: break-word;
 }
 .capability-summary span,
 .capability-summary small {
@@ -3438,7 +3527,7 @@ body .p-select-overlay .p-select-header .p-inputtext {
 }
 @media (min-width: 801px) and (max-width: 1200px) {
   .capability-review-row {
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 240px) auto;
   }
   .capability-review-row .review-actions {
     grid-column: 2 / -1;
@@ -4497,19 +4586,6 @@ body .workspace-menu {
     flex: 1 1 0;
   }
 }
-.tool-rule-grid {
-  display: grid;
-  gap: 8px;
-  margin-top: 4px;
-}
-.tool-rule-tool {
-  display: grid;
-  gap: 4px;
-}
-.tool-rule-tool > code {
-  color: var(--ink);
-  font-size: var(--text-xs);
-}
 .tool-rules {
   display: grid;
   gap: 4px;
@@ -4554,10 +4630,6 @@ body .workspace-menu {
   gap: 4px;
   justify-self: start;
   font-size: var(--text-xs);
-}
-.tool-rule-add .app-icon {
-  width: 12px;
-  height: 12px;
 }
 .tool-rule-form {
   display: flex;
