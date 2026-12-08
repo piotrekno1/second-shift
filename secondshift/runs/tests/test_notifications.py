@@ -129,3 +129,15 @@ def test_links_to_saved_files_open_their_download(settings: Any) -> None:
     )
     # The structured summary stays as the agent wrote it.
     assert payload["run"]["summary"].startswith("See [the list](/outputs/")
+
+
+def test_notification_text_turns_markdown_into_slack_markup(settings: Any) -> None:
+    settings.FRONTEND_URL = "https://secondshift.example.com"
+    run = finished_run(
+        Run.Status.SUCCEEDED, "**Weekly infra review**\n```text\nrow  1\n```"
+    )
+
+    text = run_report_payload(run)["text"]
+
+    assert "*Weekly infra review*\n```\nrow  1\n```" in text
+    assert "**" not in text

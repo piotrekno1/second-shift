@@ -25,6 +25,7 @@ from secondshift.runs.links import run_url
 from secondshift.runs.models import Run, RunDelivery, Task
 from secondshift.runs.outputs import SavedFile
 from secondshift.runs.reporting.collection import plural
+from secondshift.runs.reporting.slack_markup import slack_markup
 
 STATUS_LABELS = {
     Run.Status.SUCCEEDED: "succeeded",
@@ -189,7 +190,7 @@ def run_report_text(run: Run, run_url: str) -> str:
     """Status first, then the summary, then the link, with blank lines between."""
     status = STATUS_LABELS.get(run.status, run.status)
     mark = STATUS_MARKS.get(run.status, "•")
-    summary = link_saved_files(run, run.summary.strip()) or "No summary."
+    summary = slack_markup(link_saved_files(run, run.summary.strip())) or "No summary."
     lines = [
         f"{mark} {run.display_name} {status} · {run.repository.full_name}",
         summary,

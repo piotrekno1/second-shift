@@ -510,6 +510,9 @@ After each run, the server sends one `POST` with a JSON body like this:
 - `summary` is the start of the report, up to 4,000 characters. For a failed
   run it says why the run failed. The full report stays in SecondShift.
 - `text` is the same summary with the status and a link, ready for chat.
+  Its Markdown becomes Slack's markup: `**bold**` and headings turn bold,
+  links take Slack's form, and a code block loses its language name. Code
+  keeps its text as written. `summary` stays Markdown.
   A link in the summary to a saved file, such as `[report](/outputs/report.csv)`,
   opens that file's download. Opening it needs a sign-in.
 - `url` opens the run in SecondShift. Opening it needs a sign-in.
