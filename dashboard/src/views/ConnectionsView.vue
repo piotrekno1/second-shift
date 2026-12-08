@@ -251,7 +251,7 @@ function sourceDisconnectLine(connection: Connection): string {
 /** What stops working while this account's access is broken. */
 function sourceImpact(connection: Connection): string {
   if (appUnavailable(connection))
-    return 'This server has no GitHub App, so this account cannot sync. Disconnect it, then delete it. Add a personal token for its repositories.'
+    return 'This account uses a GitHub App, and this server has none, so it cannot sync. Delete it and add a personal token instead.'
   if (connection.status === 'connected' && connection.last_check?.ok !== false) return ''
   // The repositories are named on the line above, so this only says what happens to them.
   const count = sourceRepositories(connection).length
@@ -463,7 +463,11 @@ function rowMenuFor(connection: Connection): MenuItem[] {
       command: () => setAttribution(connection, !connection.attribution),
     })
   const danger: MenuItem[] = []
-  if (connection.status !== 'revoked' && app.can(Action.DisconnectConnections))
+  if (
+    connection.status !== 'revoked' &&
+    !appUnavailable(connection) &&
+    app.can(Action.DisconnectConnections)
+  )
     danger.push({
       label: connection.auth === 'source' ? 'Turn off…' : 'Disconnect…',
       appIcon: 'power-plug-off-outline',
@@ -473,7 +477,11 @@ function rowMenuFor(connection: Connection): MenuItem[] {
         confirmDelete.value = null
       },
     })
-  if (connection.status === 'revoked' && app.can(Action.DeleteConnections))
+  // An App account this server cannot use has nothing to disconnect, so it is deleted at once.
+  if (
+    (connection.status === 'revoked' || appUnavailable(connection)) &&
+    app.can(Action.DeleteConnections)
+  )
     danger.push({
       label: 'Delete…',
       appIcon: 'trash-can-outline',
@@ -1126,6 +1134,9 @@ onMounted(async () => {
                 <span v-if="connection.kind === 'source' && sourceRepositories(connection).length"
                   >Deleting also removes {{ repositoriesLine(connection) }} from SecondShift. Run
                   history stays, and adding a repository again brings it back.</span
+                >
+                <span v-else-if="connection.kind === 'source'"
+                  >Deleting removes this account. No repository uses it.</span
                 >
                 <span v-else
                   >Deleting removes the connection. Jobs that used it go back to awaiting
