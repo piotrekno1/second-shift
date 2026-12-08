@@ -1133,10 +1133,6 @@ onMounted(async () => {
       </div>
     </section>
 
-    <p v-if="!app.needs.length" class="quiet-line">
-      <AppIcon name="check-decagram-outline" /> No job needs a connection yet.
-    </p>
-
     <Menu ref="rowMenu" :model="rowMenuItems" popup class="row-menu">
       <template #item="{ item, props }">
         <a v-bind="props.action" class="row-menu-item" :class="{ danger: item.danger }"
