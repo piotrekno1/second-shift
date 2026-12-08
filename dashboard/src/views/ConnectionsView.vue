@@ -251,7 +251,7 @@ function sourceDisconnectLine(connection: Connection): string {
 /** What stops working while this account's access is broken. */
 function sourceImpact(connection: Connection): string {
   if (appUnavailable(connection))
-    return 'This account uses a GitHub App, and this server has none, so it cannot sync. Delete it and add a personal token instead.'
+    return 'This server has no GitHub App set up, so this account cannot sync until its operator adds one.'
   if (connection.status === 'connected' && connection.last_check?.ok !== false) return ''
   // The repositories are named on the line above, so this only says what happens to them.
   const count = sourceRepositories(connection).length
@@ -941,7 +941,13 @@ onMounted(async () => {
                   <small
                     v-if="connection.kind === 'source' && sourceImpact(connection)"
                     class="expired"
-                    >{{ sourceImpact(connection) }}</small
+                    >{{ sourceImpact(connection) }}
+                    <DocsLink
+                      v-if="appUnavailable(connection)"
+                      :page="DocsPage.GitHubAccess"
+                      section="register-the-app"
+                      >Setting up the App</DocsLink
+                    ></small
                   >
                   <small
                     v-if="connection.kind === 'source' && connection.auth === 'token'"
