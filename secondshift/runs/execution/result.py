@@ -10,7 +10,21 @@ from secondshift.runs.reporting.failures import StageFailure
 
 # How much of a report a run keeps as its summary. Webhooks send the summary.
 SUMMARY_MAX_CHARS = 4_000
-FULL_REPORT_NOTE = "\n[... full report stored as a run artifact ...]"
+FULL_REPORT_NOTE = "\n\n[The rest of the report is in the run.]"
+# A summary cut earlier than this keeps the partial line instead.
+SUMMARY_MIN_CUT = SUMMARY_MAX_CHARS // 2
+
+
+def report_summary(report: str) -> str:
+    """The report, or its start up to the last line break that fits."""
+    if len(report) <= SUMMARY_MAX_CHARS:
+        return report
+    limit = SUMMARY_MAX_CHARS - len(FULL_REPORT_NOTE)
+    start = report[:limit]
+    cut = start.rfind("\n")
+    if cut >= SUMMARY_MIN_CUT:
+        start = start[:cut]
+    return start.rstrip() + FULL_REPORT_NOTE
 
 
 class AgentResult(BaseModel):
@@ -31,12 +45,9 @@ class AgentResult(BaseModel):
     def success(
         cls, run: Run, report: str, details: dict[str, Any] | None = None
     ) -> Self:
-        summary = report[:SUMMARY_MAX_CHARS]
-        if len(report) > SUMMARY_MAX_CHARS:
-            summary += FULL_REPORT_NOTE
         return cls(
             succeeded=True,
-            summary=summary,
+            summary=report_summary(report),
             output=store_run_text(run, report),
             details=details or {},
         )
