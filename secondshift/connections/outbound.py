@@ -7,6 +7,7 @@ import anyio
 import httpcore
 import httpx
 from django.conf import settings
+from mcp.shared.exceptions import McpError
 
 
 class OutboundUrlError(ValueError):
@@ -294,14 +295,16 @@ class BoundedTransport(PinnedTransport):
         return response
 
 
-def outbound_client(headers: dict[str, str]) -> httpx.AsyncClient:
+def outbound_client(
+    headers: dict[str, str], timeout: float | None = None
+) -> httpx.AsyncClient:
     """A client for a service a person configured. It connects only to vetted
     addresses, ignores proxy settings, follows no redirects and reads at most
-    RESPONSE_MAX_BYTES."""
+    RESPONSE_MAX_BYTES. A job's tool call passes its own, longer timeout."""
     return httpx.AsyncClient(
         transport=BoundedTransport(),
         headers={**headers, "Accept-Encoding": "identity"},
-        timeout=settings.OUTBOUND_TIMEOUT_SECONDS,
+        timeout=timeout or settings.OUTBOUND_TIMEOUT_SECONDS,
         follow_redirects=False,
         trust_env=False,
     )
@@ -314,4 +317,23 @@ def outbound_sync_client() -> httpx.Client:
         timeout=settings.OUTBOUND_TIMEOUT_SECONDS,
         follow_redirects=False,
         trust_env=False,
+    )
+
+
+def timed_out(error: BaseException) -> bool:
+    """Whether a call ended because the service took too long to answer."""
+    if isinstance(error, TimeoutError | httpx.TimeoutException):
+        return True
+    if isinstance(error, McpError):
+        return error.error.code == httpx.codes.REQUEST_TIMEOUT
+    if isinstance(error, BaseExceptionGroup):
+        return any(timed_out(inner) for inner in error.exceptions)
+    return False
+
+
+def took_too_long(label: str) -> str:
+    """Why a tool call failed when the service answered too slowly."""
+    return (
+        f"{label} took longer than {settings.TOOL_CALL_TIMEOUT_SECONDS} seconds "
+        "to answer. Try a narrower request."
     )

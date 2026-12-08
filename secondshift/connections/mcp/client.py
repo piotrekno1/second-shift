@@ -40,6 +40,8 @@ from secondshift.connections.outbound import (
     RESPONSE_MAX_BYTES,
     host_label,
     outbound_client,
+    timed_out,
+    took_too_long,
 )
 from secondshift.connections.services import ConnectionConflict
 from secondshift.connections.tools import UnknownTools, store_tools
@@ -110,6 +112,15 @@ def request_failed(provider: MCPProvider) -> MCPRequestError:
     )
 
 
+def call_error(error: Exception, provider: MCPProvider, resumed: bool) -> MCPError:
+    """What a failed call tells the agent, without the server's own text."""
+    if resumed and session_terminated(error):
+        return MCPSessionExpired(f"The {provider.label} MCP session expired.")
+    if timed_out(error):
+        return MCPRequestError(took_too_long(provider.label))
+    return request_failed(provider)
+
+
 def session_terminated(error: BaseException) -> bool:
     """Whether the server answered that it no longer knows the session."""
     if isinstance(error, McpError):
@@ -136,9 +147,12 @@ async def mcp_request(
     secret = request_secret(connection, provider, token)
     resumed = session is not None and bool(session.id)
     try:
-        with anyio.fail_after(settings.OUTBOUND_TIMEOUT_SECONDS):
+        with anyio.fail_after(settings.TOOL_CALL_TIMEOUT_SECONDS):
             async with (
-                outbound_client(request_headers(provider, secret, session)) as client,
+                outbound_client(
+                    request_headers(provider, secret, session),
+                    settings.TOOL_CALL_TIMEOUT_SECONDS,
+                ) as client,
                 streamable_http_client(
                     connection.endpoint_url,
                     http_client=client,
@@ -148,7 +162,7 @@ async def mcp_request(
                     reader,
                     writer,
                     read_timeout_seconds=timedelta(
-                        seconds=settings.OUTBOUND_TIMEOUT_SECONDS
+                        seconds=settings.TOOL_CALL_TIMEOUT_SECONDS
                     ),
                 ) as client_session,
             ):
@@ -160,12 +174,9 @@ async def mcp_request(
                 else:
                     payload = await offered_tools(client_session, provider)
     except Exception as error:
-        if resumed and session_terminated(error):
-            raise MCPSessionExpired(
-                f"The {provider.label} MCP session expired."
-            ) from None
-        # SDK exception groups can embed request headers or remote response text.
-        raise request_failed(provider) from None
+        # SDK exception groups can embed request headers or remote response
+        # text, so only a message built here leaves.
+        raise call_error(error, provider, resumed) from None
     if tool is not None and payload.get("isError"):
         # Raised outside the session so the catch-all above keeps its message.
         text = error_text(payload)
