@@ -441,8 +441,6 @@ export interface components {
       /** Connection Name */
       connection_name: string | null
       access: components['schemas']['AccessSchema'] | null
-      /** Changing Tools */
-      changing_tools: string[]
       /** Tool Rules */
       tool_rules: {
         [key: string]: {

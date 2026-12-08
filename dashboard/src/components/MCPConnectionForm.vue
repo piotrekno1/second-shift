@@ -15,7 +15,13 @@ import {
 } from '../services/connections'
 import { useAppStore } from '../stores/app'
 import type { Connection, MCPServerInfo, Notice } from '../types'
-import { countLabel, finishedBinding, needsReconnect, typingBinding } from '../utils/format'
+import {
+  countLabel,
+  finishedBinding,
+  nameParts,
+  needsReconnect,
+  typingBinding,
+} from '../utils/format'
 import { errorMessage } from '../services/api'
 
 const PROVIDER_ICONS: Record<string, string> = {
@@ -323,7 +329,9 @@ async function submit(): Promise<void> {
             @change="scopes = toggle(scopes, scope)"
           />
           <code>{{ scope }}</code>
-          <span v-if="RISKY_SCOPE.test(scope)" class="mcp-flag">May allow changes</span>
+          <span v-if="RISKY_SCOPE.test(scope)" class="mcp-flag"
+            ><AppIcon name="alert-outline" />May allow changes</span
+          >
         </label>
         <small
           >The selected scopes are required. Sign-in fails if any are missing; additional scopes
@@ -425,9 +433,16 @@ async function submit(): Promise<void> {
               :checked="tools.includes(tool.name)"
               @change="tools = toggle(tools, tool.name)"
             />
-            <code>{{ tool.name }}</code>
-            <span v-if="!tool.read_only" class="mcp-flag" title="Not marked read-only"
-              >May change data</span
+            <span class="mcp-tool-name"
+              ><code
+                ><template v-for="(part, index) in nameParts(tool.name)" :key="index"
+                  >{{ part }}<wbr /></template></code
+              ><span
+                v-if="!tool.read_only"
+                class="mcp-flag"
+                title="The server does not mark this tool as read-only"
+                ><AppIcon name="alert-outline" />May change data</span
+              ></span
             >
           </label>
           <p v-if="!shownTools.length" class="mcp-choice-note">No tools match.</p>

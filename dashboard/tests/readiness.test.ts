@@ -33,7 +33,6 @@ function capability(
     connection_id: null,
     connection_name: null,
     access: null,
-    changing_tools: [],
     tool_rules: {},
     tool_inputs: {},
   }

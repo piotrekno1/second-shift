@@ -98,7 +98,6 @@ class CapabilitySchema(Schema):
     # External tools only: what the job could reach through this binding.
     access: AccessSchema | None
     # Requested tools that may change data on the service.
-    changing_tools: list[str]
     tool_rules: ToolRulesSchema
     # External tools only: each requested tool's arguments on the connection.
     tool_inputs: dict[str, ToolInputSchema]
