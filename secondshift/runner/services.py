@@ -72,9 +72,10 @@ def sandbox_flags() -> list[str]:
 
     Callers add only their own mounts, network and temporary files.
     """
-    flags = []
-    if settings.RUNNER_RUNTIME != SandboxRuntime.DOCKER:
-        flags += ["--runtime", settings.RUNNER_RUNTIME]
+    if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
+        flags = DockerRunnerService.seccomp_flags()
+    else:
+        flags = ["--runtime", settings.RUNNER_RUNTIME]
     return [
         *flags,
         "--read-only",
@@ -125,20 +126,49 @@ class DockerRunnerService:
                 f"Couldn't pull the sandbox image {image}: {reason}"
             )
 
-    def verify_runtime(self) -> None:
-        completed = self.run_command(
-            ["docker", "info", "--format", "{{json .Runtimes}}"], timeout=15
+    @classmethod
+    def docker_info(cls) -> dict[str, object]:
+        completed = cls.run_command(
+            ["docker", "info", "--format", "{{json .}}"], timeout=15
         )
         if completed.returncode:
             raise RunnerConfigurationError("Docker is unavailable to the runner.")
-        if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
-            return
         try:
-            runtimes = json.loads(completed.stdout)
+            info = json.loads(completed.stdout)
         except (TypeError, ValueError) as error:
             raise RunnerConfigurationError(
-                "Docker returned an invalid runtime list."
+                "Docker returned invalid information."
             ) from error
+        if not isinstance(info, dict):
+            raise RunnerConfigurationError("Docker returned invalid information.")
+        return info
+
+    @classmethod
+    def seccomp_flags(cls) -> list[str]:
+        # Docker advertises seccomp only when the daemon and kernel support it.
+        # Check again for new containers in case the daemon config changed.
+        security_options = cls.docker_info().get("SecurityOptions")
+        if isinstance(security_options, list):
+            for option in security_options:
+                fields = dict(
+                    field.partition("=")[::2] for field in str(option).split(",")
+                )
+                if fields.get("name") == "seccomp":
+                    if fields.get("profile") == "unconfined":
+                        return ["--security-opt=seccomp=builtin"]
+                    return []
+        raise RunnerConfigurationError(
+            "Docker does not support seccomp. Enable it, or use runsc."
+        )
+
+    def verify_runtime(self) -> None:
+        if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
+            self.seccomp_flags()
+            return
+        info = self.docker_info()
+        runtimes = info.get("Runtimes")
+        if not isinstance(runtimes, dict):
+            raise RunnerConfigurationError("Docker returned an invalid runtime list.")
         if settings.RUNNER_RUNTIME not in runtimes:
             raise RunnerConfigurationError(
                 f"Docker runtime {settings.RUNNER_RUNTIME} is not registered."
