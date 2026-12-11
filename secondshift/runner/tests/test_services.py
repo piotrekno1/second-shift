@@ -83,7 +83,7 @@ def test_container_flags_are_server_owned(settings, tmp_path: Path) -> None:
     assert "--read-only" in command
     assert "--cap-drop=ALL" in command
     assert "--security-opt=no-new-privileges:true" in command
-    # Docker's default seccomp profile applies. Nothing replaces or turns it off.
+    # gVisor uses its own kernel and does not request Docker seccomp.
     assert not any("seccomp" in part for part in command)
     assert "--privileged" not in command
     assert "--memory=1g" in command
@@ -130,37 +130,42 @@ def answer_info(monkeypatch, reply: Mock) -> None:
 
 
 @pytest.mark.parametrize(
-    "security_options",
+    ("security_options", "expected_flags"),
     [
-        ["name=seccomp,profile=builtin", "name=cgroupns"],
-        ["name=apparmor", "name=seccomp,profile=/etc/docker/seccomp.json"],
+        (["name=seccomp,profile=builtin", "name=cgroupns"], []),
+        (["name=apparmor", "name=seccomp,profile=/etc/docker/seccomp.json"], []),
+        (["name=seccomp,profile=unconfined"], ["--security-opt=seccomp=builtin"]),
     ],
 )
-def test_plain_docker_starts_when_seccomp_confines_containers(
-    settings, monkeypatch, security_options: list[str]
+def test_plain_docker_uses_a_seccomp_profile(
+    settings,
+    monkeypatch,
+    tmp_path: Path,
+    security_options: list[str],
+    expected_flags: list[str],
 ) -> None:
     settings.RUNNER_RUNTIME = "docker"
     answer_info(monkeypatch, docker_info(security_options, ["runc"]))
 
     DockerRunnerService().verify_runtime()
+    command = DockerRunnerService.create_command("sandbox", "test", tmp_path)
+
+    assert [
+        flag for flag in command if flag.startswith("--security-opt=seccomp=")
+    ] == expected_flags
 
 
-@pytest.mark.parametrize(
-    "security_options",
-    [
-        ["name=cgroupns"],
-        ["name=seccomp,profile=unconfined"],
-        [],
-    ],
-)
+@pytest.mark.parametrize("security_options", [["name=cgroupns"], []])
 def test_plain_docker_refuses_to_start_without_seccomp(
-    settings, monkeypatch, security_options: list[str]
+    settings, monkeypatch, tmp_path: Path, security_options: list[str]
 ) -> None:
     settings.RUNNER_RUNTIME = "docker"
     answer_info(monkeypatch, docker_info(security_options, ["runc"]))
 
-    with pytest.raises(RunnerConfigurationError, match="without seccomp"):
+    with pytest.raises(RunnerConfigurationError, match="does not support seccomp"):
         DockerRunnerService().verify_runtime()
+    with pytest.raises(RunnerConfigurationError, match="does not support seccomp"):
+        DockerRunnerService.create_command("sandbox", "test", tmp_path)
 
 
 def test_gvisor_does_not_depend_on_docker_seccomp(settings, monkeypatch) -> None:

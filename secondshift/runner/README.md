@@ -60,7 +60,9 @@ SECONDSHIFT_SERVICE=runner uv run gunicorn --config python:secondshift.config.gu
 Required configuration is in `secondshift/config/settings/runner.py`. Production should use
 `runsc`. Standard Docker is reserved for trusted development and single-tenant
 self-hosting. Service startup verifies the selected runtime and fails closed.
-With plain Docker, it also refuses a daemon that applies no seccomp profile.
+With plain Docker, the runner uses the daemon's seccomp profile. If the daemon
+default is unconfined, the runner requests Docker's built-in profile for its
+containers. The runner requires Docker and the kernel to support seccomp.
 The runner uses the same image as the control plane, with its own command,
 root user override, database and network identity.
 Each sandbox is one `SECONDSHIFT_SANDBOX_<NAME>` image in the runner's env. A

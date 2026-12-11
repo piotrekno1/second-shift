@@ -72,9 +72,10 @@ def sandbox_flags() -> list[str]:
 
     Callers add only their own mounts, network and temporary files.
     """
-    flags = []
-    if settings.RUNNER_RUNTIME != SandboxRuntime.DOCKER:
-        flags += ["--runtime", settings.RUNNER_RUNTIME]
+    if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
+        flags = DockerRunnerService.seccomp_flags()
+    else:
+        flags = ["--runtime", settings.RUNNER_RUNTIME]
     return [
         *flags,
         "--read-only",
@@ -87,21 +88,6 @@ def sandbox_flags() -> list[str]:
         f"--cpus={settings.RUNNER_CPUS}",
         f"--user={settings.RUNNER_SANDBOX_UID}:{settings.RUNNER_SANDBOX_GID}",
     ]
-
-
-def seccomp_confines(security_options: object) -> bool:
-    """Whether Docker applies a seccomp profile to the containers it starts.
-
-    Docker lists it as `name=seccomp,profile=builtin`, or names the operator's
-    own profile. A daemon set to `unconfined` filters nothing.
-    """
-    if not isinstance(security_options, list):
-        return False
-    for option in security_options:
-        fields = dict(field.partition("=")[::2] for field in str(option).split(","))
-        if fields.get("name") == "seccomp":
-            return fields.get("profile") != "unconfined"
-    return False
 
 
 def enabled_images() -> list[str]:
@@ -140,8 +126,9 @@ class DockerRunnerService:
                 f"Couldn't pull the sandbox image {image}: {reason}"
             )
 
-    def verify_runtime(self) -> None:
-        completed = self.run_command(
+    @classmethod
+    def docker_info(cls) -> dict[str, object]:
+        completed = cls.run_command(
             ["docker", "info", "--format", "{{json .}}"], timeout=15
         )
         if completed.returncode:
@@ -154,15 +141,31 @@ class DockerRunnerService:
             ) from error
         if not isinstance(info, dict):
             raise RunnerConfigurationError("Docker returned invalid information.")
-        if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
-            # Without gVisor the sandbox shares the host kernel. Docker's
-            # default seccomp profile is what keeps most of it out of reach,
-            # such as the user namespaces most netfilter exploits rely on.
-            if not seccomp_confines(info.get("SecurityOptions")):
-                raise RunnerConfigurationError(
-                    "Docker runs containers without seccomp. Enable it, or use runsc."
+        return info
+
+    @classmethod
+    def seccomp_flags(cls) -> list[str]:
+        # Docker advertises seccomp only when the daemon and kernel support it.
+        # Check again for new containers in case the daemon config changed.
+        security_options = cls.docker_info().get("SecurityOptions")
+        if isinstance(security_options, list):
+            for option in security_options:
+                fields = dict(
+                    field.partition("=")[::2] for field in str(option).split(",")
                 )
+                if fields.get("name") == "seccomp":
+                    if fields.get("profile") == "unconfined":
+                        return ["--security-opt=seccomp=builtin"]
+                    return []
+        raise RunnerConfigurationError(
+            "Docker does not support seccomp. Enable it, or use runsc."
+        )
+
+    def verify_runtime(self) -> None:
+        if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
+            self.seccomp_flags()
             return
+        info = self.docker_info()
         runtimes = info.get("Runtimes")
         if not isinstance(runtimes, dict):
             raise RunnerConfigurationError("Docker returned an invalid runtime list.")
