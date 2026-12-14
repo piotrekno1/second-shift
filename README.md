@@ -18,16 +18,18 @@
   <a href="https://second-shift.app/docs/overview/">Docs</a>
 </p>
 
-Try a skill on your repository, then run it **on demand**, **on a cron schedule**,
-or **from a webhook**. Jobs live in `.secondshift.yaml`.
+Run the agents you'd otherwise buy one at a time, like reviews, alert triage,
+CI fixes and briefings, as skills in your repository. Try a skill, then run it
+**on demand**, **on a cron schedule**, or **from a webhook**. Jobs live in
+`.secondshift.yaml`.
 
 The agent runs in a **sandbox without direct network access**. A broker
 enforces which tools it can call, and service credentials stay outside the sandbox.
 A job lists the tools it needs, and **an owner approves** them.
 
-https://github.com/user-attachments/assets/2e48124d-489f-449b-be66-25107697e9b0
+https://github.com/user-attachments/assets/REPLACE-WITH-UPLOAD
 
-**CI failures → draft fix → scheduled skill.**
+**One night, four jobs: two security issues filed, an alert traced to its cause, a flaky test fixed in a draft PR, and the team briefing in Slack.**
 
 ## Quick start
 
