@@ -448,7 +448,7 @@ def web_copy(source: Path, target: Path, options: list[str]) -> None:
 
 
 def site() -> None:
-    """Copy the poster, captions, share image and loop to the site, and make the upload."""
+    """Copy the poster, captions and share image to the site, and make the upload."""
     assets = ROOT / "docs" / "src" / "assets"
     # The poster is the lock screen after the night, with every notification.
     poster = OUT / "frames" / f"{round(cue_seconds('phone')[1] * 30) - 15:05d}.jpg"
@@ -472,11 +472,6 @@ def site() -> None:
         OUT / "secondshift-demo.mp4",
         OUT / "secondshift-demo-upload.mp4",
         ["-crf", "26"],
-    )
-    web_copy(
-        OUT / "secondshift-refused-loop.mp4",
-        assets / "refused-call.mp4",
-        ["-an", "-vf", "scale=1280:-2", "-crf", "28"],
     )
     print(f"Updated the site's video assets in {assets}")
 

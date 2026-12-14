@@ -19,8 +19,8 @@ It writes three files to `scripts/demo_video/out/`:
   loop.
 
 With `--site` it also updates the landing page's assets in `docs/src/assets/`:
-the video's poster and captions, the share image (`stage/og.html`) and a
-smaller copy of the loop. It also writes `out/secondshift-demo-upload.mp4`, an
+the video's poster and captions and the share image (`stage/og.html`). It
+also writes `out/secondshift-demo-upload.mp4`, an
 encode under GitHub's 10 MB limit. GitHub hosts the video: drag that file into
 any issue or pull request comment, then put the link it gives in
 `docs/src/pages/index.astro`, `docs/src/content/docs/docs/overview.md` and the
