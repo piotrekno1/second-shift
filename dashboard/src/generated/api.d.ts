@@ -182,6 +182,8 @@ export interface components {
       model_cost_usd: number | null
       /** Model Cost Partial */
       model_cost_partial: boolean
+      /** Started By Person */
+      started_by_person: string | null
       /** Submission Input */
       submission_input: string
       /** Job Key */

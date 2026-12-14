@@ -236,6 +236,7 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
     missing, shell_missing = missing_commands(events)
     return RunDetailSchema(
         **serialize_run(run).model_dump(),
+        started_by_person=started_by_person(run),
         submission_input=run.inputs.submission_input,
         job_key=run.job_key,
         skill_path=run.plan.job.skill_path,
@@ -291,6 +292,14 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
         missing_commands=missing,
         shell_command_missing=shell_missing,
     )
+
+
+def started_by_person(run: Run) -> str | None:
+    """Who started the run by hand, by email or username. None for a schedule or webhook."""
+    user = run.task.submitted_by
+    if user is None:
+        return None
+    return user.email or user.get_username()
 
 
 def run_skill_source(run: Run) -> RunSkillSourceSchema | None:

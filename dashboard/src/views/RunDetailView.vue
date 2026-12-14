@@ -753,11 +753,7 @@ onUnmounted(stopPolling)
             <div>
               <dt>Started by</dt>
               <dd>
-                {{
-                  run.job_id === null && run.started_by === 'manual'
-                    ? 'Manual task'
-                    : startedByLabel(run.started_by)
-                }}
+                {{ startedByLabel(run.started_by, run.started_by_person) }}
               </dd>
             </div>
             <div v-if="run.job_id === null">
@@ -777,15 +773,11 @@ onUnmounted(stopPolling)
               <dd :title="utcTitle(run.finished_at)">{{ formatDate(run.finished_at) }}</dd>
             </div>
             <div>
-              <dt>Input</dt>
+              <dt>Prompt</dt>
               <dd v-if="inputFile">
                 <RouterLink :to="`/runs/${run.id}/files/input`" class="detail-link"
-                  >input.md</RouterLink
-                >
-                <span class="run-details-muted"> · {{ formatBytes(inputFile.size_bytes) }} · </span>
-                <a :href="runFileUrl(run.id, 'input', true)" class="detail-link" download
-                  >Download</a
-                >
+                  >View prompt</RouterLink
+                ><span class="run-details-muted"> · {{ formatBytes(inputFile.size_bytes) }}</span>
               </dd>
               <dd v-else class="run-details-muted">
                 {{ active ? 'Stored when the run starts' : 'Not stored' }}

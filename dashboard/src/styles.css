@@ -2724,6 +2724,12 @@ body .p-select-overlay .p-select-header .p-inputtext {
   gap: 16px;
   font-size: var(--text-sm);
 }
+/* Keep Open and Download at the heading's right end, level with the title. */
+.panel-heading > .run-report-actions {
+  flex: none;
+  align-self: flex-start;
+  margin-left: auto;
+}
 .run-report {
   position: relative;
 }

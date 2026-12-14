@@ -9,7 +9,7 @@ import { renderMarkdown } from '../utils/markdown'
 import { runOutputLink } from '../utils/runOutputLink'
 import { errorMessage } from '../services/api'
 
-const LABELS: Record<RunFileName, string> = { input: 'Input', output: 'Output' }
+const LABELS: Record<RunFileName, string> = { input: 'Prompt', output: 'Report' }
 const DESCRIPTIONS: Record<RunFileName, string> = {
   input: 'Exactly what the agent was given: instructions, task and the skill at its commit.',
   output: 'The full report the run produced.',
