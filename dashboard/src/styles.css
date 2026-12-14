@@ -3917,18 +3917,25 @@ body .p-select-overlay .p-select-header .p-inputtext {
 .runs-chart-grid line {
   stroke: var(--white-6);
 }
-.runs-chart-weeks line {
-  stroke: var(--white-12);
-  stroke-dasharray: 2 4;
-}
-.runs-chart rect.previous {
+/* Last week is context: one neutral total beside each day. */
+.legend-item.last-week .legend-dot,
+.runs-chart rect.last-week {
   fill: var(--subtle);
-  opacity: 0.45;
+  background: var(--subtle);
+  opacity: 0.4;
+}
+.runs-chart text.today {
+  fill: var(--muted);
 }
 .legend-period {
   min-width: 88px;
   color: var(--ink);
   font-weight: 500;
+}
+@media (max-width: 720px) {
+  .legend-period {
+    flex-basis: 100%;
+  }
 }
 .runs-chart-hit {
   fill: transparent;
@@ -3938,15 +3945,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
 }
 .runs-chart-day:hover text {
   fill: var(--ink);
-}
-.runs-chart-empty {
-  position: absolute;
-  inset: 40px 0 24px 32px;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  color: var(--subtle);
-  font-size: var(--text-xs);
 }
 
 /* Connections: both lists share one row grid so status and actions line up. */
