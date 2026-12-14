@@ -177,14 +177,12 @@ const footerColumns = [
       .links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 18px; }
       .links a { color: #a3a3a3; font-size: 13px; }
       .links a:hover { color: #ededed; }
-      .rules { display: grid; gap: 14px; margin: 22px 0 0; padding: 0; list-style: none; }
-      .rules li { padding-left: 16px; border-left: 2px solid rgb(255 255 255 / .14); color: #b5b5b5; font-size: 15px; line-height: 1.5; }
-      .rules b { color: #ededed; font-weight: 500; }
 
       /* The objects. */
       .obj { min-width: 0; overflow: hidden; border-radius: 12px; box-shadow: 0 30px 80px rgb(0 0 0 / .45); font-size: 14px; line-height: 1.5; }
       .obj code { padding: 1px 5px; border-radius: 5px; background: rgb(110 118 129 / .3); font: 12.5px 'Geist Mono', ui-monospace, monospace; }
       .file { border: 1px solid #30363d; background: #0d1117; }
+      .install pre, .file pre, .diff pre { overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #30363d transparent; }
       .file-path { padding: 12px 18px; border-bottom: 1px solid #30363d; color: #9198a1; font: 12px 'Geist Mono', ui-monospace, monospace; }
       .file pre { margin: 0; padding: 16px 18px 20px; overflow-x: auto; color: #d0d0d0; font: 12.5px/1.75 'Geist Mono', ui-monospace, monospace; }
       .file .k { color: var(--amber); }
@@ -388,7 +386,7 @@ const footerColumns = [
 
         <div class="night">
           <section class="beat" data-at="30" aria-labelledby="t-roster">
-            <div class="beat-time"><span>Roster</span></div>
+            <div class="beat-time"></div>
             <div class="beat-copy">
               <h2 id="t-roster">The night shift is a file in your repository.</h2>
               <p>Each job is a skill, from the catalog or your own SKILL.md, and a few lines of YAML that say when it runs and where its results go.</p>
@@ -439,14 +437,10 @@ const footerColumns = [
           <section class="beat" data-at="555" aria-labelledby="t-refused">
             <div class="beat-time"><time>03:15</time></div>
             <div class="beat-copy">
-              <h2 id="t-refused">The agent asked for another team's logs and was refused.</h2>
-              <p>At 03:14 a Grafana alert started the alert triage job. A minute in, the agent asked for logs it wasn't approved to read, and the call was refused.</p>
-              <ul class="rules">
-                <li><b>A merge can't widen access.</b> A job only asks for tools. Owners approve them and can lock their arguments.</li>
-                <li><b>No credentials in the sandbox.</b> A broker makes each call and checks it against the rules.</li>
-                <li><b>A budget for each run.</b> Model calls, tool calls, tokens and minutes.</li>
-              </ul>
-              <div class="links"><a href="/docs/access/">How approval works →</a><a href="/docs/sandbox/">The sandbox →</a><a href="/docs/spend/">Spend limits →</a></div>
+              <h2 id="t-refused">A tool call was blocked.</h2>
+              <p>A Grafana alert started the triage job. The agent asked for another team's logs, which it isn't approved to read.</p>
+              <p>Owners approve each tool a job asks for and can lock its arguments. The sandbox holds no credentials, and each run has a budget.</p>
+              <div class="links"><a href="/docs/access/">How access works →</a></div>
             </div>
             <div class="obj run">
               <div class="run-bar"><span><b>acme/platform</b> · Alert triage · Run #5</span><span>Running</span></div>
