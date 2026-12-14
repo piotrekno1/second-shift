@@ -465,6 +465,11 @@ export function jobOutcomes(runs: Run[]): JobOutcomes {
 }
 
 /** "38s", "2m 5s", "1h 30m" from a number of seconds. */
+/** "0.4s", "12.3s" or "2m 5s": a step's duration, from milliseconds. */
+export function formatMillis(ms: number): string {
+  return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : formatSeconds(ms / 1000)
+}
+
 export function formatSeconds(total: number): string {
   const rounded = Math.round(total)
   const hours = Math.floor(rounded / 3600)

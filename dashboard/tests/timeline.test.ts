@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { RunEvent } from '../src/types'
+import { formatMillis } from '../src/utils/format'
 import {
-  formatMillis,
   phaseSummary,
   phaseTone,
   timelineEntries,

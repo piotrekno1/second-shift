@@ -1,5 +1,5 @@
 import type { RunEvent } from '../types'
-import { formatBytes, formatSeconds } from './format'
+import { countLabel, formatBytes, formatMillis, formatSeconds } from './format'
 
 export interface ToolCount {
   name: string
@@ -83,11 +83,6 @@ export function toolGroupLabel(entry: { count: number; first: RunEvent; last: Ru
   return seconds >= 1 ? `${calls} over ${formatSeconds(seconds)}` : calls
 }
 
-/** "0.4s", "12.3s" or "2m 5s": a step's duration. */
-export function formatMillis(ms: number): string {
-  return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : formatSeconds(ms / 1000)
-}
-
 /** "avg 1.2s · 84.0 KB": what one tool's calls took and returned, when recorded. */
 export function toolStatsLabel(tool: ToolCount): string {
   const parts: string[] = []
@@ -158,18 +153,14 @@ export function timelinePhases(events: RunEvent[]): PhaseGroup[] | null {
   return groups
 }
 
-function plural(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`
-}
-
 /** "118 tool calls · 6 commands · 1 failed": the phase in one line. */
 export function phaseSummary(group: PhaseGroup): string {
   const parts: string[] = []
-  if (group.toolCalls) parts.push(plural(group.toolCalls, 'tool call'))
-  if (group.commands) parts.push(plural(group.commands, 'command'))
+  if (group.toolCalls) parts.push(countLabel(group.toolCalls, 'tool call'))
+  if (group.commands) parts.push(countLabel(group.commands, 'command'))
   if (group.failedCalls) parts.push(`${group.failedCalls} failed`)
-  if (group.errors) parts.push(plural(group.errors, 'error'))
-  if (group.warnings) parts.push(plural(group.warnings, 'warning'))
+  if (group.errors) parts.push(countLabel(group.errors, 'error'))
+  if (group.warnings) parts.push(countLabel(group.warnings, 'warning'))
   return parts.join(' · ')
 }
 

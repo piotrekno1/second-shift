@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { RunEvent } from '../types'
-import { formatTime, utcTitle } from '../utils/format'
-import {
-  formatMillis,
-  timelineEntries,
-  toolCountsLabel,
-  toolGroupLabel,
-  toolStatsLabel,
-} from '../utils/timeline'
+import { formatMillis, formatTime, utcTitle } from '../utils/format'
+import { timelineEntries, toolCountsLabel, toolGroupLabel, toolStatsLabel } from '../utils/timeline'
 
 const props = defineProps<{ events: RunEvent[]; pending?: boolean }>()
 
