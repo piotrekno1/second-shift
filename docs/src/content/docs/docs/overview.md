@@ -12,8 +12,7 @@ Apache 2.0.
 
 <video src="https://github.com/user-attachments/assets/70105ec6-a9dd-4e13-8cf2-153f9d16a53d" poster="/media/demo-video.jpg" controls playsinline preload="metadata" width="100%"></video>
 
-One night, four jobs: two security issues filed, an alert traced to its
-cause, a flaky test fixed in a draft PR, and the team briefing in Slack.
+Demo: four jobs run overnight while the team sleeps.
 
 ## Where to start
 
