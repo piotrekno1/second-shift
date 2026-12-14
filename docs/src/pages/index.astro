@@ -1,5 +1,7 @@
 ---
 import { github, docsLink, siteLinks } from '../site-nav';
+import { stackRows } from '../works-with';
+import { agentPrompt } from '../agent-prompt';
 const site = 'https://second-shift.app/';
 const shareImage = new URL(shareImageAsset.src, site).href;
 const headline = 'Give your skills';
@@ -20,16 +22,6 @@ const quickstartAction = 'Try it locally';
 const quickstartLabel = `${quickstartAction} →`;
 const installCommands = ['uv tool install secondshift', 'secondshift up'];
 const uvInstall = 'https://docs.astral.sh/uv/getting-started/installation/';
-// A prompt for a coding agent that installs SecondShift and drafts a first
-// job. Steps that need a person, like model keys and tokens, stay with them.
-const agentPrompt = `Set up SecondShift and draft a first job for this repository.
-Docs: https://second-shift.app/llms-small.txt
-
-1. Check that Docker and uv are installed. If either is missing, stop and tell me.
-2. Run \`uv tool install secondshift\`. Start \`secondshift up --no-browser\` in the background or a separate terminal, because it keeps running. Wait until \`secondshift status\` shows the dashboard address, then give me the sign-in link it printed. \`secondshift login\` prints a new one.
-3. Ask me to sign in, add this repository under Repositories → Add repository → Local folder, and add a model API key or a Claude Code or Codex subscription under Models. Never ask for, read or handle the key yourself.
-4. Ask me to create a token under the account menu → Connect your agent, and to run the setup it shows. Then use the SecondShift MCP tools. If they don't appear, ask me to restart this session.
-5. Read this repository and pick one skill from https://second-shift.app/docs/skill-catalog/ that fits it. Copy its SKILL.md into .agents/skills/<name>/ and write .secondshift.yaml with one job for it. Check the file with the check_manifest tool and fix any errors. Do not commit. Show me both files.`;
 const deployment = '/docs/production-deployment/';
 const footerColumns = [
   { title: 'Product', links: [
@@ -52,61 +44,10 @@ import demoPoster from '../assets/demo-video.jpg';
 import demoCaptions from '../assets/demo-video.vtt?url&no-inline';
 import refusedCall from '../assets/refused-call.mp4?url&no-inline';
 import shareImageAsset from '../assets/og.png';
-import githubIcon from '../assets/brands/github.svg';
-import sentryIcon from '../assets/brands/sentry.svg';
-import anthropicIcon from '../assets/brands/anthropic.svg';
-import openRouterIcon from '../assets/brands/openrouter.svg';
-import discordIcon from '../assets/brands/discord.svg';
-import grafanaIcon from '../assets/brands/grafana.svg';
-import datadogIcon from '../assets/brands/datadog.svg';
-import pagerDutyIcon from '../assets/brands/pagerduty.svg';
-import wildEdgeIcon from '../assets/brands/wildedge.svg';
-import openAiIcon from '../assets/brands/openai.svg';
-import slackIcon from '../assets/brands/slack.svg';
-import teamsIcon from '../assets/brands/microsoftteams.svg';
-import fireworksIcon from '../assets/brands/fireworks.svg';
-import togetherIcon from '../assets/brands/together.svg';
-import basetenIcon from '../assets/brands/baseten.svg';
-import coreWeaveIcon from '../assets/brands/coreweave.svg';
-import nebiusIcon from '../assets/brands/nebius.svg';
 import { Image } from 'astro:assets';
 import approvalShot from '../../screenshots/landing/require-approval.png';
 import sandboxShot from '../../screenshots/landing/sandbox.png';
 import budgetShot from '../../screenshots/landing/run-budget.png';
-const stackRows = [
-  { label: 'Skills', href: '/docs/skills/', brands: [
-    { name: 'SKILL.md' },
-    { name: 'npx skills' },
-    { name: 'APM' },
-  ] },
-  { label: 'Models', href: '/docs/models/', brands: [
-    { name: 'OpenAI', icon: openAiIcon.src, color: '#ededed' },
-    { name: 'Anthropic', icon: anthropicIcon.src, color: '#ededed' },
-    { name: 'OpenRouter', icon: openRouterIcon.src, color: '#ededed' },
-    { name: 'Fireworks', icon: fireworksIcon.src, color: '#9b6bff' },
-    { name: 'Together AI', icon: togetherIcon.src, color: '#3d8bff' },
-    { name: 'Baseten', icon: basetenIcon.src, color: '#19e76e' },
-    { name: 'CoreWeave', icon: coreWeaveIcon.src, fullColor: true, wide: true },
-    { name: 'Nebius', icon: nebiusIcon.src, color: '#e1ff4f' },
-  ] },
-  { label: 'Tools', href: '/docs/connections/#connect-any-mcp-server', showMcpSetup: true, brands: [
-    { name: 'GitHub', icon: githubIcon.src, color: '#ededed' },
-    { name: 'Sentry', icon: sentryIcon.src, color: '#9b83c2' },
-    { name: 'Grafana', icon: grafanaIcon.src, color: 'linear-gradient(#fbca0a, #f46800)' },
-    { name: 'Datadog', icon: datadogIcon.src, color: '#9d73db' },
-    { name: 'PagerDuty', icon: pagerDutyIcon.src, color: '#06ac38' },
-    { name: 'WildEdge', icon: wildEdgeIcon.src, fullColor: true, wide: true },
-  ] },
-  { label: 'Delivery', href: '/docs/repository-configuration/#deliver-reports-to-a-webhook', brands: [
-    { name: 'Slack', icon: slackIcon.src, fullColor: true },
-    { name: 'Discord', icon: discordIcon.src, color: '#5865f2' },
-    { name: 'Teams', icon: teamsIcon.src, color: '#7b83eb' },
-  ] },
-  { label: 'Agents', href: '/docs/agent-subscriptions/', brands: [
-    { name: 'Claude Code subscription', icon: anthropicIcon.src, color: '#ededed' },
-    { name: 'Codex subscription', icon: openAiIcon.src, color: '#ededed' },
-  ] },
-];
 ---
 <!doctype html>
 <html lang="en">
