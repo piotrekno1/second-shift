@@ -477,7 +477,7 @@ if RUN_HISTORY_MAX_CHARS < 1:
 RUN_RETENTION_DAYS = env.int(AppEnv.RUN_RETENTION_DAYS, default=90)
 # The timeline keeps each sandbox command line, and the end of a failed
 # command's output, redacted and capped. Read by the worker and the gateway.
-RECORD_COMMANDS = env.bool(AppEnv.RECORD_COMMANDS, default=True)
+RECORD_STEP_DETAILS = env.bool(AppEnv.RECORD_STEP_DETAILS, default=True)
 # How often the worker syncs local repositories whose branch has new commits.
 # 0 turns automatic sync off.
 REPOSITORY_SYNC_INTERVAL_SECONDS = env.int(

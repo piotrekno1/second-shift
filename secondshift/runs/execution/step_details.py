@@ -1,6 +1,7 @@
-"""What the timeline keeps of a sandbox command: its command line, and the end
-of its output when it failed. Both are redacted and capped before they are
-stored. Tool call arguments and results are never kept."""
+"""What the timeline keeps of a step beyond its label: a sandbox command's
+line and the end of a failed command's output, and a failed tool call's error
+text from the service. All are redacted and capped before they are stored.
+Tool call arguments and results are never kept."""
 
 import re
 import shlex
@@ -15,6 +16,8 @@ OUTPUT_TAIL_LINES = 20
 OUTPUT_TAIL_MAX_CHARS = 1500
 # A run that fails over and over keeps the first ones, so its events stay small.
 OUTPUT_TAILS_PER_RUN = 40
+# A service's error message, not its data.
+REMOTE_REASON_MAX_CHARS = 300
 
 REDACTED = "[redacted]"
 # A shell line shows its own text, not "bash -c '…'".
@@ -76,3 +79,11 @@ def output_tail(output: str) -> str:
         tail = tail[-OUTPUT_TAIL_MAX_CHARS:]
         cut = True
     return f"…\n{tail}" if cut and tail else tail
+
+
+def remote_reason(text: str) -> str:
+    """A service's own error text, redacted, then cut to its start."""
+    text = redact(" ".join(text.split()))
+    if len(text) <= REMOTE_REASON_MAX_CHARS:
+        return text
+    return text[: REMOTE_REASON_MAX_CHARS - 1] + "…"

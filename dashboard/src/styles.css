@@ -2185,103 +2185,134 @@ body .p-select-overlay .p-select-header .p-inputtext {
 .run-status-panel.failed .run-headline {
   color: var(--danger);
 }
+/* One step per row: chevron, time, text, then time taken. A step with more to
+   show opens one block below it. */
 .run-timeline {
-  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.run-timeline li {
-  display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
-  gap: 16px;
-  padding: 12px 4px 12px 16px;
+.run-step {
   border-top: 1px solid var(--white-8);
-  position: relative;
   font-size: var(--text-sm);
   color: var(--ink);
 }
-.run-timeline li::before {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 17px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--subtle);
+.run-step-row {
+  display: grid;
+  grid-template-columns: 14px 64px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px 4px;
 }
-.run-timeline li.warning::before {
-  background: var(--amber);
+summary.run-step-row {
+  cursor: pointer;
+  list-style: none;
 }
-.run-timeline li.error::before {
-  background: var(--danger);
+summary.run-step-row::-webkit-details-marker {
+  display: none;
 }
-.run-timeline li.error span {
-  color: var(--danger);
+.run-step-chevron {
+  align-self: start;
+  margin-top: 3px;
+  color: var(--subtle);
+  font-size: 14px;
+  transition: transform 120ms ease;
 }
-.run-timeline li.pending {
-  color: var(--muted);
+.run-step > details[open] > summary .run-step-chevron {
+  transform: rotate(90deg);
 }
-.run-timeline li.pending::before {
-  background: transparent;
-  border: 1px solid var(--muted);
-}
-.run-timeline time {
+.run-step time {
   color: var(--subtle);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
-  padding-top: 1px;
 }
-.run-timeline span {
+.run-step-text {
+  min-width: 0;
   overflow-wrap: anywhere;
-  /* A failed setup command's output keeps its lines. */
-  white-space: pre-line;
 }
-.run-timeline-detail {
+.run-step-text small {
   display: block;
-  margin-top: 4px;
+  margin-top: 2px;
   color: var(--muted);
   font-size: var(--text-xs);
 }
-.run-timeline-command {
-  display: block;
-  margin-top: 6px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--night-950);
+.run-step-text.command {
+  overflow: hidden;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.run-timeline-output {
-  margin-top: 6px;
-  font-size: var(--text-xs);
+.run-step-tone {
+  margin-right: 6px;
+  vertical-align: -2px;
 }
-.run-timeline-output > summary {
-  color: var(--muted);
-  font-weight: 600;
-  cursor: pointer;
+.warning > .run-step-row .run-step-tone,
+.run-step-row.warning .run-step-tone {
+  color: var(--amber);
 }
-.run-timeline-output pre {
-  max-height: 320px;
-  margin: 6px 0 0;
-  padding: 8px;
-  overflow: auto;
-  border-radius: var(--radius-sm);
-  background: var(--night-950);
-  color: var(--ink);
-  font-size: var(--text-xs);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.error > .run-step-row .run-step-tone,
+.run-step-row.error .run-step-tone {
+  color: var(--danger);
 }
-.run-timeline-duration {
-  margin-left: 8px;
+.error > .run-step-row .run-step-text,
+.run-step-row.error .run-step-text {
+  color: var(--danger);
+}
+.run-step-meta {
   color: var(--subtle);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.run-step.pending {
+  color: var(--muted);
+}
+.run-step-block {
+  margin: 0 4px 12px 98px;
+}
+.run-step-block pre,
+.run-step-block p {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--night-950);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-step-block pre {
+  max-height: 360px;
+  overflow: auto;
+}
+.run-step-prompt {
+  color: var(--muted);
+}
+.run-step-tools {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+}
+.run-step-tools li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.run-step-tools code {
+  font-size: var(--text-xs);
+}
+.run-step-tools span {
+  color: var(--muted);
+}
+.run-step-tools small {
+  color: var(--subtle);
 }
 
 /* The timeline by phase: setup, agent work, delivery. */
@@ -2358,47 +2389,31 @@ body .p-select-overlay .p-select-header .p-inputtext {
 .run-phase > .run-timeline {
   margin: 0 0 8px 24px;
 }
-.run-tool-group > summary {
-  cursor: pointer;
-}
-.run-tool-group[open] > summary .run-timeline-detail {
-  display: none;
-}
-.run-tool-group ul {
-  display: grid;
-  gap: 4px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.run-timeline .run-tool-group li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  padding: 0;
-  border: 0;
-  font-size: var(--text-xs);
-}
-.run-timeline .run-tool-group li::before {
-  display: none;
-}
-.run-tool-group code {
-  font-size: var(--text-xs);
-}
-.run-tool-count {
-  color: var(--muted);
-}
-.run-tool-group li small {
-  color: var(--subtle);
-}
 @media (max-width: 720px) {
   .run-phase > .run-timeline {
     margin-left: 0;
   }
-  .run-timeline li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+  .run-step-row {
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'chevron time meta'
+      '. text text';
+    gap: 2px 8px;
+  }
+  .run-step-row > :nth-child(1) {
+    grid-area: chevron;
+  }
+  .run-step-row > time {
+    grid-area: time;
+  }
+  .run-step-row > .run-step-text {
+    grid-area: text;
+  }
+  .run-step-row > .run-step-meta {
+    grid-area: meta;
+  }
+  .run-step-block {
+    margin-left: 0;
   }
 }
 .run-output {

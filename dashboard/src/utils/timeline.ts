@@ -1,5 +1,5 @@
 import type { RunEvent } from '../types'
-import { countLabel, formatBytes, formatMillis, formatSeconds } from './format'
+import { countLabel, formatBytes, formatMillis } from './format'
 
 export interface ToolCount {
   name: string
@@ -74,13 +74,6 @@ export function timelineEntries(events: RunEvent[]): TimelineEntry[] {
 
 export function toolCountsLabel(tools: ToolCount[]): string {
   return tools.map(({ name, count }) => (count > 1 ? `${name} ×${count}` : name)).join(', ')
-}
-
-/** "12 tool calls completed over 33s", leaving out a span under a second. */
-export function toolGroupLabel(entry: { count: number; first: RunEvent; last: RunEvent }): string {
-  const seconds = (Date.parse(entry.last.created_at) - Date.parse(entry.first.created_at)) / 1000
-  const calls = `${entry.count} tool calls completed`
-  return seconds >= 1 ? `${calls} over ${formatSeconds(seconds)}` : calls
 }
 
 /** "avg 1.2s · 84.0 KB": what one tool's calls took and returned, when recorded. */
@@ -169,4 +162,74 @@ export function phaseTone(group: PhaseGroup): 'error' | 'warning' | 'ok' {
   if (group.errors) return 'error'
   if (group.failedCalls || group.warnings) return 'warning'
   return 'ok'
+}
+
+export type FailureKind = NonNullable<RunEvent['failure_kind']>
+
+const FAILURE_LABELS: Record<FailureKind, string> = {
+  tool_error: 'the service returned an error',
+  timeout: 'no answer in time',
+  refused: 'the service refused the credential',
+  unreachable: "couldn't reach the service",
+  failed: 'the call failed',
+}
+
+/** "mcp.cloudflare.graphql_type_details" as its connection and tool. */
+export function toolParts(name: string): { connection: string; tool: string } {
+  const parts = name.split('.')
+  return parts.length >= 3
+    ? { connection: parts[1]!, tool: parts.slice(2).join('.') }
+    : { connection: '', tool: name }
+}
+
+/** One timeline row: a line, quiet text on the right, and what opens below. */
+export interface StepRow {
+  text: string
+  /** A command, shown as code. */
+  command: boolean
+  meta: string
+  tone: 'info' | 'warning' | 'error'
+  /** The full command and its output, or a reason. Null when there is nothing more. */
+  block: { command: string; output: string } | { text: string } | null
+}
+
+function outcome(message: string): string {
+  const at = message.indexOf(' · ')
+  return at === -1 ? '' : message.slice(at + 3)
+}
+
+export function stepRow(event: RunEvent): StepRow {
+  const tone = event.level === 'error' ? 'error' : event.level === 'warning' ? 'warning' : 'info'
+  const time = event.duration_ms != null ? formatMillis(event.duration_ms) : ''
+  const meta = (end: string): string => [end, time].filter(Boolean).join(' · ')
+  if (event.command_line) {
+    return {
+      text: event.command_line.split('\n')[0]!,
+      command: true,
+      meta: meta(outcome(event.message)),
+      tone,
+      block: { command: event.command_line, output: event.output_tail },
+    }
+  }
+  if (event.tool) {
+    const { connection, tool } = toolParts(event.tool)
+    const name = connection ? `${connection} · ${tool}` : tool
+    const failure = event.failure_kind ? FAILURE_LABELS[event.failure_kind] : ''
+    const reason = event.remote_reason || event.detail
+    if (tone === 'info') return { text: name, command: false, meta: meta(''), tone, block: null }
+    return {
+      text: failure ? `${name} · ${failure}` : event.message,
+      command: false,
+      meta: meta(''),
+      tone,
+      block: reason ? { text: reason } : null,
+    }
+  }
+  return {
+    text: event.message,
+    command: false,
+    meta: meta(''),
+    tone,
+    block: event.detail ? { text: event.detail } : null,
+  }
 }

@@ -33,6 +33,7 @@ from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_task
 from secondshift.runs.execution.external_tools import external_tools
 from secondshift.runs.execution.run import WORKSPACE_AGENT, execute_agent_run
+from secondshift.runs.execution.step_details import REMOTE_REASON_MAX_CHARS
 from secondshift.runs.execution.tool_broker import call_external_tool_step
 from secondshift.runs.execution.workspace_tools import WorkspaceToolDeps
 from secondshift.runs.models import Run
@@ -183,10 +184,14 @@ def test_custom_mcp_failure_reaches_model_as_bounded_untrusted_data(
     assert token not in returned.content
     event = planned_run.events.get()
     assert event.metadata["ok"] is False
-    assert "time range exceeds" not in str(event.metadata)
     shown = serialize_run_detail(planned_run).events[-1]
     assert shown.tool == event.metadata["tool"]
     assert shown.detail.endswith("could not complete this tool call.")
+    # The timeline keeps the server's reason, redacted and cut short.
+    assert shown.failure_kind == "tool_error"
+    assert shown.remote_reason.startswith("time range exceeds 24h (token [redacted])")
+    assert len(shown.remote_reason) == REMOTE_REASON_MAX_CHARS
+    assert token not in str(event.metadata)
     assert "time range exceeds" not in caplog.text
 
 

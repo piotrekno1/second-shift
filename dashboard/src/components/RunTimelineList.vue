@@ -1,56 +1,93 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AppIcon from './AppIcon.vue'
 import type { RunEvent } from '../types'
-import { formatMillis, formatTime, utcTitle } from '../utils/format'
-import { timelineEntries, toolCountsLabel, toolGroupLabel, toolStatsLabel } from '../utils/timeline'
+import { formatSeconds, formatTime, utcTitle } from '../utils/format'
+import { stepRow, timelineEntries, toolCountsLabel, toolStatsLabel } from '../utils/timeline'
 
+// Every step is one line. One with more to show opens a block below it, and
+// only the steps that went wrong start open.
 const props = defineProps<{ events: RunEvent[]; pending?: boolean }>()
 
-const entries = computed(() => timelineEntries(props.events))
+const rows = computed(() =>
+  timelineEntries(props.events).map((entry) =>
+    entry.kind === 'event' ? { ...entry, row: stepRow(entry.event) } : { ...entry, row: null },
+  ),
+)
+
+const TONE_ICONS = { warning: 'alert-outline', error: 'alert-circle-outline' } as const
+
+function groupSeconds(first: RunEvent, last: RunEvent): string {
+  const seconds = (Date.parse(last.created_at) - Date.parse(first.created_at)) / 1000
+  return seconds >= 1 ? formatSeconds(seconds) : ''
+}
 </script>
 
 <template>
   <ol class="run-timeline">
-    <template v-for="entry in entries" :key="entry.key">
-      <li v-if="entry.kind === 'event'" :class="entry.event.level">
-        <time :datetime="entry.event.created_at" :title="utcTitle(entry.event.created_at)">{{
-          formatTime(entry.event.created_at)
-        }}</time>
-        <span
-          >{{ entry.event.message
-          }}<small v-if="entry.event.duration_ms != null" class="run-timeline-duration">{{
-            formatMillis(entry.event.duration_ms)
-          }}</small
-          ><small v-if="entry.event.detail" class="run-timeline-detail">{{
-            entry.event.detail
-          }}</small
-          ><code v-if="entry.event.command_line" class="run-timeline-command">{{
-            entry.event.command_line
-          }}</code>
-          <details v-if="entry.event.output_tail" class="run-timeline-output">
-            <summary>Output</summary>
-            <pre>{{ entry.event.output_tail }}</pre>
-          </details></span
-        >
-      </li>
-      <li v-else class="info">
-        <time :datetime="entry.first.created_at" :title="utcTitle(entry.first.created_at)">{{
-          formatTime(entry.first.created_at)
-        }}</time>
-        <details class="run-tool-group">
-          <summary>
-            {{ toolGroupLabel(entry)
-            }}<small class="run-timeline-detail">{{ toolCountsLabel(entry.tools) }}</small>
+    <li v-for="entry in rows" :key="entry.key" class="run-step">
+      <template v-if="entry.kind === 'event' && entry.row">
+        <details v-if="entry.row.block" :open="entry.row.tone !== 'info'" :class="entry.row.tone">
+          <summary class="run-step-row">
+            <AppIcon name="chevron-right" class="run-step-chevron" />
+            <time :datetime="entry.event.created_at" :title="utcTitle(entry.event.created_at)">{{
+              formatTime(entry.event.created_at)
+            }}</time>
+            <span class="run-step-text" :class="{ command: entry.row.command }"
+              ><AppIcon
+                v-if="entry.row.tone !== 'info'"
+                :name="TONE_ICONS[entry.row.tone]"
+                class="run-step-tone"
+              /><template v-if="entry.row.command">$ </template>{{ entry.row.text }}</span
+            >
+            <small class="run-step-meta">{{ entry.row.meta }}</small>
           </summary>
-          <ul>
-            <li v-for="tool in entry.tools" :key="tool.name">
-              <code>{{ tool.name }}</code><span class="run-tool-count">×{{ tool.count }}</span
-              ><small v-if="toolStatsLabel(tool)">{{ toolStatsLabel(tool) }}</small>
-            </li>
-          </ul>
+          <div class="run-step-block">
+            <pre
+              v-if="'command' in entry.row.block"
+            ><span class="run-step-prompt">$ {{ entry.row.block.command }}</span><template v-if="entry.row.block.output">
+{{ entry.row.block.output }}</template></pre>
+            <p v-else>{{ entry.row.block.text }}</p>
+          </div>
         </details>
-      </li>
-    </template>
-    <li v-if="pending" class="pending"><time>…</time><span>Waiting for the next step</span></li>
+        <div v-else class="run-step-row" :class="entry.row.tone">
+          <span />
+          <time :datetime="entry.event.created_at" :title="utcTitle(entry.event.created_at)">{{
+            formatTime(entry.event.created_at)
+          }}</time>
+          <span class="run-step-text"
+            ><AppIcon
+              v-if="entry.row.tone !== 'info'"
+              :name="TONE_ICONS[entry.row.tone]"
+              class="run-step-tone"
+            />{{ entry.row.text }}</span
+          >
+          <small class="run-step-meta">{{ entry.row.meta }}</small>
+        </div>
+      </template>
+      <details v-else-if="entry.kind === 'tools'">
+        <summary class="run-step-row">
+          <AppIcon name="chevron-right" class="run-step-chevron" />
+          <time :datetime="entry.first.created_at" :title="utcTitle(entry.first.created_at)">{{
+            formatTime(entry.first.created_at)
+          }}</time>
+          <span class="run-step-text"
+            >{{ entry.count }} tool calls<small>{{ toolCountsLabel(entry.tools) }}</small></span
+          >
+          <small class="run-step-meta">{{ groupSeconds(entry.first, entry.last) }}</small>
+        </summary>
+        <ul class="run-step-block run-step-tools">
+          <li v-for="tool in entry.tools" :key="tool.name">
+            <code>{{ tool.name }}</code><span>×{{ tool.count }}</span
+            ><small v-if="toolStatsLabel(tool)">{{ toolStatsLabel(tool) }}</small>
+          </li>
+        </ul>
+      </details>
+    </li>
+    <li v-if="pending" class="run-step pending">
+      <div class="run-step-row">
+        <span /><time>…</time><span class="run-step-text">Waiting for the next step</span>
+      </div>
+    </li>
   </ol>
 </template>

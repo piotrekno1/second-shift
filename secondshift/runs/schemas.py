@@ -4,6 +4,7 @@ from typing import Literal
 from ninja import Schema
 from pydantic import Field
 
+from secondshift.connections.errors import FailureKind
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runs.constants import RunPhase, RunStart
 from secondshift.runs.models import Run, RunDelivery
@@ -79,6 +80,10 @@ class RunEventSchema(Schema):
     # capped. Empty when the server doesn't record commands.
     command_line: str = ""
     output_tail: str = ""
+    # Why a connection tool call failed, and the service's own error text,
+    # redacted and capped. Empty for calls that worked and older runs.
+    failure_kind: FailureKind | None = None
+    remote_reason: str = ""
     # How long a tool call or command took, and a tool result's size.
     duration_ms: int | None = None
     result_bytes: int | None = None

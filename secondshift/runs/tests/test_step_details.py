@@ -1,5 +1,6 @@
-"""What the timeline keeps of a sandbox command: its line, and the end of a
-failed one's output, redacted and capped. Never file contents."""
+"""What the timeline keeps of a step: a command's line, a failed command's
+output and a failed tool call's reason, redacted and capped. Never file
+contents or tool results."""
 
 from typing import Any
 
@@ -8,16 +9,25 @@ from django.contrib.auth.models import User
 from pydantic_ai import RunContext, RunUsage
 from pydantic_ai.models.test import TestModel
 
+from secondshift.connections.errors import FailureKind
 from secondshift.runner_protocol.sessions import CommandResult
+from secondshift.runs.constants import EVENT_FAILURE_KIND, EVENT_REMOTE_REASON
 from secondshift.runs.execution import workspace_tools
-from secondshift.runs.execution.command_record import (
+from secondshift.runs.execution.step_details import (
     COMMAND_LINE_MAX_CHARS,
     OUTPUT_TAIL_LINES,
     OUTPUT_TAILS_PER_RUN,
     REDACTED,
+    REMOTE_REASON_MAX_CHARS,
     command_line,
     output_tail,
     redact,
+    remote_reason,
+)
+from secondshift.runs.execution.tool_broker import (
+    api_error_body,
+    api_error_status,
+    failure_details,
 )
 from secondshift.runs.execution.workspace_tools import (
     WorkspaceToolDeps,
@@ -138,7 +148,7 @@ def test_a_command_that_worked_keeps_only_its_line(agent_run: tuple[Run, User]) 
 def test_nothing_is_kept_when_the_server_does_not_record_commands(
     agent_run: tuple[Run, User], settings: Any
 ) -> None:
-    settings.RECORD_COMMANDS = False
+    settings.RECORD_STEP_DETAILS = False
     run, _ = agent_run
     record_command(
         run.pk,
@@ -197,3 +207,42 @@ def test_only_commands_the_agent_wrote_keep_their_line(
     edit_file(ctx, "notes.md", "s3cret", "other")
 
     assert [record for _, record in argvs] == [True, True, False, False]
+
+
+def test_an_http_api_error_status_marks_the_call_failed() -> None:
+    assert api_error_status("api", {"status": 404, "ok": False, "body": "x"}) == 404
+    assert api_error_status("api", {"status": 200, "ok": True, "body": "x"}) == 0
+    assert api_error_status("mcp", {"status": 404, "ok": False}) == 0
+    assert api_error_body({"body": {"error": "not found"}}) == '{"error": "not found"}'
+
+
+def test_a_failure_keeps_its_kind_and_the_services_reason(settings: Any) -> None:
+    details = failure_details(FailureKind.TOOL_ERROR, 'Type  "Zone"\n not found')
+    assert details == {
+        EVENT_FAILURE_KIND: FailureKind.TOOL_ERROR,
+        EVENT_REMOTE_REASON: 'Type "Zone" not found',
+    }
+
+    settings.RECORD_STEP_DETAILS = False
+    assert failure_details(FailureKind.REFUSED, "bad token") == {
+        EVENT_FAILURE_KIND: FailureKind.REFUSED
+    }
+
+
+def test_a_long_reason_keeps_its_start_and_is_redacted() -> None:
+    reason = remote_reason("token=abc123 " + "x" * 1000)
+    assert reason.startswith(f"token={REDACTED} x")
+    assert len(reason) == REMOTE_REASON_MAX_CHARS
+
+
+@pytest.mark.django_db
+def test_a_non_zero_exit_that_printed_something_is_a_warning(
+    agent_run: tuple[Run, User],
+) -> None:
+    run, _ = agent_run
+    quiet = CommandResult(call_id="c1", exit_code=1, output="")
+    loud = CommandResult(call_id="c2", exit_code=5, output="jq: error")
+    record_command(run.pk, "c1", "Ran grep", quiet, ["grep", "x"])
+    record_command(run.pk, "c2", "Ran jq", loud, ["jq", "x"])
+    levels = [event.level for event in serialize_run_detail(run).events[-2:]]
+    assert levels == ["info", "warning"]

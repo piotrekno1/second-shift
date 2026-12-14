@@ -10,6 +10,7 @@ import anyio
 from django.conf import settings
 
 from secondshift.connections.credential_store import Secret, has_secret, read_secret
+from secondshift.connections.errors import FailureKind
 from secondshift.connections.http_api.spec import (
     BODY,
     APIArgumentError,
@@ -19,6 +20,7 @@ from secondshift.connections.http_api.spec import (
 from secondshift.connections.models import Connection
 from secondshift.connections.outbound import (
     RESPONSE_MAX_BYTES,
+    failure_kind,
     outbound_client,
     timed_out,
     took_too_long,
@@ -142,9 +144,12 @@ async def send(connection: Connection, request: APIRequest) -> dict[str, Any]:
                 raw = await response.aread()
     except Exception as error:
         if timed_out(error):
-            raise APIRequestError(took_too_long("The API")) from None
+            raise APIRequestError(
+                took_too_long("The API"), FailureKind.TIMEOUT
+            ) from None
         raise APIRequestError(
-            "The API request failed. Check the service and token."
+            "The API request failed. Check the service and token.",
+            failure_kind(error),
         ) from None
     if 300 <= response.status_code < 400:
         return {

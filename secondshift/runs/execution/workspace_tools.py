@@ -28,15 +28,15 @@ from secondshift.runs.constants import (
     MISSING_COMMAND,
 )
 from secondshift.runs.dao import add_command_event, output_tail_count
-from secondshift.runs.execution.command_record import (
+from secondshift.runs.execution.deadlines import (
+    check_deadline,
+)
+from secondshift.runs.execution.step_details import (
     OUTPUT_TAILS_PER_RUN,
     SHELLS,
     command_line,
     failed,
     output_tail,
-)
-from secondshift.runs.execution.deadlines import (
-    check_deadline,
 )
 from secondshift.runs.execution.timing import elapsed_ms
 from secondshift.runs.inputs import Payload
@@ -226,7 +226,7 @@ def record_command(
     }
     if duration_ms is not None:
         metadata[EVENT_DURATION] = duration_ms
-    if settings.RECORD_COMMANDS and record_line and argv:
+    if settings.RECORD_STEP_DETAILS and record_line and argv:
         metadata[EVENT_COMMAND_LINE] = command_line(argv)
         if (
             failed(result)
@@ -250,7 +250,10 @@ def record_command(
         message = f"{label} · could not start in the sandbox image"
         level = "warning"
     elif result.exit_code:
-        message, level = f"{label} · exit {result.exit_code}", "info"
+        # Some programs exit non-zero normally, like grep's 1 for no match.
+        # One that also printed something usually went wrong.
+        message = f"{label} · exit {result.exit_code}"
+        level = "warning" if result.output.strip() else "info"
     else:
         message, level = label, "info"
     add_command_event(run_id, call_id, message, level=level, metadata=metadata)

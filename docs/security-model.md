@@ -109,20 +109,30 @@ provisioning key pinned for a runner the first time SecondShift reaches it. A
 runner that later answers with another key gets no login.
 
 Audit events record the tool name and the connection, never the arguments,
-credentials, or responses.
+credentials, or responses. A failed call can also keep the start of the
+service's error message (see [Step details on the timeline](#step-details-on-the-timeline)).
 
-### Commands on the timeline
+### Step details on the timeline
 
-A run's timeline keeps each command the agent ran in the sandbox with
-`run_command` or `run_shell`. When a command fails, it also keeps the end of
-the command's output, where the error usually is. This shows what the agent
-ran and why it failed. Reading, writing and editing files keep only the file
-name, never the content. Output of a command that succeeded is never kept.
+A run's timeline keeps more than a label for two kinds of step, so you can
+see what went wrong without rerunning the job:
+
+- **Sandbox commands.** Each command the agent ran with `run_command` or
+  `run_shell`. When a command fails, the end of its output too, where the
+  error usually is. Reading, writing and editing files keep only the file
+  name, never the content. Output of a command that succeeded is never kept.
+- **Failed tool calls.** What kind of failure it was (the service returned an
+  error, no answer in time, the credential was refused, or the service could
+  not be reached), and the start of the service's own error message. A call
+  that worked keeps no part of the response. An HTTP API call that answers
+  with an error status is shown as failed.
 
 - **What it can contain.** The sandbox has no credentials, so SecondShift's own
-  secrets can't appear. A command line is model output, and it can quote
-  repository content or data the model got from a connected service. A failed
-  command's output can show repository content.
+  secrets can't appear in a command. A command line is model output, and it
+  can quote repository content or data the model got from a connected
+  service. A failed command's output can show repository content. A service's
+  error message can echo what the agent asked for. The connection's
+  credential is removed from it before anything else happens.
 - **Redaction.** Before saving, SecondShift replaces common token shapes (GitHub,
   GitLab, OpenAI, Anthropic, Slack and AWS keys, JWTs, `Bearer` and `Basic`
   values, private key blocks), passwords in URLs, and the value of anything
@@ -130,12 +140,14 @@ name, never the content. Output of a command that succeeded is never kept.
   This is best effort. It can't recognise every secret.
 - **Caps.** A command line keeps its first 500 characters. A failed command
   keeps its last 20 lines, at most 1,500 characters. A run keeps the output of
-  its first 40 failed commands.
+  its first 40 failed commands. A service's error message keeps its first 300
+  characters.
 - **Who sees it.** The same people who can see the run, in the dashboard and
   through the MCP `get_run` tool. It is never sent in notifications or
   delivered reports, and it is deleted with the run.
-- **Turning it off.** Set `SECONDSHIFT_RECORD_COMMANDS=false` in the worker and
-  gateway. Runs after that keep only a label and the exit code, as before.
+- **Turning it off.** Set `SECONDSHIFT_RECORD_STEP_DETAILS=false` in the worker
+  and gateway. Runs after that keep a label, the exit code and the kind of
+  failure, but no command line, output or error message.
 
 ## Who grants what
 
