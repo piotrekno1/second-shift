@@ -27,7 +27,7 @@ The agent runs in a **sandbox without direct network access**. A broker
 enforces which tools it can call, and service credentials stay outside the sandbox.
 A job lists the tools it needs, and **an owner approves** them.
 
-https://github.com/user-attachments/assets/REPLACE-WITH-UPLOAD
+https://github.com/user-attachments/assets/70105ec6-a9dd-4e13-8cf2-153f9d16a53d
 
 **One night, four jobs: two security issues filed, an alert traced to its cause, a flaky test fixed in a draft PR, and the team briefing in Slack.**
 

@@ -10,7 +10,7 @@ it on your own server, in a sandbox without network access, and the agent can
 call only the tools a workspace owner approved. It is open source under
 Apache 2.0.
 
-<video src="https://github.com/user-attachments/assets/REPLACE-WITH-UPLOAD" poster="/media/demo-video.jpg" controls playsinline preload="metadata" width="100%"></video>
+<video src="https://github.com/user-attachments/assets/70105ec6-a9dd-4e13-8cf2-153f9d16a53d" poster="/media/demo-video.jpg" controls playsinline preload="metadata" width="100%"></video>
 
 One night, four jobs: two security issues filed, an alert traced to its
 cause, a flaky test fixed in a draft PR, and the team briefing in Slack.
