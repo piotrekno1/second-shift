@@ -79,8 +79,8 @@ triggers, requested tools, and delivery.
 
 ## Deploy and contribute
 
-SecondShift is in beta. The [production deployment guide](docs/production-deployment.md)
-covers Docker Compose, PostgreSQL, gVisor, and backups.
+The [production deployment guide](docs/production-deployment.md) covers
+Docker Compose, PostgreSQL, gVisor, and backups.
 
 [Architecture](docs/architecture.md) · [Release notes](docs/releases/) ·
 [Contributing](CONTRIBUTING.md)
