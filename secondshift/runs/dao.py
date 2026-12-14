@@ -141,10 +141,12 @@ def with_model_usage(runs: QuerySet[Run]) -> QuerySet[Run]:
 
 
 def find_workspace_run(workspace_id: int | None, run_id: int) -> Run | None:
-    """The workspace's run with its job, task, repository and usage."""
+    """The workspace's run with its job, task, submitter, repository and usage."""
     return (
         with_model_usage(
-            Run.objects.select_related("job__repository", "task__repository")
+            Run.objects.select_related(
+                "job__repository", "task__repository", "task__submitted_by"
+            )
         )
         .filter(task__repository__workspace_id=workspace_id, pk=run_id)
         .first()

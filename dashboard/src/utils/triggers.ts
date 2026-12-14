@@ -2,13 +2,15 @@ import type { JobTrigger, RunStart, TriggerEvent } from '../types'
 
 const STARTED_BY: Record<RunStart, string> = {
   schedule: 'Schedule',
-  manual: 'Run now',
+  manual: 'Manual',
   webhook: 'Webhook',
   mcp: 'MCP client',
 }
 
-export function startedByLabel(startedBy: RunStart): string {
-  return STARTED_BY[startedBy]
+/** Who started a run: the person when one did, otherwise what started it. */
+export function startedByLabel(startedBy: RunStart, person: string | null = null): string {
+  if (!person) return STARTED_BY[startedBy]
+  return startedBy === 'mcp' ? `${person} via MCP` : person
 }
 
 /** One line on the trigger's state, for the panel heading. */

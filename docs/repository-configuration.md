@@ -389,7 +389,7 @@ can edit what the sender sends, such as an alert rule's labels, writes part of
 it. A skill should treat it like any other tool result.
 
 The run keeps the first 64 KiB. A longer body is cut, and the run is told so.
-The body is stored with the run and shown on its **Input** tab. Do not send
+The body is stored with the run and shown in its **Agent input**. Do not send
 secrets in it.
 
 ### Ignore requests and repeats
@@ -571,7 +571,7 @@ and a nonempty list of unique `tools`. The `required` flag defaults to `true`.
 A job with an optional binding (`required: false`) still runs without it. The
 run prompt then names each optional binding the run does not have, with a short
 reason: not connected, waiting for approval or denied. The skill can say a
-source was not checked, instead of leaving it out. The run's **Input** tab shows
+source was not checked, instead of leaving it out. The run's **Agent input** shows
 the same list.
 
 ### What a binding can connect to

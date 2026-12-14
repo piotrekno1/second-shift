@@ -16,6 +16,7 @@ from secondshift.runs.inputs import Payload
 from secondshift.runs.models import Run, RunFailure, Task
 from secondshift.runs.orchestration import dispatch
 from secondshift.runs.retention import prune_runs
+from secondshift.runs.serialization import started_by_person
 from secondshift.runs.services import (
     RunInProgress,
     RunNotReady,
@@ -61,6 +62,17 @@ def test_a_manual_run_records_who_assigned_it(job: Job) -> None:
     assert run.task.submitted_by == owner
 
 
+def test_a_run_names_the_person_who_started_it(job: Job) -> None:
+    owner = get_user_model().objects.get(username="task-owner")
+    run = start_manual_run(job, submitted_by=owner)
+    assert started_by_person(run) == "task-owner"
+
+    owner.email = "owner@example.com"
+    owner.save()
+    run.task.refresh_from_db()
+    assert started_by_person(run) == "owner@example.com"
+
+
 def test_a_webhook_run_has_no_submitter_and_keeps_its_repeat_key(job: Job) -> None:
     with patch(
         "secondshift.runs.services.store_run_payload",
@@ -72,6 +84,7 @@ def test_a_webhook_run_has_no_submitter_and_keeps_its_repeat_key(job: Job) -> No
 
     assert run.started_by == RunStart.WEBHOOK
     assert run.task.submitted_by is None
+    assert started_by_person(run) is None
     assert run.input_snapshot["repeat_key"] == "event-1"
 
 

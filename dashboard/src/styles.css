@@ -2289,6 +2289,22 @@ body .p-select-overlay .p-select-header .p-inputtext {
 .run-output-full {
   max-height: none;
 }
+.run-input-summary {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.run-input-section {
+  border-top: 1px solid var(--white-8);
+}
+.run-input-section > summary {
+  padding: 12px 0;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.run-input-section > .markdown-body {
+  padding-bottom: 16px;
+}
 .markdown-body {
   color: var(--ink);
   font-size: var(--text-md);
@@ -2723,6 +2739,12 @@ body .p-select-overlay .p-select-header .p-inputtext {
   display: flex;
   gap: 16px;
   font-size: var(--text-sm);
+}
+/* Keep Open and Download at the heading's right end, level with the title. */
+.panel-heading > .run-report-actions {
+  flex: none;
+  align-self: flex-start;
+  margin-left: auto;
 }
 .run-report {
   position: relative;

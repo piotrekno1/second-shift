@@ -142,6 +142,8 @@ class RunAccessNeedSchema(Schema):
 
 
 class RunDetailSchema(RunSchema):
+    # The person who pressed Run now or whose MCP client started it.
+    started_by_person: str | None
     submission_input: str
     job_key: str
     skill_path: str

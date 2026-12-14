@@ -33,8 +33,10 @@ function trigger(fields: Partial<JobTrigger>): JobTrigger {
 
 test('names what started a run', () => {
   assert.equal(startedByLabel('webhook'), 'Webhook')
-  assert.equal(startedByLabel('manual'), 'Run now')
+  assert.equal(startedByLabel('manual'), 'Manual')
   assert.equal(startedByLabel('mcp'), 'MCP client')
+  assert.equal(startedByLabel('manual', 'ada@example.com'), 'ada@example.com')
+  assert.equal(startedByLabel('mcp', 'ada@example.com'), 'ada@example.com via MCP')
 })
 
 test('describes each trigger state', () => {
