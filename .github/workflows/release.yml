@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0
       - name: Require a commit on main
         run: git merge-base --is-ancestor HEAD origin/main
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.8"
           python-version: '3.13'
@@ -50,7 +50,7 @@ jobs:
               raise SystemExit(f'Tag {tag} must match project version {version}')
           PY
       - run: uv sync --locked
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           # v4 ignores this and does not cache. v5 and later cache by default.
