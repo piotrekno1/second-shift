@@ -23,7 +23,14 @@ const entries = computed(() => timelineEntries(props.events))
           }}</small
           ><small v-if="entry.event.detail" class="run-timeline-detail">{{
             entry.event.detail
-          }}</small></span
+          }}</small
+          ><code v-if="entry.event.command_line" class="run-timeline-command">{{
+            entry.event.command_line
+          }}</code>
+          <details v-if="entry.event.output_tail" class="run-timeline-output">
+            <summary>Output</summary>
+            <pre>{{ entry.event.output_tail }}</pre>
+          </details></span
         >
       </li>
       <li v-else class="info">

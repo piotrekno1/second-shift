@@ -2245,6 +2245,38 @@ body .p-select-overlay .p-select-header .p-inputtext {
   color: var(--muted);
   font-size: var(--text-xs);
 }
+.run-timeline-command {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--night-950);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-timeline-output {
+  margin-top: 6px;
+  font-size: var(--text-xs);
+}
+.run-timeline-output > summary {
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.run-timeline-output pre {
+  max-height: 320px;
+  margin: 6px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--night-950);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .run-timeline-duration {
   margin-left: 8px;
   color: var(--subtle);

@@ -75,6 +75,10 @@ class RunEventSchema(Schema):
     phase: RunPhase | None = None
     # A command the agent ran in the sandbox.
     command: bool = False
+    # Its command line, and the end of its output when it failed. Redacted and
+    # capped. Empty when the server doesn't record commands.
+    command_line: str = ""
+    output_tail: str = ""
     # How long a tool call or command took, and a tool result's size.
     duration_ms: int | None = None
     result_bytes: int | None = None

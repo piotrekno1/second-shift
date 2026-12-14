@@ -281,6 +281,16 @@ export interface components {
        * @default false
        */
       command: boolean
+      /**
+       * Command Line
+       * @default
+       */
+      command_line: string
+      /**
+       * Output Tail
+       * @default
+       */
+      output_tail: string
       /** Duration Ms */
       duration_ms?: number | null
       /** Result Bytes */

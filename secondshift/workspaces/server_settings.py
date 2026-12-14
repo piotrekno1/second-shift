@@ -171,6 +171,13 @@ def setting_groups(runner_cards: bool = False) -> list[SettingGroup]:
                     "Finished runs and their files are deleted after this.",
                 ),
                 SettingValue(
+                    "Commands on the timeline",
+                    "Recorded" if settings.RECORD_COMMANDS else "Off",
+                    AppEnv.RECORD_COMMANDS,
+                    "The command line, and the end of a failed command's output. "
+                    "Redacted and capped.",
+                ),
+                SettingValue(
                     "Largest stored output",
                     size_label(settings.RUN_OUTPUT_MAX_BYTES),
                     AppEnv.RUN_OUTPUT_MAX_BYTES,

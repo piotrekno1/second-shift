@@ -34,6 +34,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[list[str], str]]:
         cwd: str,
         timeout: int,
         label: str = "",
+        record_line: bool = False,
     ) -> CommandResult:
         sent.append((argv, cwd))
         return CommandResult(call_id=call_id, exit_code=0, output="")

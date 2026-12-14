@@ -22,6 +22,8 @@ function event(message: string, tool = '', level = 'info', detail = ''): RunEven
     tool,
     detail,
     command: false,
+    command_line: '',
+    output_tail: '',
     created_at: `2026-12-08T18:09:${String(next).padStart(2, '0')}Z`,
   }
 }
@@ -79,6 +81,8 @@ function at(seconds: number, fields: Partial<RunEvent> & { message: string }): R
     tool: '',
     detail: '',
     command: false,
+    command_line: '',
+    output_tail: '',
     created_at: new Date(Date.UTC(2026, 11, 14, 10, 0, seconds)).toISOString(),
     ...fields,
   }
