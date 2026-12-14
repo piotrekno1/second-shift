@@ -60,8 +60,11 @@ let lastId = 0
 const pending = new Map()
 socket.addEventListener('message', (e) => {
   const message = JSON.parse(e.data)
-  pending.get(message.id)?.(message)
+  // Events have no id. Only replies to our own calls resolve one.
+  if (!Number.isInteger(message.id) || !pending.has(message.id)) return
+  const resolve = pending.get(message.id)
   pending.delete(message.id)
+  resolve(message)
 })
 const send = (method, params = {}) =>
   new Promise((resolve) => {

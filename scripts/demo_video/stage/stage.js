@@ -69,7 +69,8 @@ function transcribe(text, start, end) {
   transcript.push({
     from: building.from + start,
     to: Math.min(building.to, building.from + end),
-    text: text.replace(/<[^>]+>/g, ''),
+    // The captions file wants the words without the markup. DOMParser runs no scripts.
+    text: new DOMParser().parseFromString(text, 'text/html').body.textContent,
   })
 }
 
