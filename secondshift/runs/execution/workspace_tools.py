@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,11 +20,12 @@ from secondshift.runner_protocol.sandbox import (
     SANDBOX_WORKSPACE_DIR,
 )
 from secondshift.runner_protocol.sessions import CommandRequest, CommandResult
-from secondshift.runs.constants import MISSING_COMMAND
+from secondshift.runs.constants import EVENT_DURATION, MISSING_COMMAND
 from secondshift.runs.dao import add_command_event
 from secondshift.runs.execution.deadlines import (
     check_deadline,
 )
+from secondshift.runs.execution.timing import elapsed_ms
 from secondshift.runs.inputs import Payload
 from secondshift.runs.orchestration import durable
 from secondshift.runs.runners import runner_client_for
@@ -135,6 +137,7 @@ def execute_runner_command_step(
 
     The call goes on the run's timeline by its label, once per call.
     """
+    started = time.monotonic()
     with runner_client_for(run_id) as client:
         result = client.execute(
             session_id,
@@ -146,7 +149,7 @@ def execute_runner_command_step(
             ),
         )
     if label:
-        record_command(run_id, call_id, label, result, argv)
+        record_command(run_id, call_id, label, result, argv, elapsed_ms(started))
     return result
 
 
@@ -186,6 +189,7 @@ def record_command(
     label: str,
     result: CommandResult,
     argv: list[str] | None = None,
+    duration_ms: int | None = None,
 ) -> None:
     """One timeline line for a workspace tool call: what it did, and how it
     ended when that wasn't plainly. Never its output or file contents, apart
@@ -198,6 +202,8 @@ def record_command(
         "exit_code": result.exit_code,
         "timed_out": result.timed_out,
     }
+    if duration_ms is not None:
+        metadata[EVENT_DURATION] = duration_ms
     shell = shell_line(argv or [])
     if result.timed_out:
         message, level = f"{label} · timed out", "warning"

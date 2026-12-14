@@ -1,6 +1,15 @@
 from secondshift.agent.image.outcomes import cache_reads, usage_budget
 from secondshift.github.urls import blob_url
-from secondshift.runs.constants import EVENT_REASON, EVENT_TOOL, MISSING_COMMAND
+from secondshift.runs.constants import (
+    COMMAND_CALL,
+    EVENT_DURATION,
+    EVENT_PHASE,
+    EVENT_REASON,
+    EVENT_RESULT_BYTES,
+    EVENT_TOOL,
+    MISSING_COMMAND,
+    RunPhase,
+)
 from secondshift.runs.dao import run_events, several_runners
 from secondshift.runs.deliveries import retryable
 from secondshift.runs.models import Run, RunDelivery, RunEvent, RunFailure
@@ -260,8 +269,12 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
                 detail=event.metadata.get(EVENT_REASON, "")
                 if event.metadata.get(EVENT_TOOL)
                 else "",
+                phase=phase,
+                command=COMMAND_CALL in event.metadata,
+                duration_ms=event.metadata.get(EVENT_DURATION),
+                result_bytes=event.metadata.get(EVENT_RESULT_BYTES),
             )
-            for event in events
+            for event, phase in zip(events, event_phases(events), strict=True)
         ],
         files=run_files(run),
         deliveries=[serialize_delivery(item) for item in run.deliveries.all()],
@@ -300,6 +313,19 @@ def started_by_person(run: Run) -> str | None:
     if user is None:
         return None
     return user.email or user.get_username()
+
+
+def event_phases(events: list[RunEvent]) -> list[RunPhase | None]:
+    """The phase of each event. A run starts in setup, and an event that opens
+    a phase moves it on. Runs from before phases were marked get none."""
+    if not any(EVENT_PHASE in event.metadata for event in events):
+        return [None] * len(events)
+    phase = RunPhase.SETUP
+    phases: list[RunPhase | None] = []
+    for event in events:
+        phase = RunPhase(event.metadata.get(EVENT_PHASE, phase))
+        phases.append(phase)
+    return phases
 
 
 def run_skill_source(run: Run) -> RunSkillSourceSchema | None:

@@ -21,6 +21,21 @@ EVENT_REASON = "reason"
 # A workspace command the sandbox image lacks, by program name. Empty when a
 # shell line ran it, since only the shell knows which program it was.
 MISSING_COMMAND = "missing_command"
+# How long a tool call or command took, and the size of a tool's result.
+# Numbers only: events never hold arguments, output or results.
+EVENT_DURATION = "duration_ms"
+EVENT_RESULT_BYTES = "result_bytes"
+# Set on the event that opens a phase. Later events belong to it until the
+# next one opens.
+EVENT_PHASE = "phase"
+
+
+class RunPhase(StrEnum):
+    """A part of a run's timeline."""
+
+    SETUP = "setup"
+    AGENT = "agent"
+    DELIVERY = "delivery"
 
 
 class RunStart(StrEnum):

@@ -147,6 +147,7 @@ def test_failed_run_records_stage_events_and_a_clear_summary(db, monkeypatch) ->
         "error_type": "RunnerProtocolError",
         "attempts": 1,
         "workflow_status": "ERROR",
+        "phase": "delivery",
     }
 
 

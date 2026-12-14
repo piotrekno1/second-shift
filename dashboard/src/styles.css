@@ -2245,6 +2245,130 @@ body .p-select-overlay .p-select-header .p-inputtext {
   color: var(--muted);
   font-size: var(--text-xs);
 }
+.run-timeline-duration {
+  margin-left: 8px;
+  color: var(--subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+/* The timeline by phase: setup, agent work, delivery. */
+.run-timeline-filter {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+.run-timeline-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.run-timeline-filter button:hover,
+.run-timeline-filter button[aria-pressed='true'] {
+  color: var(--ink);
+}
+.run-timeline-filter .app-icon {
+  color: var(--amber);
+}
+.run-phase {
+  border-top: 1px solid var(--white-8);
+}
+.run-phase > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 12px 4px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  list-style: none;
+}
+.run-phase > summary::-webkit-details-marker {
+  display: none;
+}
+.run-phase-chevron {
+  color: var(--subtle);
+  transition: transform 120ms ease;
+}
+.run-phase[open] > summary .run-phase-chevron {
+  transform: rotate(90deg);
+}
+.run-phase-icon {
+  color: var(--muted);
+}
+.run-phase.ok .run-phase-icon {
+  color: var(--mint);
+}
+.run-phase.warning .run-phase-icon {
+  color: var(--amber);
+}
+.run-phase.error .run-phase-icon {
+  color: var(--danger);
+}
+.run-phase-time {
+  color: var(--subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.run-phase-summary {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.run-phase > .run-timeline {
+  margin: 0 0 8px 24px;
+}
+.run-tool-group > summary {
+  cursor: pointer;
+}
+.run-tool-group[open] > summary .run-timeline-detail {
+  display: none;
+}
+.run-tool-group ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.run-timeline .run-tool-group li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-xs);
+}
+.run-timeline .run-tool-group li::before {
+  display: none;
+}
+.run-tool-group code {
+  font-size: var(--text-xs);
+}
+.run-tool-count {
+  color: var(--muted);
+}
+.run-tool-group li small {
+  color: var(--subtle);
+}
+@media (max-width: 720px) {
+  .run-phase > .run-timeline {
+    margin-left: 0;
+  }
+  .run-timeline li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
 .run-output {
   max-height: 480px;
   margin: 0;
@@ -2773,13 +2897,13 @@ body .p-select-overlay .p-select-header .p-inputtext {
 .run-timeline-fold {
   padding: 16px 24px;
 }
-.run-timeline-fold summary {
+.run-timeline-fold > summary {
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }
-.run-timeline-fold[open] summary {
+.run-timeline-fold[open] > summary {
   margin-bottom: 8px;
 }
 .run-details {

@@ -5,6 +5,7 @@ from dbos import DBOSClient
 from django.conf import settings
 from django.db import transaction
 
+from secondshift.runs.constants import EVENT_PHASE, RunPhase
 from secondshift.runs.dao import (
     active_workflows,
     add_event,
@@ -52,7 +53,11 @@ def mark_run_terminal(
         run.pk,
         summary,
         level="error" if status == Run.Status.FAILED else "info",
-        metadata={**(metadata or {}), "workflow_status": workflow_status},
+        metadata={
+            **(metadata or {}),
+            "workflow_status": workflow_status,
+            EVENT_PHASE: RunPhase.DELIVERY,
+        },
     )
     return True
 

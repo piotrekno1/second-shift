@@ -286,7 +286,9 @@ def test_agent_mcp_report_and_webhook_payload_flow(
     with WORKSPACE_AGENT.override(model=model):
         result = execute_agent_run(planned_run, "offline-sandbox")
     assert result.succeeded
-    assert planned_run.events.filter(message__startswith="Tool completed").exists()
+    completed = planned_run.events.get(message__startswith="Tool completed")
+    assert completed.metadata["duration_ms"] >= 0
+    assert completed.metadata["result_bytes"] > 0
     with storages["run_artifacts"].open(result.output.path) as artifact:
         assert b"What shipped" in artifact.read()
     webhook = Connection.objects.create(

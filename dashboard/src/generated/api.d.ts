@@ -275,7 +275,23 @@ export interface components {
        * @default
        */
       detail: string
+      phase?: components['schemas']['RunPhase'] | null
+      /**
+       * Command
+       * @default false
+       */
+      command: boolean
+      /** Duration Ms */
+      duration_ms?: number | null
+      /** Result Bytes */
+      result_bytes?: number | null
     }
+    /**
+     * RunPhase
+     * @description A part of a run's timeline.
+     * @enum {string}
+     */
+    RunPhase: 'setup' | 'agent' | 'delivery'
     /** RunFileSchema */
     RunFileSchema: {
       /**

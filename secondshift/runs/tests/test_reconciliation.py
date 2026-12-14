@@ -76,7 +76,10 @@ def test_reconcile_marks_error_workflow_as_failed_once() -> None:
     assert run.status == Run.Status.FAILED
     assert run.finished_at is not None
     assert run.summary == "The durable workflow failed before the run completed."
-    assert run.events.get().metadata == {"workflow_status": "ERROR"}
+    assert run.events.get().metadata == {
+        "workflow_status": "ERROR",
+        "phase": "delivery",
+    }
 
 
 @pytest.mark.django_db
