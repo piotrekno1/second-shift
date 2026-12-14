@@ -12,6 +12,10 @@ looks for a defense where the data enters, shows the risky input is actually
 accepted, and leaves out things that are public by design. Expect a short
 report. When nothing serious turns up, it says so.
 
+The checklist comes from
+[a post by GorvGoyl on X](https://x.com/GorvGoyl/status/2131991003372384578),
+which suggested this prompt for reviewing a codebase as an attacker would.
+
 It sits between the other security examples. The
 [security regression review](../security-regression/README.md) looks only at
 the last week's changes. The [security audit](../security-audit/README.md)
