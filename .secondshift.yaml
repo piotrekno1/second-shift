@@ -26,6 +26,13 @@ jobs:
     schedule: "0 8 15 * *"
     timezone: UTC
 
+  attacker-review:
+    name: Attacker review
+    skill: examples/attacker-review/.agents/skills/attacker-review/SKILL.md
+    history: 1
+    schedule: "0 8 8 * *"
+    timezone: UTC
+
   # No schedule: choose Run now. It reviews the last week of commits.
   code-simplifier:
     name: Code simplifier

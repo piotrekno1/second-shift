@@ -1,0 +1,11 @@
+version: 1
+
+jobs:
+  attacker-review:
+    name: Attacker review
+    skill: .agents/skills/attacker-review/SKILL.md
+    schedule: "0 8 8 * *"
+    timezone: UTC
+    # Starts each run with the previous report, to mark findings new, still
+    # open or fixed.
+    history: 1
