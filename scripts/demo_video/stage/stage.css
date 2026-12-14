@@ -1,0 +1,154 @@
+/* The stage is one 1920×1080 frame. stage.js positions everything that moves;
+   this file holds what stays put. Colors follow dashboard/src/styles.css. */
+:root {
+  --bg: #0b0b0c;
+  --surface: #161616;
+  --line: #2a2a2a;
+  --text: #ededed;
+  --muted: #9a9a9a;
+  --quiet: #6b6b6b;
+  --amber: #ffb454;
+  --mint: #71dbb6;
+  --danger: #ff778b;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+body { font-family: var(--sans); color: var(--text); -webkit-font-smoothing: antialiased; }
+#frame { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+.scene { position: absolute; inset: 0; display: none; }
+.sky { position: absolute; inset: 0; background: radial-gradient(1200px 700px at 78% -10%, #17192a 0%, transparent 70%), var(--bg); }
+.star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #cfd3e6; }
+
+/* A browser window that frames a dashboard screenshot. */
+.window { position: absolute; overflow: hidden; border: 1px solid #333; border-radius: 14px; background: #121212; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6); }
+.window img { position: absolute; left: 0; top: 0; transform-origin: 0 0; visibility: hidden; }
+.window img.on { visibility: visible; }
+.window .focus { position: absolute; border: 3px solid var(--amber); border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45); opacity: 0; }
+
+/* The top bar of the dashboard scenes: where we are, and the time. */
+.place { position: absolute; left: 120px; top: 34px; display: flex; align-items: center; gap: 14px; font-size: 26px; color: var(--muted); }
+.place img { width: 34px; height: 34px; }
+.place b { color: var(--text); font-weight: 600; }
+.clock { position: absolute; right: 120px; top: 22px; display: flex; align-items: center; gap: 16px; font-family: var(--mono); font-size: 46px; font-weight: 500; letter-spacing: -0.5px; }
+.clock .zone { font-size: 22px; color: var(--quiet); }
+.speed { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 20px; color: var(--muted); opacity: 0; }
+
+.team { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 18px; border: 1px solid var(--line); border-radius: 999px; font-size: 22px; color: var(--muted); white-space: nowrap; }
+.team b { color: var(--text); font-weight: 600; }
+.team .dot { width: 10px; height: 10px; border-radius: 50%; background: #6c74b8; }
+.team .state { display: inline-block; width: 84px; }
+.team.awake .dot { background: var(--mint); }
+.team.awake .state { color: var(--mint); }
+.request { position: absolute; left: 120px; top: 250px; width: 600px; border: 1px solid var(--line); border-radius: 14px; background: #111; overflow: hidden; }
+.request header { padding: 14px 22px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 21px; color: var(--amber); }
+.request pre { padding: 18px 22px; font-family: var(--mono); font-size: 21px; line-height: 1.5; }
+.arrow { position: absolute; left: 730px; top: 470px; font-size: 56px; color: var(--muted); }
+.caption { position: absolute; left: 120px; right: 120px; bottom: 44px; display: flex; align-items: baseline; gap: 22px; font-size: 40px; font-weight: 500; line-height: 1.25; opacity: 0; }
+.caption .at { flex: none; font-family: var(--mono); font-size: 32px; color: var(--amber); }
+
+/* Cold open: the on-call phone at night. */
+.phone { position: absolute; left: 1130px; top: 70px; width: 470px; height: 960px; border-radius: 64px; border: 10px solid #1d1d1f; background: linear-gradient(170deg, #1a1d33 0%, #0c0d16 55%, #050507 100%); box-shadow: 0 60px 140px rgba(0, 0, 0, 0.7), inset 0 0 0 2px #2b2b30; overflow: hidden; }
+.phone .island { position: absolute; left: 50%; top: 18px; width: 120px; height: 34px; margin-left: -60px; border-radius: 20px; background: #000; }
+.phone .focus-mode { position: absolute; left: 0; right: 0; top: 92px; text-align: center; font-size: 20px; color: #b9bcd6; }
+.phone .time { position: absolute; left: 0; right: 0; top: 118px; text-align: center; font-size: 132px; font-weight: 500; letter-spacing: -4px; color: #e9eaf3; }
+.note { position: absolute; left: 16px; right: 16px; height: 114px; padding: 12px 16px; overflow: hidden; border-radius: 24px; background: rgba(48, 50, 66, 0.86); font-size: 18px; line-height: 1.32; white-space: nowrap; text-overflow: ellipsis; opacity: 0; }
+.note header { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; color: #c9cbdb; font-size: 15px; text-transform: uppercase; letter-spacing: 0.4px; }
+.note header i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; font-style: normal; font-size: 16px; font-weight: 700; color: #fff; }
+.note header span { margin-left: auto; text-transform: none; letter-spacing: 0; color: #9093a8; }
+.note b { display: block; overflow: hidden; text-overflow: ellipsis; color: #fff; font-weight: 600; }
+.story { position: absolute; left: 200px; top: 340px; width: 820px; }
+.story p { position: absolute; left: 0; top: 0; width: 820px; font-size: 64px; font-weight: 500; line-height: 1.15; letter-spacing: -1px; opacity: 0; }
+.story p .at { display: block; margin-bottom: 18px; font-family: var(--mono); font-size: 36px; font-weight: 500; letter-spacing: 0; color: var(--amber); }
+.story p .dim { color: var(--quiet); }
+
+/* Title and end cards. */
+.card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.card .mark { width: 168px; height: 168px; }
+.card h1 { margin-top: 28px; font-size: 96px; font-weight: 600; letter-spacing: -2.5px; }
+.card h1 span { color: var(--amber); }
+.card p { margin-top: 18px; font-size: 36px; color: var(--muted); }
+.card .mono { font-family: var(--mono); }
+.terminal { margin-top: 44px; width: 760px; padding: 26px 34px; border: 1px solid var(--line); border-radius: 14px; background: #111; text-align: left; font-family: var(--mono); font-size: 32px; line-height: 1.6; }
+.terminal .prompt { color: var(--quiet); }
+.terminal .cursor { display: inline-block; width: 16px; height: 34px; margin-left: 2px; vertical-align: -6px; background: var(--text); }
+.card .small { margin-top: 34px; font-size: 28px; color: var(--muted); }
+
+/* The morning, in #incidents. */
+.chat { position: absolute; left: 260px; top: 130px; width: 1400px; height: 780px; border: 1px solid #333; border-radius: 14px; background: #1a1d21; overflow: hidden; }
+.chat > header { padding: 26px 36px; border-bottom: 1px solid #2f3237; font-size: 30px; font-weight: 700; }
+.chat > header span { margin-left: 14px; font-size: 22px; font-weight: 400; color: var(--quiet); }
+.msg { position: absolute; left: 36px; right: 36px; display: grid; grid-template-columns: 64px 1fr; gap: 20px; font-size: 26px; line-height: 1.42; opacity: 0; }
+.msg .avatar { width: 64px; height: 64px; border-radius: 12px; display: grid; place-items: center; font-size: 30px; font-weight: 700; }
+.msg .who { font-weight: 700; }
+.msg .who small { margin-left: 10px; padding: 1px 6px; border-radius: 4px; background: #2f3237; font-size: 15px; font-weight: 700; color: var(--muted); vertical-align: 3px; }
+.msg .who time { margin-left: 12px; font-weight: 400; font-size: 20px; color: var(--quiet); }
+.msg p { margin-top: 8px; }
+.msg a { color: #4fa3ff; text-decoration: none; }
+.reaction { display: inline-flex; gap: 8px; align-items: center; margin-top: 12px; padding: 3px 12px; border: 1px solid #3a4f6b; border-radius: 999px; background: #1d2a3a; font-size: 22px; opacity: 0; }
+
+/* The two files that define the job. */
+.files { position: absolute; left: 120px; right: 120px; top: 130px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+.file { border: 1px solid var(--line); border-radius: 14px; background: #111; overflow: hidden; opacity: 0; }
+.file header { padding: 16px 26px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 24px; color: var(--muted); }
+.file pre { height: 690px; padding: 20px 26px; font-family: var(--mono); font-size: 22px; line-height: 1.5; white-space: pre-wrap; }
+.k { color: #8fb8ff; }
+.s { color: var(--mint); }
+.c { color: var(--quiet); }
+.h { color: var(--amber); font-weight: 600; }
+
+/* The night's bill, fed out of a receipt printer. */
+.printer { position: absolute; left: 600px; top: 100px; width: 720px; height: 34px; border-radius: 17px; background: #1f1f22; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 -6px 0 #0c0c0d; }
+.paper { position: absolute; left: 660px; top: 117px; width: 600px; overflow: hidden; background: #eeeae1; color: #1b1b1b; font-family: var(--mono); font-size: 23px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
+.tape { padding: 30px 32px 36px; }
+.row { display: flex; justify-content: space-between; line-height: 1.75; white-space: pre; }
+.row.head { justify-content: center; font-size: 30px; font-weight: 600; letter-spacing: 6px; }
+.row.sub { justify-content: center; font-size: 19px; color: #5d5a54; }
+.row.rule { height: 0; margin: 12px 0; border-top: 2px dashed #a29d92; line-height: 0; }
+.row.rule.double { border-top: 5px double #1b1b1b; }
+.row.due { font-size: 28px; font-weight: 700; }
+.row.due + .row.sub { justify-content: flex-start; }
+
+/* The montage: each job's output where it landed. */
+.kind { position: absolute; left: 120px; top: 200px; width: 520px; opacity: 0; }
+.kind h2 { font-size: 72px; font-weight: 600; line-height: 1.05; letter-spacing: -1.5px; }
+.kind p { margin-top: 16px; font-family: var(--mono); font-size: 28px; color: var(--amber); }
+.runstrip { position: absolute; top: 300px; left: 0; width: 560px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 10px; font-size: 24px; line-height: 1.4; color: var(--muted); opacity: 0; }
+.runstrip .dot { display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--mint); vertical-align: 2px; }
+.runstrip b { color: var(--text); }
+.destwrap { position: absolute; left: 720px; top: 150px; width: 1080px; opacity: 0; }
+.dest { border: 1px solid #30363d; border-radius: 14px; overflow: hidden; font-size: 25px; line-height: 1.45; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+.dest code { padding: 1px 7px; border-radius: 6px; background: rgba(110, 118, 129, 0.3); font-family: var(--mono); font-size: 0.86em; }
+.dest .dim { color: var(--muted); }
+.gh { background: #0d1117; color: #e6edf3; }
+.gh-bar { padding: 18px 32px; border-bottom: 1px solid #30363d; background: #010409; font-size: 22px; color: #9198a1; }
+.gh-bar b { color: #e6edf3; font-weight: 600; }
+.gh h3 { padding: 26px 32px 0; font-size: 38px; font-weight: 500; line-height: 1.2; }
+.gh .num { color: #9198a1; font-weight: 400; }
+.gh .state { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 16px 32px 24px; border-bottom: 1px solid #30363d; font-size: 21px; color: #9198a1; }
+.badge { padding: 4px 16px; border-radius: 999px; font-size: 20px; font-weight: 600; color: #fff; }
+.badge.open { background: #238636; }
+.badge.draft { background: #656c76; }
+.label { padding: 2px 12px; border: 1px solid #da3633; border-radius: 999px; color: #ff7b72; font-size: 18px; font-weight: 600; }
+.gh .comment { margin: 24px 32px; border: 1px solid #30363d; border-radius: 10px; }
+.gh .comment .who { padding: 12px 20px; border-bottom: 1px solid #30363d; background: #151b23; font-size: 21px; font-weight: 600; }
+.gh .comment .who small { margin-left: 8px; padding: 0 8px; border: 1px solid #3d444d; border-radius: 999px; font-size: 16px; color: #9198a1; }
+.gh .comment p { padding: 14px 20px 0; }
+.gh .comment p:last-child { padding-bottom: 16px; }
+.gh .also { display: flex; align-items: center; gap: 14px; margin: 0 32px 28px; padding: 16px 20px; border: 1px solid #30363d; border-radius: 10px; font-size: 24px; }
+.gh .diff { margin: 24px 32px; border: 1px solid #30363d; border-radius: 10px; overflow: hidden; }
+.gh .diff .file { padding: 12px 20px; border-bottom: 1px solid #30363d; background: #151b23; font-family: var(--mono); font-size: 20px; }
+.gh .diff pre { padding: 10px 0; font-family: var(--mono); font-size: 21px; line-height: 1.6; }
+.gh .diff pre span { display: block; padding: 0 20px; }
+.gh .diff .ctx { color: #9198a1; background: rgba(56, 139, 253, 0.1); }
+.gh .diff .del { background: rgba(248, 81, 73, 0.15); color: #ffa198; }
+.gh .diff .add { background: rgba(46, 160, 67, 0.18); color: #7ee787; }
+.gh .checks { display: flex; align-items: center; gap: 16px; margin: 0 32px 28px; padding: 16px 20px; border: 1px solid #30363d; border-radius: 10px; font-size: 23px; }
+.gh .checks .tick { color: #3fb950; font-weight: 700; }
+.gh .checks .count { margin-left: auto; font-family: var(--mono); font-weight: 500; color: #3fb950; }
+.slack { position: relative; height: 580px; background: #1a1d21; border-color: #333; }
+.slack > header { padding: 26px 36px; border-bottom: 1px solid #2f3237; font-size: 30px; font-weight: 700; }
+.slack > header span { margin-left: 14px; font-size: 22px; font-weight: 400; color: var(--quiet); }
+.slack .msg { top: 110px; opacity: 1; }
+.slack .msg p { margin-top: 10px; }

@@ -6,6 +6,14 @@ const headline = 'Give your skills';
 const headlineAccent = 'a second shift.';
 const lead = 'Run any SKILL.md on demand, on a schedule, or from a webhook. The agent holds no credentials and calls only the tools an owner approved. Open source and self-hosted.';
 const title = `SecondShift | ${headline} ${headlineAccent}`;
+// scripts/demo_video renders the demo. GitHub hosts the upload, which the README plays too.
+const demoVideo = 'https://github.com/user-attachments/assets/70105ec6-a9dd-4e13-8cf2-153f9d16a53d';
+const bill = [
+  { time: '01:00', job: 'Security regression', cost: '$0.31' },
+  { time: '03:14', job: 'Alert triage', cost: '$0.19' },
+  { time: '05:30', job: 'CI failures', cost: '$0.12' },
+  { time: '07:00', job: 'Engineering briefing', cost: '$0.08' },
+];
 const description = 'Unattended agent jobs for your team, defined in Git. The agent never holds your service credentials and calls only the tools an owner approved. Open source and self-hosted.';
 const quickstart = '/docs/quickstart/';
 const quickstartAction = 'Try it locally';
@@ -40,8 +48,9 @@ const footerColumns = [
     { label: 'Contributing', href: `${github}/blob/main/CONTRIBUTING.md`, external: true },
   ] },
 ];
-import demoPoster from '../assets/ci-fixer-walkthrough.jpg';
-import demoCaptions from '../assets/ci-fixer-walkthrough.vtt?url&no-inline';
+import demoPoster from '../assets/demo-video.jpg';
+import demoCaptions from '../assets/demo-video.vtt?url&no-inline';
+import refusedCall from '../assets/refused-call.mp4?url&no-inline';
 import shareImageAsset from '../assets/og.png';
 import githubIcon from '../assets/brands/github.svg';
 import sentryIcon from '../assets/brands/sentry.svg';
@@ -117,7 +126,7 @@ const stackRows = [
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={title} />
+    <meta property="og:image:alt" content="Give your skills a second shift. A receipt for one night of four jobs: $0.70 in model tokens, paid to your provider." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
@@ -250,6 +259,28 @@ const stackRows = [
       .example-heading a { color: #a3a3a3; font-size: 13px; white-space: nowrap; }
       .example-heading a:hover { color: #ededed; }
       .example-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+      .how-head { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: end; gap: 40px; }
+      .receipt { margin: 0; padding: 20px 22px 18px; border-radius: 2px; background: #eeeae1; color: #1b1b1b; font: 13px/1.7 'Geist Mono', ui-monospace, monospace; transform: rotate(1.5deg); box-shadow: 10px 10px 0 #222; }
+      .receipt p { margin: 0; text-align: center; }
+      .receipt-head { font-size: 16px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; }
+      .receipt-sub { padding-bottom: 8px; border-bottom: 1px dashed #a29d92; color: #5d5a54; font-size: 12px; }
+      .receipt dl { margin: 8px 0 0; }
+      .receipt dl div { display: flex; justify-content: space-between; gap: 12px; }
+      .receipt dt span { margin-right: 10px; }
+      .receipt dd { margin: 0; }
+      .receipt .receipt-rule { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #a29d92; }
+      .receipt-foot { margin-top: 4px !important; color: #5d5a54; font-size: 12px; text-align: left !important; }
+      .receipt .receipt-due { margin-top: 8px; padding-top: 8px; border-top: 4px double #1b1b1b; font-weight: 700; }
+      .refused { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: end; gap: 32px; margin: 0 0 48px; }
+      .refused video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid #262626; border-radius: 8px; background: #0b0b0c; }
+      .refused figcaption { color: #b5b5b5; font-size: 16px; line-height: 1.6; }
+      @media (max-width: 760px) {
+        .how-head { grid-template-columns: 1fr; gap: 28px; }
+        .receipt { max-width: 340px; padding: 16px 16px 14px; font-size: 11.5px; transform: none; box-shadow: 6px 7px 0 #222; }
+        .receipt dt span { margin-right: 6px; }
+        /* The run's text is too small to read on a phone, and the cards below make the same point. */
+        .refused { display: none; }
+      }
       .section-lead { max-width: 560px; margin: 14px 0 0; color: #b5b5b5; font-size: 16px; line-height: 1.6; }
       .step-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 40px 0 16px; }
       .step-tab { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px 0 6px; border: 0; border-top: 1px solid #303030; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -382,12 +413,12 @@ const stackRows = [
             <p class="install-note">Needs <a href={uvInstall} target="_blank" rel="noopener noreferrer">uv</a> and Docker. <button class="prompt-copy" type="button" data-copy={agentPrompt}><span class="prompt-copy-idle">Or copy a setup prompt for your coding agent</span><span class="prompt-copy-done">Prompt copied</span></button></p>
           </div>
           <figure class="showcase">
-            <video controls playsinline preload="metadata" poster={demoPoster.src} aria-label="From a CI check failing on two pull requests to a draft fix and a scheduled skill">
-              <source src="https://github.com/user-attachments/assets/2e48124d-489f-449b-be66-25107697e9b0" type="video/mp4" />
+            <video controls playsinline preload="metadata" poster={demoPoster.src} aria-label="Demo video: one night of four SecondShift jobs">
+              <source src={demoVideo} type="video/mp4" />
               <track kind="captions" src={demoCaptions} srclang="en" label="English" />
-              <a href="https://github.com/user-attachments/assets/2e48124d-489f-449b-be66-25107697e9b0">Watch the walkthrough</a>
+              <a href={demoVideo}>Watch the demo</a>
             </video>
-            <figcaption><a href="/docs/explore/">Demo: the CI failure fixer turns failing checks into a draft fix</a></figcaption>
+            <figcaption>One night, four jobs: two security issues filed, an alert traced to its cause, a flaky test fixed in a draft PR, and the team briefing in Slack.</figcaption>
           </figure>
         </div>
         <div class="stack-strip" aria-label="Skills, models and services that work with SecondShift">
@@ -419,9 +450,23 @@ const stackRows = [
           </div>
         </div>
         <section class="how" aria-labelledby="workflow-title" data-tabs>
-          <p class="eyebrow">How it works</p>
-          <h2 class="section-title" id="workflow-title">The agents you'd buy one at a time, as skills you own.</h2>
-          <p class="section-lead">Review, triage, follow-ups, briefings. One server, one approval flow, one bill, any model.</p>
+          <div class="how-head">
+            <div>
+              <p class="eyebrow">How it works</p>
+              <h2 class="section-title" id="workflow-title">All your team's agents on one server.</h2>
+              <p class="section-lead">Review, triage, follow-ups, briefings. One server, one approval flow, one bill, any model.</p>
+            </div>
+            <figure class="receipt" aria-label="Example bill for one night of four jobs">
+              <p class="receipt-head">SecondShift</p>
+              <p class="receipt-sub">Example night, four jobs</p>
+              <dl>
+                {bill.map(({ time, job, cost }) => <div><dt><span>{time}</span>{job}</dt><dd>{cost}</dd></div>)}
+                <div class="receipt-rule"><dt>Hours of sleep lost</dt><dd>0</dd></div>
+                <div class="receipt-due"><dt>Total</dt><dd>$0.70</dd></div>
+              </dl>
+              <p class="receipt-foot">Model tokens, paid to your provider</p>
+            </figure>
+          </div>
           <div class="step-tabs" role="tablist" aria-label="How it works, shown with an alert triage job">
             <button class="step-tab" type="button" role="tab" id="tab-skill" aria-controls="panel-skill" aria-selected="true">
               <span class="step-top"><span class="step-number">01</span></span>
@@ -529,6 +574,10 @@ Use read-only tools. Change nothing.</code></pre>
             <div><p class="eyebrow">Control</p><h2 class="section-title" id="control-title">Owners decide what the agent can do</h2></div>
             <a href="/docs/comparisons/">Compare with GitHub and GitLab →</a>
           </div>
+          <figure class="refused">
+            <video src={refusedCall} muted loop playsinline preload="auto" data-autoplay aria-label="A run's timeline: a Grafana log query for another team's data source is blocked by a restriction"></video>
+            <figcaption>A job asked for another team's logs. The rule on its Grafana connection refused the call.</figcaption>
+          </figure>
           <ul class="workflow-steps" role="list">
             <li>
               <figure class="control-shot"><Image src={approvalShot} alt="A connection's Require approval for each job setting, turned on" width={308} densities={[1, 2]} /></figure>
@@ -636,6 +685,20 @@ Use read-only tools. Change nothing.</code></pre>
           }
         })
         .catch(() => {});
+    </script>
+    <script>
+      // Loops play while they are on screen. With reduced motion they wait for the play button.
+      const loops = document.querySelectorAll<HTMLVideoElement>('video[data-autoplay]');
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+        loops.forEach((video) => { video.controls = true; });
+      } else {
+        const observer = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
+          const video = target as HTMLVideoElement;
+          if (isIntersecting) video.play().catch(() => { video.controls = true; });
+          else video.pause();
+        }));
+        loops.forEach((video) => observer.observe(video));
+      }
     </script>
   </body>
 </html>

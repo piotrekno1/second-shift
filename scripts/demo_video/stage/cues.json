@@ -1,0 +1,95 @@
+{
+  "bpm": 96,
+  "bars": 28,
+  "scenes": {
+    "phone": [
+      0,
+      5
+    ],
+    "title": [
+      5,
+      6
+    ],
+    "trigger": [
+      6,
+      7
+    ],
+    "run": [
+      7,
+      11
+    ],
+    "access": [
+      11,
+      12
+    ],
+    "report": [
+      12,
+      13
+    ],
+    "montage": [
+      13,
+      19
+    ],
+    "morning": [
+      19,
+      21
+    ],
+    "jobs": [
+      21,
+      22
+    ],
+    "receipt": [
+      22,
+      24
+    ],
+    "files": [
+      24,
+      26
+    ],
+    "end": [
+      26,
+      28
+    ]
+  },
+  "music": {
+    "night": [
+      "phone"
+    ],
+    "groove": [
+      "trigger",
+      "run",
+      "access",
+      "report",
+      "montage",
+      "jobs",
+      "files"
+    ],
+    "light": [
+      "morning",
+      "receipt"
+    ],
+    "arpeggio": [
+      "access",
+      "report",
+      "montage",
+      "files"
+    ]
+  },
+  "pings": [
+    0.5,
+    1.25,
+    1.875,
+    2.625,
+    3.375,
+    13.0625,
+    15.0625,
+    17.0625,
+    19.4,
+    20.04
+  ],
+  "printer": [
+    22.1,
+    23.3
+  ],
+  "blocked": 9
+}

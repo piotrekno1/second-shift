@@ -10,11 +10,10 @@ it on your own server, in a sandbox without network access, and the agent can
 call only the tools a workspace owner approved. It is open source under
 Apache 2.0.
 
-<video src="https://github.com/user-attachments/assets/2e48124d-489f-449b-be66-25107697e9b0" poster="/media/ci-fixer-walkthrough.jpg" controls playsinline preload="metadata" width="100%"></video>
+<video src="https://github.com/user-attachments/assets/70105ec6-a9dd-4e13-8cf2-153f9d16a53d" poster="/media/demo-video.jpg" controls playsinline preload="metadata" width="100%"></video>
 
-A CI check fails on two pull requests. The CI failure fixer from Explore
-traces both failures to one bug, opens a draft fix, and a second draft
-schedules it.
+One night, four jobs: two security issues filed, an alert traced to its
+cause, a flaky test fixed in a draft PR, and the team briefing in Slack.
 
 ## Where to start
 

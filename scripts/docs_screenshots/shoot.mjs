@@ -7,13 +7,19 @@
 // {"click": selector, "text": optional text it must contain}, or
 // {"fill": selector, "value": text}. `clip` crops to [x, y, width, height]. Set CHROME to the
 // browser binary when it is not in the usual place. Needs Node 22 or later.
+//
+// PLAN.json is a list of shots, or {"shots": [...], "clock": ISO time,
+// "timezone": IANA name}. A clock sets the page's Date to that moment, so
+// relative times like "3 minutes ago" read the same on every run. A shot's own
+// "clock" overrides the plan's.
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 const [planPath, baseUrl, signInPath, outDir, only] = process.argv.slice(2)
-const plan = JSON.parse(readFileSync(planPath, 'utf8'))
+const loaded = JSON.parse(readFileSync(planPath, 'utf8'))
+const { shots: plan, clock, timezone } = Array.isArray(loaded) ? { shots: loaded } : loaded
 const candidates = {
   win32: ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'],
   darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'],
@@ -96,6 +102,27 @@ const boxOf = (selectors) =>
   })()`)
 
 await send('Page.enable')
+if (timezone) await send('Emulation.setTimezoneOverride', { timezoneId: timezone })
+// Date keeps ticking from the frozen moment, so timers still advance.
+let clockScript
+const setClock = async (at) => {
+  if (clockScript) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: clockScript })
+  clockScript = undefined
+  if (!at) return
+  const { result } = await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      const offset = ${Date.parse(at)} - Date.now()
+      const Real = Date
+      class Fixed extends Real {
+        constructor(...args) { super(...(args.length ? args : [Real.now() + offset])) }
+        static now() { return Real.now() + offset }
+      }
+      globalThis.Date = Fixed
+    })()`,
+  })
+  clockScript = result.identifier
+}
+await setClock(clock)
 await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
 await send('Page.navigate', { url: baseUrl + signInPath })
 await sleep(2500)
@@ -108,6 +135,7 @@ for (const shot of plan) {
     deviceScaleFactor: shot.scale ?? 1.5,
     mobile: shot.width < 600,
   })
+  if (shot.clock) await setClock(shot.clock)
   await send('Page.navigate', { url: baseUrl + shot.path })
   await sleep(shot.wait ?? 2500)
   // Dialogs animate in. Screenshots should catch them settled. A shot with
