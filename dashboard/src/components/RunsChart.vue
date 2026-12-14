@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { RunDay } from '../types'
-import { countTicks } from '../utils/chart'
+import { countTicks, finishedCount, pairWeeks, type WeekDay } from '../utils/chart'
 
-// Finished runs per day, stacked by outcome. The colors match the status dots
-// used everywhere else, so a red bar here means the same as a red dot in a list.
+// This week's finished runs per day, stacked by outcome, each beside a gray bar for the
+// same weekday last week. The colors match the status dots used everywhere else.
 const props = defineProps<{ days: RunDay[] }>()
 
 const OUTCOMES = [
@@ -13,10 +13,11 @@ const OUTCOMES = [
   { key: 'canceled', label: 'Canceled' },
 ] as const
 
-const HEIGHT = 200
+const HEIGHT = 180
 const LEFT = 32
 const TOP = 8
 const BOTTOM = 24
+const GAP = 3
 const plotHeight = HEIGHT - TOP - BOTTOM
 
 // Draw at the real pixel width so axis text stays at its type size.
@@ -26,81 +27,92 @@ let observer: ResizeObserver | null = null
 onMounted(() => {
   if (!figure.value) return
   observer = new ResizeObserver(([entry]) => {
-    if (entry) WIDTH.value = Math.max(280, Math.round(entry.contentRect.width))
+    if (entry) WIDTH.value = Math.max(260, Math.round(entry.contentRect.width))
   })
   observer.observe(figure.value)
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-// The legend counts this week, like the rest of the page. Hovering a day shows that day instead.
-const hovered = ref<RunDay | null>(null)
-const totals = computed(() =>
-  OUTCOMES.map((outcome) => ({
-    ...outcome,
-    count: hovered.value
-      ? hovered.value[outcome.key]
-      : props.days.slice(weekStart.value).reduce((sum, day) => sum + day[outcome.key], 0),
-  })),
-)
+const week = computed(() => pairWeeks(props.days))
+const knowsLastWeek = computed(() => week.value.some((item) => item.lastWeek !== null))
+
+function dateOf(item: WeekDay): Date {
+  return new Date(`${item.day.day}T00:00:00`)
+}
+
+// The legend counts this week. Hovering a day shows that day instead.
+const hovered = ref<WeekDay | null>(null)
 const legendLabel = computed(() =>
   hovered.value
-    ? new Date(`${hovered.value.day}T00:00:00`).toLocaleDateString('en-GB', {
+    ? dateOf(hovered.value).toLocaleDateString('en-GB', {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
       })
     : 'This week',
 )
+const totals = computed(() =>
+  OUTCOMES.map((outcome) => ({
+    ...outcome,
+    count: hovered.value
+      ? hovered.value.day[outcome.key]
+      : week.value.reduce((sum, item) => sum + item.day[outcome.key], 0),
+  })),
+)
+const lastWeekTotal = computed(() =>
+  hovered.value
+    ? (hovered.value.lastWeek ?? 0)
+    : week.value.reduce((sum, item) => sum + (item.lastWeek ?? 0), 0),
+)
+
 const ticks = computed(() =>
-  countTicks(Math.max(0, ...props.days.map((day) => day.succeeded + day.failed + day.canceled))),
+  countTicks(
+    Math.max(0, ...week.value.flatMap((item) => [finishedCount(item.day), item.lastWeek ?? 0])),
+  ),
 )
 const top = computed(() => ticks.value[ticks.value.length - 1] ?? 1)
-const slot = computed(() => (WIDTH.value - LEFT) / Math.max(props.days.length, 1))
-const empty = computed(() =>
-  props.days.every((day) => day.succeeded + day.failed + day.canceled === 0),
-)
-// The last seven days are this week. Earlier days are dimmed for comparison.
-const weekStart = computed(() => Math.max(0, props.days.length - 7))
+const slot = computed(() => (WIDTH.value - LEFT) / Math.max(week.value.length, 1))
 
 function y(value: number): number {
   return TOP + plotHeight - (value / top.value) * plotHeight
 }
 
 const bars = computed(() =>
-  props.days.map((day, index) => {
-    const width = Math.min(slot.value * 0.56, 28)
-    const x = LEFT + index * slot.value + (slot.value - width) / 2
-    const previous = index < weekStart.value
-    // Last week is context, so it shows one neutral total. Color is kept for this week.
-    const parts = previous
-      ? [{ key: 'previous', count: day.succeeded + day.failed + day.canceled }]
-      : OUTCOMES.map((outcome) => ({ key: outcome.key, count: day[outcome.key] }))
+  week.value.map((item, index) => {
+    const width = Math.min(slot.value * 0.4, 28)
+    const ghostWidth = knowsLastWeek.value ? Math.min(slot.value * 0.2, 12) : 0
+    const groupWidth = width + (ghostWidth ? ghostWidth + GAP : 0)
+    const left = LEFT + index * slot.value + (slot.value - groupWidth) / 2
+    const x = left + (ghostWidth ? ghostWidth + GAP : 0)
     let base = 0
-    const segments = parts
-      .filter((part) => part.count > 0)
-      .map((part) => {
-        const from = base
-        base += part.count
-        return { key: part.key, y: y(base), height: y(from) - y(base) }
-      })
-    const date = new Date(`${day.day}T00:00:00`)
-    const counts = OUTCOMES.filter((outcome) => day[outcome.key] > 0).map(
-      (outcome) => `${day[outcome.key]} ${outcome.label.toLowerCase()}`,
+    const segments = OUTCOMES.filter((outcome) => item.day[outcome.key] > 0).map((outcome) => {
+      const from = base
+      base += item.day[outcome.key]
+      return { key: outcome.key, y: y(base), height: y(from) - y(base) }
+    })
+    const last = index === week.value.length - 1
+    const date = dateOf(item)
+    const counts = OUTCOMES.filter((outcome) => item.day[outcome.key] > 0).map(
+      (outcome) => `${item.day[outcome.key]} ${outcome.label.toLowerCase()}`,
     )
+    const lastWeek = item.lastWeek === null ? '' : ` · last week ${item.lastWeek}`
     return {
-      day: day.day,
-      source: day,
+      key: item.day.day,
+      source: item,
       x,
       width,
+      ghost:
+        ghostWidth && item.lastWeek
+          ? { x: left, width: ghostWidth, y: y(item.lastWeek), height: y(0) - y(item.lastWeek) }
+          : null,
       segments,
-      previous,
-      label: index === props.days.length - 1 ? 'Today' : String(date.getDate()),
-      showLabel: index === props.days.length - 1 || (props.days.length - 1 - index) % 2 === 0,
-      title: `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${counts.join(', ') || 'no finished runs'}`,
+      label: last ? 'Today' : date.toLocaleDateString('en-GB', { weekday: 'short' }),
+      center: LEFT + index * slot.value + slot.value / 2,
+      today: last,
+      title: `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${counts.join(', ') || 'no finished runs'}${lastWeek}`,
     }
   }),
 )
-const dividerX = computed(() => LEFT + weekStart.value * slot.value)
 </script>
 
 <template>
@@ -110,12 +122,15 @@ const dividerX = computed(() => LEFT + weekStart.value * slot.value)
       <span v-for="total in totals" :key="total.key" :class="['legend-item', total.key]">
         <span class="legend-dot" />{{ total.label }}<strong>{{ total.count }}</strong>
       </span>
+      <span v-if="knowsLastWeek" class="legend-item last-week">
+        <span class="legend-dot" />Last week<strong>{{ lastWeekTotal }}</strong>
+      </span>
     </figcaption>
     <svg
       :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
       :height="HEIGHT"
       role="img"
-      :aria-label="`Finished runs per day over the last ${days.length} days`"
+      :aria-label="`Finished runs per day this week${knowsLastWeek ? ', beside the same day last week' : ''}`"
     >
       <g class="runs-chart-grid">
         <g v-for="tick in ticks" :key="tick">
@@ -125,28 +140,29 @@ const dividerX = computed(() => LEFT + weekStart.value * slot.value)
           </text>
         </g>
       </g>
-      <g v-if="weekStart > 0" class="runs-chart-weeks">
-        <line :x1="dividerX" :x2="dividerX" :y1="TOP" :y2="TOP + plotHeight" />
-        <text :x="dividerX - 8" :y="TOP + 4" text-anchor="end" dominant-baseline="hanging">
-          Previous week
-        </text>
-        <text :x="dividerX + 8" :y="TOP + 4" dominant-baseline="hanging">This week</text>
-      </g>
       <g
         v-for="bar in bars"
-        :key="bar.day"
+        :key="bar.key"
         class="runs-chart-day"
-        :class="{ previous: bar.previous }"
         @mouseenter="hovered = bar.source"
         @mouseleave="hovered = null"
       >
         <title>{{ bar.title }}</title>
         <rect
           class="runs-chart-hit"
-          :x="bar.x - (slot - bar.width) / 2"
+          :x="bar.center - slot / 2"
           :y="TOP"
           :width="slot"
           :height="plotHeight"
+        />
+        <rect
+          v-if="bar.ghost"
+          class="last-week"
+          :x="bar.ghost.x"
+          :y="bar.ghost.y"
+          :width="bar.ghost.width"
+          :height="Math.max(bar.ghost.height - 2, 1)"
+          rx="2"
         />
         <rect
           v-for="segment in bar.segments"
@@ -158,13 +174,10 @@ const dividerX = computed(() => LEFT + weekStart.value * slot.value)
           :height="Math.max(segment.height - 2, 1)"
           rx="2"
         />
-        <text v-if="bar.showLabel" :x="bar.x + bar.width / 2" :y="HEIGHT - 6" text-anchor="middle">
+        <text :class="{ today: bar.today }" :x="bar.center" :y="HEIGHT - 6" text-anchor="middle">
           {{ bar.label }}
         </text>
       </g>
     </svg>
-    <p v-if="empty" class="runs-chart-empty">
-      No finished runs in the last {{ days.length }} days.
-    </p>
   </figure>
 </template>
