@@ -88,7 +88,6 @@ onMounted(async () => {
         v-if="data.limits.length"
         :limits="data.limits"
         :can-edit="data.can_edit_limits"
-        description="Every job uses these unless it sets its own. The server sets the maximums."
         inherited-from="the server default"
         :saving="savingLimits"
         :error="limitsError"
@@ -100,11 +99,7 @@ onMounted(async () => {
         <div class="panel-heading">
           <div>
             <h2>Server</h2>
-            <p>
-              Set by whoever runs this server<template v-if="isOperator"
-                >, through environment variables. Changes apply after a restart</template
-              >. Workspaces and repositories cannot change them.
-            </p>
+            <p>{{ isOperator ? 'Environment variables. Restart to apply.' : 'Read-only.' }}</p>
           </div>
         </div>
         <section v-for="group in serverGroups" :key="group.title" class="server-group">
@@ -137,11 +132,6 @@ onMounted(async () => {
           </dl>
         </section>
       </section>
-
-      <p class="quiet-line">
-        <AppIcon name="file-code-outline" /> Jobs, schedules and the access they need are defined in
-        each repository's <code>.secondshift.yaml</code>.
-      </p>
     </template>
     <div v-else class="panel empty-state">
       <AppIcon name="loading" spin /><strong>Loading settings</strong>

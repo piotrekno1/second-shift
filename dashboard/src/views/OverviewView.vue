@@ -15,6 +15,7 @@ import { isRunActive } from '../services/runs'
 import { useAppStore } from '../stores/app'
 import { agentCardDismissed, dismissAgentCard } from '../utils/agentSetup'
 import { approvalLabel, waitingCapabilities } from '../utils/readiness'
+import type { Job } from '../types'
 import { Action } from '../utils/permissions'
 import {
   awaitsApproval,
@@ -70,6 +71,14 @@ const showAgentCard = computed(() => {
     !agentCardClosed.value && !agentCardDismissed(localStorage, user.email, user.workspace_slug)
   )
 })
+/** The bindings a job waits on, the first three by name. */
+function bindingList(job: Job): string {
+  const names = waitingCapabilities(job).map((capability) => capability.binding)
+  return names.length > 3
+    ? `${names.slice(0, 3).join(', ')} +${names.length - 3}`
+    : names.join(', ')
+}
+
 function closeAgentCard(): void {
   if (app.user?.workspace_slug)
     dismissAgentCard(localStorage, app.user.email, app.user.workspace_slug)
@@ -200,13 +209,7 @@ const attentionDetail = computed(() => {
 
       <section v-if="approvalJobs.length" class="panel approval-inbox">
         <div class="panel-heading">
-          <div>
-            <h2>Needs approval</h2>
-            <p>
-              These jobs ask for access to a connection. They cannot run until it is connected and
-              approved.
-            </p>
-          </div>
+          <h2>Needs approval</h2>
           <RouterLink :to="{ path: '/jobs', query: { state: 'review' } }"
             >All jobs needing approval</RouterLink
           >
@@ -220,12 +223,7 @@ const attentionDetail = computed(() => {
           >
             <div>
               <strong>{{ job.name }}</strong><span
-                >{{ job.repository }} · needs
-                <code>{{
-                  waitingCapabilities(job)
-                    .map((capability) => capability.binding)
-                    .join(', ')
-                }}</code></span
+                >{{ job.repository }} · needs <code>{{ bindingList(job) }}</code></span
               >
             </div>
             <StatusPill :status="job.grant_status" :label="approvalLabel(job)" />
@@ -254,10 +252,7 @@ const attentionDetail = computed(() => {
       </div>
       <section v-if="hasFinishedRuns" class="panel runs-panel">
         <div class="panel-heading">
-          <div>
-            <h2>Finished runs</h2>
-            <p>Per day, by outcome. Gray bars are last week's totals.</p>
-          </div>
+          <h2>Finished runs</h2>
           <RouterLink :to="{ path: '/runs', query: { period: '7d' } }">All runs</RouterLink>
         </div>
         <RunsChart :days="runDays" />

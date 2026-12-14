@@ -708,8 +708,6 @@ onMounted(async () => {
             <span class="heading-count">{{ blockingNeeds.length || optionalNeeds.length }}</span>
           </h2>
           <p>
-            Jobs ask for connections by name. Connect each name once and every job that uses it is
-            covered.
             <DocsLink :page="DocsPage.RepositoryConfiguration" section="manifest-fields"
               >How bindings work</DocsLink
             >
@@ -830,7 +828,6 @@ onMounted(async () => {
           <h2>
             Connections <span class="heading-count">{{ connections.length }}</span>
           </h2>
-          <p>Shared by the whole workspace.</p>
         </div>
       </div>
       <div v-if="connections.length" class="need-list">

@@ -16,7 +16,7 @@ import {
 const props = defineProps<{
   limits: RunLimitItem[]
   canEdit: boolean
-  description: string
+  description?: string
   /** Where an empty field takes its value from, e.g. "the workspace". */
   inheritedFrom: string
   saving: boolean
@@ -79,7 +79,7 @@ function save(): void {
     <div class="panel-heading">
       <div>
         <h2>Run limits</h2>
-        <p>{{ description }}</p>
+        <p v-if="description">{{ description }}</p>
       </div>
     </div>
     <form class="run-limit-grid" @submit.prevent="save">
@@ -106,10 +106,6 @@ function save(): void {
       </div>
       <p v-if="error" class="need-notice run-limit-wide">{{ error }}</p>
       <div v-if="canEdit" class="run-limit-footer run-limit-wide">
-        <small
-          >Leave a field empty to use {{ inheritedFrom }}. Runs already started or queued keep their
-          limits.</small
-        >
         <div class="need-actions">
           <Button
             v-if="dirty"
