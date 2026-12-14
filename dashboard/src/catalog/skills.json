@@ -309,6 +309,33 @@
       "evidence": null
     },
     {
+      "key": "secondshift/attacker-review",
+      "status": "listed",
+      "name": "Attacker review",
+      "summary": "Reads the codebase the way an attacker would and lists what they could use.",
+      "outcome": "Up to ten exposures, worst first, each with the file, how it would be used and a fix.",
+      "category": "security",
+      "icon": "shield-outline",
+      "cadence": "Monthly",
+      "fits": "",
+      "source": {
+        "repository": "piotrekno1/second-shift",
+        "path": "examples/attacker-review/.agents/skills/attacker-review/SKILL.md",
+        "ref": "e630f52d2c6fb3d0adde601d683b39004fbd6389"
+      },
+      "license": "Apache-2.0",
+      "publisher": {
+        "name": "SecondShift",
+        "kind": "secondshift",
+        "verified": true
+      },
+      "submitter": "the SecondShift team",
+      "needs": [],
+      "code": "unchanged",
+      "suggested_delivery": [],
+      "evidence": null
+    },
+    {
       "key": "secondshift/release-readiness-review",
       "status": "listed",
       "name": "Release readiness",
