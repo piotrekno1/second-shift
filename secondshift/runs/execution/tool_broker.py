@@ -6,23 +6,34 @@ import time
 from dataclasses import dataclass, replace
 from typing import Any
 
+from django.conf import settings
 from jsonschema import ValidationError, validate
 
-from secondshift.connections.errors import ExternalToolError, ToolArgumentError
+from secondshift.connections.errors import (
+    ExternalRequestError,
+    ExternalToolError,
+    FailureKind,
+    ToolArgumentError,
+)
 from secondshift.connections.external import Authorization, external_kind
 from secondshift.connections.mcp.base import CustomMCPToolError
+from secondshift.connections.models import Connection
+from secondshift.connections.outbound import status_kind
 from secondshift.jobs.argument_rules import ToolRuleViolation, apply_rules
 from secondshift.jobs.tool_policy import AuthorizedTool, resolve_tool
 from secondshift.repositories.github.scope import repository_ref
 from secondshift.runs.constants import (
     EVENT_DURATION,
+    EVENT_FAILURE_KIND,
     EVENT_REASON,
+    EVENT_REMOTE_REASON,
     EVENT_RESULT_BYTES,
     EVENT_TOOL,
 )
 from secondshift.runs.dao import add_event, get_run
 from secondshift.runs.execution.consent import approved_connection
 from secondshift.runs.execution.mcp_sessions import RunMCPSessions
+from secondshift.runs.execution.step_details import remote_reason
 from secondshift.runs.execution.timing import elapsed_ms
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration import durable
@@ -115,16 +126,20 @@ def call_external_tool_step(
             authorization, str(tool.provider_tool), arguments
         )
     except ExternalToolError as error:
+        # ExternalToolError messages are written to be shown. A service's own
+        # error text is kept only redacted and capped, and only while the
+        # server records step details.
+        failure: dict[str, Any] = {EVENT_REASON: str(error)}
+        if isinstance(error, ExternalRequestError):
+            failure |= failure_details(error.kind, error.remote_reason)
         add_event(
             run.pk,
             f"Tool failed: {name}",
             level="warning",
-            # ExternalToolError messages are written to be shown. A custom
-            # server's own reason goes only to the model, never in the audit.
             metadata={
                 **evidence,
                 "ok": False,
-                EVENT_REASON: str(error),
+                **failure,
                 EVENT_DURATION: elapsed_ms(started),
             },
         )
@@ -133,12 +148,24 @@ def call_external_tool_step(
             return ExternalToolFailure(str(error), error.reason)
         raise
     # Never record arguments, credentials, or remote payloads in audit events.
+    # An HTTP API's error status reaches the model as data, but the timeline
+    # shows the call as failed, with the status and the start of its body.
+    status = api_error_status(tool.kind, result)
     add_event(
         run.pk,
-        f"Tool completed: {name}",
+        f"Tool failed: {name}" if status else f"Tool completed: {name}",
+        level="warning" if status else "info",
         metadata={
             **evidence,
-            "ok": True,
+            "ok": not status,
+            **(
+                {
+                    EVENT_REASON: f"The service answered HTTP {status}.",
+                    **failure_details(status_kind(status), api_error_body(result)),
+                }
+                if status
+                else {}
+            ),
             EVENT_RESULT_BYTES: len(json.dumps(result).encode()),
             EVENT_DURATION: elapsed_ms(started),
         },
@@ -148,3 +175,27 @@ def call_external_tool_step(
     if len(text) > limit:
         return {"output": text[:limit], "output_truncated": True}
     return result
+
+
+def failure_details(kind: FailureKind, reason: str) -> dict[str, Any]:
+    """The kind of failure, and the service's own text while the server
+    records step details."""
+    details: dict[str, Any] = {EVENT_FAILURE_KIND: kind}
+    if settings.RECORD_STEP_DETAILS and reason.strip():
+        details[EVENT_REMOTE_REASON] = remote_reason(reason)
+    return details
+
+
+def api_error_status(kind: str, result: Any) -> int:
+    """An HTTP API call's error status, or 0 when it worked."""
+    if kind != Connection.Kind.API or not isinstance(result, dict):
+        return 0
+    status = result.get("status")
+    if result.get("ok") is False and isinstance(status, int):
+        return status
+    return 0
+
+
+def api_error_body(result: dict[str, Any]) -> str:
+    body = result.get("body", "")
+    return body if isinstance(body, str) else json.dumps(body)

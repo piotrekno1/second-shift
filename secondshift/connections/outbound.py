@@ -9,6 +9,8 @@ import httpx
 from django.conf import settings
 from mcp.shared.exceptions import McpError
 
+from secondshift.connections.errors import FailureKind
+
 
 class OutboundUrlError(ValueError):
     pass
@@ -329,6 +331,31 @@ def timed_out(error: BaseException) -> bool:
     if isinstance(error, BaseExceptionGroup):
         return any(timed_out(inner) for inner in error.exceptions)
     return False
+
+
+# HTTP statuses that mean the service turned the credential down.
+REFUSED_STATUSES = frozenset({httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN})
+
+
+def status_kind(status: int) -> FailureKind:
+    """The kind of failure an HTTP error status stands for."""
+    return FailureKind.REFUSED if status in REFUSED_STATUSES else FailureKind.TOOL_ERROR
+
+
+def failure_kind(error: BaseException) -> FailureKind:
+    """Why a call failed, read from the exception it ended with."""
+    if timed_out(error):
+        return FailureKind.TIMEOUT
+    if isinstance(error, httpx.HTTPStatusError):
+        return status_kind(error.response.status_code)
+    if isinstance(error, httpx.ConnectError | httpx.RemoteProtocolError | OSError):
+        return FailureKind.UNREACHABLE
+    if isinstance(error, BaseExceptionGroup):
+        kinds = {failure_kind(inner) for inner in error.exceptions}
+        for kind in (FailureKind.REFUSED, FailureKind.UNREACHABLE):
+            if kind in kinds:
+                return kind
+    return FailureKind.FAILED
 
 
 def took_too_long(label: str) -> str:

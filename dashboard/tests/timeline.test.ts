@@ -5,10 +5,11 @@ import { formatMillis } from '../src/utils/format'
 import {
   phaseSummary,
   phaseTone,
+  stepRow,
   timelineEntries,
   timelinePhases,
   toolCountsLabel,
-  toolGroupLabel,
+  toolParts,
   toolStatsLabel,
 } from '../src/utils/timeline'
 
@@ -22,6 +23,9 @@ function event(message: string, tool = '', level = 'info', detail = ''): RunEven
     tool,
     detail,
     command: false,
+    command_line: '',
+    output_tail: '',
+    remote_reason: '',
     created_at: `2026-12-08T18:09:${String(next).padStart(2, '0')}Z`,
   }
 }
@@ -46,8 +50,6 @@ test('back-to-back completed tool calls become one entry', () => {
     toolCountsLabel(group.tools),
     'mcp.grafana.query_loki_logs ×2, mcp.grafana.query_prometheus',
   )
-  assert.equal(toolGroupLabel(group), '3 tool calls completed over 2s')
-  assert.equal(toolGroupLabel({ ...group, last: group.first }), '3 tool calls completed')
 })
 
 test('a failed call stays on its own line and splits the group', () => {
@@ -79,6 +81,9 @@ function at(seconds: number, fields: Partial<RunEvent> & { message: string }): R
     tool: '',
     detail: '',
     command: false,
+    command_line: '',
+    output_tail: '',
+    remote_reason: '',
     created_at: new Date(Date.UTC(2026, 11, 14, 10, 0, seconds)).toISOString(),
     ...fields,
   }
@@ -132,4 +137,58 @@ test('a tool group adds up time and size per tool', () => {
   assert.equal(toolStatsLabel(group.tools[0]!), 'avg 2.0s · 4.0 KB')
   assert.equal(toolStatsLabel(group.tools[1]!), '')
   assert.equal(formatMillis(65_000), '1m 5s')
+})
+
+test('a command row shows its line and opens on its output when it failed', () => {
+  const row = stepRow(
+    at(0, {
+      message: 'Ran a shell command · exit 5',
+      level: 'warning',
+      command: true,
+      command_line: "jq '.a' /outputs/cf.json",
+      output_tail: 'jq: error: null',
+      duration_ms: 400,
+    }),
+  )
+  assert.equal(row.text, "jq '.a' /outputs/cf.json")
+  assert.ok(row.command)
+  assert.equal(row.meta, 'exit 5 · 0.4s')
+  assert.equal(row.tone, 'warning')
+  assert.deepEqual(row.block, { command: "jq '.a' /outputs/cf.json", output: 'jq: error: null' })
+})
+
+test('a failed tool call names its connection and what went wrong', () => {
+  const row = stepRow(
+    at(0, {
+      message: 'Tool failed: mcp.cloudflare.graphql_type_details',
+      level: 'warning',
+      tool: 'mcp.cloudflare.graphql_type_details',
+      detail: 'Custom server could not complete this tool call.',
+      failure_kind: 'tool_error',
+      remote_reason: 'Type "Zone" not found.',
+    }),
+  )
+  assert.equal(row.text, 'cloudflare · graphql_type_details · the service returned an error')
+  assert.deepEqual(row.block, { text: 'Type "Zone" not found.' })
+})
+
+test('a failure from before kinds were kept reads as it did', () => {
+  const row = stepRow(
+    at(0, {
+      message: 'Tool failed: mcp.cloudflare.graphql_type_details',
+      level: 'warning',
+      tool: 'mcp.cloudflare.graphql_type_details',
+      detail: 'Custom server could not complete this tool call.',
+    }),
+  )
+  assert.equal(row.text, 'Tool failed: mcp.cloudflare.graphql_type_details')
+  assert.deepEqual(row.block, { text: 'Custom server could not complete this tool call.' })
+})
+
+test('a step with nothing more to show has no block', () => {
+  assert.equal(stepRow(at(0, { message: 'Run started.' })).block, null)
+  assert.deepEqual(toolParts('mcp.grafana.query_loki_logs'), {
+    connection: 'grafana',
+    tool: 'query_loki_logs',
+  })
 })

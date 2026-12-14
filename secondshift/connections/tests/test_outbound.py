@@ -6,9 +6,11 @@ import httpx
 import pytest
 from asgiref.sync import async_to_sync
 
+from secondshift.connections.errors import FailureKind
 from secondshift.connections.outbound import (
     OutboundUrlError,
     PinnedNetworkBackend,
+    failure_kind,
     outbound_client,
     outbound_sync_client,
     validate_outbound_url,
@@ -193,3 +195,30 @@ def test_pinned_backend_connects_to_the_vetted_address(
     with pytest.raises(httpcore.ConnectError):
         async_to_sync(backend.connect_tcp)("api.example", 443)
     assert connected == ["93.184.215.14"]
+
+
+def status_error(status: int) -> httpx.HTTPStatusError:
+    request = httpx.Request("POST", "https://mcp.example.com/mcp")
+    return httpx.HTTPStatusError(
+        "failed", request=request, response=httpx.Response(status, request=request)
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "kind"),
+    [
+        (httpx.ReadTimeout("slow"), FailureKind.TIMEOUT),
+        (TimeoutError(), FailureKind.TIMEOUT),
+        (status_error(401), FailureKind.REFUSED),
+        (status_error(403), FailureKind.REFUSED),
+        (status_error(500), FailureKind.TOOL_ERROR),
+        (httpx.ConnectError("refused"), FailureKind.UNREACHABLE),
+        (socket.gaierror("no such host"), FailureKind.UNREACHABLE),
+        (ExceptionGroup("wrapped", [status_error(401)]), FailureKind.REFUSED),
+        (ValueError("other"), FailureKind.FAILED),
+    ],
+)
+def test_a_failed_call_says_what_kind_of_failure_it_was(
+    error: BaseException, kind: FailureKind
+) -> None:
+    assert failure_kind(error) == kind

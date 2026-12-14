@@ -2,9 +2,13 @@ from secondshift.agent.image.outcomes import cache_reads, usage_budget
 from secondshift.github.urls import blob_url
 from secondshift.runs.constants import (
     COMMAND_CALL,
+    EVENT_COMMAND_LINE,
     EVENT_DURATION,
+    EVENT_FAILURE_KIND,
+    EVENT_OUTPUT_TAIL,
     EVENT_PHASE,
     EVENT_REASON,
+    EVENT_REMOTE_REASON,
     EVENT_RESULT_BYTES,
     EVENT_TOOL,
     MISSING_COMMAND,
@@ -271,6 +275,10 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
                 else "",
                 phase=phase,
                 command=COMMAND_CALL in event.metadata,
+                command_line=event.metadata.get(EVENT_COMMAND_LINE, ""),
+                output_tail=event.metadata.get(EVENT_OUTPUT_TAIL, ""),
+                failure_kind=event.metadata.get(EVENT_FAILURE_KIND),
+                remote_reason=event.metadata.get(EVENT_REMOTE_REASON, ""),
                 duration_ms=event.metadata.get(EVENT_DURATION),
                 result_bytes=event.metadata.get(EVENT_RESULT_BYTES),
             )

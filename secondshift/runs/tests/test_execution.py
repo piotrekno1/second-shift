@@ -127,6 +127,7 @@ def test_pydantic_agent_calls_the_runner_backed_tool(monkeypatch) -> None:
         cwd: str,
         timeout_seconds: int,
         label: str = "",
+        record_line: bool = False,
     ) -> CommandResult:
         requests.append(CommandRequest(call_id, tuple(argv), cwd, timeout_seconds))
         return CommandResult(call_id=call_id, exit_code=0, output="skill text")

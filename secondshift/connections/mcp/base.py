@@ -7,6 +7,7 @@ from secondshift.connections.access import AccessReason
 from secondshift.connections.errors import (
     ExternalRequestError,
     ExternalToolError,
+    FailureKind,
     ToolArgumentError,
 )
 from secondshift.connections.repository_ref import RepositoryRef
@@ -29,7 +30,7 @@ class CustomMCPToolError(MCPRequestError):
     """A custom tool failure with a redacted reason for the model."""
 
     def __init__(self, message: str, reason: str) -> None:
-        super().__init__(message)
+        super().__init__(message, FailureKind.TOOL_ERROR, reason)
         self.reason = reason
 
 

@@ -22,6 +22,7 @@ from mcp.shared.exceptions import McpError
 
 from secondshift.connections.credential_store import Secret, has_secret, read_secret
 from secondshift.connections.dao import binding_taken, connected_mcp_connections
+from secondshift.connections.errors import FailureKind
 from secondshift.connections.mcp.base import (
     SOURCE_AUTH,
     CustomMCPToolError,
@@ -38,6 +39,7 @@ from secondshift.connections.mcp.schemas import validate_tool_schema
 from secondshift.connections.models import Connection
 from secondshift.connections.outbound import (
     RESPONSE_MAX_BYTES,
+    failure_kind,
     host_label,
     outbound_client,
     timed_out,
@@ -105,10 +107,13 @@ def request_headers(
     return headers
 
 
-def request_failed(provider: MCPProvider) -> MCPRequestError:
+def request_failed(
+    provider: MCPProvider, kind: FailureKind = FailureKind.FAILED
+) -> MCPRequestError:
     return MCPRequestError(
         f"{provider.label} MCP request failed. Check the token, permissions, "
-        "and service availability."
+        "and service availability.",
+        kind,
     )
 
 
@@ -117,8 +122,8 @@ def call_error(error: Exception, provider: MCPProvider, resumed: bool) -> MCPErr
     if resumed and session_terminated(error):
         return MCPSessionExpired(f"The {provider.label} MCP session expired.")
     if timed_out(error):
-        return MCPRequestError(took_too_long(provider.label))
-    return request_failed(provider)
+        return MCPRequestError(took_too_long(provider.label), FailureKind.TIMEOUT)
+    return request_failed(provider, failure_kind(error))
 
 
 def session_terminated(error: BaseException) -> bool:
@@ -180,14 +185,13 @@ async def mcp_request(
     if tool is not None and payload.get("isError"):
         # Raised outside the session so the catch-all above keeps its message.
         text = error_text(payload)
+        reason = text.replace(secret, "[redacted]").strip()[:MCP_ERROR_REASON_MAX_CHARS]
         if message := provider.tool_error(tool, text):
-            raise MCPRequestError(message)
+            raise MCPRequestError(message, FailureKind.TOOL_ERROR, reason)
         message = f"{provider.label} could not complete this tool call."
-        if provider.key == Connection.Provider.MCP:
-            reason = text.replace(secret, "[redacted]").strip()
-            if reason:
-                raise CustomMCPToolError(message, reason[:MCP_ERROR_REASON_MAX_CHARS])
-        raise MCPRequestError(message)
+        if provider.key == Connection.Provider.MCP and reason:
+            raise CustomMCPToolError(message, reason)
+        raise MCPRequestError(message, FailureKind.TOOL_ERROR, reason)
     encoded = json.dumps(payload)
     if len(encoded.encode()) > RESPONSE_MAX_BYTES:
         raise MCPError("The MCP result exceeded the size limit.")

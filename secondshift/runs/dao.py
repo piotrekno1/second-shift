@@ -29,7 +29,7 @@ from secondshift.jobs.dao import active_jobs
 from secondshift.jobs.execution_plan import ExecutionPlan
 from secondshift.jobs.models import Job
 from secondshift.runner_protocol.agents import AgentBackend
-from secondshift.runs.constants import AGENT_PROGRESS, COMMAND_CALL
+from secondshift.runs.constants import AGENT_PROGRESS, COMMAND_CALL, EVENT_OUTPUT_TAIL
 from secondshift.runs.models import (
     AgentLease,
     LoginHome,
@@ -493,6 +493,13 @@ def add_command_event(
             "metadata": {**(metadata or {}), COMMAND_CALL: call_id},
         },
     )
+
+
+def output_tail_count(run_id: int) -> int:
+    """How many of the run's events keep a failed command's output."""
+    return RunEvent.objects.filter(
+        run_id=run_id, metadata__has_key=EVENT_OUTPUT_TAIL
+    ).count()
 
 
 def save_agent_progress(run_id: int, message: str, metadata: dict[str, Any]) -> None:

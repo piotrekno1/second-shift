@@ -281,6 +281,22 @@ export interface components {
        * @default false
        */
       command: boolean
+      /**
+       * Command Line
+       * @default
+       */
+      command_line: string
+      /**
+       * Output Tail
+       * @default
+       */
+      output_tail: string
+      failure_kind?: components['schemas']['FailureKind'] | null
+      /**
+       * Remote Reason
+       * @default
+       */
+      remote_reason: string
       /** Duration Ms */
       duration_ms?: number | null
       /** Result Bytes */
@@ -292,6 +308,12 @@ export interface components {
      * @enum {string}
      */
     RunPhase: 'setup' | 'agent' | 'delivery'
+    /**
+     * FailureKind
+     * @description Why a remote call failed, in the terms that point to a fix.
+     * @enum {string}
+     */
+    FailureKind: 'tool_error' | 'timeout' | 'refused' | 'unreachable' | 'failed'
     /** RunFileSchema */
     RunFileSchema: {
       /**

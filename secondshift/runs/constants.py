@@ -24,6 +24,15 @@ MISSING_COMMAND = "missing_command"
 # How long a tool call or command took, and the size of a tool's result.
 # Numbers only: events never hold arguments, output or results.
 EVENT_DURATION = "duration_ms"
+# A sandbox command's line, and the end of its output when it failed. Redacted
+# and capped, and kept only while the server records commands.
+EVENT_COMMAND_LINE = "command_line"
+EVENT_OUTPUT_TAIL = "output_tail"
+# Why a connection tool call failed, as a connections FailureKind, and the
+# service's own error text, redacted and capped. The text is kept only while
+# the server records step details.
+EVENT_FAILURE_KIND = "failure_kind"
+EVENT_REMOTE_REASON = "remote_reason"
 EVENT_RESULT_BYTES = "result_bytes"
 # Set on the event that opens a phase. Later events belong to it until the
 # next one opens.
