@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import time
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -13,10 +14,16 @@ from secondshift.connections.mcp.base import CustomMCPToolError
 from secondshift.jobs.argument_rules import ToolRuleViolation, apply_rules
 from secondshift.jobs.tool_policy import AuthorizedTool, resolve_tool
 from secondshift.repositories.github.scope import repository_ref
-from secondshift.runs.constants import EVENT_REASON, EVENT_TOOL
+from secondshift.runs.constants import (
+    EVENT_DURATION,
+    EVENT_REASON,
+    EVENT_RESULT_BYTES,
+    EVENT_TOOL,
+)
 from secondshift.runs.dao import add_event, get_run
 from secondshift.runs.execution.consent import approved_connection
 from secondshift.runs.execution.mcp_sessions import RunMCPSessions
+from secondshift.runs.execution.timing import elapsed_ms
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration import durable
 
@@ -102,6 +109,7 @@ def call_external_tool_step(
         "connection_id": authorization.connection.pk,
         "call_id": hashlib.sha256(call_id.encode()).hexdigest(),
     }
+    started = time.monotonic()
     try:
         result = external_kind(tool.kind).call(
             authorization, str(tool.provider_tool), arguments
@@ -113,7 +121,12 @@ def call_external_tool_step(
             level="warning",
             # ExternalToolError messages are written to be shown. A custom
             # server's own reason goes only to the model, never in the audit.
-            metadata={**evidence, "ok": False, EVENT_REASON: str(error)},
+            metadata={
+                **evidence,
+                "ok": False,
+                EVENT_REASON: str(error),
+                EVENT_DURATION: elapsed_ms(started),
+            },
         )
         if isinstance(error, CustomMCPToolError):
             # Store the reason as a step result so DBOS treats it as tool data.
@@ -126,7 +139,8 @@ def call_external_tool_step(
         metadata={
             **evidence,
             "ok": True,
-            "result_bytes": len(json.dumps(result).encode()),
+            EVENT_RESULT_BYTES: len(json.dumps(result).encode()),
+            EVENT_DURATION: elapsed_ms(started),
         },
     )
     limit = run.plan.agent.limits.max_tool_result_chars

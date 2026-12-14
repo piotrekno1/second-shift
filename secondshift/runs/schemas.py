@@ -5,7 +5,7 @@ from ninja import Schema
 from pydantic import Field
 
 from secondshift.runner_protocol.agents import AgentBackend
-from secondshift.runs.constants import RunStart
+from secondshift.runs.constants import RunPhase, RunStart
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.reporting.queries import Period, RunSort
 from secondshift.workspaces.server_settings import Tone
@@ -71,6 +71,13 @@ class RunEventSchema(Schema):
     tool: str = ""
     # Why a tool call failed or was refused, when SecondShift knows.
     detail: str = ""
+    # Setup, agent work or delivery. None for runs from before phases were kept.
+    phase: RunPhase | None = None
+    # A command the agent ran in the sandbox.
+    command: bool = False
+    # How long a tool call or command took, and a tool result's size.
+    duration_ms: int | None = None
+    result_bytes: int | None = None
 
 
 RunFileName = Literal["input", "output"]

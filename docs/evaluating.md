@@ -61,7 +61,7 @@ tools. The [security model](security-model.md) covers each one.
   pushed after the run by the control plane, not the agent. By default, CI
   doesn't run on them until a person has reviewed the patch.
 - **Every call is on the record.** Each run's timeline lists the tools it
-  called and any call a restriction blocked.
+  called, how long each took, and any call a restriction blocked.
 
 ![A job's access review: Sentry tools fixed to one organization with a result limit, and a Linear request waiting for an owner's approval](screenshots/control/job-access-review.png)
 

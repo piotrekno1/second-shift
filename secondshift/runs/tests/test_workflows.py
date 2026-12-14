@@ -216,7 +216,9 @@ def test_a_failed_run_still_notifies(
     monkeypatch.setattr(workflows, "execute_agent_run", fail)
     monkeypatch.setattr(workflows, "notify", notified.append)
     monkeypatch.setattr(
-        workflows, "record_run_event_step", lambda run_id, text: events.append(text)
+        workflows,
+        "record_run_event_step",
+        lambda run_id, text, phase=None: events.append(text),
     )
 
     with pytest.raises(RuntimeError):

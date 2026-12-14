@@ -22,12 +22,14 @@ from secondshift.runner_protocol.sandbox import SANDBOX_SKILL_DIR
 from secondshift.runner_protocol.sessions import RunnerSessionSpec
 from secondshift.runs.artifacts import read_output_excerpt, store_collection
 from secondshift.runs.constants import (
+    EVENT_PHASE,
     EXECUTE_RUN_WORKFLOW,
     RETRY_HAND_BACK_WORKFLOW,
     RETRY_ISSUES_WORKFLOW,
     RETRY_NOTIFICATION_WORKFLOW,
     RETRY_PULL_REQUEST_WORKFLOW,
     SCHEDULED_JOB_WORKFLOW,
+    RunPhase,
     RunSandbox,
 )
 from secondshift.runs.dao import (
@@ -132,8 +134,10 @@ def mark_run_started_step(run_id: int) -> bool:
 
 
 @durable.step(name="secondshift.record_run_event")
-def record_run_event_step(run_id: int, message: str) -> None:
-    add_event(run_id, message)
+def record_run_event_step(
+    run_id: int, message: str, phase: RunPhase | None = None
+) -> None:
+    add_event(run_id, message, metadata={EVENT_PHASE: phase} if phase else None)
 
 
 @durable.step(
@@ -387,7 +391,7 @@ def finish_run_step(run_id: int, stored: dict[str, Any]) -> None:
         if result.succeeded
         else result.summary,
         level="info" if result.succeeded else "error",
-        metadata=result.details,
+        metadata={**result.details, EVENT_PHASE: RunPhase.DELIVERY},
     )
 
 
@@ -551,6 +555,7 @@ def execute_run(run_id: int) -> None:
         record_run_event_step(
             run_id,
             f"Running {run.plan.job.skill_path or 'the submitted task'}.",
+            RunPhase.AGENT,
         )
         deadline = run_deadline(run)
         timeout = timeout_failure(run)

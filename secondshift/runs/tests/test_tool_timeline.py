@@ -9,6 +9,8 @@ from pydantic_ai import RunContext, RunUsage
 from pydantic_ai.models.test import TestModel
 
 from secondshift.runner_protocol.sessions import CommandResult
+from secondshift.runs.constants import EVENT_PHASE, RunPhase
+from secondshift.runs.dao import add_event
 from secondshift.runs.execution.workspace_tools import (
     WorkspaceToolDeps,
     edit_file,
@@ -181,3 +183,50 @@ def test_the_run_page_lists_a_program_a_shell_could_not_find(
     assert detail.missing_commands == ["jq"]
     assert detail.shell_command_missing is False
     assert "secret" not in str(RunEvent.objects.get(run=run).metadata)
+
+
+@pytest.mark.django_db
+def test_a_command_keeps_how_long_it_took(agent_run: tuple[Run, User]) -> None:
+    run, _ = agent_run
+    ok = CommandResult(call_id="call-1", exit_code=0, output="s3cret")
+    record_command(run.pk, "call-1", "Read README.md", ok, ["cat", "README.md"], 840)
+
+    event = serialize_run_detail(run).events[-1]
+    assert event.duration_ms == 840
+    assert event.command
+    assert "s3cret" not in str(RunEvent.objects.get(run=run).metadata)
+
+
+@pytest.mark.django_db
+def test_events_fall_into_setup_agent_work_and_delivery(
+    agent_run: tuple[Run, User],
+) -> None:
+    run, _ = agent_run
+    for message, metadata in [
+        ("Run started.", {}),
+        ("Sandbox started without network access.", {}),
+        ("Running the skill.", {EVENT_PHASE: RunPhase.AGENT}),
+        ("Read README.md", {}),
+        ("Run succeeded.", {EVENT_PHASE: RunPhase.DELIVERY}),
+        ("Notification delivered.", {}),
+    ]:
+        add_event(run.pk, message, metadata=metadata)
+
+    phases = [event.phase for event in serialize_run_detail(run).events]
+    assert phases[-6:] == [
+        RunPhase.SETUP,
+        RunPhase.SETUP,
+        RunPhase.AGENT,
+        RunPhase.AGENT,
+        RunPhase.DELIVERY,
+        RunPhase.DELIVERY,
+    ]
+
+
+@pytest.mark.django_db
+def test_a_run_from_before_phases_has_none(agent_run: tuple[Run, User]) -> None:
+    run, _ = agent_run
+    add_event(run.pk, "Run started.")
+    add_event(run.pk, "Run succeeded.")
+
+    assert {event.phase for event in serialize_run_detail(run).events} == {None}

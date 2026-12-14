@@ -227,8 +227,8 @@ refused before they started don't count. There is no limit by default.
   remaining subscription allowance or dollar cost. Model API spend totals
   exclude them.
 - Run events record usage and the CLI version. The timeline lists each tool
-  call: the file read, written or searched, or the program a command ran. It
-  never shows a command's arguments, a file's contents or a tool's output.
+  call: the file read, written or searched, or the program a command ran, and
+  how long it took. It never shows a command's arguments, a file's contents or a tool's output.
 - Raw CLI output and errors are discarded. A failed run keeps only a reason,
   such as an expired login or exhausted usage.
 
