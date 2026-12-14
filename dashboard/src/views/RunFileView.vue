@@ -6,12 +6,13 @@ import PageHeader from '../components/PageHeader.vue'
 import { fetchRunFile, runFileUrl } from '../services/runs'
 import type { RunFileName } from '../types'
 import { renderMarkdown } from '../utils/markdown'
+import { splitRunInput } from '../utils/runInput'
 import { runOutputLink } from '../utils/runOutputLink'
 import { errorMessage } from '../services/api'
 
-const LABELS: Record<RunFileName, string> = { input: 'Prompt', output: 'Report' }
+const LABELS: Record<RunFileName, string> = { input: 'Agent input', output: 'Report' }
 const DESCRIPTIONS: Record<RunFileName, string> = {
-  input: 'Exactly what the agent was given: instructions, task and the skill at its commit.',
+  input: 'Exactly what the agent was sent.',
   output: 'The full report the run produced.',
 }
 
@@ -30,6 +31,11 @@ const rendered = computed(() => {
     ? renderMarkdown(content.value, (href) => runOutputLink(href, runId.value))
     : renderMarkdown(content.value)
 })
+
+// The input opens on the task. The parts every run shares start folded.
+const inputSections = computed(() =>
+  name.value === 'input' && content.value !== null ? splitRunInput(content.value) : null,
+)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -86,7 +92,23 @@ watch([runId, name], load, { immediate: true })
     </div>
     <section v-else class="panel run-file-panel">
       <!-- eslint-disable vue/no-v-html -- sanitized by renderMarkdown -->
-      <article v-if="view === 'rendered'" class="markdown-body" v-html="rendered" />
+      <template v-if="view === 'rendered' && inputSections">
+        <p
+          v-if="inputSections.summary"
+          class="markdown-body run-input-summary"
+          v-html="renderMarkdown(inputSections.summary)"
+        />
+        <details
+          v-for="section in inputSections.sections"
+          :key="section.title"
+          class="run-input-section"
+          :open="section.open"
+        >
+          <summary>{{ section.title }}</summary>
+          <article class="markdown-body" v-html="renderMarkdown(section.body)" />
+        </details>
+      </template>
+      <article v-else-if="view === 'rendered'" class="markdown-body" v-html="rendered" />
       <!-- eslint-enable vue/no-v-html -->
       <pre v-else class="run-output run-output-full">{{ content }}</pre>
     </section>

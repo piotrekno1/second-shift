@@ -272,7 +272,7 @@ requests and issues use short-lived tokens.
   if it may have leaked. A request signed without a timestamp header can be
   sent again later, so set the timestamp header when signing.
 - **A trigger payload is stored with its run.** Anyone who can view the run
-  can read it in the **Prompt**, and the model provider sees it. Keep
+  can read it in the **Agent input**, and the model provider sees it. Keep
   secrets out of what the sender sends, such as alert labels and annotations.
 
 - **A draft pull request is untrusted code.** A prompt injection can make the

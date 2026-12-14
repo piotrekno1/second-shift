@@ -773,10 +773,9 @@ onUnmounted(stopPolling)
               <dd :title="utcTitle(run.finished_at)">{{ formatDate(run.finished_at) }}</dd>
             </div>
             <div>
-              <dt>Prompt</dt>
+              <dt>Agent input</dt>
               <dd v-if="inputFile">
-                <RouterLink :to="`/runs/${run.id}/files/input`" class="detail-link"
-                  >View prompt</RouterLink
+                <RouterLink :to="`/runs/${run.id}/files/input`" class="detail-link">Open</RouterLink
                 ><span class="run-details-muted"> · {{ formatBytes(inputFile.size_bytes) }}</span>
               </dd>
               <dd v-else class="run-details-muted">
