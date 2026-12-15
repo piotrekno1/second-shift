@@ -4,8 +4,9 @@ import starlightLlmsTxt from 'starlight-llms-txt';
 
 export default defineConfig({
   site: 'https://second-shift.app',
-  // Pages that moved keep their old addresses.
+  // Pages that moved keep their old addresses. /docs/ has no page of its own.
   redirects: {
+    '/docs/': '/docs/quickstart/',
     '/docs/engineering-tasks/': '/docs/jobs/',
     '/docs/mcp-recipes/': '/docs/connections/',
     '/docs/self-hosting/': '/docs/server-configuration/',
