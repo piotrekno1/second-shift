@@ -38,7 +38,7 @@ from secondshift.runner.egress import (
 )
 from secondshift.runner.hosts import SandboxHost, SandboxHosts, get_host, get_hosts
 from secondshift.runner.inbox import session_inbox
-from secondshift.runner.relay import relay_enabled, relaying
+from secondshift.runner.relay import relaying
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput, AgentOutput
@@ -213,8 +213,6 @@ def execute_on_session_host(
     Its proxy and inbox run there too. The worker still answers its tool
     calls through the relay.
     """
-    if not relay_enabled():
-        raise RunnerProtocolError("CLI agents on this runner need its relay.")
     session = get_session(session_id)
     folder = Path(session.workspace_path).parent
     host = hosts.attach(session_id)

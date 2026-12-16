@@ -38,7 +38,7 @@ WRAPPER_MOUNT = "/opt/secondshift"
 
 def agents_configured(hosts: SandboxHosts) -> bool:
     """Whether this runner can run Claude Code and Codex."""
-    return bool(settings.AGENT_BROKER_URL and hosts.supports_agents)
+    return hosts.proxies_per_session or bool(settings.AGENT_BROKER_URL)
 
 
 def wrapper_files() -> list[Path]:

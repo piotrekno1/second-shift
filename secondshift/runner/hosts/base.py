@@ -155,10 +155,8 @@ class SandboxHost(ABC):
 class SandboxHosts(ABC):
     """Gives each session the host its containers run on."""
 
-    # Whether Claude Code or Codex can run on these hosts.
-    supports_agents: bool = True
-    # Whether each session's host runs its own proxies. A VM can't reach the
-    # ones on the runner's own Docker.
+    # Whether each session's host runs its own proxies and inbox. A VM can't
+    # reach the ones on the runner's own Docker, or the broker URL.
     proxies_per_session = False
     # The one host every session uses, if there is one. Its images are pulled
     # when the runner starts.

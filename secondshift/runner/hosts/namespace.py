@@ -77,6 +77,9 @@ MAX_INSTANCE_ID_LENGTH = 32
 CONTROL_SOCKET = "cm"
 # Repeated SSH calls share one connection for this long after the last.
 CONNECTION_PERSIST_SECONDS = 60
+# Docker on a Namespace VM now and then fails a call with this gRPC error,
+# most often a create. Trying once more works.
+DOCKER_TRANSPORT_ERROR = "transport: SendHeader called multiple times"
 
 
 @dataclass(frozen=True)
@@ -277,6 +280,18 @@ def safe_member(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
         return None
 
 
+def created_name(arguments: Sequence[str]) -> str | None:
+    """The container a docker create names, if it is one."""
+    if not arguments or arguments[0] != "create":
+        return None
+    for index, argument in enumerate(arguments):
+        if argument == "--name" and index + 1 < len(arguments):
+            return arguments[index + 1]
+        if argument.startswith("--name="):
+            return argument.removeprefix("--name=")
+    return None
+
+
 def decode_bytes(value: str) -> bytes:
     """Connect JSON sends bytes as base64."""
     return base64.b64decode(value)
@@ -311,6 +326,17 @@ class NamespaceHost(SandboxHost):
         ]
 
     def run(
+        self, *arguments: str, timeout: float = DEFAULT_TIMEOUT_SECONDS
+    ) -> subprocess.CompletedProcess[str]:
+        completed = self.run_once(*arguments, timeout=timeout)
+        if completed.returncode and DOCKER_TRANSPORT_ERROR in completed.stderr:
+            if name := created_name(arguments):
+                # The failed create may have left its container behind.
+                self.run_once("rm", "--force", name)
+            completed = self.run_once(*arguments, timeout=timeout)
+        return completed
+
+    def run_once(
         self, *arguments: str, timeout: float = DEFAULT_TIMEOUT_SECONDS
     ) -> subprocess.CompletedProcess[str]:
         command = arguments[0] if arguments else ""
@@ -496,11 +522,6 @@ class NamespaceHosts(SandboxHosts):
             return
         self.api.destroy(instance)
         shutil.rmtree(self.access_root() / instance, ignore_errors=True)
-
-    @property
-    def supports_agents(self) -> bool:  # type: ignore[override]
-        """The agent's tool calls reach the worker through the runner's relay."""
-        return bool(settings.AGENT_RELAY_PORT)
 
     @contextmanager
     def check_host(self) -> Iterator[SandboxHost]:

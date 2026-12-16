@@ -240,7 +240,8 @@ the run as `runner`, through `RunnerUnreachable`.
 On a server, agents never reach the control plane. With
 `SECONDSHIFT_RUNNER_AGENT_RELAY_PORT` set, as both Compose files do, they send
 their tool calls to the runner instead, on that port only, and the runner keeps them in
-`AgentCall` without reading them. While `run_agent` blocks,
+`AgentCall` without reading them. On Namespace, the runner reads them from
+the VM's inbox over SSH and needs no port. While `run_agent` blocks,
 `runs.execution.agent_relay` runs a thread in the agent step that collects
 them over the worker's own connection to the runner, answers up to four at
 once with `broker_answer`, the function behind `agent_mcp`, and posts each

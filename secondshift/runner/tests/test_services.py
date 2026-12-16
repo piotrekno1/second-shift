@@ -6,7 +6,7 @@ import pytest
 
 from secondshift.runner.agent_images import AGENT_IMAGES
 from secondshift.runner.egress import PROXY_IMAGE
-from secondshift.runner.hosts import LocalHost, RunnerConfigurationError
+from secondshift.runner.hosts import LocalHost, RunnerConfigurationError, SameHost
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.services import (
     DockerRunnerService,
@@ -470,46 +470,38 @@ def test_a_failed_create_says_what_docker_said(
 
 
 @pytest.mark.django_db
-def test_a_create_that_fails_once_is_tried_again(
+def test_a_failed_start_says_why_even_when_its_host_cannot_be_released(
     settings, monkeypatch, tmp_path: Path
 ) -> None:
     settings.RUNNER_WORK_ROOT = tmp_path
     settings.RUNNER_ENVIRONMENTS = sandboxes("secondshift-runner:test")
-    calls: list[list[str]] = []
+    hosts = SameHost(LocalHost())
 
-    def run(command: list[str], timeout: int = 30) -> Mock:
-        calls.append(command)
-        creates = [call for call in calls if call[0] == "create"]
-        if command[0] == "create" and len(creates) == 1:
-            return completed(1, "transport: SendHeader called multiple times")
-        return completed(0)
+    def refuse(*args: object) -> None:
+        raise RunnerProtocolError("Namespace refused DestroyInstance (403).")
 
-    answer_docker(monkeypatch, run)
-    monkeypatch.setattr(
-        DockerRunnerService, "prepare_workspace_permissions", lambda *a, **k: None
-    )
+    def fail_to_open(*args: object) -> None:
+        raise RunnerProtocolError("The session's VM did not become ready.")
+
+    monkeypatch.setattr(hosts, "open", fail_to_open)
+    monkeypatch.setattr(hosts, "close", refuse)
     monkeypatch.setattr(
         "secondshift.runner.services.unpack_source", lambda *a, **k: None
     )
     spec = RunnerSessionSpec(
-        run_id=10,
-        session_key="c" * 32,
+        run_id=11,
+        session_key="e" * 32,
         repository="example/project",
         commit_sha="a" * 40,
         environment="default",
         source_sha256="d" * 64,
     )
 
-    DockerRunnerService().start(spec)
+    with pytest.raises(RunnerProtocolError, match="did not become ready"):
+        DockerRunnerService(hosts).start(spec)
 
-    name = RunnerSession.objects.get(session_id=spec.session_id).container_name
-    first = calls.index(next(call for call in calls if call[0] == "create"))
-    assert calls[first + 1] == ["rm", "--force", name]
-    assert calls[first + 2][0] == "create"
-    assert (
-        RunnerSession.objects.get(session_id=spec.session_id).status
-        == RunnerSession.Status.ACTIVE
-    )
+    session = RunnerSession.objects.get(session_id=spec.session_id)
+    assert session.status == RunnerSession.Status.ERROR
 
 
 def fake_inspect(running: bool, oom_killed: bool):

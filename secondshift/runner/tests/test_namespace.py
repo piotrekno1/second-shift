@@ -21,6 +21,7 @@ from secondshift.runner.egress import PROXY_IMAGE
 from secondshift.runner.hosts import namespace
 from secondshift.runner.hosts.base import RunnerConfigurationError
 from secondshift.runner.hosts.namespace import (
+    DOCKER_TRANSPORT_ERROR,
     NamespaceApi,
     NamespaceHost,
     NamespaceHosts,
@@ -270,6 +271,56 @@ def test_only_the_runners_own_folders_reach_a_vm(settings: Any, tmp_path: Path) 
     )
     with pytest.raises(RunnerProtocolError):
         host.path(tmp_path / "elsewhere")
+
+
+def answer_ssh(
+    monkeypatch: pytest.MonkeyPatch, answers: list[tuple[int, str]]
+) -> list[list[str]]:
+    """Answer each docker call over SSH in turn, and record its words."""
+    calls: list[list[str]] = []
+
+    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(shlex.split(command[-1])[1:])
+        code, stderr = answers.pop(0) if answers else (0, "")
+        return subprocess.CompletedProcess(command, code, "", stderr)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return calls
+
+
+def test_a_create_dropped_by_the_vms_docker_is_tried_once_more(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls = answer_ssh(monkeypatch, [(1, f"Error: {DOCKER_TRANSPORT_ERROR}\n")])
+
+    completed = NamespaceHost("vm1", tmp_path).run("create", "--name", "box", "image")
+
+    assert completed.returncode == 0
+    assert calls == [
+        ["create", "--name", "box", "image"],
+        ["rm", "--force", "box"],
+        ["create", "--name", "box", "image"],
+    ]
+
+
+def test_other_docker_failures_on_a_vm_are_not_repeated(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls = answer_ssh(monkeypatch, [(1, "Error: No such image: image\n")])
+    host = NamespaceHost("vm1", tmp_path)
+
+    assert host.run("create", "--name=box", "image").returncode == 1
+    assert calls == [["create", "--name=box", "image"]]
+
+
+def test_a_transport_error_twice_is_returned(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    error = (1, DOCKER_TRANSPORT_ERROR)
+    calls = answer_ssh(monkeypatch, [error, error])
+
+    assert NamespaceHost("vm1", tmp_path).run("start", "box").returncode == 1
+    assert calls == [["start", "box"], ["start", "box"]]
 
 
 def test_ssh_trusts_only_the_vms_own_host_keys(tmp_path: Path) -> None:

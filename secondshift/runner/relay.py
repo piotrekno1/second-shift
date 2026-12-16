@@ -13,6 +13,7 @@ from uuid import UUID
 from django.conf import settings
 from django.http import HttpRequest
 
+from secondshift.config.constants import SandboxBackend
 from secondshift.runner import dao
 from secondshift.runner_protocol.relay import RelayedAnswer, RelayedCall
 
@@ -29,7 +30,15 @@ class RelayFull(Exception):
 
 
 def relay_enabled() -> bool:
-    return bool(settings.AGENT_RELAY_PORT)
+    """Whether this runner's agents send their tool calls through it.
+
+    An agent on a Namespace VM always does, over the runner's SSH connection,
+    so that needs no port. Agents on Docker need the relay port.
+    """
+    return (
+        bool(settings.AGENT_RELAY_PORT)
+        or settings.RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE
+    )
 
 
 def on_relay_port(request: HttpRequest) -> bool:
@@ -37,7 +46,7 @@ def on_relay_port(request: HttpRequest) -> bool:
 
     The port is the listening socket's, not anything the caller sends.
     """
-    return relay_enabled() and request.META.get("SERVER_PORT") == str(
+    return bool(settings.AGENT_RELAY_PORT) and request.META.get("SERVER_PORT") == str(
         settings.AGENT_RELAY_PORT
     )
 
