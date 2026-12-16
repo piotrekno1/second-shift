@@ -39,6 +39,14 @@ several parts ask Docker: whether it runs and which image ID a tag names. It als
 to the checks that keep repository input out of them. Like `git`, the package
 imports nothing else from SecondShift.
 
+The runner sends every docker command through a sandbox host,
+`runner.hosts.SandboxHost`. A host is the machine the containers run on, and
+`LocalHost` is the runner's own Docker. A host only chooses the OCI runtime
+and runs the arguments it is given. `runner.containers` holds the container
+names and the hardening every container gets, so they are the same whatever
+the host. `runner/tests/test_hosts.py` fails if a runner module runs docker
+any other way.
+
 `secondshift/runner_protocol` is a plain package, not an app. It holds what
 the runner and the control plane agree on: session and command specs, agent
 requests and results, agent backends, sandbox paths and size limits, the

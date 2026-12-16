@@ -1,4 +1,3 @@
-import json
 import os
 import shutil
 import subprocess
@@ -10,11 +9,16 @@ from pathlib import Path
 from django.conf import settings
 from django.db import IntegrityError, transaction
 
-from secondshift.config.constants import SandboxRuntime
 from secondshift.runner.collection import (
     collect,
     record_baseline,
     record_workspace_commit,
+)
+from secondshift.runner.containers import (
+    agent_name,
+    sandbox_flags,
+    sandbox_name,
+    setup_name,
 )
 from secondshift.runner.dao import (
     complete_command,
@@ -26,6 +30,7 @@ from secondshift.runner.dao import (
     set_command_timeout,
     set_session_status,
 )
+from secondshift.runner.hosts import RunnerConfigurationError, SandboxHost, get_host
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.sources import sweep_sources, unpack_source
 from secondshift.runner_protocol.collection import OUTPUTS_DIR
@@ -55,57 +60,21 @@ COMMAND_KILL_AFTER_SECONDS = 5
 COMMAND_STOP_GRACE_SECONDS = 10
 
 
-def sandbox_name(session_id: str) -> str:
-    return f"secondshift-{session_id}"
-
-
-def agent_name(session_id: str) -> str:
-    return f"secondshift-agent-{session_id}"
-
-
-def setup_name(session_id: str) -> str:
-    return f"secondshift-setup-{session_id}"
-
-
-def sandbox_flags() -> list[str]:
-    """The runtime, hardening, limits and user every sandbox container gets.
-
-    Callers add only their own mounts, network and temporary files.
-    """
-    if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
-        flags = DockerRunnerService.seccomp_flags()
-    else:
-        flags = ["--runtime", settings.RUNNER_RUNTIME]
-    return [
-        *flags,
-        "--read-only",
-        "--cap-drop=ALL",
-        "--security-opt=no-new-privileges:true",
-        f"--pids-limit={settings.RUNNER_PIDS_LIMIT}",
-        f"--memory={settings.RUNNER_MEMORY}",
-        # Docker otherwise lets the sandbox swap as much again as its memory.
-        f"--memory-swap={settings.RUNNER_MEMORY}",
-        f"--cpus={settings.RUNNER_CPUS}",
-        f"--user={settings.RUNNER_SANDBOX_UID}:{settings.RUNNER_SANDBOX_GID}",
-    ]
-
-
 def enabled_images() -> list[str]:
     """The images this runner pulls and runs. Nothing else runs."""
     return list(dict.fromkeys(settings.RUNNER_ENVIRONMENTS.images.values()))
 
 
-class RunnerConfigurationError(RuntimeError):
-    pass
-
-
 class DockerRunnerService:
     """Container operations and ORM-backed idempotency for the runner service."""
+
+    def __init__(self, host: SandboxHost | None = None) -> None:
+        self.host = host or get_host()
 
     def verify_configuration(self) -> None:
         settings.RUNNER_WORK_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
         sweep_sources()
-        self.verify_runtime()
+        self.host.verify_runtime()
         self.ensure_image()
 
     def ensure_image(self) -> None:
@@ -114,64 +83,14 @@ class DockerRunnerService:
             self.pull_image(image)
 
     def pull_image(self, image: str) -> None:
-        if not self.run_command(
-            ["docker", "image", "inspect", image], timeout=15
-        ).returncode:
+        if not self.host.run("image", "inspect", image, timeout=15).returncode:
             return
-        pulled = self.run_command(["docker", "pull", image], timeout=600)
+        pulled = self.host.run("pull", image, timeout=600)
         if pulled.returncode:
             detail = (pulled.stderr or pulled.stdout).strip().splitlines()
             reason = detail[-1] if detail else "no output"
             raise RunnerConfigurationError(
                 f"Couldn't pull the sandbox image {image}: {reason}"
-            )
-
-    @classmethod
-    def docker_info(cls) -> dict[str, object]:
-        completed = cls.run_command(
-            ["docker", "info", "--format", "{{json .}}"], timeout=15
-        )
-        if completed.returncode:
-            raise RunnerConfigurationError("Docker is unavailable to the runner.")
-        try:
-            info = json.loads(completed.stdout)
-        except (TypeError, ValueError) as error:
-            raise RunnerConfigurationError(
-                "Docker returned invalid information."
-            ) from error
-        if not isinstance(info, dict):
-            raise RunnerConfigurationError("Docker returned invalid information.")
-        return info
-
-    @classmethod
-    def seccomp_flags(cls) -> list[str]:
-        # Docker advertises seccomp only when the daemon and kernel support it.
-        # Check again for new containers in case the daemon config changed.
-        security_options = cls.docker_info().get("SecurityOptions")
-        if isinstance(security_options, list):
-            for option in security_options:
-                fields = dict(
-                    field.partition("=")[::2] for field in str(option).split(",")
-                )
-                if fields.get("name") == "seccomp":
-                    if fields.get("profile") == "unconfined":
-                        return ["--security-opt=seccomp=builtin"]
-                    return []
-        raise RunnerConfigurationError(
-            "Docker does not support seccomp. Enable it, or use runsc."
-        )
-
-    def verify_runtime(self) -> None:
-        if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
-            self.seccomp_flags()
-            return
-        info = self.docker_info()
-        runtimes = info.get("Runtimes")
-        if not isinstance(runtimes, dict):
-            raise RunnerConfigurationError("Docker returned an invalid runtime list.")
-        if settings.RUNNER_RUNTIME not in runtimes:
-            raise RunnerConfigurationError(
-                f"Docker runtime {settings.RUNNER_RUNTIME} is not registered."
             )
 
     def start(self, spec: RunnerSessionSpec) -> str:
@@ -240,9 +159,7 @@ class DockerRunnerService:
 
     def has_timeout(self, container_name: str) -> bool:
         """Whether the sandbox image can run a command under timeout."""
-        probe = self.run_command(
-            ["docker", "exec", container_name, "timeout", "1", "true"]
-        )
+        probe = self.host.run("exec", container_name, "timeout", "1", "true")
         return probe.returncode == 0
 
     def prepare_sandbox(
@@ -269,12 +186,12 @@ class DockerRunnerService:
         self.prepare_workspace_permissions(outputs)
         self.prepare_workspace_permissions(history)
         self.prepare_workspace_permissions(skill)
-        completed = self.run_command(
-            self.create_command(image, container_name, workspace)
+        completed = self.host.run(
+            *self.create_command(image, container_name, workspace)
         )
         if completed.returncode:
             raise RunnerProtocolError("The runner could not create the sandbox.")
-        completed = self.run_command(["docker", "start", container_name])
+        completed = self.host.run("start", container_name)
         if completed.returncode:
             raise RunnerProtocolError("The runner could not start the sandbox.")
 
@@ -300,7 +217,6 @@ class DockerRunnerService:
                 timeout + COMMAND_KILL_AFTER_SECONDS + COMMAND_STOP_GRACE_SECONDS
             )
         command = [
-            "docker",
             "exec",
             "--workdir",
             request.workdir,
@@ -344,7 +260,7 @@ class DockerRunnerService:
     def run_captured(
         self, call_id: str, command: list[str], timeout: int
     ) -> CommandResult:
-        """Run a docker command, keeping the start and end of long output."""
+        """Run docker, keeping the start and end of long output."""
         output_descriptor, output_name = tempfile.mkstemp(
             dir=settings.RUNNER_WORK_ROOT, prefix="command-output-"
         )
@@ -354,14 +270,7 @@ class DockerRunnerService:
         try:
             with os.fdopen(output_descriptor, "wb") as output:
                 try:
-                    completed = subprocess.run(
-                        command,
-                        stdout=output,
-                        stderr=subprocess.STDOUT,
-                        timeout=timeout,
-                        check=False,
-                    )
-                    exit_code = completed.returncode
+                    exit_code = self.host.stream(command, output, timeout)
                 except subprocess.TimeoutExpired:
                     timed_out = True
             return CommandResult(
@@ -390,7 +299,7 @@ class DockerRunnerService:
         self.require_owned_path(session_root)
         self.remove_container(agent_name(session_id))
         self.remove_container(setup_name(session_id))
-        self.run_command(["docker", "kill", session.container_name])
+        self.host.run("kill", session.container_name)
         if self.container_running(session.container_name):
             raise RunnerProtocolError("The runner could not stop the sandbox.")
         return collect(session_root, workspace)
@@ -476,14 +385,15 @@ class DockerRunnerService:
         if recorded != requested:
             raise RunnerProtocolError("The run already has a different session spec.")
 
-    @staticmethod
-    def create_command(image: str, container_name: str, workspace: Path) -> list[str]:
+    def create_command(
+        self, image: str, container_name: str, workspace: Path
+    ) -> list[str]:
+        """The docker create arguments for a session's command sandbox."""
         return [
-            "docker",
             "create",
             "--name",
             container_name,
-            *sandbox_flags(),
+            *sandbox_flags(self.host),
             "--network=none",
             "--tmpfs=/tmp:rw,noexec,nosuid,size=256m",
             # Bind mounts are writable by default. Docker rejects a bare "rw" field.
@@ -539,12 +449,11 @@ class DockerRunnerService:
         return content[:limit].decode(errors="replace")
 
     def container_exists(self, name: str) -> bool:
-        return self.run_command(["docker", "inspect", name], timeout=10).returncode == 0
+        return self.host.run("inspect", name, timeout=10).returncode == 0
 
     def container_state(self, name: str, field: str) -> bool:
-        completed = self.run_command(
-            ["docker", "inspect", "--format", f"{{{{.State.{field}}}}}", name],
-            timeout=10,
+        completed = self.host.run(
+            "inspect", "--format", f"{{{{.State.{field}}}}}", name, timeout=10
         )
         return completed.returncode == 0 and completed.stdout.strip() == "true"
 
@@ -555,7 +464,7 @@ class DockerRunnerService:
         return self.container_state(name, "OOMKilled")
 
     def remove_container(self, name: str) -> None:
-        self.run_command(["docker", "rm", "--force", name], timeout=30)
+        self.host.run("rm", "--force", name)
 
     def remove_workspace(self, path: Path) -> None:
         path = path.resolve()
@@ -568,18 +477,6 @@ class DockerRunnerService:
         sessions_root = (settings.RUNNER_WORK_ROOT / "sessions").resolve()
         if path == sessions_root or not path.is_relative_to(sessions_root):
             raise RunnerProtocolError("Runner workspace escaped its owned root.")
-
-    @staticmethod
-    def run_command(
-        command: list[str], timeout: int = 30
-    ) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
 
 
 def get_runner_service() -> DockerRunnerService:

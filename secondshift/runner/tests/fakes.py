@@ -1,10 +1,14 @@
 import json
-from typing import Any, Self
+from collections.abc import Callable, Sequence
+from typing import Any, BinaryIO, Self
 from unittest.mock import MagicMock
 
 import httpx
+import pytest
 
+from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS
 from secondshift.runner.agent_credentials import provisioning_public_key
+from secondshift.runner.hosts import LocalHost
 from secondshift.runner_protocol.client import HttpRunnerClient
 from secondshift.runner_protocol.environments import RunnerEnvironments
 from secondshift.runner_protocol.relay import RELAY_OFF
@@ -55,3 +59,42 @@ def agent_runner(
         "http://runner.test", "runner-token", transport=httpx.MockTransport(handle)
     )
     return client, sent
+
+
+def answer_docker(
+    monkeypatch: pytest.MonkeyPatch, answer: Callable[[list[str], float], Any]
+) -> None:
+    """Send each docker command on the runner's host to answer, not to Docker.
+
+    answer gets the arguments after "docker" and the timeout.
+    """
+
+    def run(
+        self: LocalHost, *arguments: str, timeout: float = DEFAULT_TIMEOUT_SECONDS
+    ) -> Any:
+        return answer(list(arguments), timeout)
+
+    monkeypatch.setattr(LocalHost, "run", run)
+
+
+def stream_docker(
+    monkeypatch: pytest.MonkeyPatch,
+    answer: Callable[[list[str], BinaryIO, float, bytes | None], int],
+) -> None:
+    """Send each streamed docker command on the runner's host to answer.
+
+    answer gets the arguments after "docker", the output file, the timeout and
+    the input, and returns the exit code.
+    """
+
+    def stream(
+        self: LocalHost,
+        arguments: Sequence[str],
+        output: BinaryIO,
+        timeout: float,
+        stdin: bytes | None = None,
+        keep_stderr: bool = True,
+    ) -> int:
+        return answer(list(arguments), output, timeout, stdin)
+
+    monkeypatch.setattr(LocalHost, "stream", stream)

@@ -3,7 +3,7 @@
 import json
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from unittest.mock import Mock
 
 import pytest
@@ -18,9 +18,12 @@ from secondshift.runner.agent_credentials import (
     provisioning_public_key,
 )
 from secondshift.runner.agents import agent_command, require_agent_configuration
+from secondshift.runner.containers import sandbox_flags
 from secondshift.runner.egress import AgentEgress
+from secondshift.runner.hosts import LocalHost
 from secondshift.runner.models import RunnerSession
-from secondshift.runner.services import DockerRunnerService, sandbox_flags
+from secondshift.runner.services import DockerRunnerService
+from secondshift.runner.tests.fakes import answer_docker, stream_docker
 from secondshift.runner_protocol.client import agent_payload
 from secondshift.runner_protocol.credentials import encrypt_agent_auth
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput
@@ -89,10 +92,8 @@ def test_agent_runtime_and_image_fail_closed(
     settings.AGENT_BROKER_URL = "http://gateway/mcp"
     verify = Mock()
     resolve = Mock(return_value="sha256:" + "b" * 64)
-    monkeypatch.setattr(
-        "secondshift.runner.agents.DockerRunnerService.verify_runtime", verify
-    )
-    monkeypatch.setattr(agents, "resolve_image_id", resolve)
+    monkeypatch.setattr(LocalHost, "verify_runtime", verify)
+    monkeypatch.setattr(LocalHost, "resolve_image_id", resolve)
     with pytest.raises(RunnerProtocolError, match="digest"):
         require_agent_configuration()
     verify.assert_not_called()
@@ -106,14 +107,12 @@ def test_local_runner_runs_the_exact_image_behind_its_tag(
     settings.AGENT_BROKER_URL = "http://gateway/mcp"
     settings.AGENT_IMAGE_TAGS_ALLOWED = True
     image_id = "sha256:" + "b" * 64
-    monkeypatch.setattr(
-        "secondshift.runner.agents.DockerRunnerService.verify_runtime", Mock()
-    )
-    monkeypatch.setattr(agents, "resolve_image_id", Mock(return_value=image_id))
+    monkeypatch.setattr(LocalHost, "verify_runtime", Mock())
+    monkeypatch.setattr(LocalHost, "resolve_image_id", Mock(return_value=image_id))
     assert require_agent_configuration() == image_id
 
     monkeypatch.setattr(
-        agents,
+        LocalHost,
         "resolve_image_id",
         Mock(side_effect=DockerError("docker image failed.")),
     )
@@ -127,9 +126,7 @@ def test_local_content_address_is_a_pinned_agent_image(
     settings.AGENT_IMAGE = "sha256:" + "a" * 64
     settings.AGENT_BROKER_URL = "http://gateway/mcp"
     verify = Mock()
-    monkeypatch.setattr(
-        "secondshift.runner.agents.DockerRunnerService.verify_runtime", verify
-    )
+    monkeypatch.setattr(LocalHost, "verify_runtime", verify)
     assert require_agent_configuration() == settings.AGENT_IMAGE
     verify.assert_called_once()
 
@@ -167,12 +164,14 @@ def test_runner_cleans_agent_container_on_timeout(
     remove = Mock()
     monkeypatch.setattr(agents.DockerRunnerService, "remove_container", remove)
 
-    def timeout(command: list[str], **kwargs: Any) -> None:
+    def timeout(
+        command: list[str], output: BinaryIO, seconds: float, stdin: bytes | None
+    ) -> int:
         assert TOKEN not in str(command)
-        assert TOKEN not in kwargs["input"].decode()
+        assert stdin is not None and TOKEN not in stdin.decode()
         raise subprocess.TimeoutExpired(command, 1)
 
-    monkeypatch.setattr(agents.subprocess, "run", timeout)
+    stream_docker(monkeypatch, timeout)
     request = AgentInput(
         backend="claude_code",
         credential_key="a" * 32,
@@ -233,14 +232,16 @@ def test_runner_checks_a_login_with_a_fixed_prompt(
     monkeypatch.setattr(agents.DockerRunnerService, "remove_container", remove)
     seen: dict[str, Any] = {}
 
-    def run(command: list[str], **kwargs: Any) -> Any:
+    def run(
+        command: list[str], output: BinaryIO, seconds: float, stdin: bytes | None
+    ) -> int:
         seen["command"] = command
-        seen["config"] = json.loads(kwargs["input"])
-        assert kwargs["timeout"] == agents.CHECK_TIMEOUT_SECONDS
-        kwargs["stdout"].write(b'{"succeeded": true, "reason": "completed"}')
-        return subprocess.CompletedProcess(command, 0)
+        seen["config"] = json.loads(stdin or b"")
+        assert seconds == agents.CHECK_TIMEOUT_SECONDS
+        output.write(b'{"succeeded": true, "reason": "completed"}')
+        return 0
 
-    monkeypatch.setattr(agents.subprocess, "run", run)
+    stream_docker(monkeypatch, run)
     request = AgentCheckInput(
         **CHECK, auth=encrypt_agent_auth(provisioning_public_key(), TOKEN)
     )
@@ -274,13 +275,15 @@ def test_a_stopped_agent_container_is_not_blamed_on_the_login(
 ) -> None:
     monkeypatch.setattr(agents.DockerRunnerService, "remove_container", Mock())
 
-    def run(command: list[str], **kwargs: Any) -> Mock:
-        kwargs["stdout"].write(output)
-        return Mock(returncode=exit_code)
+    def run(
+        command: list[str], stdout: BinaryIO, seconds: float, stdin: bytes | None
+    ) -> int:
+        stdout.write(output)
+        return exit_code
 
-    monkeypatch.setattr(agents.subprocess, "run", run)
+    stream_docker(monkeypatch, run)
 
-    result = agents.run_agent_container("agent", ["docker"], {}, 10)
+    result = agents.run_agent_container("agent", ["run"], {}, 10)
 
     assert result.reason == reason
 
@@ -291,11 +294,11 @@ def test_agent_and_command_sandboxes_get_the_same_hardening(
     settings.AGENT_IMAGE = IMAGE
     settings.RUNNER_RUNTIME = "runsc"
     agent = agent_command("run-1", tmp_path / "auth", IMAGE, EGRESS)
-    sandbox = DockerRunnerService.create_command(
+    sandbox = DockerRunnerService().create_command(
         "secondshift-runner:test", "secondshift-run-1", tmp_path / "ws"
     )
 
-    hardening = sandbox_flags()
+    hardening = sandbox_flags(LocalHost())
     assert f"--user={settings.RUNNER_SANDBOX_UID}:{settings.RUNNER_SANDBOX_GID}" in (
         hardening
     )
@@ -466,15 +469,17 @@ def test_a_login_runs_several_agents_at_once(
     )
     names: list[str] = []
 
-    def run(command: list[str], **kwargs: Any) -> Any:
+    def run(
+        command: list[str], output: BinaryIO, seconds: float, stdin: bytes | None
+    ) -> int:
         names.append(command[command.index("--name") + 1])
         # A second check starts while the first is still running.
         if len(names) == 1:
             assert agents.check_agent(request).reason == "completed"
-        kwargs["stdout"].write(b'{"succeeded": true, "reason": "completed"}')
-        return subprocess.CompletedProcess(command, 0)
+        output.write(b'{"succeeded": true, "reason": "completed"}')
+        return 0
 
-    monkeypatch.setattr(agents.subprocess, "run", run)
+    stream_docker(monkeypatch, run)
 
     assert agents.check_agent(request).reason == "completed"
     # Each gets its own container, and both use the login's one folder.
@@ -514,12 +519,9 @@ def test_removing_a_login_deletes_its_folder_and_old_lock(
     )
     agents.provision_auth(request)
     (settings.AGENT_AUTH_ROOT / f"{'c' * 32}.lock").touch()
-    monkeypatch.setattr(
-        DockerRunnerService,
-        "run_command",
-        staticmethod(
-            lambda command, timeout=30: subprocess.CompletedProcess(command, 0, "")
-        ),
+    answer_docker(
+        monkeypatch,
+        lambda command, timeout: subprocess.CompletedProcess(command, 0, ""),
     )
 
     agents.remove_agent_credentials("c" * 32)

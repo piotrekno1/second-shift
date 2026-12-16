@@ -4,12 +4,12 @@ from unittest.mock import Mock
 
 import pytest
 
+from secondshift.runner.hosts import LocalHost, RunnerConfigurationError
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.services import (
     DockerRunnerService,
-    RunnerConfigurationError,
 )
-from secondshift.runner.tests.fakes import sandboxes
+from secondshift.runner.tests.fakes import answer_docker, sandboxes, stream_docker
 from secondshift.runner_protocol.sessions import (
     CommandRequest,
     CommandResult,
@@ -73,7 +73,7 @@ def test_container_flags_are_server_owned(settings, tmp_path: Path) -> None:
     settings.RUNNER_CPUS = "1"
     settings.RUNNER_SANDBOX_UID = 65534
     settings.RUNNER_SANDBOX_GID = 65534
-    command = DockerRunnerService.create_command(
+    command = DockerRunnerService().create_command(
         "secondshift-runner:test", "secondshift-run-7", tmp_path / "workspace"
     )
 
@@ -123,10 +123,10 @@ def docker_info(security_options: list[str], runtimes: list[str]) -> Mock:
 
 def answer_info(monkeypatch, reply: Mock) -> None:
     def run(command: list[str], timeout: int = 30) -> Mock:
-        assert command[:2] == ["docker", "info"]
+        assert command[:1] == ["info"]
         return reply
 
-    monkeypatch.setattr(DockerRunnerService, "run_command", staticmethod(run))
+    answer_docker(monkeypatch, run)
 
 
 @pytest.mark.parametrize(
@@ -147,8 +147,8 @@ def test_plain_docker_uses_a_seccomp_profile(
     settings.RUNNER_RUNTIME = "docker"
     answer_info(monkeypatch, docker_info(security_options, ["runc"]))
 
-    DockerRunnerService().verify_runtime()
-    command = DockerRunnerService.create_command("sandbox", "test", tmp_path)
+    LocalHost().verify_runtime()
+    command = DockerRunnerService().create_command("sandbox", "test", tmp_path)
 
     assert [
         flag for flag in command if flag.startswith("--security-opt=seccomp=")
@@ -163,16 +163,16 @@ def test_plain_docker_refuses_to_start_without_seccomp(
     answer_info(monkeypatch, docker_info(security_options, ["runc"]))
 
     with pytest.raises(RunnerConfigurationError, match="does not support seccomp"):
-        DockerRunnerService().verify_runtime()
+        LocalHost().verify_runtime()
     with pytest.raises(RunnerConfigurationError, match="does not support seccomp"):
-        DockerRunnerService.create_command("sandbox", "test", tmp_path)
+        DockerRunnerService().create_command("sandbox", "test", tmp_path)
 
 
 def test_gvisor_does_not_depend_on_docker_seccomp(settings, monkeypatch) -> None:
     settings.RUNNER_RUNTIME = "runsc"
     answer_info(monkeypatch, docker_info(["name=cgroupns"], ["runc", "runsc"]))
 
-    DockerRunnerService().verify_runtime()
+    LocalHost().verify_runtime()
 
 
 def test_runner_refuses_a_missing_gvisor_runtime(settings, monkeypatch) -> None:
@@ -180,7 +180,7 @@ def test_runner_refuses_a_missing_gvisor_runtime(settings, monkeypatch) -> None:
     answer_info(monkeypatch, docker_info(["name=seccomp,profile=builtin"], ["runc"]))
 
     with pytest.raises(RunnerConfigurationError, match="runsc is not registered"):
-        DockerRunnerService().verify_runtime()
+        LocalHost().verify_runtime()
 
 
 def test_runner_refuses_unreadable_docker_info(settings, monkeypatch) -> None:
@@ -188,7 +188,7 @@ def test_runner_refuses_unreadable_docker_info(settings, monkeypatch) -> None:
     answer_info(monkeypatch, Mock(returncode=0, stdout="not json", stderr=""))
 
     with pytest.raises(RunnerConfigurationError, match="invalid information"):
-        DockerRunnerService().verify_runtime()
+        LocalHost().verify_runtime()
 
 
 def test_runner_pulls_a_missing_sandbox_image(settings, monkeypatch) -> None:
@@ -197,14 +197,14 @@ def test_runner_pulls_a_missing_sandbox_image(settings, monkeypatch) -> None:
 
     def run(command: list[str], timeout: int = 30) -> Mock:
         calls.append(command)
-        return completed(1 if command[1] == "image" else 0)
+        return completed(1 if command[0] == "image" else 0)
 
-    monkeypatch.setattr(DockerRunnerService, "run_command", staticmethod(run))
+    answer_docker(monkeypatch, run)
     DockerRunnerService().ensure_image()
 
     assert calls == [
-        ["docker", "image", "inspect", "python:3.13-slim@sha256:abc"],
-        ["docker", "pull", "python:3.13-slim@sha256:abc"],
+        ["image", "inspect", "python:3.13-slim@sha256:abc"],
+        ["pull", "python:3.13-slim@sha256:abc"],
     ]
 
 
@@ -217,11 +217,11 @@ def test_runner_pulls_every_environment_image(settings, monkeypatch) -> None:
     pulled: list[str] = []
 
     def run(command: list[str], timeout: int = 30) -> Mock:
-        if command[1] == "pull":
-            pulled.append(command[2])
-        return completed(1 if command[1] == "image" else 0)
+        if command[0] == "pull":
+            pulled.append(command[1])
+        return completed(1 if command[0] == "image" else 0)
 
-    monkeypatch.setattr(DockerRunnerService, "run_command", staticmethod(run))
+    answer_docker(monkeypatch, run)
     DockerRunnerService().ensure_image()
 
     assert pulled == [
@@ -269,7 +269,7 @@ def test_every_environment_gets_the_same_flags_and_mounts(
         "secondshift-runner:test", node="registry.example/node@sha256:def"
     )
     commands = [
-        DockerRunnerService.create_command(
+        DockerRunnerService().create_command(
             image, "secondshift-run-7", tmp_path / "workspace"
         )
         for image in ("secondshift-runner:test", "registry.example/node@sha256:def")
@@ -291,10 +291,10 @@ def test_runner_skips_the_pull_when_the_image_is_present(settings, monkeypatch) 
         calls.append(command)
         return completed(0)
 
-    monkeypatch.setattr(DockerRunnerService, "run_command", staticmethod(run))
+    answer_docker(monkeypatch, run)
     DockerRunnerService().ensure_image()
 
-    assert [command[1] for command in calls] == ["image"]
+    assert [command[0] for command in calls] == ["image"]
 
 
 def test_runner_refuses_to_start_when_the_pull_fails(settings, monkeypatch) -> None:
@@ -303,7 +303,7 @@ def test_runner_refuses_to_start_when_the_pull_fails(settings, monkeypatch) -> N
     def run(command: list[str], timeout: int = 30) -> Mock:
         return completed(1, "Error response from daemon: pull access denied")
 
-    monkeypatch.setattr(DockerRunnerService, "run_command", staticmethod(run))
+    answer_docker(monkeypatch, run)
 
     with pytest.raises(RunnerConfigurationError, match="pull access denied"):
         DockerRunnerService().ensure_image()
@@ -326,9 +326,7 @@ def test_an_old_session_with_the_same_run_id_does_not_block_a_new_run(
         workspace_path=str(tmp_path / "sessions" / "run-7" / "workspace"),
         status=RunnerSession.Status.ERROR,
     )
-    monkeypatch.setattr(
-        DockerRunnerService, "run_command", staticmethod(lambda *a, **k: completed(0))
-    )
+    answer_docker(monkeypatch, lambda *a, **k: completed(0))
     monkeypatch.setattr(
         DockerRunnerService, "prepare_workspace_permissions", lambda *a, **k: None
     )
@@ -355,12 +353,12 @@ def test_an_old_session_with_the_same_run_id_does_not_block_a_new_run(
 
 def fake_inspect(running: bool, oom_killed: bool):
     def run_command(command: list[str], timeout: int = 30) -> Mock:
-        if command[:2] != ["docker", "inspect"]:
+        if command[:1] != ["inspect"]:
             return completed(0)
         state = {"{{.State.Running}}": running, "{{.State.OOMKilled}}": oom_killed}
-        return Mock(returncode=0, stdout=f"{str(state[command[3]]).lower()}\n")
+        return Mock(returncode=0, stdout=f"{str(state[command[2]]).lower()}\n")
 
-    return staticmethod(run_command)
+    return run_command
 
 
 @pytest.mark.django_db
@@ -369,12 +367,8 @@ def test_a_sandbox_killed_for_memory_ends_the_session(
 ) -> None:
     settings.RUNNER_WORK_ROOT = tmp_path
     active_session(tmp_path)
-    monkeypatch.setattr(
-        "secondshift.runner.services.subprocess.run", lambda *a, **k: completed(128)
-    )
-    monkeypatch.setattr(
-        DockerRunnerService, "run_command", fake_inspect(running=True, oom_killed=True)
-    )
+    stream_docker(monkeypatch, lambda *a: 128)
+    answer_docker(monkeypatch, fake_inspect(running=True, oom_killed=True))
 
     with pytest.raises(RunnerProtocolError, match="ran out of memory"):
         DockerRunnerService().execute("run-7", CommandRequest("call-1", ("python",)))
@@ -388,12 +382,8 @@ def test_a_failing_command_in_a_running_sandbox_is_returned(
 ) -> None:
     settings.RUNNER_WORK_ROOT = tmp_path
     active_session(tmp_path)
-    monkeypatch.setattr(
-        "secondshift.runner.services.subprocess.run", lambda *a, **k: completed(2)
-    )
-    monkeypatch.setattr(
-        DockerRunnerService, "run_command", fake_inspect(running=True, oom_killed=False)
-    )
+    stream_docker(monkeypatch, lambda *a: 2)
+    answer_docker(monkeypatch, fake_inspect(running=True, oom_killed=False))
 
     result = DockerRunnerService().execute(
         "run-7", CommandRequest("call-1", ("grep", "x"))
@@ -409,14 +399,8 @@ def test_a_sandbox_that_stopped_ends_the_session(
 ) -> None:
     settings.RUNNER_WORK_ROOT = tmp_path
     active_session(tmp_path)
-    monkeypatch.setattr(
-        "secondshift.runner.services.subprocess.run", lambda *a, **k: completed(1)
-    )
-    monkeypatch.setattr(
-        DockerRunnerService,
-        "run_command",
-        fake_inspect(running=False, oom_killed=False),
-    )
+    stream_docker(monkeypatch, lambda *a: 1)
+    answer_docker(monkeypatch, fake_inspect(running=False, oom_killed=False))
 
     with pytest.raises(RunnerProtocolError, match="stopped unexpectedly"):
         DockerRunnerService().execute("run-7", CommandRequest("call-1", ("true",)))
@@ -433,7 +417,7 @@ def test_collecting_stops_the_sandbox_before_reading_files(
     steps: list[str] = []
 
     def run(command: list[str], timeout: int = 30) -> Mock:
-        steps.append(" ".join(command[:2]))
+        steps.append(" ".join(command[:1]))
         return Mock(returncode=0, stdout="false\n", stderr="")
 
     def collect(session_root: Path, workspace: Path) -> Path:
@@ -441,16 +425,16 @@ def test_collecting_stops_the_sandbox_before_reading_files(
         assert workspace == Path(session.workspace_path)
         return session_root / "collection.tar.gz"
 
-    monkeypatch.setattr(DockerRunnerService, "run_command", staticmethod(run))
+    answer_docker(monkeypatch, run)
     monkeypatch.setattr("secondshift.runner.services.collect", collect)
 
     DockerRunnerService().collect("run-7")
 
     assert steps == [
-        "docker rm",
-        "docker rm",
-        "docker kill",
-        "docker inspect",
+        "rm",
+        "rm",
+        "kill",
+        "inspect",
         "collect",
     ]
 
@@ -461,7 +445,7 @@ def test_a_sandbox_that_keeps_running_is_not_collected(
 ) -> None:
     settings.RUNNER_WORK_ROOT = tmp_path
     active_session(tmp_path)
-    monkeypatch.setattr(DockerRunnerService, "run_command", fake_inspect(True, False))
+    answer_docker(monkeypatch, fake_inspect(True, False))
     monkeypatch.setattr(
         "secondshift.runner.services.collect", Mock(side_effect=AssertionError)
     )
@@ -491,9 +475,7 @@ def test_the_baseline_is_recorded_only_when_the_spec_asks(
     settings.RUNNER_WORK_ROOT = tmp_path
     settings.RUNNER_ENVIRONMENTS = sandboxes("secondshift-runner:test")
     recorded: list[Path] = []
-    monkeypatch.setattr(
-        DockerRunnerService, "run_command", staticmethod(lambda *a, **k: completed(0))
-    )
+    answer_docker(monkeypatch, lambda *a, **k: completed(0))
     monkeypatch.setattr(
         DockerRunnerService, "prepare_workspace_permissions", lambda *a, **k: None
     )
@@ -537,9 +519,7 @@ def test_earlier_files_are_unpacked_beside_the_workspace(
     settings.RUNNER_WORK_ROOT = tmp_path
     settings.RUNNER_ENVIRONMENTS = sandboxes("secondshift-runner:test")
     unpacked: list[tuple[str, Path]] = []
-    monkeypatch.setattr(
-        DockerRunnerService, "run_command", staticmethod(lambda *a, **k: completed(0))
-    )
+    answer_docker(monkeypatch, lambda *a, **k: completed(0))
     monkeypatch.setattr(
         DockerRunnerService, "prepare_workspace_permissions", lambda *a, **k: None
     )
@@ -581,7 +561,7 @@ def test_a_skill_from_another_repository_is_unpacked_beside_the_workspace(
         commands.append(command)
         return completed(0)
 
-    monkeypatch.setattr(DockerRunnerService, "run_command", staticmethod(run))
+    answer_docker(monkeypatch, run)
     monkeypatch.setattr(
         DockerRunnerService, "prepare_workspace_permissions", lambda *a, **k: None
     )
@@ -605,7 +585,7 @@ def test_a_skill_from_another_repository_is_unpacked_beside_the_workspace(
     root = tmp_path / "sessions" / spec.session_id
     # Never inside the workspace, so it is not part of the agent's changes.
     assert unpacked == [("d" * 64, root / "workspace"), ("e" * 64, root / "skill")]
-    create = next(command for command in commands if command[1] == "create")
+    create = next(command for command in commands if command[0] == "create")
     assert f"--mount=type=bind,src={root / 'skill'},dst=/skill,readonly" in create
     assert "--network=none" in create
     session = RunnerSession.objects.get(session_id=spec.session_id)
@@ -629,9 +609,7 @@ def run_for(
         return result
 
     monkeypatch.setattr(DockerRunnerService, "run_captured", run_captured)
-    monkeypatch.setattr(
-        DockerRunnerService, "run_command", fake_inspect(running=True, oom_killed=False)
-    )
+    answer_docker(monkeypatch, fake_inspect(running=True, oom_killed=False))
 
 
 @pytest.mark.django_db
@@ -653,7 +631,6 @@ def test_a_command_past_its_limit_ends_inside_the_sandbox(
     assert result.output == "partial"
     assert commands == [
         [
-            "docker",
             "exec",
             "--workdir",
             "/workspace",
@@ -723,7 +700,7 @@ def test_without_timeout_in_the_image_a_late_command_stops_the_sandbox(
         "run-7", CommandRequest("call-1", ("sleep", "999"), timeout_seconds=45)
     )
 
-    assert commands[0][5:] == ["sleep", "999", "runner-timeout=45"]
+    assert commands[0][4:] == ["sleep", "999", "runner-timeout=45"]
     assert RunnerSession.objects.get().status == RunnerSession.Status.STOPPED
 
 
@@ -746,8 +723,7 @@ def test_command_arguments_never_reach_docker_or_timeout_as_options(
 
     # Server-owned: the container, timeout's options, and a limit capped by
     # the runner. The request's own arguments follow the command they run.
-    assert commands[0][:9] == [
-        "docker",
+    assert commands[0][:8] == [
         "exec",
         "--workdir",
         "/workspace",
@@ -757,7 +733,7 @@ def test_command_arguments_never_reach_docker_or_timeout_as_options(
         "5",
         "120",
     ]
-    assert commands[0][9:-1] == list(argv)
+    assert commands[0][8:-1] == list(argv)
 
 
 @pytest.mark.parametrize(("code", "available"), [(0, True), (126, False)])
@@ -770,7 +746,7 @@ def test_the_runner_checks_the_image_for_timeout(
         calls.append(command)
         return completed(code)
 
-    monkeypatch.setattr(DockerRunnerService, "run_command", staticmethod(run))
+    answer_docker(monkeypatch, run)
 
     assert DockerRunnerService().has_timeout("secondshift-run-7") is available
-    assert calls == [["docker", "exec", "secondshift-run-7", "timeout", "1", "true"]]
+    assert calls == [["exec", "secondshift-run-7", "timeout", "1", "true"]]
