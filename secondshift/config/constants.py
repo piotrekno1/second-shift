@@ -31,6 +31,7 @@ class AppEnv(StrEnum):
     AGENT_BROKER_URL = "SECONDSHIFT_AGENT_BROKER_URL"
     DATA_DIR = "SECONDSHIFT_DATA_DIR"
     RUNNER_RUNTIME = "SECONDSHIFT_RUNNER_RUNTIME"
+    RUNNER_SANDBOX_BACKEND = "SECONDSHIFT_RUNNER_SANDBOX_BACKEND"
     RUNNER_SERVICE_URL = "SECONDSHIFT_RUNNER_SERVICE_URL"
     RUNNER_SERVICE_TOKEN = "SECONDSHIFT_RUNNER_SERVICE_TOKEN"
     MODEL_GATEWAY_URL = "SECONDSHIFT_MODEL_GATEWAY_URL"
@@ -107,6 +108,13 @@ class SandboxRuntime(StrEnum):
 
     DOCKER = "docker"
     GVISOR = "runsc"
+
+
+class SandboxBackend(StrEnum):
+    """Where a runner's sandboxes run: its own Docker, or a VM per session."""
+
+    DOCKER = "docker"
+    NAMESPACE = "namespace"
 
 
 RUNNER_SETTINGS = settings_module(Service.RUNNER)

@@ -35,7 +35,7 @@ run the reports and saved files of earlier runs.
 | Skill | `repository-health` | Repository author |
 | Agent | Built-in agent, Claude Code or Codex | Workspace owner |
 | Model | Claude, GPT or a local model | Workspace owner |
-| Sandbox | Docker or `runsc` | Server operator |
+| Sandbox backend | Docker and gVisor, or Namespace | Server operator |
 
 A repository can ask for a skill and for capabilities. It can't pick the agent,
 a credential, an image, a mount or the network. The workspace owner chooses one
@@ -90,7 +90,9 @@ agent waits for each report before it goes on. Codex runs without sub-agents.
 ![The control plane holds every secret and talks to GitHub, Slack and webhooks, MCP servers and APIs, and model providers. It uses one or more runners. Each runner owns Docker on its host and runs the agent container, which reaches its provider only through the egress proxy, and the networkless command sandbox.](images/architecture/trust-zones.svg)
 
 - Only the runner can start containers. Each sandbox is fresh, capped on
-  memory, CPU and processes, and has no network or credentials.
+  memory, CPU and processes, and has no network or credentials. It runs on
+  the runner's host or on a VM, as its
+  [sandbox backend](sandbox-backends.md) decides.
 - Each run goes to one runner: one that offers its environment and has the
   most sessions free. A subscription login stays on one runner, where its runs
   can run at once.

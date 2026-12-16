@@ -184,7 +184,7 @@ def test_runner_cleans_agent_container_on_timeout(
     )
     result = agents.execute_agent("run-1", request)
     assert result.reason == "timed_out"
-    remove.assert_called_once_with("secondshift-agent-run-1")
+    assert remove.call_args.args[1:] == ("secondshift-agent-run-1",)
     with pytest.raises(RunnerProtocolError, match="unknown"):
         agents.execute_agent("run-1", request)
 
@@ -253,7 +253,7 @@ def test_runner_checks_a_login_with_a_fixed_prompt(
         "token_budget": agents.CHECK_TOKEN_BUDGET,
     }
     assert TOKEN not in str(seen["command"])
-    (name,) = remove.call_args.args
+    (_, name) = remove.call_args.args
     assert name.startswith(f"secondshift-agent-check-{'c' * 32}-")
 
 
@@ -294,8 +294,8 @@ def test_agent_and_command_sandboxes_get_the_same_hardening(
     settings.AGENT_IMAGE = IMAGE
     settings.RUNNER_RUNTIME = "runsc"
     agent = agent_command("run-1", tmp_path / "auth", IMAGE, EGRESS)
-    sandbox = DockerRunnerService().create_command(
-        "secondshift-runner:test", "secondshift-run-1", tmp_path / "ws"
+    sandbox = DockerRunnerService.create_command(
+        LocalHost(), "secondshift-runner:test", "secondshift-run-1", tmp_path / "ws"
     )
 
     hardening = sandbox_flags(LocalHost())

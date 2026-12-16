@@ -31,6 +31,10 @@ from secondshift.runner_protocol.sessions import (
 )
 
 PROXY_FAILURE_STATUSES = frozenset({502, 503, 504})
+# A runner that gives each session its own VM creates it, pulls the image and
+# copies the files in before it answers. A start can't be retried once it
+# times out, so this is generous.
+START_TIMEOUT_SECONDS = 600
 
 
 def agent_payload(request: AgentInput | AgentCheckInput) -> dict[str, Any]:
@@ -132,20 +136,25 @@ class HttpRunnerClient:
         images = payload.get("environments")
         default = payload.get("default")
         agents = payload.get("agents")
+        sandbox = payload.get("sandbox")
         if (
             not isinstance(images, dict)
             or not isinstance(default, str)
             or not isinstance(agents, bool | None)
+            or not isinstance(sandbox, str | None)
         ):
             raise RunnerProtocolError("Runner returned an invalid response.")
         return RunnerEnvironments(
             images={str(name): str(image) for name, image in images.items()},
             default=default,
             agents=agents,
+            sandbox=sandbox,
         )
 
     def start(self, spec: RunnerSessionSpec) -> str:
-        response = self.send("POST", "/v1/sessions", json=asdict(spec))
+        response = self.send(
+            "POST", "/v1/sessions", timeout=START_TIMEOUT_SECONDS, json=asdict(spec)
+        )
         payload = self.response_payload(response)
         return str(payload["session_id"])
 

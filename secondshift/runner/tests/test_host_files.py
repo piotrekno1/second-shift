@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from secondshift.runner import setup
+from secondshift.runner.hosts import SameHost, session_lifetime_seconds
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.setup import run_setup, setup_command
@@ -35,12 +36,12 @@ def host(settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
         lambda sha256, target: target.mkdir(parents=True, exist_ok=True),
     )
     recording = RecordingHost()
-    monkeypatch.setattr(setup, "get_host", lambda: recording)
+    monkeypatch.setattr(setup, "get_hosts", lambda: SameHost(recording))
     return recording
 
 
 def started(host: RecordingHost) -> tuple[DockerRunnerService, Path]:
-    service = DockerRunnerService(host)
+    service = DockerRunnerService(SameHost(host))
     service.start(SPEC)
     session = RunnerSession.objects.get(session_id=SPEC.session_id)
     return service, Path(session.workspace_path)
@@ -58,7 +59,7 @@ def test_a_session_sends_only_its_mounted_folders_to_the_host(
     assert (workspace.parent / "baseline.git").is_dir()
     # Every folder is copied before the sandbox is created from it.
     assert host.steps.index(("docker", "create")) > host.steps.index(("put", "skill"))
-    create = service.create_command("image", "box", workspace)
+    create = service.create_command(host, "image", "box", workspace)
     mounts = [part for part in create if part.startswith("--mount")]
     assert all(",src=/host/" in mount for mount in mounts)
     assert len(mounts) == 4
@@ -91,7 +92,7 @@ def test_collection_fetches_files_once_the_sandbox_stopped(
 def test_without_changes_to_collect_only_the_outputs_come_back(
     host: RecordingHost, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    service = DockerRunnerService(host)
+    service = DockerRunnerService(SameHost(host))
     service.start(RunnerSessionSpec(**{**SPEC.__dict__, "collect_changes": False}))
     host.steps.clear()
     monkeypatch.setattr(
@@ -127,7 +128,7 @@ def test_setup_mounts_the_hosts_workspace_and_brings_it_back_for_the_baseline(
     monkeypatch.setattr(
         DockerRunnerService,
         "run_captured",
-        lambda self, call_id, command, timeout: CommandResult(call_id, 0, "ok"),
+        lambda self, host, call_id, command, timeout: CommandResult(call_id, 0, "ok"),
     )
     monkeypatch.setattr(
         setup,
@@ -135,8 +136,24 @@ def test_setup_mounts_the_hosts_workspace_and_brings_it_back_for_the_baseline(
         lambda root, files: host.steps.append(("baseline", files.name)),
     )
 
-    command = setup_command(session, "172.31.0.3", "npm ci")
+    command = setup_command(host, session, "172.31.0.3", "npm ci")
     run_setup(SPEC.session_id, 0)
 
     assert f"--mount=type=bind,src=/host{workspace},dst=/workspace" in command
     assert host.steps[-2:] == [("get", "workspace"), ("baseline", "workspace")]
+
+
+def test_a_session_lasts_its_setup_its_run_and_a_margin() -> None:
+    spec = RunnerSessionSpec(
+        run_id=1,
+        session_key="a" * 32,
+        repository="example/project",
+        commit_sha="a" * 40,
+        environment="python",
+        source_sha256="b" * 64,
+        setup=("npm ci", "make"),
+        time_limit_seconds=600,
+    )
+
+    # Two setup commands of up to 15 minutes, the run's 10 and half an hour.
+    assert session_lifetime_seconds(spec) == 2 * 900 + 600 + 1800

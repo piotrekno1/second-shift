@@ -29,7 +29,7 @@ from secondshift.runner.egress import (
     proxy_lock,
     require_internal_network,
 )
-from secondshift.runner.hosts import get_host
+from secondshift.runner.hosts import SandboxHost, get_host, get_hosts
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner_protocol.sandbox import SANDBOX_WORKSPACE_DIR
@@ -41,6 +41,9 @@ from secondshift.runner_protocol.sessions import (
 )
 
 LOCAL_SETUP_PROXY_PREFIX = "secondshift-setup-proxy"
+SETUP_ON_VMS_OFF = (
+    "This runner's sandboxes run on VMs, which don't run setup commands yet."
+)
 SETUP_OFF = (
     "This server doesn't run setup commands. Its admin turns them on by "
     "running the setup proxy and setting SECONDSHIFT_RUNNER_SETUP_PROXY_ADDRESS."
@@ -107,21 +110,21 @@ def stop_local_setup_proxy() -> None:
 
 
 def setup_command(
-    session: RunnerSession, proxy_address: str, command: str
+    host: SandboxHost, session: RunnerSession, proxy_address: str, command: str
 ) -> list[str]:
     """The docker run arguments for one setup command.
 
     Only the shell command comes from the repository. It is one argument
     after the image, so it can't add a Docker flag.
     """
-    workspace = get_host().path(Path(session.workspace_path))
+    workspace = host.path(Path(session.workspace_path))
     proxy = f"http://{proxy_address}:{PROXY_PORT}"
     return [
         "run",
         "--rm",
         "--name",
         setup_name(session.session_id),
-        *sandbox_flags(get_host()),
+        *sandbox_flags(host),
         # Internal, so the registry proxy is the only way out.
         f"--network={settings.RUNNER_SETUP_NETWORK}",
         # Package caches live here and go with the container.
@@ -157,7 +160,10 @@ def run_setup(session_id: str, index: int) -> CommandResult:
     A repeated call returns the first result. After the last command
     succeeds, the baseline takes in what setup changed.
     """
-    service = DockerRunnerService()
+    hosts = get_hosts()
+    if not hosts.supports_setup:
+        raise RunnerProtocolError(SETUP_ON_VMS_OFF)
+    service = DockerRunnerService(hosts)
     try:
         session = get_session(session_id)
     except RunnerSession.DoesNotExist as error:
@@ -167,17 +173,19 @@ def run_setup(session_id: str, index: int) -> CommandResult:
     request = setup_request(session.setup[index], index)
     # Before the reservation, so a missing proxy leaves the run retryable.
     proxy_address = setup_proxy_address()
+    host = hosts.attach(session_id)
     result = service.reserve_command(session_id, request, setup=True)
     if result is None:
         name = setup_name(session_id)
-        service.remove_container(name)
+        service.remove_container(host, name)
         result = service.run_captured(
+            host,
             request.call_id,
-            setup_command(session, proxy_address, session.setup[index]),
+            setup_command(host, session, proxy_address, session.setup[index]),
             request.timeout_seconds,
         )
         if result.timed_out:
-            service.remove_container(name)
+            service.remove_container(host, name)
         complete_command(
             session, request.call_id, result.exit_code, result.output, result.timed_out
         )
@@ -185,6 +193,6 @@ def run_setup(session_id: str, index: int) -> CommandResult:
     last = index == len(session.setup) - 1
     if last and result.exit_code == 0 and (workspace.parent / BASELINE_DIR).is_dir():
         # The baseline stays on the runner, so it takes in setup's changes here.
-        get_host().get(workspace)
+        host.get(workspace)
         record_setup_baseline(workspace.parent, workspace)
     return result

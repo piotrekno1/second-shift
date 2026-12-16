@@ -58,6 +58,32 @@ def test_the_runner_lists_its_environments_to_the_control_plane_only(
         },
         "default": "python",
         "agents": False,
+        "sandbox": "gvisor",
+    }
+
+
+def test_the_runner_says_how_it_isolates_sandboxes(settings) -> None:
+    answers = {}
+    for backend, runtime in [
+        ("docker", "runsc"),
+        ("docker", "docker"),
+        ("namespace", "runsc"),
+    ]:
+        settings.RUNNER_SANDBOX_BACKEND = backend
+        settings.RUNNER_RUNTIME = runtime
+        answers[backend, runtime] = (
+            Client()
+            .get(
+                "/v1/environments",
+                HTTP_AUTHORIZATION=f"Bearer {settings.RUNNER_SERVICE_TOKEN}",
+            )
+            .json()["sandbox"]
+        )
+
+    assert answers == {
+        ("docker", "runsc"): "gvisor",
+        ("docker", "docker"): "docker",
+        ("namespace", "runsc"): "namespace",
     }
 
 

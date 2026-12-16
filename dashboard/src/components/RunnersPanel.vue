@@ -64,6 +64,10 @@ async function copy(text: string): Promise<void> {
             </dd>
           </div>
           <div>
+            <dt>Sandbox</dt>
+            <dd>{{ runner.sandbox }}</dd>
+          </div>
+          <div>
             <dt>Agent CLIs</dt>
             <dd :class="{ 'runner-warn': runnerAgents(runner.agents).warn }">
               <AppIcon v-if="runnerAgents(runner.agents).warn" name="alert-outline" />{{

@@ -825,6 +825,16 @@ def all_runners() -> list[Runner]:
     return list(Runner.objects.order_by("name"))
 
 
+def runner_sandboxes() -> set[str]:
+    """How the runners that are not down isolate sandboxes, as they last said.
+    Each runner sets its own. Empty for one that hasn't said."""
+    return set(
+        Runner.objects.exclude(state=Runner.State.DOWN).values_list(
+            "sandbox", flat=True
+        )
+    )
+
+
 def several_runners() -> bool:
     return Runner.objects.all()[:2].count() > 1
 
@@ -917,13 +927,18 @@ def unfinished_run_counts(runner_ids: Collection[int]) -> dict[int, int]:
 
 
 def set_runner_environments(
-    runner_id: int, images: dict[str, str], default: str, agents: bool | None
+    runner_id: int,
+    images: dict[str, str],
+    default: str,
+    agents: bool | None,
+    sandbox: str,
 ) -> None:
     Runner.objects.filter(pk=runner_id).update(
         environments=sorted(images),
         images=images,
         default_environment=default,
         agents=agents,
+        sandbox=sandbox,
     )
 
 

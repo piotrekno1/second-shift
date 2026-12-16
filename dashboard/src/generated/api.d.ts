@@ -1380,6 +1380,8 @@ export interface components {
       environments: components['schemas']['RunnerEnvironmentSchema'][] | null
       /** Agents */
       agents: boolean | null
+      /** Sandbox */
+      sandbox: string
       /** Key Fingerprint */
       key_fingerprint: string
     }

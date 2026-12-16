@@ -12,21 +12,14 @@ larger machine.
 A repository never picks a runner, an image or a Docker flag. It names an
 environment, and the control plane sends the run to a runner that offers it.
 
-![Runners on the Settings page: an active runner offering two environments, a runner that is down and has no agent image, and one draining](screenshots/control/runners.png)
+![Runners on the Settings page: an active runner on Docker with gVisor offering two environments, a runner that is down and offers no agents, and one draining on Namespace](screenshots/control/runners.png)
 
-## Backends
+## Sandbox backends
 
-- `fake`: records requests without executing repository code. For tests only.
-- `local-docker`: hardened Docker for development and trusted, single-tenant
-  self-hosting.
-- `isolated-runner`: a separate Linux runner using `runsc` for hosted or
-  untrusted workloads.
-
-There is no normal no-sandbox backend. Backends are deployment choices with the
-same functional runner contract, not job features. Production settings fail
-closed unless the configured isolation policy is available. SecondShift never
-accepts agent drivers, runtime flags, images, capabilities, networks or mounts
-from a repository manifest.
+Each runner chooses where its sandboxes run with
+`SECONDSHIFT_RUNNER_SANDBOX_BACKEND`: `docker` on its own host under gVisor,
+or `namespace` on a fresh Namespace VM for each session.
+[Sandbox backends](sandbox-backends.md) compares them.
 
 ## Sandbox images
 
@@ -176,7 +169,8 @@ The worker checks each runner every minute:
 
 ## Add a runner
 
-A runner on another host needs Docker and gVisor, like the control plane host. It runs
+A runner on another host needs Docker, and gVisor unless it uses the
+[Namespace backend](sandbox-namespace.md). It runs
 `compose.runner.yaml`: the runner, its own PostgreSQL, the agents' egress
 proxy and Caddy, which serves the runner over HTTPS. The control plane is its
 only client. Its agents can't reach the control plane's gateway, so they send their

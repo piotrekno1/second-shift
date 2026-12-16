@@ -11,19 +11,22 @@ from enum import StrEnum
 
 from django.conf import settings
 
-from secondshift.config.constants import (
-    AppEnv,
-    ArtifactStorage,
-    Environment,
-    SandboxRuntime,
-)
+from secondshift.config.constants import AppEnv, ArtifactStorage, Environment
 from secondshift.config.formatting import duration_label
 from secondshift.jobs.environments import runner_environments
 from secondshift.runner_protocol.environments import (
     DEFAULT_SANDBOX,
     RunnerEnvironments,
+    SandboxIsolation,
     environment_variable,
 )
+from secondshift.runs.dao import runner_sandboxes
+
+ISOLATION_LABELS = {
+    SandboxIsolation.GVISOR: "Docker with gVisor",
+    SandboxIsolation.DOCKER: "Docker without gVisor",
+    SandboxIsolation.NAMESPACE: "Namespace VM per session",
+}
 
 
 class Tone(StrEnum):
@@ -62,11 +65,19 @@ def environment_label() -> str:
     )
 
 
+def isolation_label(sandbox: str) -> str:
+    """How one runner isolates sandboxes, in words."""
+    if not sandbox:
+        return "Not known yet"
+    return ISOLATION_LABELS.get(sandbox, sandbox)
+
+
 def sandbox_label() -> str:
-    """How command sandboxes are isolated, in words."""
-    if settings.RUNNER_RUNTIME == SandboxRuntime.GVISOR:
-        return "gVisor sandbox"
-    return "Trusted Docker"
+    """How the runners isolate command sandboxes, in words."""
+    reported = runner_sandboxes() - {""}
+    if len(reported) > 1:
+        return "Differs by runner"
+    return isolation_label(reported.pop() if reported else "")
 
 
 def image_label(image: str) -> str:
@@ -204,8 +215,9 @@ def sandbox_group(runner_cards: bool) -> SettingGroup:
             SettingValue(
                 "Isolation",
                 sandbox_label(),
-                AppEnv.RUNNER_RUNTIME,
-                "Production requires gVisor and refuses to start without it.",
+                AppEnv.RUNNER_SANDBOX_BACKEND,
+                "Each runner sets its own. A server runner on Docker refuses to "
+                "start without gVisor.",
             ),
             SettingValue(
                 "Network",

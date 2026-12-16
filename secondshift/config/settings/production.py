@@ -3,7 +3,6 @@ from secondshift.config.constants import (
     AppEnv,
     ArtifactStorage,
     Environment,
-    SandboxRuntime,
     Service,
 )
 from secondshift.config.settings.base import *
@@ -59,8 +58,6 @@ if SERVICE in {Service.WEB, Service.WORKER}:
         and not ARTIFACT_STORAGES[ArtifactStorage.S3]["OPTIONS"]["bucket_name"]
     ):
         errors.append("SECONDSHIFT_ARTIFACT_BUCKET must be set for s3 storage")
-    if RUNNER_RUNTIME != SandboxRuntime.GVISOR:
-        errors.append("SECONDSHIFT_RUNNER_RUNTIME must be runsc (gVisor)")
 if TASK_QUEUE_LIMIT < 1:
     errors.append(f"{AppEnv.TASK_QUEUE_LIMIT} must be positive")
 if SERVICE == Service.WORKER:

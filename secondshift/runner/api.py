@@ -15,6 +15,7 @@ from secondshift.runner.agents import (
     remove_agent_credentials,
 )
 from secondshift.runner.dao import has_sessions
+from secondshift.runner.hosts import sandbox_isolation
 from secondshift.runner.relay import (
     answer_call,
     collect_calls,
@@ -82,14 +83,15 @@ def health(request: HttpRequest) -> dict[str, bool]:
 
 @api.get("/v1/environments", response=dict[str, dict[str, str] | str | bool])
 def environments(request: HttpRequest) -> dict[str, dict[str, str] | str | bool]:
-    """Each environment this runner offers, its image, the default's name, and
-    whether it can run Claude Code and Codex.
+    """Each environment this runner offers, its image, the default's name,
+    whether it can run Claude Code and Codex, and how it isolates sandboxes.
     """
     offered = settings.RUNNER_ENVIRONMENTS
     return {
         "environments": offered.images,
         "default": offered.default,
         "agents": agents_configured(),
+        "sandbox": sandbox_isolation(),
     }
 
 

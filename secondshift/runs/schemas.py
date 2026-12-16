@@ -268,4 +268,6 @@ class RunnerSettingsSchema(Schema):
     max_sessions: int | None
     environments: list[RunnerEnvironmentSchema] | None
     agents: bool | None
+    # How it isolates sandboxes, in words.
+    sandbox: str
     key_fingerprint: str

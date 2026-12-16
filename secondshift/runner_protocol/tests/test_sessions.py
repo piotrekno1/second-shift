@@ -77,6 +77,12 @@ def test_a_skill_archive_must_be_named_by_its_sha256(skill_sha256: str) -> None:
         RunnerSessionSpec(**{**spec().__dict__, "skill_sha256": skill_sha256})
 
 
+@pytest.mark.parametrize("seconds", [0, -1, 86401])
+def test_a_session_needs_a_sensible_time_limit(seconds: int) -> None:
+    with pytest.raises(ValueError, match="time_limit_seconds"):
+        RunnerSessionSpec(**{**spec().__dict__, "time_limit_seconds": seconds})
+
+
 @pytest.mark.parametrize("history_sha256", ["../x", "E" * 64, "e" * 63])
 def test_history_archive_must_be_named_by_its_sha256(history_sha256: str) -> None:
     with pytest.raises(ValueError, match="history_sha256"):

@@ -48,8 +48,8 @@ tools. The [security model](security-model.md) covers each one.
 
 - **Commands run in a sandbox without network access.** Each run gets a fresh
   container with no network, no credentials, a read-only root filesystem and
-  capped memory, CPU and processes. Production requires gVisor and refuses
-  to start without it.
+  capped memory, CPU and processes. A server isolates it with gVisor or a
+  fresh VM, and refuses to start without that.
 - **The agent never holds your credentials.** Service tokens stay in the
   control plane. The agent asks a broker to call a tool, and the broker checks
   every call against the run's frozen plan.

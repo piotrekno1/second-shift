@@ -1,3 +1,4 @@
+import json
 import re
 import subprocess
 from abc import ABC, abstractmethod
@@ -8,12 +9,27 @@ from typing import BinaryIO
 from secondshift.docker.commands import (
     DEFAULT_TIMEOUT_SECONDS,
     IMAGE_ID_PATTERN,
+    INFO_TIMEOUT_SECONDS,
     DockerError,
 )
+from secondshift.runner_protocol.sessions import MAX_SETUP_SECONDS, RunnerSessionSpec
+
+# Time a session needs past its run's limit: the last command in flight, and
+# copying the files back.
+SESSION_MARGIN_SECONDS = 30 * 60
 
 
 class RunnerConfigurationError(RuntimeError):
     pass
+
+
+def session_lifetime_seconds(spec: RunnerSessionSpec) -> int:
+    """The longest a session can last: its setup, its run and a margin."""
+    return (
+        len(spec.setup) * MAX_SETUP_SECONDS
+        + spec.time_limit_seconds
+        + SESSION_MARGIN_SECONDS
+    )
 
 
 class SandboxHost(ABC):
@@ -92,3 +108,87 @@ class SandboxHost(ABC):
         if not re.fullmatch(IMAGE_ID_PATTERN, image_id):
             raise DockerError("Docker did not return an immutable image ID.")
         return image_id
+
+    def docker_info(self) -> dict[str, object]:
+        completed = self.run(
+            "info", "--format", "{{json .}}", timeout=INFO_TIMEOUT_SECONDS
+        )
+        if completed.returncode:
+            raise RunnerConfigurationError("Docker is unavailable to the runner.")
+        try:
+            info = json.loads(completed.stdout)
+        except (TypeError, ValueError) as error:
+            raise RunnerConfigurationError(
+                "Docker returned invalid information."
+            ) from error
+        if not isinstance(info, dict):
+            raise RunnerConfigurationError("Docker returned invalid information.")
+        return info
+
+    def seccomp_flags(self) -> list[str]:
+        # Docker advertises seccomp only when the daemon and kernel support it.
+        # Check again for new containers in case the daemon config changed.
+        security_options = self.docker_info().get("SecurityOptions")
+        if isinstance(security_options, list):
+            for option in security_options:
+                fields = dict(
+                    field.partition("=")[::2] for field in str(option).split(",")
+                )
+                if fields.get("name") == "seccomp":
+                    if fields.get("profile") == "unconfined":
+                        return ["--security-opt=seccomp=builtin"]
+                    return []
+        raise RunnerConfigurationError(
+            "Docker does not support seccomp. Enable it, or use runsc."
+        )
+
+
+class SandboxHosts(ABC):
+    """Gives each session the host its containers run on."""
+
+    # Whether setup commands and Claude Code or Codex can run on these hosts.
+    supports_setup = True
+    supports_agents = True
+    # The one host every session uses, if there is one. Its images are pulled
+    # when the runner starts.
+    shared: SandboxHost | None = None
+
+    @abstractmethod
+    def verify(self) -> None:
+        """Fail closed at startup unless sessions can get a host."""
+
+    @abstractmethod
+    def open(self, session_id: str, lifetime_seconds: int) -> SandboxHost:
+        """The session's host, made ready if it has none yet. Safe to repeat.
+
+        A host made for the session may be deleted after lifetime_seconds,
+        even if the runner never closes it.
+        """
+
+    @abstractmethod
+    def attach(self, session_id: str) -> SandboxHost:
+        """The host a started session runs on."""
+
+    @abstractmethod
+    def close(self, session_id: str) -> None:
+        """Release the session's host, if it has one. Safe to repeat."""
+
+
+class SameHost(SandboxHosts):
+    """Every session runs on one host, such as the runner's own Docker."""
+
+    def __init__(self, host: SandboxHost) -> None:
+        self.host = host
+        self.shared = host
+
+    def verify(self) -> None:
+        self.host.verify_runtime()
+
+    def open(self, session_id: str, lifetime_seconds: int) -> SandboxHost:
+        return self.host
+
+    def attach(self, session_id: str) -> SandboxHost:
+        return self.host
+
+    def close(self, session_id: str) -> None:
+        return None

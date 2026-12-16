@@ -42,7 +42,11 @@ from secondshift.runs.dao import (
     update_run,
 )
 from secondshift.runs.execution.budgets import Budget, budget_reached_message
-from secondshift.runs.execution.deadlines import run_deadline, timeout_failure
+from secondshift.runs.execution.deadlines import (
+    run_deadline,
+    run_timeout_seconds,
+    timeout_failure,
+)
 from secondshift.runs.execution.mcp_sessions import close_run_mcp_sessions
 from secondshift.runs.execution.result import AgentResult
 from secondshift.runs.execution.run import execute_agent_run
@@ -217,6 +221,7 @@ def start_runner_session_step(run_id: int) -> str:
                 history_sha256=history.sha256 if history is not None else "",
                 skill_sha256=skill_sha256,
                 setup=plan.runner.setup,
+                time_limit_seconds=run_timeout_seconds(run),
             )
         )
     update_run(run.pk, sandbox_runtime=RunSandbox.ISOLATED_RUNNER)

@@ -11,7 +11,11 @@ from secondshift.runner.tests.fakes import sandboxes
 from secondshift.runs.models import Runner
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import WorkspaceMembership
-from secondshift.workspaces.server_settings import image_label, setting_groups
+from secondshift.workspaces.server_settings import (
+    image_label,
+    sandbox_label,
+    setting_groups,
+)
 
 
 @pytest.mark.django_db
@@ -21,7 +25,7 @@ def test_settings_show_effective_limits_without_secrets(
     settings.RUN_TIMEOUT_SECONDS = 900  # type: ignore[attr-defined]
     settings.RUN_RETENTION_DAYS = 0  # type: ignore[attr-defined]
     settings.AGENT_MAX_TURNS = 24  # type: ignore[attr-defined]
-    settings.RUNNER_RUNTIME = "runsc"  # type: ignore[attr-defined]
+    Runner.objects.create(name="default", url="http://runner", sandbox="gvisor")
     users = get_user_model().objects
     owner = users.create_user(username="owner", email="owner@example.com")
     teammate = users.create_user(username="teammate", email="team@example.com")
@@ -43,11 +47,27 @@ def test_settings_show_effective_limits_without_secrets(
     assert limits["max_turns"]["value"] == 24
     assert limits["max_turns"]["override"] is None
     assert body["can_edit_limits"] is True
-    assert values["Isolation"][0] == "gVisor sandbox"
-    assert body["sandbox"] == "gVisor sandbox"
+    assert values["Isolation"][0] == "Docker with gVisor"
+    assert body["sandbox"] == "Docker with gVisor"
     text = json.dumps(body).lower()
     assert "secret" not in text
     assert "token=" not in text
+
+
+@pytest.mark.django_db
+def test_isolation_comes_from_what_the_runners_report() -> None:
+    assert sandbox_label() == "Not known yet"
+    Runner.objects.create(name="a", url="http://a", sandbox="namespace")
+    assert sandbox_label() == "Namespace VM per session"
+    # One that hasn't said yet doesn't count.
+    Runner.objects.create(name="c", url="http://c")
+    assert sandbox_label() == "Namespace VM per session"
+    Runner.objects.create(name="b", url="http://b", sandbox="gvisor")
+    assert sandbox_label() == "Differs by runner"
+    Runner.objects.filter(name="b").update(state=Runner.State.DOWN)
+    assert sandbox_label() == "Namespace VM per session"
+    Runner.objects.filter(name="a").update(sandbox="firecracker")
+    assert sandbox_label() == "firecracker"
 
 
 @pytest.mark.django_db
@@ -163,7 +183,9 @@ def test_only_staff_see_the_runners(client: Client) -> None:
     owner = get_user_model().objects.create_user(username="owner", email="o@x.dev")
     create_workspace(name="Team", slug="team", owner=owner)
     offer_environments(sandboxes("python:3.13-slim"), name="runner-a")
-    Runner.objects.filter(name="runner-a").update(agents=False, max_sessions=4)
+    Runner.objects.filter(name="runner-a").update(
+        agents=False, max_sessions=4, sandbox="namespace"
+    )
     offer_environments(sandboxes("python:3.13-slim"), name="runner-b")
     Runner.objects.filter(name="runner-b").update(
         state=Runner.State.DRAINING,
@@ -192,6 +214,8 @@ def test_only_staff_see_the_runners(client: Client) -> None:
             "default": True,
         }
     ]
+    assert a["sandbox"] == "Namespace VM per session"
+    assert b["sandbox"] == "Not known yet"
     assert (b["state"], b["tone"]) == ("Draining", "danger")
     assert b["health"] == "not answering for 15 minutes, its runs failed"
     assert b["key_fingerprint"] == ""

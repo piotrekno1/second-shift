@@ -115,7 +115,10 @@ def test_a_check_keeps_what_each_runner_offers(fake: FakeRunners) -> None:
     change_runner_state("runner-d", Runner.State.DOWN)
     fake.answers = {
         "runner-b": RunnerEnvironments(
-            images={"python": "p", "node": "n"}, default="python", agents=True
+            images={"python": "p", "node": "n"},
+            default="python",
+            agents=True,
+            sandbox="namespace",
         )
     }
 
@@ -127,6 +130,7 @@ def test_a_check_keeps_what_each_runner_offers(fake: FakeRunners) -> None:
     assert answering.images == {"python": "p", "node": "n"}
     assert answering.default_environment == "python"
     assert answering.agents is True
+    assert answering.sandbox == "namespace"
     # Its key is pinned at first contact.
     assert answering.provisioning_key == KEY
     assert answering.failing_since is None

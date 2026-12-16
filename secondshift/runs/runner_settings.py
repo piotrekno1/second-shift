@@ -15,7 +15,7 @@ from secondshift.runs import dao
 from secondshift.runs.models import Runner
 from secondshift.runs.runner_health import LOST_SECONDS
 from secondshift.runs.runners import UNREACHABLE_SECONDS, fingerprint
-from secondshift.workspaces.server_settings import Tone, image_label
+from secondshift.workspaces.server_settings import Tone, image_label, isolation_label
 
 
 def minutes_since(moment: datetime) -> str:
@@ -69,6 +69,8 @@ class RunnerView:
     environments: list[RunnerEnvironmentView] | None
     # Whether it can run Claude Code and Codex. None until it says.
     agents: bool | None
+    # How it isolates sandboxes, in words.
+    sandbox: str
     # Empty until its key is pinned.
     key_fingerprint: str
 
@@ -102,6 +104,7 @@ def runner_view(runner: Runner, unfinished: int) -> RunnerView:
         max_sessions=runner.max_sessions,
         environments=runner_environment_views(runner),
         agents=runner.agents,
+        sandbox=isolation_label(runner.sandbox),
         key_fingerprint=fingerprint(runner) if runner.provisioning_key else "",
     )
 

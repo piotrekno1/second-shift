@@ -21,7 +21,7 @@ from secondshift.runner.agent_credentials import decrypt_agent_auth
 from secondshift.runner.containers import agent_name, sandbox_flags
 from secondshift.runner.dao import is_session_active
 from secondshift.runner.egress import AgentEgress, prepare_egress
-from secondshift.runner.hosts import get_host
+from secondshift.runner.hosts import get_host, get_hosts
 from secondshift.runner.relay import relaying
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput, AgentOutput
@@ -35,7 +35,11 @@ CHECK_TIMEOUT_SECONDS = 20
 
 def agents_configured() -> bool:
     """Whether this runner can run Claude Code and Codex."""
-    return bool(settings.AGENT_IMAGE and settings.AGENT_BROKER_URL)
+    return bool(
+        settings.AGENT_IMAGE
+        and settings.AGENT_BROKER_URL
+        and get_hosts().supports_agents
+    )
 
 
 def require_agent_configuration() -> str:
@@ -199,10 +203,10 @@ def run_agent_container(
     name: str, command: list[str], configuration: AgentConfig, timeout: int
 ) -> AgentOutput:
     # Auth and the broker token never appear in argv, Docker env, logs, or DBOS.
-    service = DockerRunnerService()
+    host = get_host()
     with tempfile.TemporaryFile() as output:
         try:
-            exit_code = service.host.stream(
+            exit_code = host.stream(
                 command,
                 output,
                 timeout,
@@ -222,15 +226,15 @@ def run_agent_container(
         except subprocess.TimeoutExpired:
             return AgentOutput(reason=AgentOutcome.TIMED_OUT)
         finally:
-            service.remove_container(name)
+            DockerRunnerService.remove_container(host, name)
 
 
 def remove_agent_credentials(key: str) -> None:
     """Stop consumers before removing a disconnected login's CLI cache."""
     if not re.fullmatch(r"[0-9a-f]{32}", key):
         raise RunnerProtocolError("Invalid credential key.")
-    service = DockerRunnerService()
-    listed = service.host.run(
+    host = get_host()
+    listed = host.run(
         "ps",
         "--all",
         "--quiet",
@@ -245,7 +249,7 @@ def remove_agent_credentials(key: str) -> None:
             raise RunnerProtocolError(
                 "Docker returned an invalid container identifier."
             )
-        service.remove_container(container)
+        DockerRunnerService.remove_container(host, container)
     root = settings.AGENT_AUTH_ROOT.resolve()
     path = root / key
     if path.is_symlink():

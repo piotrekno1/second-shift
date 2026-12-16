@@ -1,7 +1,11 @@
 from ninja import Schema
 from pydantic import ConfigDict, Field
 
-from secondshift.runner_protocol.sessions import MAX_SETUP_COMMANDS
+from secondshift.runner_protocol.sessions import (
+    DEFAULT_RUN_SECONDS,
+    MAX_RUN_SECONDS,
+    MAX_SETUP_COMMANDS,
+)
 
 
 class StrictSchema(Schema):
@@ -19,6 +23,9 @@ class SessionInput(StrictSchema):
     history_sha256: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
     skill_sha256: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
     setup: list[str] = Field(default_factory=list, max_length=MAX_SETUP_COMMANDS)
+    time_limit_seconds: int = Field(
+        default=DEFAULT_RUN_SECONDS, ge=1, le=MAX_RUN_SECONDS
+    )
 
 
 class SessionOutput(Schema):
