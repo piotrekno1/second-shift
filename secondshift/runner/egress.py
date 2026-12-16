@@ -20,7 +20,7 @@ from django.conf import settings
 from secondshift.agent.image.egress import PROXY_PORT
 from secondshift.docker.commands import DockerError
 from secondshift.runner.containers import sandbox_flags
-from secondshift.runner.hosts import get_host
+from secondshift.runner.hosts import SandboxHost, get_host
 from secondshift.runner_protocol.agents import HOST_ALIAS
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 
@@ -56,9 +56,8 @@ class AgentEgress:
         ]
 
 
-def require_internal_network(network: str, create: bool) -> None:
+def require_internal_network(host: SandboxHost, network: str, create: bool) -> None:
     """Fail closed unless the network has no route out."""
-    host = get_host()
     try:
         found = host.run("network", "inspect", "--format", "{{.Internal}}", network)
         if found.returncode and create:
@@ -88,7 +87,7 @@ def is_address(host: str) -> bool:
 def prepare_egress(image: str) -> AgentEgress:
     """Check the network and find the proxy. Starts it on one machine."""
     if settings.AGENT_PROXY_ADDRESS:
-        require_internal_network(settings.AGENT_NETWORK, create=False)
+        require_internal_network(get_host(), settings.AGENT_NETWORK, create=False)
         try:
             address = ipaddress.ip_address(settings.AGENT_PROXY_ADDRESS)
         except ValueError:
@@ -104,9 +103,9 @@ def prepare_egress(image: str) -> AgentEgress:
         raise RunnerProtocolError("The local agent broker URL must use a host name.")
     command = local_proxy_command(image, broker.hostname, broker.port)
     with proxy_lock():
-        require_internal_network(settings.AGENT_NETWORK, create=True)
+        require_internal_network(get_host(), settings.AGENT_NETWORK, create=True)
         address = ensure_local_proxy(
-            local_proxy_name(broker.port), command, settings.AGENT_NETWORK
+            get_host(), local_proxy_name(broker.port), command, settings.AGENT_NETWORK
         )
     return AgentEgress(address, (broker.hostname,))
 
@@ -157,13 +156,15 @@ def stop_local_proxy() -> None:
         get_host().run("rm", "--force", local_proxy_name(port))
 
 
-def ensure_local_proxy(name: str, command: list[str], network: str) -> str:
-    """Start the proxy unless one with this exact configuration runs already.
+def ensure_local_proxy(
+    host: SandboxHost, name: str, command: list[str], network: str
+) -> str:
+    """Start the proxy on the host unless one with this exact configuration
+    runs already.
 
     Returns its address on the internal network.
     """
     config = config_hash(command)
-    host = get_host()
     try:
         state = host.run(
             "container",

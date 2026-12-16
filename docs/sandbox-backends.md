@@ -17,14 +17,15 @@ and no credentials, and capped memory, CPU and processes.
 | Where commands run | The runner's own host | A fresh Namespace VM for each session |
 | What keeps runs apart | gVisor, a separate kernel for each sandbox | A separate VM for each session |
 | What you install | Docker and gVisor | Nothing. You need a Namespace token |
-| Setup commands | Yes | Not yet |
+| Setup commands | Yes | Yes |
+| Sandbox images | Any registry | Docker Hub only |
 | Claude Code and Codex | Yes | Not yet |
 | Extra time | None | About 10 seconds to start a session, and a round trip to the VM for each command |
 
 ## Which one to pick
 
 Pick Docker and gVisor if you have a Linux host for the runner, or your jobs
-use setup commands, Claude Code or Codex. It's the default, and the
+use Claude Code or Codex. It's the default, and the
 [Compose deployment](production-deployment.md) sets it up for you.
 
 Pick Namespace if you'd rather keep repository code off your own machines, or

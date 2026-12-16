@@ -146,9 +146,11 @@ class SandboxHost(ABC):
 class SandboxHosts(ABC):
     """Gives each session the host its containers run on."""
 
-    # Whether setup commands and Claude Code or Codex can run on these hosts.
-    supports_setup = True
+    # Whether Claude Code or Codex can run on these hosts.
     supports_agents = True
+    # Whether each session's host runs its own proxies. A VM can't reach the
+    # ones on the runner's own Docker.
+    proxies_per_session = False
     # The one host every session uses, if there is one. Its images are pulled
     # when the runner starts.
     shared: SandboxHost | None = None
@@ -158,11 +160,11 @@ class SandboxHosts(ABC):
         """Fail closed at startup unless sessions can get a host."""
 
     @abstractmethod
-    def open(self, session_id: str, lifetime_seconds: int) -> SandboxHost:
+    def open(self, spec: RunnerSessionSpec) -> SandboxHost:
         """The session's host, made ready if it has none yet. Safe to repeat.
 
-        A host made for the session may be deleted after lifetime_seconds,
-        even if the runner never closes it.
+        A host made for the session must expire on its own after
+        session_lifetime_seconds(spec), even if the runner never closes it.
         """
 
     @abstractmethod
@@ -184,7 +186,7 @@ class SameHost(SandboxHosts):
     def verify(self) -> None:
         self.host.verify_runtime()
 
-    def open(self, session_id: str, lifetime_seconds: int) -> SandboxHost:
+    def open(self, spec: RunnerSessionSpec) -> SandboxHost:
         return self.host
 
     def attach(self, session_id: str) -> SandboxHost:

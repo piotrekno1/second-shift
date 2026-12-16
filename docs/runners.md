@@ -112,6 +112,8 @@ offline.
   `SECONDSHIFT_RUNNER_SETUP_PROXY_ADDRESS`. With Compose, uncomment
   `COMPOSE_PROFILES=setup` and `SETUP_PROXY_ADDRESS` in `compose.env`. See the
   [production guide](production-deployment.md#setup-commands).
+- A runner on [Namespace](sandbox-namespace.md#setup-commands) allows setup
+  with nothing to configure. It starts the proxy on each session's VM.
 - The proxy allows `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org`
   and `registry.yarnpkg.com`. Add a private index with another
   `--allow-host=<host>` in the proxy's command.
