@@ -630,7 +630,9 @@ onMounted(async () => {
 
 <style scoped>
 .repository-page :deep(.page-actions) {
-  flex: none;
+  /* Shrinks to its line on a phone, so the buttons wrap. */
+  flex: 0 1 auto;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
 }
