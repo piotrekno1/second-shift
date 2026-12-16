@@ -92,7 +92,12 @@ class SshAccess:
 
 
 class NamespaceApi:
-    """The few Compute API calls the runner makes, as Connect JSON."""
+    """The few Compute API calls the runner makes, as Connect JSON.
+
+    Each needs one action on instances: CreateInstance create, DescribeInstance
+    get, ListInstances list, GetSSHConfig ssh and DestroyInstance destroy. A
+    new call needs its action in the token command in docs/sandbox-namespace.md.
+    """
 
     def __init__(
         self, token: str, region: str, transport: httpx.BaseTransport | None = None
