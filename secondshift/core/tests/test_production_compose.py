@@ -24,11 +24,9 @@ def test_nothing_of_the_control_plane_joins_the_agent_network() -> None:
     for role, service in services.items():
         if role != "agent-proxy":
             assert "agents" not in service.get("networks", {})
-    for role in ("web", "worker", "gateway", "runner"):
-        assert (
-            "AGENT_PROXY_ADDRESS"
-            in services[role]["environment"]["SECONDSHIFT_AGENT_BROKER_URL"]
-        )
+    # Only the runner hands the broker URL to its agents.
+    for role in ("web", "worker", "gateway"):
+        assert "SECONDSHIFT_AGENT_BROKER_URL" not in services[role]["environment"]
 
 
 def test_agents_leave_only_through_the_egress_proxy() -> None:

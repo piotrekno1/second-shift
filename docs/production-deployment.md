@@ -96,11 +96,11 @@ is no longer used. Image architecture must match
 the runner host. The main
 application release workflow does not publish this separate image.
 
-Compose supplies the image and broker settings to the application roles and
-runner, including existing installations whose private env files are retained.
-It creates a dedicated bridge named by `AGENT_NETWORK` (default
-`secondshift_agents`). Only the gateway and transient agent containers join it;
-PostgreSQL, web, runner and worker stay on the application network. Give each
+Compose supplies the image to every role and the broker URL to the runner,
+including existing installations whose private env files are retained. It
+creates an internal network named by `AGENT_NETWORK` (default
+`secondshift_agents`) for the agent containers. Only the egress proxy joins it
+with them. The rest of SecondShift stays on the application network. Give each
 installation on one Docker host a distinct agent network name.
 
 The agent network is internal, so it has no route out. Agent containers reach
