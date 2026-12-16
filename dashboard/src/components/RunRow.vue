@@ -185,4 +185,13 @@ function openRun(event: Event): void {
     display: none;
   }
 }
+/* On a phone the job name needs the width. The status goes under it. */
+@container (max-width: 400px) {
+  .run-row:not(.without-job) {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .run-row:not(.without-job) > .run-statuses {
+    grid-column: 2;
+  }
+}
 </style>

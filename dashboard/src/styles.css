@@ -2568,6 +2568,12 @@ summary.run-step-row::-webkit-details-marker {
 .markdown-body td {
   padding: 8px 12px;
   border: 1px solid var(--border);
+  /* Words stay whole, so no column shrinks to a letter. Paths in code may
+     break anywhere, so prose still fits a phone. */
+  overflow-wrap: break-word;
+}
+.markdown-body td code {
+  overflow-wrap: anywhere;
 }
 .job-skill-panel {
   padding: 20px;
@@ -4271,6 +4277,11 @@ body .row-menu .p-menu-separator {
     width: 136px;
   }
 }
+@media (max-width: 500px) {
+  .runs-toolbar .list-select {
+    flex-basis: 100%;
+  }
+}
 
 /* Section headers on phones: summary and actions share one line when they fit. */
 @media (max-width: 800px) {
@@ -5570,6 +5581,9 @@ details.source-access-wrap[open] .source-access {
   }
   .add-repository-path {
     flex-wrap: wrap;
+  }
+  .add-repository-path .p-inputtext {
+    flex-basis: 100%;
   }
   .add-repository-option,
   .add-repository-problem {
