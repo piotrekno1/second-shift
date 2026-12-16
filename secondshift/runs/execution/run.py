@@ -101,6 +101,12 @@ def task_prompt(job: JobPlan) -> str:
             f"not from this repository. Its files are in {SANDBOX_SKILL_DIR}, "
             "read-only. Work on this repository, in the current folder."
         )
+    else:
+        # A skill stored in a subfolder still applies to the whole repository.
+        prompt += (
+            " Work on the whole repository, in the current folder. The path only "
+            "says where the skill is stored."
+        )
     return prompt
 
 

@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.test import Client
 
+from secondshift.jobs.execution_plan import JobPlan, SkillSourcePlan
 from secondshift.jobs.tests.plans import stored_plan
 from secondshift.runner.tests.fakes import ClosableFake
 from secondshift.runner_protocol.sessions import CommandRequest, CommandResult
@@ -171,3 +172,30 @@ def test_run_list_flags_which_files_exist(client: Client, storage: str, db) -> N
     item = client.get("/api/runs").json()["items"][0]
 
     assert (item["id"], item["has_input"], item["has_output"]) == (run.pk, True, True)
+
+
+def test_a_skill_in_a_subfolder_still_works_on_the_whole_repository() -> None:
+    job = JobPlan(
+        key="scan",
+        skill_path="examples/scan/.agents/skills/scan/SKILL.md",
+        config_hash="hash",
+    )
+
+    prompt = execution.task_prompt(job)
+
+    assert prompt.startswith(f"Read {job.skill_path} with workspace_read_file")
+    assert "Work on the whole repository, in the current folder." in prompt
+
+
+def test_a_borrowed_skill_works_on_this_repository() -> None:
+    job = JobPlan(
+        key="scan",
+        skill_path="skills/scan/SKILL.md",
+        config_hash="hash",
+        skill_source=SkillSourcePlan(repository="acme/skills", commit_sha="a" * 40),
+    )
+
+    prompt = execution.task_prompt(job)
+
+    assert "Work on this repository, in the current folder." in prompt
+    assert "whole repository" not in prompt
