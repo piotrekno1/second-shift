@@ -12,53 +12,18 @@ larger machine.
 A repository never picks a runner, an image or a Docker flag. It names an
 environment, and the control plane sends the run to a runner that offers it.
 
-![Runners on the Settings page: an active runner offering two environments, a runner that is down and has no agent image, and one draining](screenshots/control/runners.png)
+![Runners on the Settings page: an active runner on Docker with gVisor offering two environments, a runner that is down and offers no agents, and one draining on Namespace](screenshots/control/runners.png)
 
-## Backends
+## Sandbox backends
 
-- `fake`: records requests without executing repository code. For tests only.
-- `local-docker`: hardened Docker for development and trusted, single-tenant
-  self-hosting.
-- `isolated-runner`: a separate Linux runner using `runsc` for hosted or
-  untrusted workloads.
+Each runner sets where its sandboxes run with
+`SECONDSHIFT_RUNNER_SANDBOX_BACKEND`. `docker` runs them on the runner's own
+Docker under gVisor. `namespace` runs them on a fresh Namespace VM for each
+session. [Sandbox backends](sandbox-backends.md) compares them.
 
-There is no normal no-sandbox backend. Backends are deployment choices with the
-same functional runner contract, not job features. Production settings fail
-closed unless the configured isolation policy is available. SecondShift never
-accepts agent drivers, runtime flags, images, capabilities, networks or mounts
-from a repository manifest.
-
-## Sandboxes on Namespace
-
-A runner can run its command sandboxes on [Namespace](https://namespace.so)
-instead of its own Docker. Each session gets a fresh VM, which the runner
-destroys when the session ends. The VM is the boundary between runs, so the
-runner's own host no longer runs repository code, and no host needs gVisor.
-
-```sh
-SECONDSHIFT_RUNNER_SANDBOX_HOST=namespace
-SECONDSHIFT_RUNNER_NAMESPACE_TOKEN=...
-```
-
-The runner talks to the VM over SSH. Before the sandbox starts it copies the
-workspace, outputs, history and skill folders to the VM. When the run ends it
-copies the workspace and outputs back, and compares the changes itself.
-Starting a session takes about 10 seconds, most of it creating the VM. Each
-command adds a round trip to the VM's region.
-
-Each VM is created with:
-
-- no way out: its egress policy blocks every address, and the sandbox runs
-  with no network as well;
-- a token that can do nothing in your Namespace workspace. A VM's token can
-  otherwise create VMs and run commands in all of them;
-- a deadline, `SECONDSHIFT_RUNNER_NAMESPACE_SESSION_MINUTES` after it starts,
-  after which Namespace deletes it even if the runner never does.
-
-Setup commands and Claude Code or Codex don't run on Namespace yet. A runner
-on Namespace offers neither, and a run that needs setup commands fails. The
-VM's Docker pulls sandbox images itself, so they must be public or reachable
-by Namespace.
+A repository never picks a backend, an agent driver, a runtime flag, an image,
+a capability, a network or a mount. A runner on a server refuses to start
+unless its backend's isolation is in place.
 
 ## Sandbox images
 
@@ -208,7 +173,8 @@ The worker checks each runner every minute:
 
 ## Add a runner
 
-A runner on another host needs Docker and gVisor, like the control plane host. It runs
+A runner on another host needs Docker, and gVisor unless it uses the
+[Namespace backend](sandbox-namespace.md). It runs
 `compose.runner.yaml`: the runner, its own PostgreSQL, the agents' egress
 proxy and Caddy, which serves the runner over HTTPS. The control plane is its
 only client. Its agents can't reach the control plane's gateway, so they send their

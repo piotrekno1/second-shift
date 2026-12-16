@@ -35,8 +35,9 @@ A run can use three things. Nothing else is reachable from it.
 1. **The sandbox.** Commands run in a container started with `--network=none`,
    a read-only root filesystem, all Linux capabilities dropped, an unprivileged
    user, and limits on memory, CPU and processes. It holds a copy of the
-   repository at the run's commit and no credentials. Production requires the
-   gVisor runtime (`runsc`). When the agent finishes, the runner stops the
+   repository at the run's commit and no credentials. The runner's
+   [sandbox backend](sandbox-backends.md) keeps it apart from other runs,
+   with gVisor or a fresh VM for each session. When the agent finishes, the runner stops the
    sandbox. It then keeps the files the agent saved in `/outputs`. Links and
    other special files there are skipped. Runs that publish changes also keep
    the agent's file changes as a patch. The runner compares the workspace
@@ -280,7 +281,7 @@ requests and issues use short-lived tokens.
 
 ## Remaining risks
 
-- **The sandbox runs on the host's kernel.** Under gVisor, the agent's system
+- **On Docker, the sandbox runs on the host's kernel.** Under gVisor, the agent's system
   calls reach gVisor's own kernel, which runs as an ordinary process. The host
   kernel sees only the few calls gVisor itself makes. With plain Docker, every
   call the sandbox may make runs host kernel code, and a kernel bug it can
@@ -291,7 +292,7 @@ requests and issues use short-lived tokens.
   reports no seccomp support. Use plain Docker only for trusted, single-tenant
   setups, and keep the host kernel patched either way.
 
-- **A runner on Namespace holds a Namespace token.** It can create and
+- **A runner on [Namespace](sandbox-namespace.md) holds a Namespace token.** It can create and
   destroy VMs in your Namespace workspace. Use a workspace for SecondShift
   alone. Each VM gets a token that can do nothing there, no network, and a
   deadline. Namespace runs the VMs, so repository files and their changes

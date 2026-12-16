@@ -20,7 +20,6 @@ export SECONDSHIFT_ENV=dev
 export SECONDSHIFT_DATA_DIR="$DATA"
 export SECONDSHIFT_DATABASE_URL="sqlite:///$DATA/db.sqlite3"
 export SECONDSHIFT_PUBLIC_URL=https://secondshift.acme.example
-export SECONDSHIFT_RUNNER_RUNTIME=runsc
 
 case "$NODE" in
 *.exe) native() { wslpath -w "$1"; } ;;

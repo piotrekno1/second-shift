@@ -325,7 +325,7 @@ def test_files_from_a_vm_have_a_size_limit(
 def test_vms_run_no_setup_or_cli_agents_yet(
     settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings.RUNNER_SANDBOX_HOST = "namespace"
+    settings.RUNNER_SANDBOX_BACKEND = "namespace"
     settings.RUNNER_NAMESPACE_TOKEN = TOKEN
     settings.AGENT_IMAGE = "sha256:" + "a" * 64
     settings.AGENT_BROKER_URL = "http://gateway/mcp"

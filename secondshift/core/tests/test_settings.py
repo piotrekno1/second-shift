@@ -18,7 +18,6 @@ PRODUCTION_ENV = {
     "SECONDSHIFT_DATABASE_URL": "postgres://user:pass@db:5432/app",
     "SECONDSHIFT_CSRF_TRUSTED_ORIGINS": "https://app.example",
     "SECONDSHIFT_PUBLIC_URL": "https://app.example",
-    "SECONDSHIFT_RUNNER_RUNTIME": "runsc",
     "SECONDSHIFT_RUNNER_SERVICE_URL": "http://runner:8002",
     "SECONDSHIFT_RUNNER_SERVICE_TOKEN": "runner-service-token",
     "SECONDSHIFT_MODEL_GATEWAY_URL": "http://gateway:8001",
@@ -64,7 +63,6 @@ def test_production_reports_every_missing_value_at_once(tmp_path: Path) -> None:
         "SECONDSHIFT_ENCRYPTION_KEY",
         "SECONDSHIFT_DATABASE_URL",
         "SECONDSHIFT_PUBLIC_URL",
-        "SECONDSHIFT_RUNNER_RUNTIME",
     ):
         assert f"{name} must be" in result.stderr
 

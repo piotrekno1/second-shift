@@ -438,6 +438,9 @@ class Runner(models.Model):
     # Whether it can run Claude Code and Codex, as it last answered. Empty
     # until it answers, or from a runner too old to say.
     agents = models.BooleanField(null=True, blank=True)
+    # How it isolates sandboxes, as it last answered. Empty until it answers,
+    # or from a runner too old to say.
+    sandbox = models.CharField(max_length=32, blank=True)
     # Its public provisioning key, pinned at first contact. Logins are sealed
     # only to it, so whoever answers in its place can't read them.
     provisioning_key = models.TextField(blank=True)

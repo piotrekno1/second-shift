@@ -33,7 +33,6 @@ from secondshift.config.constants import (
     AppEnv,
     ArtifactStorage,
     Environment,
-    SandboxRuntime,
     Service,
     default_agent_image,
 )
@@ -433,7 +432,6 @@ if AGENT_MAX_TOOL_RESULT_CHARS < 1:
     raise ImproperlyConfigured(
         "SECONDSHIFT_AGENT_MAX_TOOL_RESULT_CHARS must be positive"
     )
-RUNNER_RUNTIME = env.str(AppEnv.RUNNER_RUNTIME, default=SandboxRuntime.DOCKER)
 # The orchestrator receives only this runner-scoped credential. It never receives
 # the runtime socket or runner database credentials.
 # On a single host the runner and gateway listen next to the web app.

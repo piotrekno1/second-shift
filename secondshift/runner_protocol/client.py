@@ -136,16 +136,19 @@ class HttpRunnerClient:
         images = payload.get("environments")
         default = payload.get("default")
         agents = payload.get("agents")
+        sandbox = payload.get("sandbox")
         if (
             not isinstance(images, dict)
             or not isinstance(default, str)
             or not isinstance(agents, bool | None)
+            or not isinstance(sandbox, str | None)
         ):
             raise RunnerProtocolError("Runner returned an invalid response.")
         return RunnerEnvironments(
             images={str(name): str(image) for name, image in images.items()},
             default=default,
             agents=agents,
+            sandbox=sandbox,
         )
 
     def start(self, spec: RunnerSessionSpec) -> str:

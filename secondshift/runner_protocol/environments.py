@@ -9,6 +9,7 @@ A job names only the environment. The image always comes from the runner.
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 
 SANDBOX_PREFIX = "SECONDSHIFT_SANDBOX_"
 DEFAULT_SANDBOX = "SECONDSHIFT_SANDBOX_DEFAULT"
@@ -23,6 +24,16 @@ class EnvironmentConfigError(ValueError):
     pass
 
 
+class SandboxIsolation(StrEnum):
+    """What separates a runner's sandboxes from each other and from it."""
+
+    GVISOR = "gvisor"
+    # Plain Docker, for one person's machine.
+    DOCKER = "docker"
+    # A fresh Namespace VM for each session.
+    NAMESPACE = "namespace"
+
+
 @dataclass(frozen=True)
 class RunnerEnvironments:
     """The images a runner offers, by name, and the one jobs get by default."""
@@ -32,6 +43,10 @@ class RunnerEnvironments:
     # Whether it can run Claude Code and Codex. None from a runner too old to
     # say.
     agents: bool | None = None
+    # How it isolates sandboxes, a SandboxIsolation value. A newer runner may
+    # name one this control plane doesn't know. None from a runner too old to
+    # say.
+    sandbox: str | None = None
 
     def offers(self, name: str) -> bool:
         return name == DEFAULT_ENVIRONMENT or name in self.images

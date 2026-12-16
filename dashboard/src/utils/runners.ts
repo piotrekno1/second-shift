@@ -20,7 +20,7 @@ export function runnerDot(runner: Pick<RunnerSettings, 'state' | 'tone'>): strin
 export function runnerAgents(agents: boolean | null): { text: string; warn: boolean } {
   if (agents === null) return { text: 'Not known yet', warn: false }
   if (agents) return { text: 'Claude Code and Codex', warn: false }
-  return { text: 'No agent image. Claude Code and Codex runs placed here fail.', warn: true }
+  return { text: 'Not offered. Claude Code and Codex runs placed here fail.', warn: true }
 }
 
 /** A key fingerprint short enough to compare by eye: "SHA256:vzDs2O0Y…z2G1EU=". */

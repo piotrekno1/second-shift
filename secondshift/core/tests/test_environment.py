@@ -242,3 +242,68 @@ def test_images_someone_set_are_never_touched(tmp_path: Path) -> None:
     write_generated_env(tmp_path)
 
     assert (tmp_path / "runner.env").read_text() == mine
+
+
+BACKEND = "print(s.RUNNER_SANDBOX_BACKEND)"
+SANDBOX = {
+    "SECONDSHIFT_RUNNER_SERVICE_TOKEN": "t" * 32,
+    "SECONDSHIFT_SANDBOX_PYTHON": "python:3.13-slim@sha256:" + "c" * 64,
+    "SECONDSHIFT_SANDBOX_DEFAULT": "python",
+}
+
+
+def test_a_server_runner_on_docker_requires_gvisor(tmp_path: Path) -> None:
+    plain = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "server",
+        script=BACKEND,
+        SECONDSHIFT_RUNNER_RUNTIME="docker",
+        **SANDBOX,
+    )
+    local = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "local",
+        script=BACKEND,
+        SECONDSHIFT_ENV="local",
+        SECONDSHIFT_RUNNER_RUNTIME="docker",
+        **SANDBOX,
+    )
+
+    assert plain.returncode != 0
+    assert "must be runsc (gVisor) on a server" in plain.stderr
+    assert local.returncode == 0, local.stderr
+
+
+def test_a_namespace_runner_needs_a_token_and_no_gvisor(tmp_path: Path) -> None:
+    namespace = {
+        **SANDBOX,
+        "SECONDSHIFT_RUNNER_SANDBOX_BACKEND": "namespace",
+        "SECONDSHIFT_RUNNER_RUNTIME": "docker",
+    }
+    missing = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "missing",
+        script=BACKEND,
+        **namespace,
+    )
+    ready = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "ready",
+        script=BACKEND,
+        SECONDSHIFT_RUNNER_NAMESPACE_TOKEN="ns-token",
+        **namespace,
+    )
+    unknown = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "unknown",
+        script=BACKEND,
+        SECONDSHIFT_RUNNER_SANDBOX_BACKEND="local",
+        **SANDBOX,
+    )
+
+    assert missing.returncode != 0
+    assert "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN must be set" in missing.stderr
+    assert ready.returncode == 0, ready.stderr
+    assert ready.stdout.strip() == "namespace"
+    assert unknown.returncode != 0
+    assert "SECONDSHIFT_RUNNER_SANDBOX_BACKEND must be one of" in unknown.stderr

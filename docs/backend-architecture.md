@@ -56,7 +56,7 @@ On `LocalHost` the sandbox mounts the runner's folders, so nothing is copied.
 `runner/tests/test_host_files.py` covers this.
 
 Each session gets its host from `runner.hosts.SandboxHosts`, which the
-operator chooses with `SECONDSHIFT_RUNNER_SANDBOX_HOST`. `SameHost` gives
+operator chooses with `SECONDSHIFT_RUNNER_SANDBOX_BACKEND`. `SameHost` gives
 every session the runner's own Docker. `runner.hosts.namespace` creates a
 Namespace VM when a session starts, records it on the session, and destroys
 it when the session stops. A VM is labelled with its session, so a start that

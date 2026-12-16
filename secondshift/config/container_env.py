@@ -86,7 +86,6 @@ def generate_environment(hostname: str, directory: Path) -> None:
     }
     public = {
         AppEnv.PUBLIC_URL: f"https://{hostname.lower()}",
-        AppEnv.RUNNER_RUNTIME: SandboxRuntime.GVISOR,
     }
     token = secrets.token_urlsafe(48)
     configs = {

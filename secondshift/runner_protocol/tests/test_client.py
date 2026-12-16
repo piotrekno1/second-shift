@@ -206,6 +206,22 @@ def test_the_client_reads_whether_the_runner_can_run_agents(
     assert client.environments().agents is agents
 
 
+@pytest.mark.parametrize(
+    ("answer", "sandbox"),
+    [({"sandbox": "namespace"}, "namespace"), ({"sandbox": "new"}, "new"), ({}, None)],
+)
+def test_the_client_reads_how_the_runner_isolates_sandboxes(
+    answer: dict[str, Any], sandbox: str | None
+) -> None:
+    client, _ = runner(
+        lambda request: httpx.Response(
+            200, json={"environments": {"python": "p"}, "default": "python"} | answer
+        )
+    )
+
+    assert client.environments().sandbox == sandbox
+
+
 def test_the_client_refuses_an_invalid_agents_answer() -> None:
     client, _ = runner(
         lambda request: httpx.Response(

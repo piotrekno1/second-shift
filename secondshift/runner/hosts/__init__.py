@@ -7,7 +7,7 @@ Namespace VM for each session, as the server's operator chooses.
 
 from django.conf import settings
 
-from secondshift.config.constants import SandboxHostName
+from secondshift.config.constants import SandboxBackend, SandboxRuntime
 from secondshift.runner.hosts.base import (
     RunnerConfigurationError,
     SameHost,
@@ -15,6 +15,7 @@ from secondshift.runner.hosts.base import (
     SandboxHosts,
 )
 from secondshift.runner.hosts.local import LocalHost
+from secondshift.runner_protocol.environments import SandboxIsolation
 
 __all__ = [
     "LocalHost",
@@ -24,6 +25,7 @@ __all__ = [
     "SandboxHosts",
     "get_host",
     "get_hosts",
+    "sandbox_isolation",
 ]
 
 
@@ -34,10 +36,19 @@ def get_host() -> SandboxHost:
 
 def get_hosts() -> SandboxHosts:
     """Where this runner's sessions run, as its operator configured."""
-    if settings.RUNNER_SANDBOX_HOST == SandboxHostName.NAMESPACE:
+    if settings.RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE:
         from secondshift.runner.hosts.namespace import (  # noqa: PLC0415
             NamespaceHosts,
         )
 
         return NamespaceHosts()
     return SameHost(get_host())
+
+
+def sandbox_isolation() -> SandboxIsolation:
+    """What separates this runner's sandboxes, for the control plane to show."""
+    if settings.RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE:
+        return SandboxIsolation.NAMESPACE
+    if settings.RUNNER_RUNTIME == SandboxRuntime.GVISOR:
+        return SandboxIsolation.GVISOR
+    return SandboxIsolation.DOCKER

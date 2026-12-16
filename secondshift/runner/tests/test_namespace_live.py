@@ -61,7 +61,7 @@ def lap(label: str, started: float) -> float:
 def test_a_whole_session_runs_on_its_own_vm(settings: Any, tmp_path: Path) -> None:
     token = Path(TOKEN_FILE).read_text().strip()
     settings.RUNNER_WORK_ROOT = tmp_path
-    settings.RUNNER_SANDBOX_HOST = "namespace"
+    settings.RUNNER_SANDBOX_BACKEND = "namespace"
     settings.RUNNER_NAMESPACE_TOKEN = token
     settings.RUNNER_NAMESPACE_SESSION_MINUTES = 15
     settings.RUNNER_ENVIRONMENTS = sandboxes("python:3.13-slim")

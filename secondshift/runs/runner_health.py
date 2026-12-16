@@ -67,7 +67,11 @@ def check_runner(runner: Runner) -> bool:
         dao.mark_runner_failing(runner.pk)
         return False
     dao.set_runner_environments(
-        runner.pk, offered.images, offered.default, offered.agents
+        runner.pk,
+        offered.images,
+        offered.default,
+        offered.agents,
+        (offered.sandbox or "")[:32],
     )
     if not runner.provisioning_key:
         pin_first_key(runner, key)

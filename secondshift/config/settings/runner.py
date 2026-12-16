@@ -18,7 +18,7 @@ from secondshift.config.constants import (
     LOCAL_GATEWAY_URL,
     AppEnv,
     Environment,
-    SandboxHostName,
+    SandboxBackend,
     SandboxRuntime,
     Service,
     default_agent_image,
@@ -93,12 +93,13 @@ except EnvironmentConfigError as error:
     raise ImproperlyConfigured(
         f"{error} secondshift/config/runner_images.env has the default sandboxes."
     ) from error
-RUNNER_RUNTIME = env.str(AppEnv.RUNNER_RUNTIME, default=SandboxRuntime.GVISOR)
 # Where sandboxes run: this runner's Docker, or a fresh Namespace VM for each
 # session. Only the operator chooses.
-RUNNER_SANDBOX_HOST = env.str(
-    "SECONDSHIFT_RUNNER_SANDBOX_HOST", default=SandboxHostName.LOCAL
+RUNNER_SANDBOX_BACKEND = env.str(
+    AppEnv.RUNNER_SANDBOX_BACKEND, default=SandboxBackend.DOCKER
 )
+# The Docker backend's runtime. The Namespace backend ignores it.
+RUNNER_RUNTIME = env.str(AppEnv.RUNNER_RUNTIME, default=SandboxRuntime.GVISOR)
 RUNNER_NAMESPACE_TOKEN = env.str("SECONDSHIFT_RUNNER_NAMESPACE_TOKEN", default="")
 RUNNER_NAMESPACE_REGION = env.str("SECONDSHIFT_RUNNER_NAMESPACE_REGION", default="us")
 RUNNER_NAMESPACE_CPUS = env.int("SECONDSHIFT_RUNNER_NAMESPACE_CPUS", default=2)
@@ -136,15 +137,21 @@ if len(RUNNER_SERVICE_TOKEN) < 32:
         "SECONDSHIFT_RUNNER_SERVICE_TOKEN must contain at least 32 characters. "
         "On a single host, start SecondShift once to generate it in runner.env."
     )
-if RUNNER_RUNTIME not in set(SandboxRuntime):
+if RUNNER_SANDBOX_BACKEND not in set(SandboxBackend):
     raise ImproperlyConfigured(
-        f"SECONDSHIFT_RUNNER_RUNTIME must be one of {', '.join(SandboxRuntime)}"
+        f"SECONDSHIFT_RUNNER_SANDBOX_BACKEND must be one of {', '.join(SandboxBackend)}"
     )
-if RUNNER_SANDBOX_HOST not in set(SandboxHostName):
-    raise ImproperlyConfigured(
-        f"SECONDSHIFT_RUNNER_SANDBOX_HOST must be one of {', '.join(SandboxHostName)}"
-    )
-if RUNNER_SANDBOX_HOST == SandboxHostName.NAMESPACE:
+if RUNNER_SANDBOX_BACKEND == SandboxBackend.DOCKER:
+    if RUNNER_RUNTIME not in set(SandboxRuntime):
+        raise ImproperlyConfigured(
+            f"SECONDSHIFT_RUNNER_RUNTIME must be one of {', '.join(SandboxRuntime)}"
+        )
+    # Plain Docker is for one person's machine. A server runs gVisor.
+    if not SINGLE_HOST and RUNNER_RUNTIME != SandboxRuntime.GVISOR:
+        raise ImproperlyConfigured(
+            "SECONDSHIFT_RUNNER_RUNTIME must be runsc (gVisor) on a server"
+        )
+if RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE:
     if not RUNNER_NAMESPACE_TOKEN:
         raise ImproperlyConfigured(
             "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN must be set to run sandboxes on Namespace"

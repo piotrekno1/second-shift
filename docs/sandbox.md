@@ -8,7 +8,7 @@ behind it are set by the server operator. Workspaces and repositories cannot
 change them. Everyone in a workspace can see the current settings under
 **Settings → Server**.
 
-![The Server panel on Settings: gVisor isolation, no network, and the python and python_node environments with their pinned images](screenshots/control/server-sandbox.png)
+![The Server panel on Settings: isolation that differs by runner, no network, and the python and python_node environments with their pinned images](screenshots/control/server-sandbox.png)
 
 ## The command sandbox
 
@@ -24,9 +24,9 @@ it. The container has:
 - **capped memory, CPU and processes**: 2 GB, 2 CPUs and 1,024 processes by
   default.
 
-Production requires gVisor (`runsc`), which gives each sandbox its own kernel,
-and refuses to start without it. Plain Docker is for a trial on your own
-machine.
+The runner's [sandbox backend](sandbox-backends.md) decides where the
+container runs and what keeps it apart from other runs: gVisor on the runner's
+own host, or a fresh VM for each session.
 
 When the agent finishes, the runner stops the container. It keeps the files
 the agent saved in `/outputs` and, for jobs that publish changes, a patch of
@@ -34,8 +34,7 @@ the agent's edits. The patch is computed against a record of the commit kept
 outside the sandbox, so the agent cannot tamper with it.
 
 Each command has its own time limit, 5 minutes by default. A command past it
-ends inside the sandbox and the agent can carry on. Under gVisor, a sandbox
-that runs out of memory ends, and the run fails.
+ends inside the sandbox and the agent can carry on.
 
 ## Environments
 
@@ -78,7 +77,7 @@ its tool calls to the broker. See [isolation](agent-subscriptions.md#isolation).
 
 | Variable | Default | Sets |
 | --- | --- | --- |
-| `SECONDSHIFT_RUNNER_RUNTIME` | `runsc` | The OCI runtime for every sandbox. `docker` only on one machine |
+| `SECONDSHIFT_RUNNER_SANDBOX_BACKEND` | `docker` | Where sandboxes run. See [Sandbox backends](sandbox-backends.md) |
 | `SECONDSHIFT_RUNNER_MEMORY` | `2g` | Memory per sandbox, with no extra swap |
 | `SECONDSHIFT_RUNNER_CPUS` | `2` | CPUs per sandbox |
 | `SECONDSHIFT_RUNNER_PIDS_LIMIT` | `1024` | Processes per sandbox |
