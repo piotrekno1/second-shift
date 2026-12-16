@@ -197,6 +197,9 @@ def test_a_run_on_a_vm_has_its_proxy_inbox_and_login_there(
     assert {"agent-proxy", "agent-login"} <= set(puts)
     # The refreshed login replaces the runner's, for the login's next run.
     assert login.read_text() == REFRESHED
+    # It is read, so nothing writes into the session's folder once the agent
+    # ends. A stop may be removing that folder.
+    assert ("get", "agent-login") not in vm.steps
     assert (login.stat().st_mode & 0o777) == 0o600
 
     with pytest.raises(RunnerProtocolError, match="not be repeated"):

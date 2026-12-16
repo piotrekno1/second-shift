@@ -301,17 +301,18 @@ def keep_refreshed_login(
 ) -> None:
     """Bring back a login the CLI refreshed on the VM, so later runs use it.
 
-    Only Codex refreshes its login. A file that isn't a login is ignored.
+    Only Codex refreshes its login. A file that isn't a login is ignored. The
+    login is read, not copied into the session's folder, which a stop may be
+    removing at the same time.
     """
     if backend != AgentBackend.CODEX:
         return
     name = AUTH_FILES[backend]
     try:
-        host.get(copy)
-        refreshed = (copy / name).read_bytes()
-    except (OSError, RunnerProtocolError):
+        refreshed = host.read(copy / name, MAX_LOGIN_BYTES)
+    except RunnerProtocolError:
         return
-    if len(refreshed) > MAX_LOGIN_BYTES or refreshed == (login / name).read_bytes():
+    if refreshed == (login / name).read_bytes():
         return
     try:
         tokens = json.loads(refreshed).get("tokens")

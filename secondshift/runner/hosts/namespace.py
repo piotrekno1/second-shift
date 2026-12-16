@@ -448,6 +448,23 @@ class NamespaceHost(SandboxHost):
                 "The runner could not copy files back from the VM."
             )
 
+    def read(self, local: Path, limit: int) -> bytes:
+        try:
+            completed = subprocess.run(
+                self.ssh("head", "-c", str(limit + 1), self.path(local)),
+                cwd=self.access,
+                capture_output=True,
+                timeout=DEFAULT_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise RunnerProtocolError(
+                "The runner could not read a file on the VM."
+            ) from error
+        if completed.returncode or len(completed.stdout) > limit:
+            raise RunnerProtocolError("The runner could not read a file on the VM.")
+        return completed.stdout
+
     def discard(self, local: Path) -> None:
         subprocess.run(
             self.ssh("rm", "-rf", self.path(local)),

@@ -32,6 +32,7 @@ from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.setup import run_setup
 from secondshift.runner.sources import receive_source
 from secondshift.runner.tests.fakes import sandboxes
+from secondshift.runner_protocol.collection import OUTPUTS_DIR
 from secondshift.runner_protocol.sessions import CommandRequest, RunnerSessionSpec
 
 TOKEN_FILE = os.environ.get("SECONDSHIFT_NAMESPACE_LIVE_TOKEN_FILE", "")
@@ -136,6 +137,15 @@ def test_a_whole_session_runs_on_its_own_vm(
         )
         assert offline.exit_code != 0
         assert "Errno" in offline.output or "URLError" in offline.output
+
+        # A file is read from the VM without a copy on the runner.
+        report = (
+            Path(RunnerSession.objects.get().workspace_path).parent
+            / OUTPUTS_DIR
+            / "report.md"
+        )
+        assert host.read(report, 100) == b"report\n"
+        assert not report.exists()
 
         # The VM's own token can do nothing in the workspace.
         vm_token = subprocess.run(

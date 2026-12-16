@@ -380,6 +380,22 @@ def test_files_go_to_the_vm_and_come_back(vm: ShellHost, tmp_path: Path) -> None
     assert (local / "new.txt").read_text() == "new"
 
 
+def test_a_file_on_the_vm_is_read_without_a_copy_on_the_runner(
+    vm: ShellHost, tmp_path: Path
+) -> None:
+    local = tmp_path / "work" / "sessions" / "s" / "agent-login" / "auth.json"
+    remote = tmp_path / "vm" / "sessions" / "s" / "agent-login" / "auth.json"
+    remote.parent.mkdir(parents=True)
+    remote.write_bytes(b"login")
+
+    assert vm.read(local, 5) == b"login"
+    assert not (tmp_path / "work" / "sessions").exists()
+    with pytest.raises(RunnerProtocolError, match="could not read"):
+        vm.read(local, 4)
+    with pytest.raises(RunnerProtocolError, match="could not read"):
+        vm.read(local.with_name("missing.json"), 5)
+
+
 def tar_with(*members: tuple[tarfile.TarInfo, bytes]) -> bytes:
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w") as archive:
