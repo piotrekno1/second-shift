@@ -96,33 +96,33 @@ except EnvironmentConfigError as error:
 # Where sandboxes run: this runner's Docker, or a fresh Namespace VM for each
 # session. Only the operator chooses.
 RUNNER_SANDBOX_BACKEND = env_choice(
-    AppEnv.RUNNER_SANDBOX_BACKEND, SandboxBackend.DOCKER, SandboxBackend
+    AppEnv.RUNNER_SANDBOX_BACKEND, SandboxBackend, default=SandboxBackend.DOCKER
 )
 # The Docker backend's runtime. The Namespace backend ignores it.
 RUNNER_RUNTIME = env_choice(
-    AppEnv.RUNNER_RUNTIME, SandboxRuntime.GVISOR, SandboxRuntime
+    AppEnv.RUNNER_RUNTIME, SandboxRuntime, default=SandboxRuntime.GVISOR
 )
 RUNNER_NAMESPACE_TOKEN = env.str("SECONDSHIFT_RUNNER_NAMESPACE_TOKEN", default="")
 RUNNER_NAMESPACE_REGION = env.str("SECONDSHIFT_RUNNER_NAMESPACE_REGION", default="us")
 # Long enough for a project's full checks on the sandbox's 2 CPUs.
 RUNNER_COMMAND_TIMEOUT_SECONDS = env_int(
-    "SECONDSHIFT_RUNNER_COMMAND_TIMEOUT_SECONDS", 300, minimum=1
+    "SECONDSHIFT_RUNNER_COMMAND_TIMEOUT_SECONDS", default=300, minimum=1
 )
 RUNNER_COMMAND_OUTPUT_MAX_BYTES = env_int(
-    "SECONDSHIFT_RUNNER_COMMAND_OUTPUT_MAX_BYTES", 1024 * 1024, minimum=1024
+    "SECONDSHIFT_RUNNER_COMMAND_OUTPUT_MAX_BYTES", default=1024 * 1024, minimum=1024
 )
 RUNNER_MEMORY = env.str("SECONDSHIFT_RUNNER_MEMORY", default="2g")
 RUNNER_CPUS = env.str("SECONDSHIFT_RUNNER_CPUS", default="2")
 # Threads count too. SecondShift's own tests peak at about 520, and Node
 # starts a thread pool per process.
-RUNNER_PIDS_LIMIT = env_int("SECONDSHIFT_RUNNER_PIDS_LIMIT", 1024, minimum=1)
+RUNNER_PIDS_LIMIT = env_int("SECONDSHIFT_RUNNER_PIDS_LIMIT", default=1024, minimum=1)
 # A runner started as root still runs sandboxes as an unprivileged user.
 UNPRIVILEGED_ID = 10001
 RUNNER_SANDBOX_UID = env_int(
-    "SECONDSHIFT_RUNNER_SANDBOX_UID", os.getuid() or UNPRIVILEGED_ID, minimum=0
+    "SECONDSHIFT_RUNNER_SANDBOX_UID", default=os.getuid() or UNPRIVILEGED_ID, minimum=0
 )
 RUNNER_SANDBOX_GID = env_int(
-    "SECONDSHIFT_RUNNER_SANDBOX_GID", os.getgid() or UNPRIVILEGED_ID, minimum=0
+    "SECONDSHIFT_RUNNER_SANDBOX_GID", default=os.getgid() or UNPRIVILEGED_ID, minimum=0
 )
 
 if len(RUNNER_SERVICE_TOKEN) < 32:
@@ -198,7 +198,7 @@ RUNNER_SETUP_PROXY_ADDRESS = env.str(
 RUNNER_SETUP_MANAGED_PROXY = SINGLE_HOST and not RUNNER_SETUP_PROXY_ADDRESS
 RUNNER_SETUP_TIMEOUT_SECONDS = env_int(
     "SECONDSHIFT_RUNNER_SETUP_TIMEOUT_SECONDS",
-    600,
+    default=600,
     minimum=1,
     maximum=MAX_SETUP_SECONDS,
 )

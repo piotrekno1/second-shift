@@ -25,25 +25,26 @@ def test_a_number_out_of_bounds_names_the_setting(
 ) -> None:
     monkeypatch.setenv(NAME, value)
     with pytest.raises(ImproperlyConfigured, match=f"^{NAME} {message}$"):
-        env_int(NAME, 5, **bounds)
+        env_int(NAME, default=5, **bounds)
 
 
 def test_a_number_within_bounds_or_unset_is_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert env_int(NAME, 5, minimum=1, maximum=8) == 5
+    assert env_int(NAME, default=5, minimum=1, maximum=8) == 5
     monkeypatch.setenv(NAME, "8")
-    assert env_int(NAME, 5, minimum=1, maximum=8) == 8
+    assert env_int(NAME, default=5, minimum=1, maximum=8) == 8
 
 
 def test_a_choice_is_one_of_the_enum(monkeypatch: pytest.MonkeyPatch) -> None:
     assert (
-        env_choice(NAME, SandboxBackend.DOCKER, SandboxBackend) is SandboxBackend.DOCKER
+        env_choice(NAME, SandboxBackend, default=SandboxBackend.DOCKER)
+        is SandboxBackend.DOCKER
     )
     monkeypatch.setenv(NAME, "namespace")
-    assert env_choice(NAME, SandboxBackend.DOCKER, SandboxBackend) is (
+    assert env_choice(NAME, SandboxBackend, default=SandboxBackend.DOCKER) is (
         SandboxBackend.NAMESPACE
     )
     monkeypatch.setenv(NAME, "kubernetes")
     with pytest.raises(ImproperlyConfigured, match="must be one of docker, namespace"):
-        env_choice(NAME, SandboxBackend.DOCKER, SandboxBackend)
+        env_choice(NAME, SandboxBackend, default=SandboxBackend.DOCKER)

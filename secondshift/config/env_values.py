@@ -14,7 +14,11 @@ env = Env()
 
 
 def env_int(
-    name: str, default: int, minimum: int | None = None, maximum: int | None = None
+    name: str,
+    *,
+    default: int,
+    minimum: int | None = None,
+    maximum: int | None = None,
 ) -> int:
     """A whole number, within the bounds given."""
     try:
@@ -41,7 +45,7 @@ def bounds(minimum: int | None, maximum: int | None) -> str:
 
 
 def env_choice[Choice: StrEnum](
-    name: str, default: Choice, choices: type[Choice]
+    name: str, choices: type[Choice], *, default: Choice
 ) -> Choice:
     """One of an enum's values."""
     try:
