@@ -47,6 +47,7 @@ function login(id: number, overrides: Partial<AgentConnection> = {}): AgentConne
     recent_runs: 2,
     last_check: null,
     runner_cleanup_pending: false,
+    checking: false,
     ...overrides,
   }
 }

@@ -8,11 +8,11 @@ from ninja.security import django_auth
 
 from secondshift.connections.agents import (
     AgentConnectionError,
-    check_agent_connection,
     disconnect_agent_connection,
     reconnect_agent_connection,
     save_agent_connection,
     set_agent_model,
+    start_login_check,
 )
 from secondshift.connections.dao import (
     own_agent_connections,
@@ -81,15 +81,20 @@ def reconnect_agent(
 
 @router.post("/agent-connections/{connection_id}/check", response=AgentConnectionSchema)
 def check_agent(request: HttpRequest, connection_id: int) -> AgentConnection:
-    """Only the login's owner checks it. The check uses their plan's allowance."""
+    """Only the login's owner checks it. The check uses their plan's allowance.
+
+    It runs in the background. The login shows checking until it ends.
+    """
     workspace = require(request, Action.TEST_CONNECTIONS)
     connection = get_object_or_404(
         own_agent_connections(workspace, request.user), pk=connection_id
     )
     try:
-        check_agent_connection(connection)
+        start_login_check(connection)
     except AgentConnectionError as error:
         raise HttpError(409, str(error)) from None
+    # A quick check may have ended already.
+    connection.refresh_from_db()
     return connection
 
 

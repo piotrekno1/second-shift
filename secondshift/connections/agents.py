@@ -4,7 +4,9 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 
+from dbos import EnqueueOptions
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -13,7 +15,10 @@ from pydantic import ValidationError
 
 from secondshift.agent.image.outcomes import MODEL_NAME, AgentOutcome
 from secondshift.connections.dao import (
+    clear_login_check,
     count_cleanup_attempt,
+    find_login,
+    finish_login_check,
     pending_cleanups,
     queue_cleanup,
 )
@@ -21,7 +26,9 @@ from secondshift.connections.models import AgentConnection, AgentCredentialClean
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.schemas import AgentCheckInput
 from secondshift.runner_protocol.sessions import RunnerProtocolError
+from secondshift.runs.constants import CHECK_AGENT_LOGIN_WORKFLOW
 from secondshift.runs.models import Runner
+from secondshift.runs.orchestration.dbos_runtime import new_dbos_client
 from secondshift.runs.runners import (
     registered_runners,
     runner_client,
@@ -133,6 +140,7 @@ def save_agent_connection(
     connection.connected = True
     # A check described the old login.
     connection.last_check = None
+    connection.check_started_at = None
     connection.full_clean()
     connection.save()
     return connection
@@ -254,6 +262,9 @@ CHECK_RESULTS: dict[str, tuple[bool, str]] = {
     ),
 }
 CHECK_FAILED = (False, "{product} could not finish the check. Check again later.")
+# A check runs for a few minutes at most. One still marked running after this
+# was lost, and another may start.
+CHECK_LOST_AFTER = timedelta(minutes=10)
 
 
 def product_name(backend: str) -> str:
@@ -266,6 +277,13 @@ def check_agent_connection(connection: AgentConnection) -> AgentConnection:
     It uses a little of the plan's allowance. The runner returns only a reason,
     never the CLI's text, so nothing from the provider is stored.
     """
+    connection.last_check = login_check(connection)
+    connection.save(update_fields=["last_check", "updated_at"])
+    return connection
+
+
+def login_check(connection: AgentConnection) -> dict[str, object]:
+    """The check's result, as last_check keeps it. Saves nothing."""
     if not connection.connected:
         raise AgentConnectionError("Reconnect this login before checking it.")
     runner = runner_for_login(str(connection.credential_key))
@@ -295,7 +313,7 @@ def check_agent_connection(connection: AgentConnection) -> AgentConnection:
     ok, message = CHECK_RESULTS.get(reason, CHECK_FAILED)
     product = product_name(connection.backend)
     chosen = connection.default_model or product
-    connection.last_check = {
+    return {
         "ok": ok,
         "reason": reason if reason in CHECK_RESULTS else AgentOutcome.AGENT_FAILED,
         "message": message.format(
@@ -308,8 +326,75 @@ def check_agent_connection(connection: AgentConnection) -> AgentConnection:
         "models": result.models,
         "checked_at": timezone.now().isoformat(),
     }
-    connection.save(update_fields=["last_check", "updated_at"])
+
+
+def is_checking(connection: AgentConnection) -> bool:
+    """A check runs now. One that started long ago was lost, say in a crash."""
+    started = connection.check_started_at
+    return started is not None and timezone.now() - started < CHECK_LOST_AFTER
+
+
+def start_login_check(connection: AgentConnection) -> AgentConnection:
+    """Check the login in the background. The result lands in last_check.
+
+    A check can take a minute when the runner starts a VM for it, longer
+    than a web request may last. A check already running is not repeated.
+    """
+    if not connection.connected:
+        raise AgentConnectionError("Reconnect this login before checking it.")
+    if is_checking(connection):
+        return connection
+    connection.check_started_at = timezone.now()
+    connection.save(update_fields=["check_started_at"])
+    try:
+        enqueue_login_check(connection.pk)
+    except Exception as error:
+        clear_login_check(connection.pk)
+        connection.check_started_at = None
+        raise AgentConnectionError(
+            "SecondShift could not start the check. Try again in a moment."
+        ) from error
     return connection
+
+
+def enqueue_login_check(connection_id: int) -> None:
+    options: EnqueueOptions = {
+        "workflow_name": CHECK_AGENT_LOGIN_WORKFLOW,
+        "queue_name": settings.DBOS_QUEUE_NAME,
+        "workflow_id": f"secondshift-login-check-{connection_id}-{uuid.uuid4().hex[:12]}",
+        "application_name": settings.DBOS_APPLICATION_NAME,
+    }
+    client = new_dbos_client()
+    try:
+        client.enqueue(options, connection_id)
+    finally:
+        try:
+            client.destroy()
+        except Exception:
+            logger.warning("Could not close the queue client for login checks")
+
+
+def run_login_check(connection_id: int) -> None:
+    """The background check. A login replaced meanwhile keeps its new state."""
+    connection = find_login(connection_id)
+    if connection is None:
+        return
+    key = connection.credential_key
+    try:
+        result = login_check(connection)
+    except AgentConnectionError as error:
+        result = {
+            "ok": False,
+            "reason": AgentOutcome.AGENT_FAILED,
+            "message": str(error),
+            "models": [],
+            "checked_at": timezone.now().isoformat(),
+        }
+    except BaseException:
+        clear_login_check(connection_id)
+        raise
+    if not finish_login_check(connection_id, key, result):
+        clear_login_check(connection_id)
 
 
 def sign_in_refused(connection: AgentConnection) -> bool:

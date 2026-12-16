@@ -282,6 +282,27 @@ def find_agent_connection(
     ).first()
 
 
+def find_login(connection_id: int) -> AgentConnection | None:
+    return AgentConnection.objects.filter(pk=connection_id).first()
+
+
+def finish_login_check(
+    connection_id: int, credential_key: uuid.UUID, last_check: dict[str, object]
+) -> bool:
+    """Keep the check's result, unless the login was replaced while it ran."""
+    return bool(
+        AgentConnection.objects.filter(
+            pk=connection_id, credential_key=credential_key
+        ).update(
+            last_check=last_check, check_started_at=None, updated_at=timezone.now()
+        )
+    )
+
+
+def clear_login_check(connection_id: int) -> None:
+    AgentConnection.objects.filter(pk=connection_id).update(check_started_at=None)
+
+
 def queue_cleanup(connection: AgentConnection) -> AgentCredentialCleanup:
     """Ask the runners to forget the login's cached credentials."""
     cleanup, _ = AgentCredentialCleanup.objects.get_or_create(

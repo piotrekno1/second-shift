@@ -219,6 +219,8 @@ class AgentConnection(models.Model):
     default_model = models.CharField(max_length=200, blank=True)
     # The last login check: ok, reason, message and checked_at. Never CLI output.
     last_check = models.JSONField(null=True, blank=True)
+    # When the check running now started. Empty when none runs.
+    check_started_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
