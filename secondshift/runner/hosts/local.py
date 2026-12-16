@@ -9,6 +9,7 @@ from secondshift.config.constants import SandboxRuntime
 from secondshift.docker import commands
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS
 from secondshift.runner.hosts.base import RunnerConfigurationError, SandboxHost
+from secondshift.runner_protocol.sessions import RunnerProtocolError
 
 
 class LocalHost(SandboxHost):
@@ -25,6 +26,16 @@ class LocalHost(SandboxHost):
 
     def get(self, local: Path) -> None:
         return None
+
+    def read(self, local: Path, limit: int) -> bytes:
+        try:
+            with local.open("rb") as stream:
+                data = stream.read(limit + 1)
+        except OSError as error:
+            raise RunnerProtocolError("The runner could not read the file.") from error
+        if len(data) > limit:
+            raise RunnerProtocolError("The file is too large.")
+        return data
 
     def discard(self, local: Path) -> None:
         return None

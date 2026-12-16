@@ -92,6 +92,14 @@ class SandboxHost(ABC):
         """
 
     @abstractmethod
+    def read(self, local: Path, limit: int) -> bytes:
+        """A file from this host's copy of a runner folder, up to limit bytes.
+
+        The runner's own copy stays as it is. Raises RunnerProtocolError when
+        the file can't be read or is larger.
+        """
+
+    @abstractmethod
     def discard(self, local: Path) -> None:
         """Remove this host's copy of a runner folder, if it has one."""
 
