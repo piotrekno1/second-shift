@@ -350,10 +350,30 @@ def test_files_from_a_vm_cannot_leave_their_folder(
     monkeypatch.setattr(ShellHost, "ssh", lambda self, *remote: ["cat", str(archive)])
     local = tmp_path / "work" / "sessions" / "s" / "workspace"
 
-    with pytest.raises(RunnerProtocolError, match="copy files back"):
-        vm.get(local)
+    vm.get(local)
 
     assert not (tmp_path / "outside").exists()
+    assert not (local / "escape").is_symlink()
+    assert (local / "escape" / "owned.txt").read_text() == "owned"
+
+
+def test_a_virtualenv_from_a_vm_copies_without_its_python_link(
+    vm: ShellHost, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    python = tarfile.TarInfo(".venv/bin/python")
+    python.type = tarfile.SYMTYPE
+    python.linkname = "/usr/local/bin/python3"
+    package = tarfile.TarInfo(".venv/lib/package.py")
+    package.size = 4
+    archive = tmp_path / "venv.tar"
+    archive.write_bytes(tar_with((python, b""), (package, b"code")))
+    monkeypatch.setattr(ShellHost, "ssh", lambda self, *remote: ["cat", str(archive)])
+    local = tmp_path / "work" / "sessions" / "s" / "workspace"
+
+    vm.get(local)
+
+    assert (local / ".venv" / "lib" / "package.py").read_text() == "code"
+    assert not (local / ".venv" / "bin" / "python").exists()
 
 
 def test_files_from_a_vm_have_a_size_limit(
