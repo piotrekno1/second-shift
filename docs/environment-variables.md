@@ -104,7 +104,7 @@ Put these in `runner.env` unless the table names other services:
 | `SECONDSHIFT_RUNNER_WORK_ROOT` | Persistent runner workspace and session directory. The generated absolute path must be mounted at the identical path on the Docker host. |
 | `SECONDSHIFT_RUNNER_SANDBOX_BACKEND` | Where sandboxes run: `docker`, the runner's own Docker, or `namespace`, a fresh Namespace VM for each session. Default `docker`. See [Sandbox backends](sandbox-backends.md). |
 | `SECONDSHIFT_RUNNER_RUNTIME` | With the `docker` backend, the Docker runtime for sandboxes. Default `runsc`, which a server requires. `docker` only on one machine. See [Docker and gVisor](sandbox-docker.md). |
-| `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` | Required with the `namespace` backend. A Namespace token that can create and destroy instances. It stays on the runner. See [Namespace](sandbox-namespace.md). |
+| `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` | Required with the `namespace` backend. A Namespace token that can create, reach and destroy instances. It stays on the runner. See [Namespace](sandbox-namespace.md#set-it-up) for the command that creates it. |
 | `SECONDSHIFT_RUNNER_NAMESPACE_REGION` | Namespace region for the API and VMs. Default `us`. |
 | `SECONDSHIFT_SANDBOX_<NAME>` | A sandbox image that jobs choose with `environment: <name>`, such as `SECONDSHIFT_SANDBOX_PYTHON_NODE` for `python_node`. Set one variable per sandbox. Runner only. Servers require an image pinned by digest. Generated `runner.env` files offer `python` and `python_node`. See [sandboxes](runners.md#sandbox-images). |
 | `SECONDSHIFT_SANDBOX_DEFAULT` | Required. The sandbox for jobs that name no environment, such as `python`. Runner only. |

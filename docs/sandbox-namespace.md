@@ -10,7 +10,20 @@ need gVisor.
 ## Set it up
 
 1. Create a Namespace workspace just for SecondShift.
-2. In it, create a token that can create and destroy instances.
+2. In it, create a token for the runner with
+   `nsc`, Namespace's CLI:
+
+   ```sh
+   nsc token create --name secondshift-runner \
+     --expires_in 365d \
+     --grant '{"resource_type":"instance","resource_id":"*","actions":["create","destroy","get","list","ssh","wait"]}' \
+     --grant '{"resource_type":"tenant","resource_id":"*","actions":["get"]}' \
+     -o json
+   ```
+
+   The token is the `bearer_token` in the output. The runner gives each VM
+   permission to read the workspace and nothing more, so the token needs
+   `tenant` `get` too. Without it, Namespace refuses every VM.
 3. Add the backend and the token to the runner's `runner.env`, then restart
    the runner:
 
@@ -20,7 +33,7 @@ SECONDSHIFT_RUNNER_NAMESPACE_TOKEN=...
 ```
 
 The runner checks the token when it starts, so a wrong one shows up right
-away.
+away. Before the token expires, create a new one and replace it.
 
 ## What happens during a run
 
@@ -69,7 +82,12 @@ default `python` and `python_node` images are.
 
 [Subscriptions](agent-subscriptions.md) run on the session's VM too, next to
 its sandbox. They need the runner's relay, which both Compose files turn on.
-Without it, the runner shows `agents=no`.
+Without it, the runner shows `agents=no`. With `secondshift up`, turn it on
+in `runner.env` with any free port:
+
+```sh
+SECONDSHIFT_RUNNER_AGENT_RELAY_PORT=8011
+```
 
 On the VM, the runner starts:
 
@@ -96,5 +114,5 @@ Set these in the runner's `runner.env`.
 | Variable | Default | Sets |
 | --- | --- | --- |
 | `SECONDSHIFT_RUNNER_SANDBOX_BACKEND` | `docker` | `namespace` for this backend |
-| `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` | Unset | Required. A token that can create and destroy instances. It stays on the runner |
+| `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` | Unset | Required. A token that can create, reach and destroy instances. See [Set it up](#set-it-up). It stays on the runner |
 | `SECONDSHIFT_RUNNER_NAMESPACE_REGION` | `us` | The region for the API and the VMs |

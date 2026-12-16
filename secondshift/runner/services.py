@@ -71,6 +71,12 @@ COMMAND_KILL_AFTER_SECONDS = 5
 COMMAND_STOP_GRACE_SECONDS = 10
 
 
+def docker_reason(completed: subprocess.CompletedProcess[str]) -> str:
+    """Docker's last line of output, for an error that says why it failed."""
+    lines = (completed.stderr or completed.stdout or "").strip().splitlines()
+    return lines[-1] if lines else "no output"
+
+
 def support_images(hosts: SandboxHosts) -> list[str]:
     """The agents' images, and the proxies' when the runner starts them."""
     images = list(AGENT_IMAGES.values()) if agents_configured(hosts) else []
@@ -107,9 +113,9 @@ class DockerRunnerService:
             return
         pulled = host.run("pull", image, timeout=600)
         if pulled.returncode:
-            detail = (pulled.stderr or pulled.stdout).strip().splitlines()
-            reason = detail[-1] if detail else "no output"
-            raise RunnerConfigurationError(f"Couldn't pull the image {image}: {reason}")
+            raise RunnerConfigurationError(
+                f"Couldn't pull the image {image}: {docker_reason(pulled)}"
+            )
 
     def start(self, spec: RunnerSessionSpec) -> str:
         image = settings.RUNNER_ENVIRONMENTS.image(spec.environment)
@@ -220,14 +226,22 @@ class DockerRunnerService:
             self.pull_image(host, PROXY_IMAGE)
         for name in MOUNTED_DIRS:
             host.put(workspace.parent / name)
-        completed = host.run(
-            *self.create_command(host, image, container_name, workspace)
-        )
+        create = self.create_command(host, image, container_name, workspace)
+        completed = host.run(*create)
         if completed.returncode:
-            raise RunnerProtocolError("The runner could not create the sandbox.")
+            # Docker on a Namespace VM now and then drops a create with a
+            # transport error. Once more, without what the first left behind.
+            self.remove_container(host, container_name)
+            completed = host.run(*create)
+        if completed.returncode:
+            raise RunnerProtocolError(
+                f"The runner could not create the sandbox: {docker_reason(completed)}"
+            )
         completed = host.run("start", container_name)
         if completed.returncode:
-            raise RunnerProtocolError("The runner could not start the sandbox.")
+            raise RunnerProtocolError(
+                f"The runner could not start the sandbox: {docker_reason(completed)}"
+            )
 
     def execute(self, session_id: str, request: CommandRequest) -> CommandResult:
         cached = self.reserve_command(session_id, request)

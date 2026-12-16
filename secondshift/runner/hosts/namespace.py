@@ -266,6 +266,17 @@ def egress_policy(domains: Sequence[str]) -> dict[str, Any]:
     }
 
 
+def safe_member(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
+    """The sandbox wrote these files. Leave out what the data filter refuses:
+    links and paths that leave the folder, and devices. A virtualenv's link to
+    its Python is one, and fails the whole copy otherwise.
+    """
+    try:
+        return tarfile.data_filter(member, dest)
+    except tarfile.FilterError:
+        return None
+
+
 def decode_bytes(value: str) -> bytes:
     """Connect JSON sends bytes as base64."""
     return base64.b64decode(value)
@@ -399,9 +410,7 @@ class NamespaceHost(SandboxHost):
                     fileobj=LimitedReader(process.stdout, MAX_FETCHED_BYTES),
                     mode="r|",
                 ) as archive:
-                    # The sandbox wrote these files. The data filter refuses
-                    # links and paths that leave the folder, and devices.
-                    archive.extractall(local, filter="data")
+                    archive.extractall(local, filter=safe_member)
                 process.wait(timeout=COPY_TIMEOUT_SECONDS)
             except (OSError, tarfile.TarError, subprocess.TimeoutExpired) as error:
                 process.kill()
