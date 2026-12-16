@@ -63,7 +63,6 @@ def test_a_whole_session_runs_on_its_own_vm(settings: Any, tmp_path: Path) -> No
     settings.RUNNER_WORK_ROOT = tmp_path
     settings.RUNNER_SANDBOX_BACKEND = "namespace"
     settings.RUNNER_NAMESPACE_TOKEN = token
-    settings.RUNNER_NAMESPACE_SESSION_MINUTES = 15
     settings.RUNNER_ENVIRONMENTS = sandboxes("python:3.13-slim")
     sha256, payload = source()
     receive_source(sha256, io.BytesIO(payload), len(payload))
@@ -75,6 +74,8 @@ def test_a_whole_session_runs_on_its_own_vm(settings: Any, tmp_path: Path) -> No
         environment="python",
         source_sha256=sha256,
         collect_changes=True,
+        # Namespace deletes the VM about half an hour on, if the test can't.
+        time_limit_seconds=60,
     )
     api = NamespaceApi(token, settings.RUNNER_NAMESPACE_REGION)
     hosts = NamespaceHosts(api)

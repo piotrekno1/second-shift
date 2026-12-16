@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from secondshift.runner import setup
-from secondshift.runner.hosts import SameHost
+from secondshift.runner.hosts import SameHost, session_lifetime_seconds
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.setup import run_setup, setup_command
@@ -141,3 +141,19 @@ def test_setup_mounts_the_hosts_workspace_and_brings_it_back_for_the_baseline(
 
     assert f"--mount=type=bind,src=/host{workspace},dst=/workspace" in command
     assert host.steps[-2:] == [("get", "workspace"), ("baseline", "workspace")]
+
+
+def test_a_session_lasts_its_setup_its_run_and_a_margin() -> None:
+    spec = RunnerSessionSpec(
+        run_id=1,
+        session_key="a" * 32,
+        repository="example/project",
+        commit_sha="a" * 40,
+        environment="python",
+        source_sha256="b" * 64,
+        setup=("npm ci", "make"),
+        time_limit_seconds=600,
+    )
+
+    # Two setup commands of up to 15 minutes, the run's 10 and half an hour.
+    assert session_lifetime_seconds(spec) == 2 * 900 + 600 + 1800

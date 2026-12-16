@@ -102,15 +102,6 @@ RUNNER_SANDBOX_BACKEND = env.str(
 RUNNER_RUNTIME = env.str(AppEnv.RUNNER_RUNTIME, default=SandboxRuntime.GVISOR)
 RUNNER_NAMESPACE_TOKEN = env.str("SECONDSHIFT_RUNNER_NAMESPACE_TOKEN", default="")
 RUNNER_NAMESPACE_REGION = env.str("SECONDSHIFT_RUNNER_NAMESPACE_REGION", default="us")
-RUNNER_NAMESPACE_CPUS = env.int("SECONDSHIFT_RUNNER_NAMESPACE_CPUS", default=2)
-RUNNER_NAMESPACE_MEMORY_MB = env.int(
-    "SECONDSHIFT_RUNNER_NAMESPACE_MEMORY_MB", default=4096
-)
-# A VM is deleted at this deadline even if the runner never ends its session.
-# Longer than the longest run SecondShift allows, two hours.
-RUNNER_NAMESPACE_SESSION_MINUTES = env.int(
-    "SECONDSHIFT_RUNNER_NAMESPACE_SESSION_MINUTES", default=150
-)
 # Long enough for a project's full checks on the sandbox's 2 CPUs.
 RUNNER_COMMAND_TIMEOUT_SECONDS = env.int(
     "SECONDSHIFT_RUNNER_COMMAND_TIMEOUT_SECONDS", default=300
@@ -158,14 +149,6 @@ if RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE:
         )
     if not re.fullmatch(r"[a-z0-9-]+", RUNNER_NAMESPACE_REGION):
         raise ImproperlyConfigured("SECONDSHIFT_RUNNER_NAMESPACE_REGION is invalid")
-    if RUNNER_NAMESPACE_CPUS < 1 or RUNNER_NAMESPACE_MEMORY_MB % 1024:
-        raise ImproperlyConfigured(
-            "A Namespace VM needs at least one CPU and memory in whole GiB"
-        )
-    if RUNNER_NAMESPACE_SESSION_MINUTES < 1:
-        raise ImproperlyConfigured(
-            "SECONDSHIFT_RUNNER_NAMESPACE_SESSION_MINUTES must be positive"
-        )
 if RUNNER_COMMAND_TIMEOUT_SECONDS < 1:
     raise ImproperlyConfigured("Runner command timeout must be positive")
 if RUNNER_COMMAND_OUTPUT_MAX_BYTES < 1024:

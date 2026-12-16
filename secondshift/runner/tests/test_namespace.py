@@ -5,6 +5,7 @@ import json
 import shlex
 import stat
 import tarfile
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +14,14 @@ import pytest
 
 from secondshift.runner import agents, setup
 from secondshift.runner.hosts import namespace
+from secondshift.runner.hosts.base import RunnerConfigurationError
 from secondshift.runner.hosts.namespace import (
     NamespaceApi,
     NamespaceHost,
     NamespaceHosts,
     SshAccess,
+    VmShape,
+    vm_shape,
     write_access,
 )
 from secondshift.runner.models import RunnerSession
@@ -87,11 +91,11 @@ def hosts(settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any
 def test_every_vm_gets_a_token_that_can_do_nothing_and_no_way_out(
     settings: Any,
 ) -> None:
-    settings.RUNNER_NAMESPACE_CPUS = 4
-    settings.RUNNER_NAMESPACE_MEMORY_MB = 8192
+    settings.RUNNER_CPUS = "3"
+    settings.RUNNER_MEMORY = "5g"
     fake = FakeNamespace()
 
-    assert fake.api().create("run-7") == "vm1"
+    assert fake.api().create("run-7", 3600) == "vm1"
 
     ((method, body),) = fake.calls
     assert method == "CreateInstance"
@@ -115,8 +119,37 @@ def test_every_vm_gets_a_token_that_can_do_nothing_and_no_way_out(
         "memoryMegabytes": 8192,
     }
     assert body["labels"] == [{"name": "secondshift-session", "value": "run-7"}]
-    assert body["deadline"].endswith("Z")
+    deadline = datetime.fromisoformat(body["deadline"])
+    assert abs(deadline - datetime.now(UTC) - timedelta(hours=1)) < timedelta(minutes=1)
     assert fake.headers == [f"Bearer {TOKEN}"]
+
+
+@pytest.mark.parametrize(
+    ("cpus", "memory", "shape"),
+    [
+        # The defaults: room for Docker and the VM's own system.
+        ("2", "2g", VmShape(2, 4)),
+        ("0.5", "512m", VmShape(2, 4)),
+        ("1.5", "1536M", VmShape(2, 4)),
+        ("3", "5g", VmShape(4, 8)),
+        ("16", "2g", VmShape(16, 16)),
+        ("2", "100g", VmShape(2, 128)),
+    ],
+)
+def test_the_vm_is_sized_from_the_sandbox_limits(
+    cpus: str, memory: str, shape: VmShape
+) -> None:
+    assert vm_shape(cpus, memory) == shape
+
+
+@pytest.mark.parametrize(
+    ("cpus", "memory"), [("lots", "2g"), ("0", "2g"), ("2", "2t"), ("64", "2g")]
+)
+def test_a_runner_with_sandbox_limits_no_vm_fits_does_not_start(
+    cpus: str, memory: str
+) -> None:
+    with pytest.raises(RunnerConfigurationError):
+        vm_shape(cpus, memory)
 
 
 def test_a_refusal_names_the_call_but_never_the_token() -> None:
@@ -138,8 +171,8 @@ def test_a_session_gets_its_own_vm_and_records_it(hosts: Any, tmp_path: Path) ->
     fake, provider = hosts
     session(tmp_path)
 
-    provider.open("run-7")
-    provider.open("run-7")
+    provider.open("run-7", 3600)
+    provider.open("run-7", 3600)
 
     assert RunnerSession.objects.get().host_instance == "vm1"
     assert fake.methods().count("CreateInstance") == 1
@@ -157,7 +190,7 @@ def test_a_vm_from_a_start_that_crashed_is_found_again(
     ]
     session(tmp_path)
 
-    provider.open("run-7")
+    provider.open("run-7", 3600)
 
     assert "CreateInstance" not in fake.methods()
     _, listed = fake.calls[0]

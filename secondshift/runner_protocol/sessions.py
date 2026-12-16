@@ -49,6 +49,10 @@ MAX_SETUP_COMMANDS = 10
 MAX_SETUP_COMMAND_CHARS = 1000
 # The longest a runner lets one setup command run.
 MAX_SETUP_SECONDS = 900
+# A run's time limit, which the workspace can raise up to the server's ceiling.
+MAX_RUN_SECONDS = 86400
+# What a session gets from a control plane that sends no time limit.
+DEFAULT_RUN_SECONDS = 7200
 # Setup commands are recorded like agent commands, under IDs only setup uses.
 SETUP_CALL_PREFIX = "setup-"
 
@@ -67,6 +71,11 @@ def validate_setup(commands: tuple[str, ...]) -> None:
             raise ValueError(
                 f"each setup command has at most {MAX_SETUP_COMMAND_CHARS} characters"
             )
+
+
+def validate_time_limit(seconds: int) -> None:
+    if not 1 <= seconds <= MAX_RUN_SECONDS:
+        raise ValueError(f"time_limit_seconds must be between 1 and {MAX_RUN_SECONDS}")
 
 
 @dataclass(frozen=True)
@@ -95,11 +104,14 @@ class RunnerSessionSpec:
     # runner runs each one before the agent, with access to package
     # registries only. The network and its allow-list stay server-owned.
     setup: tuple[str, ...] = ()
+    # The run's time limit. Setup commands run before it starts counting.
+    time_limit_seconds: int = DEFAULT_RUN_SECONDS
 
     def __post_init__(self) -> None:
         # JSON brings a list.
         object.__setattr__(self, "setup", tuple(self.setup))
         validate_setup(self.setup)
+        validate_time_limit(self.time_limit_seconds)
         if self.run_id < 1:
             raise ValueError("run_id must be positive")
         if not SESSION_KEY.fullmatch(self.session_key):

@@ -36,6 +36,7 @@ from secondshift.runner.hosts import (
     SandboxHost,
     SandboxHosts,
     get_hosts,
+    session_lifetime_seconds,
 )
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.sources import sweep_sources, unpack_source
@@ -157,7 +158,7 @@ class DockerRunnerService:
         (session_root / SKILL_DIR).mkdir(mode=0o700)
         host: SandboxHost | None = None
         try:
-            host = self.hosts.open(session_id)
+            host = self.hosts.open(session_id, session_lifetime_seconds(spec))
             self.remove_container(host, container_name)
             self.prepare_sandbox(host, spec, image, container_name, workspace)
             set_command_timeout(session_id, self.has_timeout(host, container_name))

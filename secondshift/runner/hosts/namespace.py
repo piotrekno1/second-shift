@@ -7,6 +7,8 @@ machine, and the VM is the boundary between sessions.
 """
 
 import base64
+import math
+import re
 import shlex
 import shutil
 import subprocess
@@ -44,6 +46,16 @@ NO_EGRESS = {
     "mode": "BLOCK",
     "rules": [{"op": "ALLOW", "matcher": {"matchDomains": ["nothing.invalid"]}}],
 }
+# The VM holds the session's sandbox, Docker and its own system. It gets the
+# sandbox's CPUs, and its memory plus this much for the rest.
+VM_EXTRA_MEMORY_GIB = 2
+# Sizes every page of Namespace's docs accepts. The VM gets the smallest that
+# fits, and never less memory in GiB than CPUs.
+VM_CPUS = (2, 4, 8, 16, 32)
+VM_MEMORY_GIB = (2, 4, 8, 16, 32, 64, 128, 256, 512)
+# Docker's memory format, such as 2g or 512m.
+DOCKER_MEMORY = re.compile(r"(\d+(?:\.\d+)?)([bkmg]?)", re.IGNORECASE)
+DOCKER_MEMORY_UNITS = {"": 1, "b": 1, "k": 1024, "m": 1024**2, "g": 1024**3}
 READY_TIMEOUT_SECONDS = 180
 READY_POLL_SECONDS = 1
 # Where the runner's folders go on the VM.
@@ -103,18 +115,17 @@ class NamespaceApi:
     def check(self) -> None:
         self.call("ListInstances", {"maxEntries": 1})
 
-    def create(self, session_id: str) -> str:
-        deadline = datetime.now(UTC) + timedelta(
-            minutes=settings.RUNNER_NAMESPACE_SESSION_MINUTES
-        )
+    def create(self, session_id: str, lifetime_seconds: int) -> str:
+        deadline = datetime.now(UTC) + timedelta(seconds=lifetime_seconds)
+        shape = vm_shape(settings.RUNNER_CPUS, settings.RUNNER_MEMORY)
         payload = self.call(
             "CreateInstance",
             {
                 "shape": {
                     "os": "linux",
                     "machineArch": "amd64",
-                    "virtualCpu": settings.RUNNER_NAMESPACE_CPUS,
-                    "memoryMegabytes": settings.RUNNER_NAMESPACE_MEMORY_MB,
+                    "virtualCpu": shape.cpus,
+                    "memoryMegabytes": shape.memory_gib * 1024,
                 },
                 "deadline": deadline.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "documentedPurpose": "SecondShift sandbox session",
@@ -172,6 +183,35 @@ class NamespaceApi:
             "DestroyInstance",
             {"instanceId": instance, "reason": "SecondShift session ended"},
         )
+
+
+@dataclass(frozen=True)
+class VmShape:
+    cpus: int
+    memory_gib: int
+
+
+def vm_shape(sandbox_cpus: str, sandbox_memory: str) -> VmShape:
+    """The smallest VM that holds one sandbox with these Docker limits."""
+    try:
+        cpus = math.ceil(float(sandbox_cpus))
+    except ValueError as error:
+        raise RunnerConfigurationError("SECONDSHIFT_RUNNER_CPUS is invalid") from error
+    memory = DOCKER_MEMORY.fullmatch(sandbox_memory.strip())
+    if cpus < 1 or memory is None:
+        raise RunnerConfigurationError(
+            "SECONDSHIFT_RUNNER_CPUS or SECONDSHIFT_RUNNER_MEMORY is invalid"
+        )
+    number, unit = memory.groups()
+    gib = float(number) * DOCKER_MEMORY_UNITS[unit.lower()] / 1024**3
+    needed = max(cpus, math.ceil(gib) + VM_EXTRA_MEMORY_GIB)
+    vm_cpus = next((size for size in VM_CPUS if size >= cpus), None)
+    vm_memory = next((size for size in VM_MEMORY_GIB if size >= needed), None)
+    if vm_cpus is None or vm_memory is None:
+        raise RunnerConfigurationError(
+            "No Namespace VM is large enough for the sandbox's CPU and memory limits"
+        )
+    return VmShape(vm_cpus, max(vm_memory, vm_cpus))
 
 
 def decode_bytes(value: str) -> bytes:
@@ -358,16 +398,19 @@ class NamespaceHosts(SandboxHosts):
         )
 
     def verify(self) -> None:
+        vm_shape(settings.RUNNER_CPUS, settings.RUNNER_MEMORY)
         try:
             self.api.check()
         except RunnerProtocolError as error:
             raise RunnerConfigurationError(str(error)) from error
 
-    def open(self, session_id: str) -> SandboxHost:
+    def open(self, session_id: str, lifetime_seconds: int) -> SandboxHost:
         instance = session_host_instance(session_id)
         if not instance:
             # A start that failed after creating the VM left it labelled.
-            instance = self.api.find(session_id) or self.api.create(session_id)
+            instance = self.api.find(session_id) or self.api.create(
+                session_id, lifetime_seconds
+            )
             set_session_host_instance(session_id, instance)
         self.api.wait_ready(instance)
         return self.connect(instance)

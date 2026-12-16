@@ -117,6 +117,8 @@ def test_runner_session_uses_only_the_frozen_server_plan(db, monkeypatch) -> Non
             commit_sha="a" * 40,
             environment="node",
             source_sha256="e" * 64,
+            # The run's time limit, so a VM made for it can expire.
+            time_limit_seconds=900,
         )
     ]
     assert snapshots == [(run.job.repository.pk, "a" * 40)]

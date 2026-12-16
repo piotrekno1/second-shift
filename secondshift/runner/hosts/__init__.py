@@ -13,6 +13,7 @@ from secondshift.runner.hosts.base import (
     SameHost,
     SandboxHost,
     SandboxHosts,
+    session_lifetime_seconds,
 )
 from secondshift.runner.hosts.local import LocalHost
 from secondshift.runner_protocol.environments import SandboxIsolation
@@ -26,6 +27,7 @@ __all__ = [
     "get_host",
     "get_hosts",
     "sandbox_isolation",
+    "session_lifetime_seconds",
 ]
 
 
