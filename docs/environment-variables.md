@@ -104,7 +104,7 @@ Put these in `runner.env` unless the table names other services:
 | `SECONDSHIFT_RUNNER_WORK_ROOT` | Persistent runner workspace and session directory. The generated absolute path must be mounted at the identical path on the Docker host. |
 | `SECONDSHIFT_RUNNER_SANDBOX_BACKEND` | Where sandboxes run: `docker`, the runner's own Docker, or `namespace`, a fresh Namespace VM for each session. Default `docker`. See [Sandbox backends](sandbox-backends.md). |
 | `SECONDSHIFT_RUNNER_RUNTIME` | With the `docker` backend, the Docker runtime for sandboxes. Default `runsc`, which a server requires. `docker` only on one machine. See [Docker and gVisor](sandbox-docker.md). |
-| `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` | Required with the `namespace` backend. See [Namespace](sandbox-namespace.md). A Namespace token that can create and destroy instances. It is never logged or sent to a VM. |
+| `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` | Required with the `namespace` backend. A Namespace token that can create and destroy instances. It stays on the runner. See [Namespace](sandbox-namespace.md). |
 | `SECONDSHIFT_RUNNER_NAMESPACE_REGION` | Namespace region for the API and VMs. Default `us`. |
 | `SECONDSHIFT_RUNNER_NAMESPACE_CPUS`, `SECONDSHIFT_RUNNER_NAMESPACE_MEMORY_MB` | Each VM's size. Default `2` CPUs and `4096` MB, in whole GiB. The sandbox's own limits still apply inside it. |
 | `SECONDSHIFT_RUNNER_NAMESPACE_SESSION_MINUTES` | Namespace deletes each VM this long after it starts, even if the runner never does. Default `150`, longer than the longest run. |

@@ -16,14 +16,10 @@ environment, and the control plane sends the run to a runner that offers it.
 
 ## Sandbox backends
 
-Each runner sets where its sandboxes run with
-`SECONDSHIFT_RUNNER_SANDBOX_BACKEND`. `docker` runs them on the runner's own
-Docker under gVisor. `namespace` runs them on a fresh Namespace VM for each
-session. [Sandbox backends](sandbox-backends.md) compares them.
-
-A repository never picks a backend, an agent driver, a runtime flag, an image,
-a capability, a network or a mount. A runner on a server refuses to start
-unless its backend's isolation is in place.
+Each runner chooses where its sandboxes run with
+`SECONDSHIFT_RUNNER_SANDBOX_BACKEND`: `docker` on its own host under gVisor,
+or `namespace` on a fresh Namespace VM for each session.
+[Sandbox backends](sandbox-backends.md) compares them.
 
 ## Sandbox images
 
