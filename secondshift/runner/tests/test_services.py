@@ -469,6 +469,49 @@ def test_a_failed_create_says_what_docker_said(
         DockerRunnerService().start(spec)
 
 
+@pytest.mark.django_db
+def test_a_create_that_fails_once_is_tried_again(
+    settings, monkeypatch, tmp_path: Path
+) -> None:
+    settings.RUNNER_WORK_ROOT = tmp_path
+    settings.RUNNER_ENVIRONMENTS = sandboxes("secondshift-runner:test")
+    calls: list[list[str]] = []
+
+    def run(command: list[str], timeout: int = 30) -> Mock:
+        calls.append(command)
+        creates = [call for call in calls if call[0] == "create"]
+        if command[0] == "create" and len(creates) == 1:
+            return completed(1, "transport: SendHeader called multiple times")
+        return completed(0)
+
+    answer_docker(monkeypatch, run)
+    monkeypatch.setattr(
+        DockerRunnerService, "prepare_workspace_permissions", lambda *a, **k: None
+    )
+    monkeypatch.setattr(
+        "secondshift.runner.services.unpack_source", lambda *a, **k: None
+    )
+    spec = RunnerSessionSpec(
+        run_id=10,
+        session_key="c" * 32,
+        repository="example/project",
+        commit_sha="a" * 40,
+        environment="default",
+        source_sha256="d" * 64,
+    )
+
+    DockerRunnerService().start(spec)
+
+    name = RunnerSession.objects.get(session_id=spec.session_id).container_name
+    first = calls.index(next(call for call in calls if call[0] == "create"))
+    assert calls[first + 1] == ["rm", "--force", name]
+    assert calls[first + 2][0] == "create"
+    assert (
+        RunnerSession.objects.get(session_id=spec.session_id).status
+        == RunnerSession.Status.ACTIVE
+    )
+
+
 def fake_inspect(running: bool, oom_killed: bool):
     def run_command(command: list[str], timeout: int = 30) -> Mock:
         if command[:1] != ["inspect"]:

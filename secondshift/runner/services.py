@@ -226,9 +226,13 @@ class DockerRunnerService:
             self.pull_image(host, PROXY_IMAGE)
         for name in MOUNTED_DIRS:
             host.put(workspace.parent / name)
-        completed = host.run(
-            *self.create_command(host, image, container_name, workspace)
-        )
+        create = self.create_command(host, image, container_name, workspace)
+        completed = host.run(*create)
+        if completed.returncode:
+            # Docker on a Namespace VM now and then drops a create with a
+            # transport error. Once more, without what the first left behind.
+            self.remove_container(host, container_name)
+            completed = host.run(*create)
         if completed.returncode:
             raise RunnerProtocolError(
                 f"The runner could not create the sandbox: {docker_reason(completed)}"
