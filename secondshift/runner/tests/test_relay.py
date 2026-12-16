@@ -232,6 +232,15 @@ def test_the_relay_and_its_calls_end_with_the_agent(relay_on: str) -> None:
     assert not AgentCall.objects.exists()
 
 
+def test_on_namespace_the_relay_is_on_but_no_port_serves_it(settings: Any) -> None:
+    settings.AGENT_RELAY_PORT = 0
+    settings.RUNNER_SANDBOX_BACKEND = "namespace"
+
+    with relaying("run-1", BROKER_TOKEN):
+        assert AgentRelay.objects.exists()
+        assert agent_post(CALL).status_code == 404
+
+
 def test_without_the_relay_an_agent_registers_nothing(settings: Any) -> None:
     settings.AGENT_RELAY_PORT = 0
 

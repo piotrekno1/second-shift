@@ -210,11 +210,11 @@ dc exec web python manage.py runners add runner-b \
   https://runner-b.example.com --max-sessions 4
 ```
 
-Every runner on Docker runs Claude Code and Codex, from the images it pulls at
-startup. A runner on [Namespace](sandbox-namespace.md#claude-code-and-codex)
-runs them when its relay is on. A runner without them refuses their runs,
-since placement doesn't check yet. `runners add` warns about such a runner,
-and `runners list` shows `agents=no` for it.
+Every runner runs Claude Code and Codex. A runner on Docker pulls their images
+at startup. A runner on [Namespace](sandbox-namespace.md#claude-code-and-codex)
+runs them on each session's VM. A runner without an agent broker URL can't run
+them and refuses their runs, since placement doesn't check yet. `runners add`
+warns about such a runner, and `runners list` shows `agents=no` for it.
 
 The agents on that host reach the internet and their runner only through its
 egress proxy, as on the first host. The relay takes only a running agent's own

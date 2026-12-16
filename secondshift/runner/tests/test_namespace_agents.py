@@ -23,7 +23,7 @@ from secondshift.runner.egress import PROXY_IMAGE
 from secondshift.runner.hosts import SandboxHost, SandboxHosts, get_hosts
 from secondshift.runner.hosts.namespace import NamespaceHosts, VmShape, vm_shape
 from secondshift.runner.models import RunnerSession
-from secondshift.runner.relay import RelayFull
+from secondshift.runner.relay import RelayFull, relay_enabled
 from secondshift.runner.schemas import SessionInput
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.tests.fakes import RecordingHost
@@ -226,17 +226,6 @@ def test_only_a_refreshed_codex_login_comes_back_from_the_vm(
     agents.execute_agent(SESSION_ID, run_input(backend, login, "c"))
 
     assert (settings.AGENT_AUTH_ROOT / ("c" * 32) / name).read_text() == login
-
-
-@pytest.mark.django_db
-def test_a_run_on_a_vm_needs_the_relay(
-    vm: AgentVm, tmp_path: Path, settings: Any
-) -> None:
-    settings.AGENT_RELAY_PORT = 0
-    active_session(tmp_path)
-    with pytest.raises(RunnerProtocolError, match="need its relay"):
-        agents.execute_agent(SESSION_ID, run_input("codex", CODEX_LOGIN, "d"))
-    assert vm.streamed == []
 
 
 def test_codex_runs_on_vms_take_turns_with_a_login(
@@ -461,14 +450,13 @@ def test_a_check_vm_reaches_only_the_providers_and_is_destroyed(
 
 
 @pytest.mark.django_db
-def test_vms_run_cli_agents_when_the_runner_relays(settings: Any) -> None:
+def test_vms_run_cli_agents_with_no_relay_port_or_broker_url(settings: Any) -> None:
     settings.RUNNER_SANDBOX_BACKEND = "namespace"
     settings.RUNNER_NAMESPACE_TOKEN = TOKEN
-    settings.AGENT_BROKER_URL = "http://172.30.0.3:8001/gateway/agent/mcp"
+    settings.AGENT_BROKER_URL = ""
     settings.AGENT_RELAY_PORT = 0
-    assert agents_configured(get_hosts()) is False
-    settings.AGENT_RELAY_PORT = 8003
     assert agents_configured(get_hosts()) is True
+    assert relay_enabled() is True
 
 
 def test_a_session_for_a_cli_agent_pulls_its_images_at_start(

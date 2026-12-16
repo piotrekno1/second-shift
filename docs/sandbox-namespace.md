@@ -81,15 +81,7 @@ default `python` and `python_node` images are.
 ## Claude Code and Codex
 
 [Subscriptions](agent-subscriptions.md) run on the session's VM too, next to
-its sandbox. They need the runner's relay, which both Compose files turn on.
-Without it, the runner shows `agents=no`. With `secondshift up`, turn it on
-in `runner.env` with any free port:
-
-```sh
-SECONDSHIFT_RUNNER_AGENT_RELAY_PORT=8011
-```
-
-On the VM, the runner starts:
+its sandbox. There's nothing to set up for them. On the VM, the runner starts:
 
 - the CLI in [Docker's image of it](agent-subscriptions.md#the-agent-images),
   pulled when the session starts.
