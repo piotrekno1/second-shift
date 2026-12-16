@@ -395,6 +395,12 @@ def registered_runners() -> list[Runner]:
     return dao.all_runners()
 
 
+def agents_offered() -> bool:
+    """Whether runs can use Claude Code and Codex. Each runner says whether it
+    runs them at its health check."""
+    return dao.runners_offer_agents()
+
+
 def runner_for_login(credential_key: str) -> Runner | None:
     """The runner to check a login on: its home, so the check sees the copy
     its runs use.

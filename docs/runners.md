@@ -214,7 +214,8 @@ Every runner runs Claude Code and Codex. A runner on Docker pulls their images
 at startup. A runner on [Namespace](sandbox-namespace.md#claude-code-and-codex)
 runs them on each session's VM. A runner without an agent broker URL can't run
 them and refuses their runs, since placement doesn't check yet. `runners add`
-warns about such a runner, and `runners list` shows `agents=no` for it.
+warns about such a runner, and `runners list` shows `agents=no` for it. Owners can
+add Claude Code and Codex logins once a runner runs them.
 
 The agents on that host reach the internet and their runner only through its
 egress proxy, as on the first host. The relay takes only a running agent's own

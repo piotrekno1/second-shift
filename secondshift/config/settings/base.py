@@ -507,8 +507,8 @@ GITHUB_APP_PRIVATE_KEY = env.str(
 ).replace("\\n", "\n")
 
 
-# Claude Code and Codex. On when the broker URL is set, which the Compose files
-# and one machine do. The runner runs them from Docker's images.
+# Where agents on the runner's Docker reach the gateway. Runs can use Claude
+# Code and Codex when a runner says it runs them.
 AGENT_NETWORK = env.str(AppEnv.AGENT_NETWORK, default="secondshift-agents")
 AGENT_BROKER_URL = env.str(
     AppEnv.AGENT_BROKER_URL,

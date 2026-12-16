@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from secondshift.connections.errors import ExternalToolError
 from secondshift.connections.execution import choose_execution
 from secondshift.connections.models import AgentConnection, Connection
+from secondshift.connections.tests.fixtures import offer_agents
 from secondshift.gateway.models import ModelUsage
 from secondshift.gateway.tokens import aauthenticate, authenticate
 from secondshift.jobs.models import Job
@@ -310,7 +311,7 @@ def test_gateway_and_subscription_use_task_workspace(
     assert authenticate(secret).run_id == run.pk
     assert async_to_sync(aauthenticate)(secret).run_id == run.pk
     settings.AGENT_IMAGE = "server-owned-agent"
-    settings.AGENT_BROKER_URL = "http://gateway/agent/mcp"
+    offer_agents()
     login = AgentConnection.objects.create(
         workspace=repository.workspace,
         owner=owner,
@@ -395,7 +396,7 @@ def test_queued_ad_hoc_run_counts_against_subscription_cap(
     repository: Repository, owner: User, settings: Any
 ) -> None:
     settings.AGENT_IMAGE = "server-owned-agent"
-    settings.AGENT_BROKER_URL = "http://gateway/agent/mcp"
+    offer_agents()
     login = AgentConnection.objects.create(
         workspace=repository.workspace,
         owner=owner,
