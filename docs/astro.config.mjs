@@ -61,9 +61,9 @@ export default defineConfig({
           { label: 'Configure', slug: 'docs/server-configuration', attrs: { 'data-icon': 'drive' } },
           { label: 'Runners', slug: 'docs/runners', attrs: { 'data-icon': 'cpu' } },
           { label: 'Sandbox backends', collapsed: true, items: [
-              { label: 'Overview', slug: 'docs/sandbox-backends', attrs: { 'data-icon': 'box' } },
-              { label: 'Docker and gVisor', slug: 'docs/sandbox-docker', attrs: { 'data-icon': 'server' } },
-              { label: 'Namespace', slug: 'docs/sandbox-namespace', attrs: { 'data-icon': 'layers' } },
+              { label: 'Overview', slug: 'docs/sandbox-backends' },
+              { label: 'Docker and gVisor', slug: 'docs/sandbox-docker' },
+              { label: 'Namespace', slug: 'docs/sandbox-namespace' },
           ] },
           { label: 'GitHub', slug: 'docs/github-app', attrs: { 'data-icon': 'branch' } },
           { label: 'Variables', slug: 'docs/environment-variables', attrs: { 'data-icon': 'sliders' } },

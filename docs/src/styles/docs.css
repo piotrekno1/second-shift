@@ -106,6 +106,13 @@
 .sidebar-pane a[data-icon] { display: flex; align-items: center; gap: .6rem; }
 .sidebar-pane a[data-icon]::before { flex: none; width: .95rem; height: .95rem; background: currentColor; opacity: .7; content: ''; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 .sidebar-pane a[data-icon][aria-current='page']::before { opacity: 1; }
+/* A group inside a section reads like a link, with its pages indented under it. */
+.sidebar-pane ul ul summary { padding: .38rem 0 .38rem .75rem; }
+.sidebar-pane ul ul summary .large { display: flex; align-items: center; gap: .6rem; color: var(--sl-color-gray-3); font: 400 .84rem var(--sl-font); letter-spacing: normal; text-transform: none; }
+.sidebar-pane ul ul summary:hover .large { color: var(--sl-color-white); }
+.sidebar-pane ul ul summary .large::before { flex: none; width: .95rem; height: .95rem; background: currentColor; opacity: .7; content: ''; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; --icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.3 7 12 12l8.7-5M12 22V12'/></svg>"); }
+.sidebar-pane ul ul ul { margin-inline-start: 1.22rem; border-inline-start: 1px solid var(--sl-color-hairline-light); }
+.sidebar-pane ul ul ul a { padding-inline-start: 1rem; }
 /* The one link outside a group reads like the entries above it. */
 .sidebar-pane a[data-icon='message'] { margin-top: .5rem; font-size: var(--sl-text-sm); font-weight: 400; color: var(--sl-color-gray-2); }
 .sidebar-pane a[data-icon='compass'] { --icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><path d='m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z'/></svg>"); }
