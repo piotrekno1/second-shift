@@ -434,6 +434,41 @@ def test_a_stop_during_start_removes_the_sandbox_and_stays_stopped(
     assert not (tmp_path / "sessions" / spec.session_id).exists()
 
 
+@pytest.mark.django_db
+def test_a_failed_create_says_what_docker_said(
+    settings, monkeypatch, tmp_path: Path
+) -> None:
+    settings.RUNNER_WORK_ROOT = tmp_path
+    settings.RUNNER_ENVIRONMENTS = sandboxes("secondshift-runner:test")
+
+    def run(command: list[str], timeout: int = 30) -> Mock:
+        if command[0] == "create":
+            return completed(1, "warning\nError response from daemon: no space left")
+        return completed(0)
+
+    answer_docker(monkeypatch, run)
+    monkeypatch.setattr(
+        DockerRunnerService, "prepare_workspace_permissions", lambda *a, **k: None
+    )
+    monkeypatch.setattr(
+        "secondshift.runner.services.unpack_source", lambda *a, **k: None
+    )
+    spec = RunnerSessionSpec(
+        run_id=9,
+        session_key="c" * 32,
+        repository="example/project",
+        commit_sha="a" * 40,
+        environment="default",
+        source_sha256="d" * 64,
+    )
+
+    with pytest.raises(
+        RunnerProtocolError,
+        match="could not create the sandbox: Error response from daemon: no space left",
+    ):
+        DockerRunnerService().start(spec)
+
+
 def fake_inspect(running: bool, oom_killed: bool):
     def run_command(command: list[str], timeout: int = 30) -> Mock:
         if command[:1] != ["inspect"]:
