@@ -2433,11 +2433,16 @@ summary.run-step-row::-webkit-details-marker {
 /* Run files */
 .segmented {
   display: inline-flex;
-  min-height: 40px;
-  padding: 4px;
+  gap: 2px;
+  min-height: 34px;
+  padding: 3px;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-md);
   background: var(--field);
+}
+/* Sized to its buttons, even where a heading stretches its other children. */
+.panel-heading > .segmented {
+  flex: none;
 }
 .segmented button {
   padding: 0 12px;
@@ -2446,8 +2451,15 @@ summary.run-step-row::-webkit-details-marker {
   background: transparent;
   color: var(--muted);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
+}
+.segmented button:hover {
+  color: var(--ink);
+}
+.segmented button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .segmented button.active {
   background: var(--raised);
