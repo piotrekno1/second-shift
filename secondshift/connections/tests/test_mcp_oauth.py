@@ -18,6 +18,7 @@ from secondshift.connections.mcp.client import (
     update_mcp_connection,
 )
 from secondshift.connections.mcp.oauth import (
+    expire,
     fresh_connection,
     granted_scopes,
     redirect_uri,
@@ -29,6 +30,7 @@ from secondshift.connections.mcp.signin import (
 )
 from secondshift.connections.models import Connection, OAuthAuthorization
 from secondshift.connections.repository_ref import RepositoryRef
+from secondshift.connections.services import revoke_connection
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
 
@@ -590,3 +592,17 @@ def test_reconnect_requests_original_scopes_not_server_added_permissions(
 def test_invalid_granted_scope_response_is_rejected(scope: Any) -> None:
     with pytest.raises(MCPError, match="invalid OAuth scopes"):
         granted_scopes({"scope": scope}, ["read"])
+
+
+def test_a_refused_refresh_keeps_a_revoke_made_meanwhile(
+    fake: FakeServer, workspace: Workspace, owner: Any
+) -> None:
+    connection = complete_authorization(
+        owner, begin(fake, workspace, owner), "good-code", ""
+    )
+    # The refresh read the row before the owner revoked it.
+    revoke_connection(Connection.objects.get(pk=connection.pk))
+
+    expire(connection)
+
+    assert Connection.objects.get(pk=connection.pk).status == Connection.Status.REVOKED

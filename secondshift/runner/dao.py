@@ -42,8 +42,13 @@ def create_session(**fields: Any) -> RunnerSession:
     return RunnerSession.objects.create(**fields)
 
 
-def set_session_status(session_id: str, status: RunnerSession.Status) -> None:
-    RunnerSession.objects.filter(session_id=session_id).update(status=status)
+def finish_starting(session_id: str, status: RunnerSession.Status) -> bool:
+    """Move a starting session on. False when a stop came first."""
+    return bool(
+        RunnerSession.objects.filter(
+            session_id=session_id, status=RunnerSession.Status.STARTING
+        ).update(status=status)
+    )
 
 
 def set_command_timeout(session_id: str, available: bool) -> None:
