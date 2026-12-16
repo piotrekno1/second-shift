@@ -26,6 +26,10 @@ NEXT_STATUSES: dict[str, frozenset[str]] = {
 }
 
 
+class RunStopped(RuntimeError):
+    """Someone stopped the run while the worker was running it."""
+
+
 class TransitionRefused(Exception):
     pass
 

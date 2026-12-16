@@ -77,7 +77,8 @@ from secondshift.runs.reporting.notifications import (
 )
 from secondshift.runs.runners import assign_runner, runner_client_for
 from secondshift.runs.services import create_scheduled_run
-from secondshift.runs.transitions import finish_run, mark_running
+from secondshift.runs.stopping import require_unfinished, was_stopped
+from secondshift.runs.transitions import RunStopped, finish_run, mark_running
 
 logger = logging.getLogger(__name__)
 
@@ -190,6 +191,7 @@ def start_runner_session_step(run_id: int) -> str:
     plan = run.plan
     if plan.repository.config_sha != run.commit_sha:
         raise RuntimeError("The run commit does not match its execution plan.")
+    require_unfinished(run.pk)
     snapshot = source_snapshot(run.repository, run.commit_sha)
     assign_runner(run.pk)
     with runner_client_for(run.pk) as client:
@@ -227,6 +229,13 @@ def start_runner_session_step(run_id: int) -> str:
                 agent=plan.execution.backend,
             )
         )
+        try:
+            require_unfinished(run.pk)
+        except RunStopped:
+            # Stopped while the session started, maybe after the worker had
+            # already tried to stop it.
+            client.stop(session_id)
+            raise
     update_run(run.pk, sandbox_runtime=RunSandbox.ISOLATED_RUNNER)
     add_event(run.pk, "Sandbox started without network access.")
     return session_id
@@ -276,6 +285,9 @@ def run_setup(run_id: int, session_id: str) -> None:
 def collect_outputs_step(run_id: int, session_id: str) -> None:
     """Keep the agent's file changes and saved files before the sandbox goes."""
     run = get_run(run_id, "job", "task__repository")
+    if run.status == Run.Status.CANCELED:
+        # Someone stopped the run, so its sandbox and files are gone.
+        return
     with tempfile.TemporaryDirectory(prefix="secondshift-collection-") as folder:
         archive = Path(folder) / "collection.tar.gz"
         with runner_client_for(run_id) as client:
@@ -361,7 +373,9 @@ def close_mcp_sessions(run_id: int) -> None:
 
 @durable.step(name="secondshift.finish_run")
 @transaction.atomic
-def finish_run_step(run_id: int, stored: dict[str, Any]) -> None:
+def finish_run_step(run_id: int, stored: dict[str, Any]) -> bool:
+    """Record the result. True when someone had stopped the run, so it stays
+    canceled and nothing is delivered."""
     result = AgentResult.model_validate(stored)
     status = Run.Status.SUCCEEDED if result.succeeded else Run.Status.FAILED
     fields: dict[str, object] = {"exit_code": result.exit_code}
@@ -383,9 +397,9 @@ def finish_run_step(run_id: int, stored: dict[str, Any]) -> None:
         reason=result.reason,
     )
     if run is None:
-        # A replay, or the run was canceled while it ran. Its result stands.
+        # A replay, or the run was stopped while it ran. Its result stands.
         logger.info("run %s had already finished", run_id)
-        return
+        return was_stopped(run_id)
     if reached := result.details.get("budget_reached"):
         add_event(
             run.pk,
@@ -401,6 +415,7 @@ def finish_run_step(run_id: int, stored: dict[str, Any]) -> None:
         level="info" if result.succeeded else "error",
         metadata={**result.details, EVENT_PHASE: RunPhase.DELIVERY},
     )
+    return False
 
 
 class RetryableDeliveryError(Exception):
@@ -543,8 +558,9 @@ def retry_notification_workflow(run_id: int, connection_id: int) -> None:
 @durable.step(name="secondshift.fail_run")
 def fail_run_step(
     run_id: int, summary: str, failure: str, reason: str, details: dict[str, object]
-) -> None:
-    mark_run_terminal(
+) -> bool:
+    """Fail the run. True when someone had stopped it, so it stays canceled."""
+    failed = mark_run_terminal(
         run_id,
         Run.Status.FAILED,
         summary,
@@ -553,6 +569,7 @@ def fail_run_step(
         failure=RunFailure(failure),
         reason=reason,
     )
+    return not failed and was_stopped(run_id)
 
 
 def execute_run(run_id: int) -> None:
@@ -584,7 +601,7 @@ def execute_run(run_id: int) -> None:
         collect_outputs(run_id, session_id)
         finished_session, session_id = session_id, None
         stop_finished_session(run_id, finished_session)
-        finish_run_step(run_id, result.model_dump(mode="json"))
+        stopped = finish_run_step(run_id, result.model_dump(mode="json"))
     except Exception as error:
         if session_id is not None:
             try:
@@ -602,14 +619,19 @@ def execute_run(run_id: int) -> None:
             details["timed_out"] = True
         else:
             failure = stage_failure(stage, error)
-        fail_run_step(run_id, failure.summary, failure.kind, failure.reason, details)
+        if fail_run_step(
+            run_id, failure.summary, failure.kind, failure.reason, details
+        ):
+            # Stopping the session ended the run's work. Its status stands.
+            return
         # A failed run notifies too, so a scheduled job never fails silently.
         try:
             deliver(run_id)
         except Exception:
             logger.exception("could not notify about failed run %s", run_id)
         raise
-    deliver(run_id)
+    if not stopped:
+        deliver(run_id)
 
 
 @durable.workflow(name=EXECUTE_RUN_WORKFLOW)

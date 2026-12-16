@@ -21,8 +21,8 @@ from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run, RunEvent, Task
 from secondshift.runs.orchestration import dbos_runtime, dispatch, workflows
-from secondshift.runs.queue import cancel_queued_task
 from secondshift.runs.services import RunRefused
+from secondshift.runs.stopping import stop_run
 from secondshift.runs.tests.test_submissions import (
     start,
     submission,
@@ -244,7 +244,7 @@ def test_capacity_limit_preserves_idempotent_retry(
     assert start(repository, owner).pk == first.pk
     with pytest.raises(RunRefused, match="queue is full"):
         start(repository, owner, idempotency_key="third")
-    cancel_queued_task(second)
+    stop_run(second, owner)
     assert start(repository, owner, idempotency_key="third").pk != second.pk
     assert Task.objects.count() == 3
 
@@ -270,7 +270,7 @@ def test_repository_slots_are_independent(
     assert following.pk != first.pk
 
 
-def test_cancel_is_workspace_scoped_and_rejects_saved_job_runs(
+def test_stop_is_workspace_scoped_and_covers_job_runs(
     repository: Repository,
     owner: User,
     client_queue: Mock,
@@ -280,10 +280,9 @@ def test_cancel_is_workspace_scoped_and_rejects_saved_job_runs(
     create_workspace("Other", "other", stranger)
     client = Client()
     client.force_login(stranger)
-    assert client.post(f"/api/runs/{run.pk}/cancel").status_code == 404
+    assert client.post(f"/api/runs/{run.pk}/stop").status_code == 404
     assert (
-        call(token(stranger, "run"), "cancel_task", run_id=run.pk).get("isError")
-        is True
+        call(token(stranger, "run"), "stop_run", run_id=run.pk).get("isError") is True
     )
     job = Job.objects.create(
         workspace=repository.workspace,
@@ -302,9 +301,9 @@ def test_cancel_is_workspace_scoped_and_rejects_saved_job_runs(
         scheduled_for=timezone.now(),
     )
     client.force_login(owner)
-    assert client.post(f"/api/runs/{legacy.pk}/cancel").status_code == 409
+    assert client.post(f"/api/runs/{legacy.pk}/stop").status_code == 200
     legacy.refresh_from_db()
-    assert legacy.status == Run.Status.QUEUED
+    assert legacy.status == Run.Status.CANCELED
 
 
 def test_not_before_needs_timezone_and_is_part_of_retry_identity(
@@ -361,7 +360,7 @@ def test_access_change_after_handoff_stops_before_checkout(
     prepare.assert_not_called()
 
 
-def test_cancel_handed_off_task_prevents_execution_and_releases_slot(
+def test_stop_handed_off_task_prevents_execution_and_releases_slot(
     repository: Repository,
     owner: User,
     client_queue: Mock,
@@ -369,36 +368,36 @@ def test_cancel_handed_off_task_prevents_execution_and_releases_slot(
 ) -> None:
     first = start(repository, owner)
     second = start(repository, owner, idempotency_key="second")
-    cancel_queued_task(first)
+    stop_run(first, owner)
     prepare = Mock()
     monkeypatch.setattr(workflows, "prepare_source_step", prepare)
     workflows.execute_run(first.pk)
     prepare.assert_not_called()
     assert dispatch.dispatch_waiting_tasks() == 1
     assert client_queue.enqueue.call_args.args[1] == second.pk
-    assert cancel_queued_task(first).status == Run.Status.CANCELED
+    assert stop_run(first, owner).status == Run.Status.CANCELED
 
 
-def test_cannot_cancel_running_task(
+def test_cannot_stop_finished_task(
     repository: Repository, owner: User, client_queue: Mock
 ) -> None:
     run = start(repository, owner)
-    Run.objects.filter(pk=run.pk).update(status=Run.Status.RUNNING)
-    with pytest.raises(RunRefused, match="already started"):
-        cancel_queued_task(run)
+    Run.objects.filter(pk=run.pk).update(status=Run.Status.SUCCEEDED)
+    with pytest.raises(RunRefused, match="already finished"):
+        stop_run(run, owner)
 
 
-def test_cancel_http_and_mcp_enforce_scope(
+def test_stop_http_and_mcp_enforce_scope(
     repository: Repository, owner: User, client_queue: Mock
 ) -> None:
     run = start(repository, owner)
-    denied = call(token(owner, "read"), "cancel_task", run_id=run.pk)
+    denied = call(token(owner, "read"), "stop_run", run_id=run.pk)
     assert denied.get("isError") is True
-    accepted = call(token(owner, "run"), "cancel_task", run_id=run.pk)
+    accepted = call(token(owner, "run"), "stop_run", run_id=run.pk)
     assert accepted["structuredContent"]["run"]["status"] == "canceled"
     client = Client()
     client.force_login(owner)
-    response = client.post(f"/api/runs/{run.pk}/cancel")
+    response = client.post(f"/api/runs/{run.pk}/stop")
     assert response.status_code == 200
     assert response.json()["status"] == "canceled"
 

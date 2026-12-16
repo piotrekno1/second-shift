@@ -252,6 +252,7 @@ def another_run(run: Run, minutes: int) -> Run:
     copy = Run.objects.get(pk=run.pk)
     copy.pk = None
     copy.runner = None
+    copy.status = Run.Status.QUEUED
     copy.scheduled_for = run.scheduled_for + timedelta(minutes=minutes)
     copy.save()
     return copy

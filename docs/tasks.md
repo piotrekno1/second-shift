@@ -15,7 +15,7 @@ acting on its recommendations or relying on changes to connected services.
 
 - Add and enable the repository in **Repositories**.
 - Choose a model provider or subscription connection in **Models**.
-- Sign in as a workspace owner or admin to submit or cancel tasks. Members can
+- Sign in as a workspace owner or admin to submit or stop tasks. Members can
   read runs and reports.
 - Keep the SecondShift installation and its worker running while you want tasks
   to execute. For local use, keep `secondshift up` running.
@@ -144,7 +144,7 @@ for another task or worker capacity:
   task does not reserve subscription quota or guarantee available provider quota.
 - By default, a repository can have 100 unfinished ad hoc tasks, counting both
   queued and running tasks. A full queue refuses new submissions until a task
-  finishes or is canceled.
+  finishes or is stopped.
 
 The worker checks waiting tasks every 15 seconds by default. Accepted tasks
 survive a restart or an execution-queue outage. Keep the installation running to
@@ -155,14 +155,13 @@ checked again before execution.
 Operators can configure the queue and concurrency limits in the
 [environment reference](environment-variables.md#background-work-and-internal-services).
 
-## Follow, cancel, and review
+## Follow, stop, and review
 
 Open **Runs** and select the task. The run page shows its instructions, status,
 earliest start, timeline, and report. Queued and running pages update live.
 
-While an ad hoc task is **Queued**, choose **Cancel task** to stop it before
-execution. This also works for a delayed task. Once execution starts, this
-queued-task cancellation action is no longer available.
+Choose **Stop** to end a task that is queued, delayed or running. A running
+task's sandbox is removed, and the task ends as canceled.
 
 After it finishes, read the report and check the timeline for errors, unavailable
 evidence, or tool activity. Open or download the stored output when available.
@@ -269,8 +268,8 @@ Using the returned run ID (for example, `42`), call:
 | --- | --- | --- |
 | `get_run` | `{"run_id": 42}` | Read status, timeline, and usage. |
 | `get_run_report` | `{"run_id": 42}` | Read the report when available. |
-| `cancel_task` | `{"run_id": 42}` | Cancel before execution starts. |
+| `stop_run` | `{"run_id": 42}` | Stop a queued or running task. |
 
-Canceling an already canceled task returns its canceled state. Canceling a
-running or finished task is refused. See the [MCP reference](mcp.md) for tool
+Stopping a canceled task returns it as it is. Stopping a finished task is
+refused. See the [MCP reference](mcp.md) for tool
 selection, delivery fields, and the equivalent HTTP endpoints.

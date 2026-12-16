@@ -118,6 +118,29 @@ def fail_lost_run(run_id: int, runner: Runner) -> bool:
     return True
 
 
+def stop_sessions_of_stopped_runs() -> int:
+    """Stop the sessions of runs someone stopped, which removes their sandboxes.
+
+    A runner that does not answer keeps its sessions until the runner check
+    finds it again.
+    """
+    stopped = 0
+    for cleanup in dao.stopped_run_session_cleanups():
+        try:
+            with runner_client(cleanup.runner) as client:
+                client.stop(cleanup.session_id)
+        except RunnerProtocolError:
+            logger.warning(
+                "runner %s did not stop session %s",
+                cleanup.runner.name,
+                cleanup.session_id,
+            )
+            continue
+        cleanup.delete()
+        stopped += 1
+    return stopped
+
+
 def stop_lost_sessions(runner: Runner) -> int:
     """Stop the sessions this runner kept: of runs that failed while it was
     lost, and ones it did not stop when their run ended.

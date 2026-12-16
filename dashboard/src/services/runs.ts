@@ -31,8 +31,9 @@ export function fetchRun(runId: number): Promise<RunDetail> {
   return apiGet<RunDetail>(`/runs/${runId}`)
 }
 
-export function cancelTask(runId: number): Promise<Run> {
-  return apiPost<Run>(`/runs/${runId}/cancel`)
+/** Cancel a queued or running run. Its sandbox is removed. */
+export function stopRun(runId: number): Promise<Run> {
+  return apiPost<Run>(`/runs/${runId}/stop`)
 }
 
 /** Send a failed delivery's stored report again. The agent does not run again. */

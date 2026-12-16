@@ -460,7 +460,8 @@ class Runner(models.Model):
 
 
 class SessionCleanup(models.Model):
-    """A session left on a runner that stopped answering, to stop when it's back.
+    """A session to stop: of a run someone stopped, or left on a runner that
+    stopped answering, to stop when it's back.
 
     The runner keeps a session's containers and workspace until it is told to
     stop it.

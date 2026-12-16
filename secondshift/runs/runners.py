@@ -30,7 +30,8 @@ from secondshift.runner_protocol.environments import DEFAULT_ENVIRONMENT
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 from secondshift.runs import dao
 from secondshift.runs.execution.deadlines import run_deadline
-from secondshift.runs.models import Runner
+from secondshift.runs.models import Run, Runner
+from secondshift.runs.transitions import RunStopped
 
 logger = logging.getLogger(__name__)
 
@@ -339,6 +340,8 @@ def try_assign_runner(
         run = dao.lock_run(run_id)
         if run.runner_id is not None:
             return run.runner
+        if run.status in Run.FINISHED_STATUSES:
+            raise RunStopped("The run was stopped.")
         runners = dao.lock_runners_in(
             DEFAULT_POOL, Runner.State.ACTIVE, UNREACHABLE_SECONDS
         )
