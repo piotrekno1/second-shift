@@ -291,6 +291,12 @@ requests and issues use short-lived tokens.
   reports no seccomp support. Use plain Docker only for trusted, single-tenant
   setups, and keep the host kernel patched either way.
 
+- **A runner on Namespace holds a Namespace token.** It can create and
+  destroy VMs in your Namespace workspace. Use a workspace for SecondShift
+  alone. Each VM gets a token that can do nothing there, no network, and a
+  deadline. Namespace runs the VMs, so repository files and their changes
+  pass through its machines while a run lasts.
+
 - **Approved tools can be misused.** A prompt injection in repository content,
   a tool result or a trigger payload can make the model call any approved tool with any arguments
   its schema and restrictions allow. An approved tool that changes data can be used to change

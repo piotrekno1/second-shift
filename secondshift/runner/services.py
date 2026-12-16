@@ -31,7 +31,12 @@ from secondshift.runner.dao import (
     set_command_timeout,
     set_session_status,
 )
-from secondshift.runner.hosts import RunnerConfigurationError, SandboxHost, get_host
+from secondshift.runner.hosts import (
+    RunnerConfigurationError,
+    SandboxHost,
+    SandboxHosts,
+    get_hosts,
+)
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.sources import sweep_sources, unpack_source
 from secondshift.runner_protocol.collection import OUTPUTS_DIR
@@ -72,24 +77,25 @@ def enabled_images() -> list[str]:
 class DockerRunnerService:
     """Container operations and ORM-backed idempotency for the runner service."""
 
-    def __init__(self, host: SandboxHost | None = None) -> None:
-        self.host = host or get_host()
+    def __init__(self, hosts: SandboxHosts | None = None) -> None:
+        self.hosts = hosts or get_hosts()
 
     def verify_configuration(self) -> None:
         settings.RUNNER_WORK_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
         sweep_sources()
-        self.host.verify_runtime()
-        self.ensure_image()
+        self.hosts.verify()
+        if self.hosts.shared is not None:
+            self.ensure_image(self.hosts.shared)
 
-    def ensure_image(self) -> None:
+    def ensure_image(self, host: SandboxHost) -> None:
         """Pull every environment's image at startup, so no run waits on it."""
         for image in enabled_images():
-            self.pull_image(image)
+            self.pull_image(host, image)
 
-    def pull_image(self, image: str) -> None:
-        if not self.host.run("image", "inspect", image, timeout=15).returncode:
+    def pull_image(self, host: SandboxHost, image: str) -> None:
+        if not host.run("image", "inspect", image, timeout=15).returncode:
             return
-        pulled = self.host.run("pull", image, timeout=600)
+        pulled = host.run("pull", image, timeout=600)
         if pulled.returncode:
             detail = (pulled.stderr or pulled.stdout).strip().splitlines()
             reason = detail[-1] if detail else "no output"
@@ -134,7 +140,8 @@ class DockerRunnerService:
             else:
                 self.require_matching_spec(session, spec, image)
                 if session.status == RunnerSession.Status.ACTIVE:
-                    if not self.container_exists(container_name):
+                    host = self.hosts.attach(session_id)
+                    if not self.container_exists(host, container_name):
                         raise RunnerProtocolError(
                             "The recorded runner session has lost its container."
                         )
@@ -143,36 +150,40 @@ class DockerRunnerService:
                     "The previous session outcome is not reusable; it will not be repeated."
                 )
 
-        self.remove_container(container_name)
         self.remove_workspace(session_root)
         workspace.mkdir(parents=True, mode=0o700)
-        outputs = session_root / OUTPUTS_DIR
-        outputs.mkdir(mode=0o700)
+        (session_root / OUTPUTS_DIR).mkdir(mode=0o700)
         (session_root / HISTORY_DIR).mkdir(mode=0o700)
         (session_root / SKILL_DIR).mkdir(mode=0o700)
+        host: SandboxHost | None = None
         try:
-            self.prepare_sandbox(spec, image, container_name, workspace, outputs)
+            host = self.hosts.open(session_id)
+            self.remove_container(host, container_name)
+            self.prepare_sandbox(host, spec, image, container_name, workspace)
+            set_command_timeout(session_id, self.has_timeout(host, container_name))
         except Exception:
-            self.remove_container(container_name)
+            if host is not None:
+                self.remove_container(host, container_name)
+            self.hosts.close(session_id)
             self.remove_workspace(session_root)
             set_session_status(session_id, RunnerSession.Status.ERROR)
             raise
-        set_command_timeout(session_id, self.has_timeout(container_name))
         set_session_status(session_id, RunnerSession.Status.ACTIVE)
         return session_id
 
-    def has_timeout(self, container_name: str) -> bool:
+    @staticmethod
+    def has_timeout(host: SandboxHost, container_name: str) -> bool:
         """Whether the sandbox image can run a command under timeout."""
-        probe = self.host.run("exec", container_name, "timeout", "1", "true")
+        probe = host.run("exec", container_name, "timeout", "1", "true")
         return probe.returncode == 0
 
     def prepare_sandbox(
         self,
+        host: SandboxHost,
         spec: RunnerSessionSpec,
         image: str,
         container_name: str,
         workspace: Path,
-        outputs: Path,
     ) -> None:
         """Unpack the commit, any earlier files and any skill from another
         repository, record the commit, and start the container."""
@@ -187,17 +198,19 @@ class DockerRunnerService:
             record_baseline(workspace.parent, workspace)
         record_workspace_commit(workspace, spec.repository, spec.commit_sha)
         self.prepare_workspace_permissions(workspace)
-        self.prepare_workspace_permissions(outputs)
+        self.prepare_workspace_permissions(workspace.parent / OUTPUTS_DIR)
         self.prepare_workspace_permissions(history)
         self.prepare_workspace_permissions(skill)
+        # A host with its own Docker, such as a VM, has not pulled it yet.
+        self.pull_image(host, image)
         for name in MOUNTED_DIRS:
-            self.host.put(workspace.parent / name)
-        completed = self.host.run(
-            *self.create_command(image, container_name, workspace)
+            host.put(workspace.parent / name)
+        completed = host.run(
+            *self.create_command(host, image, container_name, workspace)
         )
         if completed.returncode:
             raise RunnerProtocolError("The runner could not create the sandbox.")
-        completed = self.host.run("start", container_name)
+        completed = host.run("start", container_name)
         if completed.returncode:
             raise RunnerProtocolError("The runner could not start the sandbox.")
 
@@ -206,6 +219,7 @@ class DockerRunnerService:
         if cached is not None:
             return cached
         session = get_session(session_id)
+        host = self.hosts.attach(session_id)
         timeout = min(request.timeout_seconds, settings.RUNNER_COMMAND_TIMEOUT_SECONDS)
         argv = list(request.argv)
         runner_timeout = timeout
@@ -230,7 +244,7 @@ class DockerRunnerService:
             *argv,
         ]
         started = time.monotonic()
-        result = self.run_captured(request.call_id, command, runner_timeout)
+        result = self.run_captured(host, request.call_id, command, runner_timeout)
         # GNU timeout exits 124 or 137 and BusyBox with the signal's code, so
         # the time the command took is what shows that timeout ended it.
         ended_in_sandbox = bool(
@@ -255,16 +269,16 @@ class DockerRunnerService:
             # gVisor ends the whole sandbox when it runs out of memory, so
             # later commands could never succeed. Docker sets OOMKilled at
             # once but reports the container running a little longer.
-            if self.container_oom_killed(session.container_name):
+            if self.container_oom_killed(host, session.container_name):
                 self.stop(session_id)
                 raise RunnerProtocolError("The sandbox ran out of memory.")
-            if not self.container_running(session.container_name):
+            if not self.container_running(host, session.container_name):
                 self.stop(session_id)
                 raise RunnerProtocolError("The sandbox stopped unexpectedly.")
         return result
 
     def run_captured(
-        self, call_id: str, command: list[str], timeout: int
+        self, host: SandboxHost, call_id: str, command: list[str], timeout: int
     ) -> CommandResult:
         """Run docker, keeping the start and end of long output."""
         output_descriptor, output_name = tempfile.mkstemp(
@@ -276,7 +290,7 @@ class DockerRunnerService:
         try:
             with os.fdopen(output_descriptor, "wb") as output:
                 try:
-                    exit_code = self.host.stream(command, output, timeout)
+                    exit_code = host.stream(command, output, timeout)
                 except subprocess.TimeoutExpired:
                     timed_out = True
             return CommandResult(
@@ -303,15 +317,16 @@ class DockerRunnerService:
         workspace = Path(session.workspace_path)
         session_root = workspace.parent.resolve()
         self.require_owned_path(session_root)
-        self.remove_container(agent_name(session_id))
-        self.remove_container(setup_name(session_id))
-        self.host.run("kill", session.container_name)
-        if self.container_running(session.container_name):
+        host = self.hosts.attach(session_id)
+        self.remove_container(host, agent_name(session_id))
+        self.remove_container(host, setup_name(session_id))
+        host.run("kill", session.container_name)
+        if self.container_running(host, session.container_name):
             raise RunnerProtocolError("The runner could not stop the sandbox.")
         # The comparison runs here, against the baseline the host never had.
         if (session_root / BASELINE_DIR).is_dir():
-            self.host.get(workspace)
-        self.host.get(session_root / OUTPUTS_DIR)
+            host.get(workspace)
+        host.get(session_root / OUTPUTS_DIR)
         return collect(session_root, workspace)
 
     def stop(self, session_id: str) -> None:
@@ -323,11 +338,20 @@ class DockerRunnerService:
             session.save(update_fields=("status", "updated_at"))
             container_name = session.container_name
             workspace = Path(session.workspace_path)
-        self.remove_container(agent_name(session_id))
-        self.remove_container(setup_name(session_id))
-        self.remove_container(container_name)
-        self.host.discard(workspace.parent)
+        try:
+            host: SandboxHost | None = self.hosts.attach(session_id)
+        except RunnerProtocolError:
+            # It never got a host.
+            host = None
+        if host is not None:
+            self.remove_container(host, agent_name(session_id))
+            self.remove_container(host, setup_name(session_id))
+            self.remove_container(host, container_name)
+            host.discard(workspace.parent)
         self.remove_workspace(workspace.parent)
+        # Last, so a host that can't be released yet fails a stop that can
+        # be repeated.
+        self.hosts.close(session_id)
 
     def reserve_command(
         self, session_id: str, request: CommandRequest, setup: bool = False
@@ -396,8 +420,9 @@ class DockerRunnerService:
         if recorded != requested:
             raise RunnerProtocolError("The run already has a different session spec.")
 
+    @staticmethod
     def create_command(
-        self, image: str, container_name: str, workspace: Path
+        host: SandboxHost, image: str, container_name: str, workspace: Path
     ) -> list[str]:
         """The docker create arguments for a session's command sandbox."""
         root = workspace.parent
@@ -405,20 +430,20 @@ class DockerRunnerService:
             "create",
             "--name",
             container_name,
-            *sandbox_flags(self.host),
+            *sandbox_flags(host),
             "--network=none",
             "--tmpfs=/tmp:rw,noexec,nosuid,size=256m",
             # Bind mounts are writable by default. Docker rejects a bare "rw" field.
-            f"--mount=type=bind,src={self.host.path(workspace)},dst=/workspace",
+            f"--mount=type=bind,src={host.path(workspace)},dst=/workspace",
             # Files the agent hands back. The runner collects them at the end.
-            f"--mount=type=bind,src={self.host.path(root / OUTPUTS_DIR)},"
+            f"--mount=type=bind,src={host.path(root / OUTPUTS_DIR)},"
             f"dst={SANDBOX_OUTPUTS_DIR}",
             # Files earlier runs of the job saved. The sandbox can only read them.
-            f"--mount=type=bind,src={self.host.path(root / HISTORY_DIR)},"
+            f"--mount=type=bind,src={host.path(root / HISTORY_DIR)},"
             f"dst={SANDBOX_HISTORY_DIR},readonly",
             # A skill from another repository. The sandbox can only read it,
             # and it is never part of the repository's changes.
-            f"--mount=type=bind,src={self.host.path(root / SKILL_DIR)},"
+            f"--mount=type=bind,src={host.path(root / SKILL_DIR)},"
             f"dst={SANDBOX_SKILL_DIR},readonly",
             "--workdir=/workspace",
             "--env=HOME=/tmp",
@@ -460,23 +485,26 @@ class DockerRunnerService:
                 content = head + TRUNCATION_MARKER + stream.read(tail_size)
         return content[:limit].decode(errors="replace")
 
-    def container_exists(self, name: str) -> bool:
-        return self.host.run("inspect", name, timeout=10).returncode == 0
+    @staticmethod
+    def container_exists(host: SandboxHost, name: str) -> bool:
+        return host.run("inspect", name, timeout=10).returncode == 0
 
-    def container_state(self, name: str, field: str) -> bool:
-        completed = self.host.run(
+    @staticmethod
+    def container_state(host: SandboxHost, name: str, field: str) -> bool:
+        completed = host.run(
             "inspect", "--format", f"{{{{.State.{field}}}}}", name, timeout=10
         )
         return completed.returncode == 0 and completed.stdout.strip() == "true"
 
-    def container_running(self, name: str) -> bool:
-        return self.container_state(name, "Running")
+    def container_running(self, host: SandboxHost, name: str) -> bool:
+        return self.container_state(host, name, "Running")
 
-    def container_oom_killed(self, name: str) -> bool:
-        return self.container_state(name, "OOMKilled")
+    def container_oom_killed(self, host: SandboxHost, name: str) -> bool:
+        return self.container_state(host, name, "OOMKilled")
 
-    def remove_container(self, name: str) -> None:
-        self.host.run("rm", "--force", name)
+    @staticmethod
+    def remove_container(host: SandboxHost, name: str) -> None:
+        host.run("rm", "--force", name)
 
     def remove_workspace(self, path: Path) -> None:
         path = path.resolve()

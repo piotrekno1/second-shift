@@ -73,8 +73,11 @@ def test_container_flags_are_server_owned(settings, tmp_path: Path) -> None:
     settings.RUNNER_CPUS = "1"
     settings.RUNNER_SANDBOX_UID = 65534
     settings.RUNNER_SANDBOX_GID = 65534
-    command = DockerRunnerService().create_command(
-        "secondshift-runner:test", "secondshift-run-7", tmp_path / "workspace"
+    command = DockerRunnerService.create_command(
+        LocalHost(),
+        "secondshift-runner:test",
+        "secondshift-run-7",
+        tmp_path / "workspace",
     )
 
     assert "--runtime" in command
@@ -148,7 +151,9 @@ def test_plain_docker_uses_a_seccomp_profile(
     answer_info(monkeypatch, docker_info(security_options, ["runc"]))
 
     LocalHost().verify_runtime()
-    command = DockerRunnerService().create_command("sandbox", "test", tmp_path)
+    command = DockerRunnerService.create_command(
+        LocalHost(), "sandbox", "test", tmp_path
+    )
 
     assert [
         flag for flag in command if flag.startswith("--security-opt=seccomp=")
@@ -165,7 +170,7 @@ def test_plain_docker_refuses_to_start_without_seccomp(
     with pytest.raises(RunnerConfigurationError, match="does not support seccomp"):
         LocalHost().verify_runtime()
     with pytest.raises(RunnerConfigurationError, match="does not support seccomp"):
-        DockerRunnerService().create_command("sandbox", "test", tmp_path)
+        DockerRunnerService.create_command(LocalHost(), "sandbox", "test", tmp_path)
 
 
 def test_gvisor_does_not_depend_on_docker_seccomp(settings, monkeypatch) -> None:
@@ -200,7 +205,7 @@ def test_runner_pulls_a_missing_sandbox_image(settings, monkeypatch) -> None:
         return completed(1 if command[0] == "image" else 0)
 
     answer_docker(monkeypatch, run)
-    DockerRunnerService().ensure_image()
+    DockerRunnerService().ensure_image(LocalHost())
 
     assert calls == [
         ["image", "inspect", "python:3.13-slim@sha256:abc"],
@@ -222,7 +227,7 @@ def test_runner_pulls_every_environment_image(settings, monkeypatch) -> None:
         return completed(1 if command[0] == "image" else 0)
 
     answer_docker(monkeypatch, run)
-    DockerRunnerService().ensure_image()
+    DockerRunnerService().ensure_image(LocalHost())
 
     assert pulled == [
         "python:3.13-slim@sha256:abc",
@@ -269,8 +274,8 @@ def test_every_environment_gets_the_same_flags_and_mounts(
         "secondshift-runner:test", node="registry.example/node@sha256:def"
     )
     commands = [
-        DockerRunnerService().create_command(
-            image, "secondshift-run-7", tmp_path / "workspace"
+        DockerRunnerService.create_command(
+            LocalHost(), image, "secondshift-run-7", tmp_path / "workspace"
         )
         for image in ("secondshift-runner:test", "registry.example/node@sha256:def")
     ]
@@ -292,7 +297,7 @@ def test_runner_skips_the_pull_when_the_image_is_present(settings, monkeypatch) 
         return completed(0)
 
     answer_docker(monkeypatch, run)
-    DockerRunnerService().ensure_image()
+    DockerRunnerService().ensure_image(LocalHost())
 
     assert [command[0] for command in calls] == ["image"]
 
@@ -306,7 +311,7 @@ def test_runner_refuses_to_start_when_the_pull_fails(settings, monkeypatch) -> N
     answer_docker(monkeypatch, run)
 
     with pytest.raises(RunnerConfigurationError, match="pull access denied"):
-        DockerRunnerService().ensure_image()
+        DockerRunnerService().ensure_image(LocalHost())
 
 
 @pytest.mark.django_db
@@ -604,7 +609,7 @@ def run_for(
         "secondshift.runner.services.time.monotonic", lambda: next(clock)
     )
 
-    def run_captured(self, call_id: str, command: list[str], timeout: int):
+    def run_captured(self, host, call_id: str, command: list[str], timeout: int):
         commands.append([*command, f"runner-timeout={timeout}"])
         return result
 
@@ -748,5 +753,7 @@ def test_the_runner_checks_the_image_for_timeout(
 
     answer_docker(monkeypatch, run)
 
-    assert DockerRunnerService().has_timeout("secondshift-run-7") is available
+    assert (
+        DockerRunnerService.has_timeout(LocalHost(), "secondshift-run-7") is available
+    )
     assert calls == [["exec", "secondshift-run-7", "timeout", "1", "true"]]

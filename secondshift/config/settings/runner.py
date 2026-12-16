@@ -5,6 +5,7 @@ has its own apps, database credentials, authentication token, and network policy
 """
 
 import os
+import re
 import secrets
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -17,6 +18,7 @@ from secondshift.config.constants import (
     LOCAL_GATEWAY_URL,
     AppEnv,
     Environment,
+    SandboxHostName,
     SandboxRuntime,
     Service,
     default_agent_image,
@@ -92,6 +94,22 @@ except EnvironmentConfigError as error:
         f"{error} secondshift/config/runner_images.env has the default sandboxes."
     ) from error
 RUNNER_RUNTIME = env.str(AppEnv.RUNNER_RUNTIME, default=SandboxRuntime.GVISOR)
+# Where sandboxes run: this runner's Docker, or a fresh Namespace VM for each
+# session. Only the operator chooses.
+RUNNER_SANDBOX_HOST = env.str(
+    "SECONDSHIFT_RUNNER_SANDBOX_HOST", default=SandboxHostName.LOCAL
+)
+RUNNER_NAMESPACE_TOKEN = env.str("SECONDSHIFT_RUNNER_NAMESPACE_TOKEN", default="")
+RUNNER_NAMESPACE_REGION = env.str("SECONDSHIFT_RUNNER_NAMESPACE_REGION", default="us")
+RUNNER_NAMESPACE_CPUS = env.int("SECONDSHIFT_RUNNER_NAMESPACE_CPUS", default=2)
+RUNNER_NAMESPACE_MEMORY_MB = env.int(
+    "SECONDSHIFT_RUNNER_NAMESPACE_MEMORY_MB", default=4096
+)
+# A VM is deleted at this deadline even if the runner never ends its session.
+# Longer than the longest run SecondShift allows, two hours.
+RUNNER_NAMESPACE_SESSION_MINUTES = env.int(
+    "SECONDSHIFT_RUNNER_NAMESPACE_SESSION_MINUTES", default=150
+)
 # Long enough for a project's full checks on the sandbox's 2 CPUs.
 RUNNER_COMMAND_TIMEOUT_SECONDS = env.int(
     "SECONDSHIFT_RUNNER_COMMAND_TIMEOUT_SECONDS", default=300
@@ -122,6 +140,25 @@ if RUNNER_RUNTIME not in set(SandboxRuntime):
     raise ImproperlyConfigured(
         f"SECONDSHIFT_RUNNER_RUNTIME must be one of {', '.join(SandboxRuntime)}"
     )
+if RUNNER_SANDBOX_HOST not in set(SandboxHostName):
+    raise ImproperlyConfigured(
+        f"SECONDSHIFT_RUNNER_SANDBOX_HOST must be one of {', '.join(SandboxHostName)}"
+    )
+if RUNNER_SANDBOX_HOST == SandboxHostName.NAMESPACE:
+    if not RUNNER_NAMESPACE_TOKEN:
+        raise ImproperlyConfigured(
+            "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN must be set to run sandboxes on Namespace"
+        )
+    if not re.fullmatch(r"[a-z0-9-]+", RUNNER_NAMESPACE_REGION):
+        raise ImproperlyConfigured("SECONDSHIFT_RUNNER_NAMESPACE_REGION is invalid")
+    if RUNNER_NAMESPACE_CPUS < 1 or RUNNER_NAMESPACE_MEMORY_MB % 1024:
+        raise ImproperlyConfigured(
+            "A Namespace VM needs at least one CPU and memory in whole GiB"
+        )
+    if RUNNER_NAMESPACE_SESSION_MINUTES < 1:
+        raise ImproperlyConfigured(
+            "SECONDSHIFT_RUNNER_NAMESPACE_SESSION_MINUTES must be positive"
+        )
 if RUNNER_COMMAND_TIMEOUT_SECONDS < 1:
     raise ImproperlyConfigured("Runner command timeout must be positive")
 if RUNNER_COMMAND_OUTPUT_MAX_BYTES < 1024:

@@ -55,6 +55,16 @@ has stopped, the runner copies the files back and compares them itself.
 On `LocalHost` the sandbox mounts the runner's folders, so nothing is copied.
 `runner/tests/test_host_files.py` covers this.
 
+Each session gets its host from `runner.hosts.SandboxHosts`, which the
+operator chooses with `SECONDSHIFT_RUNNER_SANDBOX_HOST`. `SameHost` gives
+every session the runner's own Docker. `runner.hosts.namespace` creates a
+Namespace VM when a session starts, records it on the session, and destroys
+it when the session stops. A VM is labelled with its session, so a start that
+crashed before recording it can still find it. Containers that serve every
+session, such as the egress and setup proxies, stay on the runner's own
+Docker through `get_host()`. `runner/tests/test_namespace_live.py` runs one
+whole session on a real VM when given a token.
+
 `secondshift/runner_protocol` is a plain package, not an app. It holds what
 the runner and the control plane agree on: session and command specs, agent
 requests and results, agent backends, sandbox paths and size limits, the

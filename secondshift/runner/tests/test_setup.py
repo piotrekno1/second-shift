@@ -46,14 +46,20 @@ def ran(monkeypatch: pytest.MonkeyPatch, settings: Any, tmp_path: Path) -> list[
     commands: list[Any] = []
 
     def run_captured(
-        self: DockerRunnerService, call_id: str, command: list[str], timeout: int
+        self: DockerRunnerService,
+        host: Any,
+        call_id: str,
+        command: list[str],
+        timeout: int,
     ) -> CommandResult:
         commands.append(command)
         return CommandResult(call_id=call_id, exit_code=0, output="installed")
 
     monkeypatch.setattr(setup, "setup_proxy_address", lambda: "172.31.0.3")
     monkeypatch.setattr(DockerRunnerService, "run_captured", run_captured)
-    monkeypatch.setattr(DockerRunnerService, "remove_container", lambda self, n: None)
+    monkeypatch.setattr(
+        DockerRunnerService, "remove_container", staticmethod(lambda host, n: None)
+    )
     return commands
 
 
@@ -68,7 +74,9 @@ def test_setup_sees_only_the_workspace_through_the_registry_proxy(
         workspace_path=str(tmp_path / "workspace"),
     )
 
-    command = setup_command(record, "172.31.0.3", "npm ci --privileged -v /:/host")
+    command = setup_command(
+        LocalHost(), record, "172.31.0.3", "npm ci --privileged -v /:/host"
+    )
 
     assert command[-3:] == ["sh", "-c", "npm ci --privileged -v /:/host"]
     flags = command[: command.index("secondshift-runner:test")]
@@ -124,7 +132,7 @@ def test_a_failed_command_leaves_the_baseline_alone(
     monkeypatch.setattr(
         DockerRunnerService,
         "run_captured",
-        lambda self, call_id, command, timeout: CommandResult(call_id, 1, "boom"),
+        lambda self, host, call_id, command, timeout: CommandResult(call_id, 1, "boom"),
     )
     monkeypatch.setattr(
         setup, "record_setup_baseline", lambda *args: pytest.fail("recorded")

@@ -52,6 +52,20 @@ def set_command_timeout(session_id: str, available: bool) -> None:
     )
 
 
+def session_host_instance(session_id: str) -> str:
+    """The VM the session runs on, or empty when it has none."""
+    return (
+        RunnerSession.objects.filter(session_id=session_id)
+        .values_list("host_instance", flat=True)
+        .first()
+        or ""
+    )
+
+
+def set_session_host_instance(session_id: str, instance: str) -> None:
+    RunnerSession.objects.filter(session_id=session_id).update(host_instance=instance)
+
+
 def session_command(session: RunnerSession, call_id: str) -> RunnerCommand | None:
     """The command already reserved for this call, if any."""
     return RunnerCommand.objects.filter(session=session, call_id=call_id).first()

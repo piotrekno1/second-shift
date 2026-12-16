@@ -1,4 +1,3 @@
-import json
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
@@ -8,7 +7,7 @@ from django.conf import settings
 
 from secondshift.config.constants import SandboxRuntime
 from secondshift.docker import commands
-from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS, INFO_TIMEOUT_SECONDS
+from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS
 from secondshift.runner.hosts.base import RunnerConfigurationError, SandboxHost
 
 
@@ -52,39 +51,6 @@ class LocalHost(SandboxHost):
             check=False,
         )
         return completed.returncode
-
-    def docker_info(self) -> dict[str, object]:
-        completed = self.run(
-            "info", "--format", "{{json .}}", timeout=INFO_TIMEOUT_SECONDS
-        )
-        if completed.returncode:
-            raise RunnerConfigurationError("Docker is unavailable to the runner.")
-        try:
-            info = json.loads(completed.stdout)
-        except (TypeError, ValueError) as error:
-            raise RunnerConfigurationError(
-                "Docker returned invalid information."
-            ) from error
-        if not isinstance(info, dict):
-            raise RunnerConfigurationError("Docker returned invalid information.")
-        return info
-
-    def seccomp_flags(self) -> list[str]:
-        # Docker advertises seccomp only when the daemon and kernel support it.
-        # Check again for new containers in case the daemon config changed.
-        security_options = self.docker_info().get("SecurityOptions")
-        if isinstance(security_options, list):
-            for option in security_options:
-                fields = dict(
-                    field.partition("=")[::2] for field in str(option).split(",")
-                )
-                if fields.get("name") == "seccomp":
-                    if fields.get("profile") == "unconfined":
-                        return ["--security-opt=seccomp=builtin"]
-                    return []
-        raise RunnerConfigurationError(
-            "Docker does not support seccomp. Enable it, or use runsc."
-        )
 
     def runtime_flags(self) -> list[str]:
         if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:

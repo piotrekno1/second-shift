@@ -28,6 +28,38 @@ closed unless the configured isolation policy is available. SecondShift never
 accepts agent drivers, runtime flags, images, capabilities, networks or mounts
 from a repository manifest.
 
+## Sandboxes on Namespace
+
+A runner can run its command sandboxes on [Namespace](https://namespace.so)
+instead of its own Docker. Each session gets a fresh VM, which the runner
+destroys when the session ends. The VM is the boundary between runs, so the
+runner's own host no longer runs repository code, and no host needs gVisor.
+
+```sh
+SECONDSHIFT_RUNNER_SANDBOX_HOST=namespace
+SECONDSHIFT_RUNNER_NAMESPACE_TOKEN=...
+```
+
+The runner talks to the VM over SSH. Before the sandbox starts it copies the
+workspace, outputs, history and skill folders to the VM. When the run ends it
+copies the workspace and outputs back, and compares the changes itself.
+Starting a session takes about 10 seconds, most of it creating the VM. Each
+command adds a round trip to the VM's region.
+
+Each VM is created with:
+
+- no way out: its egress policy blocks every address, and the sandbox runs
+  with no network as well;
+- a token that can do nothing in your Namespace workspace. A VM's token can
+  otherwise create VMs and run commands in all of them;
+- a deadline, `SECONDSHIFT_RUNNER_NAMESPACE_SESSION_MINUTES` after it starts,
+  after which Namespace deletes it even if the runner never does.
+
+Setup commands and Claude Code or Codex don't run on Namespace yet. A runner
+on Namespace offers neither, and a run that needs setup commands fails. The
+VM's Docker pulls sandbox images itself, so they must be public or reachable
+by Namespace.
+
 ## Sandbox images
 
 Each sandbox is one image, set by one env var on the runner. Jobs pick one by

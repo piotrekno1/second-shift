@@ -27,6 +27,8 @@ class RunnerSession(models.Model):
     command_timeout = models.BooleanField(default=False)
     container_name = models.CharField(max_length=120, unique=True)
     workspace_path = models.TextField()
+    # The VM the session runs on, when sessions get one each.
+    host_instance = models.CharField(max_length=64, blank=True)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.STARTING
     )

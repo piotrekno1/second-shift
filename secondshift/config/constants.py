@@ -109,4 +109,11 @@ class SandboxRuntime(StrEnum):
     GVISOR = "runsc"
 
 
+class SandboxHostName(StrEnum):
+    """Where a runner's sandboxes run: its own Docker, or a VM per session."""
+
+    LOCAL = "local"
+    NAMESPACE = "namespace"
+
+
 RUNNER_SETTINGS = settings_module(Service.RUNNER)
