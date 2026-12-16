@@ -35,6 +35,7 @@ from secondshift.config.constants import (
     Environment,
     Service,
 )
+from secondshift.config.env_values import env_choice, env_int
 from secondshift.config.first_run import write_generated_env
 from secondshift.config.logging import logging_config
 from secondshift.config.static_storage import immutable_static_file
@@ -85,12 +86,8 @@ def run_limit(
     names workspaces.limits.LimitSpec shows.
     """
     name = f"SECONDSHIFT_{setting}"
-    value = env.int(name, default=default)
-    highest = env.int(f"{name}_CEILING", default=max(ceiling, value))
-    if value < minimum:
-        raise ImproperlyConfigured(
-            f"{name} must be positive" if minimum else f"{name} cannot be negative"
-        )
+    value = env_int(name, default, minimum=minimum)
+    highest = env_int(f"{name}_CEILING", max(ceiling, value))
     if highest < value:
         raise ImproperlyConfigured(f"{name}_CEILING cannot be below {name}")
     return value, highest
@@ -243,9 +240,10 @@ DBOS_APPLICATION_NAME = "secondshift"
 # Fixed, so a deploy still recovers workflows started by the previous version.
 DBOS_APPLICATION_VERSION = "0.1.0"
 DBOS_QUEUE_NAME = "agent-runs"
-DBOS_WORKER_CONCURRENCY = env.int(AppEnv.RUN_CONCURRENCY, default=2)
-DBOS_GLOBAL_CONCURRENCY = env.int(AppEnv.RUN_GLOBAL_CONCURRENCY, default=0)
-TASK_QUEUE_LIMIT = env.int(AppEnv.TASK_QUEUE_LIMIT, default=100)
+DBOS_WORKER_CONCURRENCY = env_int(AppEnv.RUN_CONCURRENCY, 2, minimum=1)
+# Zero means no limit across workers.
+DBOS_GLOBAL_CONCURRENCY = env_int(AppEnv.RUN_GLOBAL_CONCURRENCY, 0, minimum=0)
+TASK_QUEUE_LIMIT = env_int(AppEnv.TASK_QUEUE_LIMIT, 100, minimum=1)
 
 # --- Static files and run artifacts ------------------------------------------
 
@@ -261,7 +259,9 @@ STATICFILES_DIRS = [
 # Private run output, never served over HTTP. "filesystem" needs a persistent
 # volume at SECONDSHIFT_ARTIFACT_ROOT in production, "s3" works with any
 # S3-compatible service (AWS, R2, Hetzner, RustFS locally).
-ARTIFACT_STORAGE = env.str(AppEnv.ARTIFACT_STORAGE, default=ArtifactStorage.FILESYSTEM)
+ARTIFACT_STORAGE = env_choice(
+    AppEnv.ARTIFACT_STORAGE, ArtifactStorage.FILESYSTEM, ArtifactStorage
+)
 ARTIFACT_STORAGES = {
     ArtifactStorage.FILESYSTEM: {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -293,10 +293,6 @@ ARTIFACT_STORAGES = {
         },
     },
 }
-if ARTIFACT_STORAGE not in ARTIFACT_STORAGES:
-    raise ImproperlyConfigured(
-        f"SECONDSHIFT_ARTIFACT_STORAGE must be one of {sorted(ARTIFACT_STORAGES)}"
-    )
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "run_artifacts": ARTIFACT_STORAGES[ARTIFACT_STORAGE],
@@ -424,13 +420,9 @@ AGENT_MAX_TURNS, AGENT_MAX_TURNS_CEILING = run_limit(
 AGENT_MAX_TOOL_CALLS, AGENT_MAX_TOOL_CALLS_CEILING = run_limit(
     "AGENT_MAX_TOOL_CALLS", default=150, ceiling=500, minimum=0
 )
-AGENT_MAX_TOOL_RESULT_CHARS = env.int(
-    "SECONDSHIFT_AGENT_MAX_TOOL_RESULT_CHARS", default=65_536
+AGENT_MAX_TOOL_RESULT_CHARS = env_int(
+    "SECONDSHIFT_AGENT_MAX_TOOL_RESULT_CHARS", 65_536, minimum=1
 )
-if AGENT_MAX_TOOL_RESULT_CHARS < 1:
-    raise ImproperlyConfigured(
-        "SECONDSHIFT_AGENT_MAX_TOOL_RESULT_CHARS must be positive"
-    )
 # The orchestrator receives only this runner-scoped credential. It never receives
 # the runtime socket or runner database credentials.
 # On a single host the runner and gateway listen next to the web app.
@@ -451,25 +443,15 @@ RUN_TIMEOUT_SECONDS, RUN_TIMEOUT_SECONDS_CEILING = run_limit(
 RUN_OUTPUT_MAX_BYTES = env.int(AppEnv.RUN_OUTPUT_MAX_BYTES, default=5 * 1024 * 1024)
 RUN_OUTPUT_EXCERPT_BYTES = 16 * 1024
 # The most earlier reports a job can ask for with `history` in its manifest.
-JOB_HISTORY_MAX = env.int("SECONDSHIFT_JOB_HISTORY_MAX", default=5)
-if JOB_HISTORY_MAX < 0:
-    raise ImproperlyConfigured("SECONDSHIFT_JOB_HISTORY_MAX cannot be negative")
+JOB_HISTORY_MAX = env_int("SECONDSHIFT_JOB_HISTORY_MAX", 5, minimum=0)
 # The most sub-agents one run may start, whatever its manifest asks for.
-RUN_SUBAGENTS_MAX = env.int("SECONDSHIFT_RUN_SUBAGENTS_MAX", default=5)
-if RUN_SUBAGENTS_MAX < 0:
-    raise ImproperlyConfigured("SECONDSHIFT_RUN_SUBAGENTS_MAX cannot be negative")
+RUN_SUBAGENTS_MAX = env_int("SECONDSHIFT_RUN_SUBAGENTS_MAX", 5, minimum=0)
 # The longest an API token can last. Its creator can choose a shorter time.
-API_TOKEN_MAX_DAYS = env.int("SECONDSHIFT_API_TOKEN_MAX_DAYS", default=90)
-if API_TOKEN_MAX_DAYS < 1:
-    raise ImproperlyConfigured("SECONDSHIFT_API_TOKEN_MAX_DAYS must be positive")
+API_TOKEN_MAX_DAYS = env_int("SECONDSHIFT_API_TOKEN_MAX_DAYS", 90, minimum=1)
 # Requests to /mcp each person can make per minute, across all their API tokens.
-MCP_RATE_LIMIT = env.int("SECONDSHIFT_MCP_RATE_LIMIT", default=300)
-if MCP_RATE_LIMIT < 1:
-    raise ImproperlyConfigured("SECONDSHIFT_MCP_RATE_LIMIT must be positive")
+MCP_RATE_LIMIT = env_int("SECONDSHIFT_MCP_RATE_LIMIT", 300, minimum=1)
 # Total text a run starts with from its job's earlier reports, newest first.
-RUN_HISTORY_MAX_CHARS = env.int("SECONDSHIFT_RUN_HISTORY_MAX_CHARS", default=65_536)
-if RUN_HISTORY_MAX_CHARS < 1:
-    raise ImproperlyConfigured("SECONDSHIFT_RUN_HISTORY_MAX_CHARS must be positive")
+RUN_HISTORY_MAX_CHARS = env_int("SECONDSHIFT_RUN_HISTORY_MAX_CHARS", 65_536, minimum=1)
 # Finished runs, their output and DBOS records are deleted after this. 0 keeps them.
 RUN_RETENTION_DAYS = env.int(AppEnv.RUN_RETENTION_DAYS, default=90)
 # The timeline keeps each sandbox command line, and the end of a failed
