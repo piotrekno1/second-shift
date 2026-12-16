@@ -8,14 +8,14 @@ from ninja import NinjaAPI, Status
 from ninja.security import HttpBearer
 
 from secondshift.runner.agent_credentials import provisioning_public_key
+from secondshift.runner.agent_images import agents_configured
 from secondshift.runner.agents import (
-    agents_configured,
     check_agent,
     execute_agent,
     remove_agent_credentials,
 )
 from secondshift.runner.dao import has_sessions
-from secondshift.runner.hosts import sandbox_isolation
+from secondshift.runner.hosts import get_hosts, sandbox_isolation
 from secondshift.runner.relay import (
     answer_call,
     collect_calls,
@@ -90,7 +90,7 @@ def environments(request: HttpRequest) -> dict[str, dict[str, str] | str | bool]
     return {
         "environments": offered.images,
         "default": offered.default,
-        "agents": agents_configured(),
+        "agents": agents_configured(get_hosts()),
         "sandbox": sandbox_isolation(),
     }
 

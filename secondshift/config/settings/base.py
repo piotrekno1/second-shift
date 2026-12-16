@@ -34,7 +34,6 @@ from secondshift.config.constants import (
     ArtifactStorage,
     Environment,
     Service,
-    default_agent_image,
 )
 from secondshift.config.first_run import write_generated_env
 from secondshift.config.logging import logging_config
@@ -524,15 +523,13 @@ GITHUB_APP_PRIVATE_KEY = env.str(
 ).replace("\\n", "\n")
 
 
-# CLI agent execution. Servers turn it on by setting an image pinned by digest.
-# On one machine, `secondshift up` or process-compose builds a tag, which the
-# runner resolves per run.
-AGENT_IMAGE = env.str(AppEnv.AGENT_IMAGE, default=default_agent_image(ENVIRONMENT))
+# Claude Code and Codex. On when the broker URL is set, which the Compose files
+# and one machine do. The runner runs them from Docker's images.
 AGENT_NETWORK = env.str(AppEnv.AGENT_NETWORK, default="secondshift-agents")
 AGENT_BROKER_URL = env.str(
     AppEnv.AGENT_BROKER_URL,
     default=local_agent_broker_url(MODEL_GATEWAY_URL) if SINGLE_HOST else "",
 )
 # Agent containers call the gateway by the broker's host name.
-if AGENT_IMAGE and (agent_broker_host := urlsplit(AGENT_BROKER_URL).hostname):
+if agent_broker_host := urlsplit(AGENT_BROKER_URL).hostname:
     ALLOWED_HOSTS = list(dict.fromkeys([*ALLOWED_HOSTS, agent_broker_host]))

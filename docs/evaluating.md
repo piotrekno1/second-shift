@@ -10,8 +10,9 @@ touch, and what it can spend. This page answers each and links to the details.
 
 SecondShift runs on your own server and needs no hosted service of ours.
 
-- **License.** Apache 2.0. The server, dashboard, runner and agent image are
-  all in [the repository](https://github.com/piotrekno1/second-shift).
+- **License.** Apache 2.0. The server, dashboard, runner and agent wrapper are
+  all in [the repository](https://github.com/piotrekno1/second-shift). Claude
+  Code and Codex run in Docker's published images of them.
 - **Jobs live in your repositories.** A job is an entry in
   `.secondshift.yaml` and a `SKILL.md` of plain Markdown instructions. Both
   stay in Git if you stop using SecondShift, and any other agent can read them.

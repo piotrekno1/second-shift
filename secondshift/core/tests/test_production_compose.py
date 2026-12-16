@@ -25,7 +25,6 @@ def test_nothing_of_the_control_plane_joins_the_agent_network() -> None:
         if role != "agent-proxy":
             assert "agents" not in service.get("networks", {})
     for role in ("web", "worker", "gateway", "runner"):
-        assert "SECONDSHIFT_AGENT_IMAGE" in services[role]["environment"]
         assert (
             "AGENT_PROXY_ADDRESS"
             in services[role]["environment"]["SECONDSHIFT_AGENT_BROKER_URL"]

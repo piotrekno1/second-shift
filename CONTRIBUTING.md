@@ -29,9 +29,9 @@ process-compose up
 
 Process-compose loads `.env` and selects development mode for its processes. Initialization
 creates the control-plane keys and runner token before migrating the runner.
-Startup also builds the Claude Code and Codex agent image and turns on agent
-subscriptions. The runner resolves the image's development tag to its immutable
-local ID, so no registry is needed. Agent containers join the internal
+Startup also turns on agent subscriptions. The runner pulls Docker's Claude
+Code and Codex images, pinned by digest, and mounts SecondShift's wrapper into
+them. Agent containers join the internal
 `secondshift-agents` network, and the runner starts an egress proxy beside them.
 The proxy lets them reach only their provider, and passes
 `host.docker.internal:8001` through to the gateway. The gateway listens on

@@ -20,10 +20,6 @@ processes:
       command: docker compose -f docker-compose.localdev.yml down
       timeout_seconds: 30
 
-  agent_image:
-    description: Build the pinned Claude Code and Codex development agent image
-    command: uv run python -m secondshift.agent.build
-
   initialize:
     description: Initialize the control plane, development workspace, and runner
     command: >-
@@ -42,8 +38,6 @@ processes:
       - SECONDSHIFT_HTTP_BIND=127.0.0.1:8002
       - SECONDSHIFT_HTTP_PROCESSES=1
     depends_on:
-      agent_image:
-        condition: process_completed_successfully
       initialize:
         condition: process_completed_successfully
     availability:

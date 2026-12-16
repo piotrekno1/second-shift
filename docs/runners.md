@@ -107,7 +107,7 @@ egress proxy, which allows package registries only. The agent's sandbox stays
 offline.
 
 - `secondshift up` on one machine allows setup. The runner starts the proxy
-  from the agent image, so setup needs the agent image too.
+  itself.
 - A server on Docker allows setup only when the runner has
   `SECONDSHIFT_RUNNER_SETUP_PROXY_ADDRESS`. With Compose, uncomment
   `COMPOSE_PROFILES=setup` and `SETUP_PROXY_ADDRESS` in `compose.env`. See the
@@ -192,11 +192,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 ```
 
 `runner.env` starts with the default sandbox images. Give it the same ones as
-the control plane host's `runner.env`. If workspaces use Claude
-Code or Codex, build the agent image there with the command in
-[optional subscription agents](production-deployment.md#optional-subscription-agents), using `rc` for
-`dc`, and set `AGENT_IMAGE` in that host's `compose.env`. Create `RUNNER_ROOT`
-and start it:
+the control plane host's `runner.env`. Create `RUNNER_ROOT` and start it:
 
 ```bash
 rc up -d --wait postgres
@@ -214,11 +210,10 @@ dc exec web python manage.py runners add runner-b \
   https://runner-b.example.com --max-sessions 4
 ```
 
-Subscriptions are on when the control plane host's `compose.env` sets `AGENT_IMAGE`. Each
-runner then runs the agent image its own configuration names. Every runner
-that takes subscription runs needs one, since placement doesn't check yet. A
-runner without it refuses their runs. `runners add` warns about a runner
-without it, and `runners list` shows `agents=no` for it.
+Every runner on Docker runs Claude Code and Codex, from the images it pulls at
+startup. A runner on [Namespace](sandbox-namespace.md) doesn't yet, and
+refuses their runs, since placement doesn't check yet. `runners add` warns
+about such a runner, and `runners list` shows `agents=no` for it.
 
 The agents on that host reach the internet and their runner only through its
 egress proxy, as on the first host. The relay takes only a running agent's own

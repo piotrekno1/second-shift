@@ -4,6 +4,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from secondshift.runner.agent_images import AGENT_IMAGES
+from secondshift.runner.egress import PROXY_IMAGE
 from secondshift.runner.hosts import LocalHost, RunnerConfigurationError
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.services import (
@@ -287,6 +289,34 @@ def test_every_environment_gets_the_same_flags_and_mounts(
         "infinity",
     ]
     assert commands[0][:-3] == commands[1][:-3]
+
+
+def test_runner_pulls_the_agent_and_proxy_images_it_uses(settings, monkeypatch) -> None:
+    settings.RUNNER_ENVIRONMENTS = sandboxes("python:3.13-slim@sha256:abc")
+    settings.AGENT_BROKER_URL = "http://host.docker.internal:8001/gateway/agent/mcp"
+    settings.AGENT_MANAGED_PROXY = True
+    pulled: list[str] = []
+
+    def run(command: list[str], timeout: int = 30) -> Mock:
+        if command[0] == "pull":
+            pulled.append(command[1])
+        return completed(1 if command[0] == "image" else 0)
+
+    answer_docker(monkeypatch, run)
+    DockerRunnerService().ensure_image(LocalHost())
+
+    assert pulled == [
+        "python:3.13-slim@sha256:abc",
+        *AGENT_IMAGES.values(),
+        PROXY_IMAGE,
+    ]
+
+    # Without a broker URL, agents are off and their images aren't pulled.
+    pulled.clear()
+    settings.AGENT_BROKER_URL = ""
+    settings.AGENT_MANAGED_PROXY = False
+    DockerRunnerService().ensure_image(LocalHost())
+    assert pulled == ["python:3.13-slim@sha256:abc"]
 
 
 def test_runner_skips_the_pull_when_the_image_is_present(settings, monkeypatch) -> None:

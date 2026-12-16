@@ -44,7 +44,6 @@ RUNNER_ENV_NAMES = {
     "LC_ALL",
     "TMPDIR",
     AppEnv.LOG_LEVEL,
-    AppEnv.AGENT_IMAGE,
     AppEnv.AGENT_NETWORK,
     AppEnv.AGENT_BROKER_URL,
     AppEnv.DATA_DIR,

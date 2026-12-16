@@ -45,8 +45,8 @@ token and secret replaced by `[redacted]`. The test host is removed either way.
    GitHub tokens never appear in prompts, webhooks or artifacts.
 3. The guide's backup, then its update commands to the image built from this
    working tree.
-4. The guide's command builds the agent image in the runner container, from
-   the image under test, and both CLIs start in it.
+4. The runner pulls Docker's Claude Code and Codex images at startup, and each
+   CLI starts in its image as an unprivileged user.
 5. A deterministic agent runs under gVisor through the real workflow and MCP
    broker, reads its webhook payload from both S3 and local storage, and checks
    that artifact credentials, artifact mounts and database DNS are unavailable

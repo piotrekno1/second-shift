@@ -30,7 +30,6 @@ services:
     user: "0:0"
     env_file: ./deploy/runner/runner.env
     environment:
-      SECONDSHIFT_AGENT_IMAGE: ${AGENT_IMAGE:-}
       # Agents call the relay through the egress proxy's forward below.
       SECONDSHIFT_AGENT_BROKER_URL: http://${AGENT_PROXY_ADDRESS:-172.30.0.3}:${RELAY_FORWARD_PORT:-8001}/gateway/agent/mcp
       SECONDSHIFT_RUNNER_AGENT_RELAY_PORT: "8003"
