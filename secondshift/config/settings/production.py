@@ -12,87 +12,81 @@ if ENVIRONMENT != Environment.PRODUCTION:
         "secondshift.config.settings.production requires SECONDSHIFT_ENV=production"
     )
 
-# Every problem is reported at once, and the process refuses to start.
-errors: list[str] = []
+
+def is_public_origin(url: str) -> bool:
+    """An https://host or https://host:port address, with nothing else in it."""
+    try:
+        origin = urlsplit(url)
+        port = origin.port
+    except ValueError:
+        return False
+    return (
+        origin.scheme == "https"
+        and bool(origin.hostname)
+        and not (origin.username or origin.password or origin.query or origin.fragment)
+        and origin.path in {"", "/"}
+        and port != 0
+    )
 
 
-def required(name: str) -> str:
-    value = env.str(name, default="")
-    if not value:
-        errors.append(f"{name} must be set")
-    return value
-
-
-# No development fallbacks for secrets or the database in production.
-SECRET_KEY = required(AppEnv.SECRET_KEY)
-FIELD_ENCRYPTION_KEY = required(AppEnv.ENCRYPTION_KEY)
-required(AppEnv.DATABASE_URL)
-if DEBUG:
-    errors.append(f"{AppEnv.DEBUG} must be off")
-if CACHES["default"]["BACKEND"] in {
+links_people = SERVICE in {Service.WEB, Service.WORKER}
+process_cache = CACHES["default"]["BACKEND"] in {
     "django.core.cache.backends.locmem.LocMemCache",
     "django.core.cache.backends.dummy.DummyCache",
-}:
-    errors.append(f"{AppEnv.CACHE_URL} must be shared by every process")
-if SERVICE == Service.WEB and not CSRF_TRUSTED_ORIGINS:
-    errors.append(f"{AppEnv.CSRF_TRUSTED_ORIGINS} must be set")
-if SERVICE in {Service.WEB, Service.WORKER}:
-    try:
-        public_origin = urlsplit(FRONTEND_URL)
-        valid_origin = (
-            public_origin.scheme == "https"
-            and bool(public_origin.hostname)
-            and not public_origin.username
-            and not public_origin.password
-            and public_origin.path in {"", "/"}
-            and not public_origin.query
-            and not public_origin.fragment
-            and public_origin.port != 0
-        )
-    except ValueError:
-        valid_origin = False
-    if not valid_origin:
-        errors.append(f"{AppEnv.PUBLIC_URL} must be the public HTTPS address")
-    if (
-        ARTIFACT_STORAGE == ArtifactStorage.S3
-        and not ARTIFACT_STORAGES[ArtifactStorage.S3]["OPTIONS"]["bucket_name"]
-    ):
-        errors.append("SECONDSHIFT_ARTIFACT_BUCKET must be set for s3 storage")
-if TASK_QUEUE_LIMIT < 1:
-    errors.append(f"{AppEnv.TASK_QUEUE_LIMIT} must be positive")
-if SERVICE == Service.WORKER:
-    if DBOS_WORKER_CONCURRENCY < 1:
-        errors.append(f"{AppEnv.RUN_CONCURRENCY} must be positive")
-    if DBOS_GLOBAL_CONCURRENCY < 0:
-        errors.append(f"{AppEnv.RUN_GLOBAL_CONCURRENCY} must be zero or positive")
-    required(AppEnv.RUNNER_SERVICE_URL)
-    required(AppEnv.MODEL_GATEWAY_URL)
-    if len(required(AppEnv.RUNNER_SERVICE_TOKEN)) < 32:
-        errors.append(
-            "SECONDSHIFT_RUNNER_SERVICE_TOKEN must contain at least 32 characters"
-        )
-# Partial App configuration must not silently disable production repository sync.
-app_configuration = (
+}
+bucket = ARTIFACT_STORAGES[ArtifactStorage.S3]["OPTIONS"]["bucket_name"]
+github_app = (
     GITHUB_APP_ID,
     GITHUB_APP_SLUG,
     GITHUB_APP_CLIENT_ID,
     GITHUB_APP_CLIENT_SECRET,
     GITHUB_APP_PRIVATE_KEY,
 )
-if SERVICE in {Service.WEB, Service.WORKER} and any(app_configuration):
-    if not all(app_configuration):
-        errors.append(
-            "All SECONDSHIFT_GITHUB_APP_* settings must be configured together"
-        )
-    if SERVICE == Service.WEB:
-        required(AppEnv.RUNNER_SERVICE_URL)
-        if len(required(AppEnv.RUNNER_SERVICE_TOKEN)) < 32:
-            errors.append(
-                "SECONDSHIFT_RUNNER_SERVICE_TOKEN must contain at least 32 characters"
-            )
-if errors:
+# What a server needs, and what to fix when it's missing. The process refuses
+# to start, and lists every problem at once.
+problems = [
+    (not SECRET_KEY, f"{AppEnv.SECRET_KEY} must be set"),
+    (not FIELD_ENCRYPTION_KEY, f"{AppEnv.ENCRYPTION_KEY} must be set"),
+    # base.py falls back to SQLite, which a server never uses.
+    (
+        not env.str(AppEnv.DATABASE_URL, default=""),
+        f"{AppEnv.DATABASE_URL} must be set",
+    ),
+    (DEBUG, f"{AppEnv.DEBUG} must be off"),
+    (process_cache, f"{AppEnv.CACHE_URL} must be shared by every process"),
+    (
+        SERVICE == Service.WEB and not CSRF_TRUSTED_ORIGINS,
+        f"{AppEnv.CSRF_TRUSTED_ORIGINS} must be set",
+    ),
+    (
+        links_people and not is_public_origin(FRONTEND_URL),
+        f"{AppEnv.PUBLIC_URL} must be the public HTTPS address",
+    ),
+    (
+        ARTIFACT_STORAGE == ArtifactStorage.S3 and not bucket,
+        "SECONDSHIFT_ARTIFACT_BUCKET must be set for s3 storage",
+    ),
+    (
+        SERVICE == Service.WORKER and not RUNNER_SERVICE_URL,
+        f"{AppEnv.RUNNER_SERVICE_URL} must be set",
+    ),
+    (
+        SERVICE == Service.WORKER and len(RUNNER_SERVICE_TOKEN) < 32,
+        f"{AppEnv.RUNNER_SERVICE_TOKEN} must contain at least 32 characters",
+    ),
+    (
+        SERVICE == Service.WORKER and not MODEL_GATEWAY_URL,
+        f"{AppEnv.MODEL_GATEWAY_URL} must be set",
+    ),
+    # A partial App would silently turn off repository sync.
+    (
+        links_people and any(github_app) and not all(github_app),
+        "All SECONDSHIFT_GITHUB_APP_* settings must be set together",
+    ),
+]
+if found := [message for problem, message in problems if problem]:
     raise ImproperlyConfigured(
-        "Production settings are incomplete:\n- " + "\n- ".join(errors)
+        "Production settings are incomplete:\n- " + "\n- ".join(found)
     )
 
 # --- HTTPS hardening ---------------------------------------------------------

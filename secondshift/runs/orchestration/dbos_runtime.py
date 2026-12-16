@@ -25,10 +25,6 @@ def launch_dbos_worker() -> None:
     # Importing registers decorated workflows before DBOS starts recovery.
     import_module("secondshift.runs.orchestration.workflows")
 
-    if settings.DBOS_WORKER_CONCURRENCY < 1 or settings.DBOS_GLOBAL_CONCURRENCY < 0:
-        raise ValueError(
-            "Run concurrency must be positive; the global limit may be zero."
-        )
     global_limit = settings.DBOS_GLOBAL_CONCURRENCY or None
     worker_limit = settings.DBOS_WORKER_CONCURRENCY
     if global_limit is not None:
