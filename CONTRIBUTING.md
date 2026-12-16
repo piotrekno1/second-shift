@@ -44,8 +44,8 @@ Other machines can't reach either one. Add your login on Connections, and choose
 Gunicorn automatically loads the root `gunicorn.conf.py`, which delegates to
 the shared service configuration in `secondshift/config/gunicorn.py`.
 The supporting PostgreSQL and optional RustFS services are defined in
-`docker-compose.localdev.yml`; standalone Docker commands need
-`docker compose -f docker-compose.localdev.yml`.
+`compose.dev.yaml`; standalone Docker commands need
+`docker compose -f compose.dev.yaml`.
 
 The template contains the development overrides. See the
 [environment reference](docs/environment-variables.md) for optional integrations,
