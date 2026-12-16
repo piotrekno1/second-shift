@@ -16,7 +16,7 @@ need gVisor.
    ```sh
    nsc token create --name secondshift-runner \
      --expires_in 365d \
-     --grant '{"resource_type":"instance","resource_id":"*","actions":["create","destroy","get","list","ssh","wait"]}' \
+     --grant '{"resource_type":"instance","resource_id":"*","actions":["create","destroy","get","list","ssh"]}' \
      --grant '{"resource_type":"tenant","resource_id":"*","actions":["get"]}' \
      -o json
    ```
