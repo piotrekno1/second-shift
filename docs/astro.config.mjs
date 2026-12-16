@@ -60,7 +60,7 @@ export default defineConfig({
           { label: 'Deploy', slug: 'docs/production-deployment', attrs: { 'data-icon': 'server' } },
           { label: 'Configure', slug: 'docs/server-configuration', attrs: { 'data-icon': 'drive' } },
           { label: 'Runners', slug: 'docs/runners', attrs: { 'data-icon': 'cpu' } },
-          { label: 'Sandbox backends', collapsed: true, items: [
+          { label: 'Backends', collapsed: true, items: [
               { label: 'Overview', slug: 'docs/sandbox-backends' },
               { label: 'Docker and gVisor', slug: 'docs/sandbox-docker' },
               { label: 'Namespace', slug: 'docs/sandbox-namespace' },
