@@ -452,10 +452,8 @@ def test_email_is_sent_and_confirmed_only_with_an_email_url(
 
 
 def test_agent_defaults_exist_only_on_one_machine(tmp_path: Path) -> None:
-    control = "print(s.AGENT_IMAGE, s.AGENT_BROKER_URL, s.ALLOWED_HOSTS, sep='|')"
-    runner = (
-        "print(s.AGENT_IMAGE, s.AGENT_BROKER_URL, s.AGENT_IMAGE_TAGS_ALLOWED, sep='|')"
-    )
+    control = "print(s.AGENT_BROKER_URL, s.ALLOWED_HOSTS, sep='|')"
+    runner = "print(s.AGENT_BROKER_URL)"
     token = {
         "SECONDSHIFT_RUNNER_SERVICE_TOKEN": "t" * 40,
         "SECONDSHIFT_SANDBOX_PYTHON": "python:3.13-slim@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
@@ -507,15 +505,14 @@ def test_agent_defaults_exist_only_on_one_machine(tmp_path: Path) -> None:
 
     broker = "http://host.docker.internal:8201/gateway/agent/mcp"
     assert output["local"] == [
-        "secondshift-agent:local",
         broker,
         "['localhost', '127.0.0.1', 'host.docker.internal']",
     ]
-    assert output["production"][:2] == ["", ""]
-    assert output["local runner"] == ["secondshift-agent:local", broker, "True"]
-    # process-compose sets no image. Dev builds and resolves its own tag.
-    assert output["dev runner"] == ["secondshift-agent:dev", broker, "True"]
-    assert output["server runner"] == ["", "", "False"]
+    # A server's Compose file sets the broker URL. Without it, agents are off.
+    assert output["production"][0] == ""
+    assert output["local runner"] == [broker]
+    assert output["dev runner"] == [broker]
+    assert output["server runner"] == [""]
 
 
 @pytest.mark.parametrize(

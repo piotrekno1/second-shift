@@ -300,6 +300,13 @@ requests and issues use short-lived tokens.
   offline, so only code that escapes the sandbox onto the VM could use that. Namespace runs the VMs, so repository files and their changes
   pass through its machines while a run lasts.
 
+- **Claude Code and Codex come from Docker's images.** The runner pins
+  [`sbx/claude-image` and `sbx/codex-image`](agent-subscriptions.md#the-agent-images)
+  by digest, so an image changes only with a SecondShift release. You trust
+  Docker for what is in them. The agent container still runs as an
+  unprivileged user, read-only, with no capabilities, under gVisor on a
+  server, and reaches only its provider and the broker.
+
 - **Approved tools can be misused.** A prompt injection in repository content,
   a tool result or a trigger payload can make the model call any approved tool with any arguments
   its schema and restrictions allow. An approved tool that changes data can be used to change

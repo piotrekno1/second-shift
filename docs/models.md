@@ -55,7 +55,7 @@ too.
 ## Subscriptions
 
 Choose **Add subscription** to run jobs through Claude Code or Codex, signed in
-with a person's own plan. A subscription needs the agent image on the runner.
+with a person's own plan.
 Each login can cap how many runs use it a day. See
 [Agent subscriptions](agent-subscriptions.md) for setup, plan terms and how
 these runs are isolated.

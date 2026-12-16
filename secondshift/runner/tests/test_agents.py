@@ -1,6 +1,7 @@
 """How the runner starts and checks agent containers."""
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -11,12 +12,12 @@ from pydantic import ValidationError
 
 from secondshift.agent.image.claude.subagent_hook import WORKER
 from secondshift.core.launcher import services
-from secondshift.docker.commands import DockerError
 from secondshift.runner import agents
 from secondshift.runner.agent_credentials import (
     decrypt_agent_auth,
     provisioning_public_key,
 )
+from secondshift.runner.agent_images import AGENT_IMAGES, WRAPPER_SOURCE, wrapper_folder
 from secondshift.runner.agents import agent_command, require_agent_configuration
 from secondshift.runner.containers import sandbox_flags
 from secondshift.runner.egress import AgentEgress
@@ -24,6 +25,7 @@ from secondshift.runner.hosts import LocalHost
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.tests.fakes import answer_docker, stream_docker
+from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.client import agent_payload
 from secondshift.runner_protocol.credentials import encrypt_agent_auth
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput
@@ -39,17 +41,27 @@ EGRESS = AgentEgress("172.30.0.3")
 @pytest.fixture(autouse=True)
 def proxy(monkeypatch: pytest.MonkeyPatch) -> None:
     """Runs here find the proxy without Docker. test_egress checks the real one."""
-    monkeypatch.setattr(agents, "prepare_egress", lambda image: EGRESS)
+    monkeypatch.setattr(agents, "prepare_egress", lambda: EGRESS)
+
+
+@pytest.fixture(autouse=True)
+def work_root(settings: Any, tmp_path: Path) -> None:
+    """The wrapper copy each agent command mounts goes here, not in the repo."""
+    settings.RUNNER_WORK_ROOT = tmp_path / "work"
 
 
 def test_agent_container_configuration_is_server_owned(
     settings: Any, tmp_path: Path
 ) -> None:
-    settings.AGENT_IMAGE = IMAGE
     settings.AGENT_NETWORK = "ss-agent-egress"
     settings.RUNNER_RUNTIME = "runsc"
+    settings.RUNNER_WORK_ROOT = tmp_path
     command = agent_command("run-1", tmp_path / "auth", IMAGE, EGRESS)
     assert command[-3:] == [IMAGE, "-m", "secondshift.agent.image.agent"]
+    # SecondShift's wrapper, mounted read-only into Docker's image.
+    wrapper = wrapper_folder()
+    assert f"--mount=type=bind,src={wrapper},dst=/opt/secondshift,readonly" in command
+    assert "--env=PYTHONPATH=/opt/secondshift" in command
     assert "--network=ss-agent-egress" in command
     assert "--env=HTTPS_PROXY=http://172.30.0.3:3128" in command
     assert not any(arg.startswith("--add-host") for arg in command)
@@ -85,50 +97,42 @@ def test_agent_container_configuration_is_server_owned(
             AgentInput(**values, **{option: "evil"})
 
 
-def test_agent_runtime_and_image_fail_closed(
-    settings: Any, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("backend", [AgentBackend.CLAUDE_CODE, AgentBackend.CODEX])
+def test_each_cli_runs_in_its_pinned_image(
+    settings: Any, monkeypatch: pytest.MonkeyPatch, backend: AgentBackend
 ) -> None:
-    settings.AGENT_IMAGE = "example/agent:latest"
-    settings.AGENT_BROKER_URL = "http://gateway/mcp"
-    verify = Mock()
-    resolve = Mock(return_value="sha256:" + "b" * 64)
-    monkeypatch.setattr(LocalHost, "verify_runtime", verify)
-    monkeypatch.setattr(LocalHost, "resolve_image_id", resolve)
-    with pytest.raises(RunnerProtocolError, match="digest"):
-        require_agent_configuration()
-    verify.assert_not_called()
-    resolve.assert_not_called()
-
-
-def test_local_runner_runs_the_exact_image_behind_its_tag(
-    settings: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    settings.AGENT_IMAGE = "secondshift-agent:local"
-    settings.AGENT_BROKER_URL = "http://gateway/mcp"
-    settings.AGENT_IMAGE_TAGS_ALLOWED = True
-    image_id = "sha256:" + "b" * 64
-    monkeypatch.setattr(LocalHost, "verify_runtime", Mock())
-    monkeypatch.setattr(LocalHost, "resolve_image_id", Mock(return_value=image_id))
-    assert require_agent_configuration() == image_id
-
-    monkeypatch.setattr(
-        LocalHost,
-        "resolve_image_id",
-        Mock(side_effect=DockerError("docker image failed.")),
-    )
-    with pytest.raises(RunnerProtocolError, match="isn't built"):
-        require_agent_configuration()
-
-
-def test_local_content_address_is_a_pinned_agent_image(
-    settings: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    settings.AGENT_IMAGE = "sha256:" + "a" * 64
     settings.AGENT_BROKER_URL = "http://gateway/mcp"
     verify = Mock()
     monkeypatch.setattr(LocalHost, "verify_runtime", verify)
-    assert require_agent_configuration() == settings.AGENT_IMAGE
+
+    image = require_agent_configuration(backend)
+
+    assert image == AGENT_IMAGES[backend]
+    assert re.fullmatch(r"sbx/[a-z-]+@sha256:[0-9a-f]{64}", image)
     verify.assert_called_once()
+
+
+def test_without_a_broker_url_no_agent_runs(settings: Any) -> None:
+    settings.AGENT_BROKER_URL = ""
+
+    with pytest.raises(RunnerProtocolError, match="not configured"):
+        require_agent_configuration(AgentBackend.CLAUDE_CODE)
+
+
+def test_the_wrapper_copy_holds_only_the_package_and_is_reused(
+    settings: Any, tmp_path: Path
+) -> None:
+    settings.RUNNER_WORK_ROOT = tmp_path
+
+    folder = wrapper_folder()
+
+    package = folder / "secondshift" / "agent" / "image"
+    assert (package / "agent.py").read_bytes() == (
+        WRAPPER_SOURCE / "agent.py"
+    ).read_bytes()
+    assert not list(folder.rglob("__pycache__"))
+    assert oct((package / "agent.py").stat().st_mode & 0o777) == "0o644"
+    assert wrapper_folder() == folder
 
 
 def test_agent_provisioning_encrypts_credentials_for_only_its_runner(
@@ -147,7 +151,6 @@ def test_agent_provisioning_encrypts_credentials_for_only_its_runner(
 def test_runner_cleans_agent_container_on_timeout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: Any
 ) -> None:
-    settings.AGENT_IMAGE = IMAGE
     settings.AGENT_BROKER_URL = "http://gateway:8001/gateway/agent/mcp"
     settings.AGENT_AUTH_ROOT = tmp_path / "agent-auth"
     RunnerSession.objects.create(
@@ -160,7 +163,7 @@ def test_runner_cleans_agent_container_on_timeout(
         workspace_path=str(tmp_path / "workspace"),
         status="active",
     )
-    monkeypatch.setattr(agents, "require_agent_configuration", lambda: IMAGE)
+    monkeypatch.setattr(agents, "require_agent_configuration", lambda backend: IMAGE)
     remove = Mock()
     monkeypatch.setattr(agents.DockerRunnerService, "remove_container", remove)
 
@@ -192,16 +195,16 @@ def test_runner_cleans_agent_container_on_timeout(
 def test_launcher_passes_agent_settings_but_no_control_plane_keys(
     settings: Any,
 ) -> None:
-    settings.AGENT_IMAGE = IMAGE
     parent = {
-        "SECONDSHIFT_AGENT_IMAGE": IMAGE,
         "SECONDSHIFT_AGENT_BROKER_URL": "http://gateway/mcp",
         "SECONDSHIFT_ENCRYPTION_KEY": "private-key",
     }
     processes = {
         process.name: process for process in services("127.0.0.1", 8000, parent)
     }
-    assert processes["runner"].env["SECONDSHIFT_AGENT_IMAGE"] == IMAGE
+    assert (
+        processes["runner"].env["SECONDSHIFT_AGENT_BROKER_URL"] == "http://gateway/mcp"
+    )
     assert "SECONDSHIFT_ENCRYPTION_KEY" not in processes["runner"].env
 
 
@@ -227,7 +230,7 @@ def test_runner_checks_a_login_with_a_fixed_prompt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: Any
 ) -> None:
     settings.AGENT_AUTH_ROOT = tmp_path / "agent-auth"
-    monkeypatch.setattr(agents, "require_agent_configuration", lambda: IMAGE)
+    monkeypatch.setattr(agents, "require_agent_configuration", lambda backend: IMAGE)
     remove = Mock()
     monkeypatch.setattr(agents.DockerRunnerService, "remove_container", remove)
     seen: dict[str, Any] = {}
@@ -291,7 +294,6 @@ def test_a_stopped_agent_container_is_not_blamed_on_the_login(
 def test_agent_and_command_sandboxes_get_the_same_hardening(
     settings: Any, tmp_path: Path
 ) -> None:
-    settings.AGENT_IMAGE = IMAGE
     settings.RUNNER_RUNTIME = "runsc"
     agent = agent_command("run-1", tmp_path / "auth", IMAGE, EGRESS)
     sandbox = DockerRunnerService.create_command(
@@ -341,7 +343,7 @@ def test_the_runner_passes_subagents_only_to_claude_code(
         workspace_path=str(tmp_path / "workspace"),
         status="active",
     )
-    monkeypatch.setattr(agents, "require_agent_configuration", lambda: IMAGE)
+    monkeypatch.setattr(agents, "require_agent_configuration", lambda backend: IMAGE)
     monkeypatch.setattr(
         agents.DockerRunnerService, "reserve_command", Mock(return_value=None)
     )
@@ -430,7 +432,7 @@ def test_the_runner_passes_the_chosen_model_only_when_there_is_one(
         workspace_path=str(tmp_path / "workspace"),
         status="active",
     )
-    monkeypatch.setattr(agents, "require_agent_configuration", lambda: IMAGE)
+    monkeypatch.setattr(agents, "require_agent_configuration", lambda backend: IMAGE)
     monkeypatch.setattr(
         agents.DockerRunnerService, "reserve_command", Mock(return_value=None)
     )
@@ -462,7 +464,7 @@ def test_a_login_runs_several_agents_at_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: Any
 ) -> None:
     settings.AGENT_AUTH_ROOT = tmp_path / "agent-auth"
-    monkeypatch.setattr(agents, "require_agent_configuration", lambda: IMAGE)
+    monkeypatch.setattr(agents, "require_agent_configuration", lambda backend: IMAGE)
     monkeypatch.setattr(agents.DockerRunnerService, "remove_container", Mock())
     request = AgentCheckInput(
         **CHECK, auth=encrypt_agent_auth(provisioning_public_key(), TOKEN)

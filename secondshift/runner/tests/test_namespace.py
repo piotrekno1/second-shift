@@ -16,8 +16,10 @@ import pytest
 
 from secondshift.agent.image import egress
 from secondshift.agent.image.egress import REGISTRY_HOSTS
-from secondshift.runner import agents, setup
-from secondshift.runner.hosts import namespace
+from secondshift.runner import setup
+from secondshift.runner.agent_images import agents_configured
+from secondshift.runner.egress import PROXY_IMAGE
+from secondshift.runner.hosts import get_hosts, namespace
 from secondshift.runner.hosts.base import RunnerConfigurationError
 from secondshift.runner.hosts.namespace import (
     NamespaceApi,
@@ -418,7 +420,7 @@ def test_setup_on_a_vm_goes_through_a_proxy_on_that_vm(
     create = next(call for call in host.calls if call[0] == "create")
     assert "--network=secondshift-setup" in create
     assert "--read-only" in create
-    assert setup.SESSION_PROXY_IMAGE in create
+    assert PROXY_IMAGE in create
     assert create[-2:] == ("/proxy/egress.py", "--allow-registries")
     copied = Path(record.workspace_path).parent / "proxy" / "egress.py"
     assert copied.read_bytes() == Path(egress.__file__).read_bytes()
@@ -428,7 +430,6 @@ def test_setup_on_a_vm_goes_through_a_proxy_on_that_vm(
 def test_vms_run_no_cli_agents_yet(settings: Any) -> None:
     settings.RUNNER_SANDBOX_BACKEND = "namespace"
     settings.RUNNER_NAMESPACE_TOKEN = TOKEN
-    settings.AGENT_IMAGE = "sha256:" + "a" * 64
     settings.AGENT_BROKER_URL = "http://gateway/mcp"
 
-    assert agents.agents_configured() is False
+    assert agents_configured(get_hosts()) is False

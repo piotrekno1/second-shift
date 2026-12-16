@@ -1,8 +1,8 @@
 # Agent subscriptions
 
 SecondShift can run a workspace's jobs through Claude Code or Codex, using a
-person's own subscription instead of a model API key. It needs an agent image.
-Without one, nothing changes.
+person's own subscription instead of a model API key. There is nothing to
+build: the runner runs each CLI in Docker's own image of it.
 
 ![Models with an API key that runs jobs, Dana's Claude Code login capped at 20 runs in 24 hours, and Lee's Codex login](screenshots/use/subscription-run-limit.png)
 
@@ -13,27 +13,28 @@ login you add. Each provider's terms decide what a plan allows. Check them
 before you run team jobs on a personal plan. For shared or production jobs,
 use an API key.
 
+## The agent images
+
+Docker publishes an image of each CLI on Docker Hub:
+[`sbx/claude-image`](https://hub.docker.com/r/sbx/claude-image) and
+[`sbx/codex-image`](https://hub.docker.com/r/sbx/codex-image). Each release of
+SecondShift pins both by digest, and the runner pulls them when it starts.
+Together they take about 7 GB. SecondShift's own code, a small wrapper that
+starts the CLI and reports its result, is mounted into the container
+read-only. A new release that pins newer images brings newer CLIs.
+
 ## Development
 
-Run `process-compose up`. Startup builds the `secondshift-agent:dev` image the
-same way `secondshift up` builds its own, and dev mode turns on subscriptions
-for every service with no settings. The runner resolves that tag to the
-image's immutable `sha256:` ID, so no registry is needed. The first build
-downloads both CLIs. Later starts use Docker's build cache.
+Run `process-compose up`. Dev mode turns on subscriptions for every service
+with no settings.
 
 Add your login on **Models → Add subscription**. If nothing chosen can
 run jobs yet, that login starts running them. Models marks what runs them.
 
 ## Single machine
 
-`secondshift up` turns subscriptions on by default. Local mode defaults the
-agent image to `secondshift-agent:local`. On each start, `up` builds that tag
-from the files shipped in the package. The first start downloads both CLIs and
-takes a few minutes. Later starts use Docker's build cache. If a build fails,
-`up` uses the last image it built.
-
-Servers must pin the agent image by digest. Only a local runner accepts a tag.
-It looks up the tag's `sha256:` ID for each run and starts that exact image.
+`secondshift up` turns subscriptions on by default. The first start downloads
+the two agent images, which takes a minute or two.
 
 To start without subscriptions:
 
@@ -42,8 +43,8 @@ secondshift up --no-agents
 ```
 
 Agent containers join the internal `secondshift-agents` network, which has no
-route out. The runner creates it and starts one proxy container from the agent
-image, named for the gateway port, such as `secondshift-agent-proxy-8001`. The proxy is the only
+route out. The runner creates it and starts one proxy container from Docker's
+Python image, named for the gateway port, such as `secondshift-agent-proxy-8001`. The proxy is the only
 container on that network that can reach the internet and the Docker host.
 
 - Agents reach their provider through the proxy. It allows only the provider
@@ -58,16 +59,14 @@ container on that network that can reach the internet and the Docker host.
 - With native Linux Docker, the gateway also listens on the Docker bridge
   address, usually `172.17.0.1`. Other machines can't route to it.
 
-A new agent image or gateway port replaces the proxy on the next run. The
+A new release or gateway port replaces the proxy on the next run. The
 runner removes its proxy when it stops. The network stays, since it costs
 nothing and other local instances may share it.
 
 The gateway never listens on every network for agents.
 
-You don't need to set anything. To use your own image, set
-`SECONDSHIFT_AGENT_IMAGE`, and `up` won't build one. To use another gateway
-address, set `SECONDSHIFT_AGENT_BROKER_URL`. Its host name is allowed
-automatically.
+You don't need to set anything. To use another gateway address, set
+`SECONDSHIFT_AGENT_BROKER_URL`. Its host name is allowed automatically.
 
 ## Logins
 
@@ -246,8 +245,7 @@ reconnect message. Real provider logins and gVisor have not been tested end to
 end.
 
 The [production Compose guide](production-deployment.md#optional-subscription-agents)
-configures a single-runner server with a digest-pinned agent image, a dedicated
-agent/gateway network and shared artifact storage. The gateway reads payloads
+configures a single-runner server with a dedicated agent/gateway network and shared artifact storage. The gateway reads payloads
 from S3 or a read-only local artifact volume; agent containers receive neither
 storage credentials nor the artifact volume. Back up runner login files with
 server secrets.

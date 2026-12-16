@@ -16,14 +16,20 @@ from secondshift.agent.image.outcomes import (
     AgentConfig,
     AgentOutcome,
 )
-from secondshift.docker.commands import DockerError
 from secondshift.runner.agent_credentials import decrypt_agent_auth
+from secondshift.runner.agent_images import (
+    AGENT_IMAGES,
+    WRAPPER_MOUNT,
+    agents_configured,
+    wrapper_folder,
+)
 from secondshift.runner.containers import agent_name, sandbox_flags
 from secondshift.runner.dao import is_session_active
 from secondshift.runner.egress import AgentEgress, prepare_egress
 from secondshift.runner.hosts import get_host, get_hosts
 from secondshift.runner.relay import relaying
 from secondshift.runner.services import DockerRunnerService
+from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput, AgentOutput
 from secondshift.runner_protocol.sessions import CommandRequest, RunnerProtocolError
 
@@ -33,33 +39,14 @@ CHECK_TOKEN_BUDGET = 50_000
 CHECK_TIMEOUT_SECONDS = 20
 
 
-def agents_configured() -> bool:
-    """Whether this runner can run Claude Code and Codex."""
-    return bool(
-        settings.AGENT_IMAGE
-        and settings.AGENT_BROKER_URL
-        and get_hosts().supports_agents
-    )
-
-
-def require_agent_configuration() -> str:
-    """The exact image to run. Only a local runner may resolve a tag."""
-    if not agents_configured():
+def require_agent_configuration(backend: AgentBackend) -> str:
+    """The pinned image the backend's CLI runs in."""
+    if not agents_configured(get_hosts()):
         raise RunnerProtocolError(
             "CLI agent execution is not configured on the runner."
         )
-    image = settings.AGENT_IMAGE
-    if not re.fullmatch(r"(?:[^@\s]+@)?sha256:[0-9a-f]{64}", image):
-        if not settings.AGENT_IMAGE_TAGS_ALLOWED:
-            raise RunnerProtocolError("The agent image must be pinned by digest.")
-        try:
-            image = get_host().resolve_image_id(image)
-        except DockerError as error:
-            raise RunnerProtocolError(
-                "The agent image isn't built. Restart SecondShift to build it."
-            ) from error
     get_host().verify_runtime()
-    return image
+    return AGENT_IMAGES[backend]
 
 
 def agent_command(
@@ -80,6 +67,8 @@ def agent_command(
         *egress.flags(),
         f"--tmpfs=/tmp:rw,nosuid,size=256m,uid={uid},gid={gid}",
         f"--mount=type=bind,src={auth_path},dst=/auth",
+        f"--mount=type=bind,src={wrapper_folder()},dst={WRAPPER_MOUNT},readonly",
+        f"--env=PYTHONPATH={WRAPPER_MOUNT}",
         "--workdir=/tmp",
         "--env=HOME=/tmp",
         "--env=CLAUDE_CONFIG_DIR=/tmp/claude",
@@ -145,11 +134,11 @@ def forget_cli_state(path: Path) -> None:
 
 def execute_agent(session_id: str, request: AgentInput) -> AgentOutput:
     """Run the agent. Runs with the same login may run at once."""
-    image = require_agent_configuration()
+    image = require_agent_configuration(request.backend)
     if not is_session_active(session_id):
         raise RunnerProtocolError("Unknown or inactive runner session.")
     # Before the reservation, so a missing proxy leaves the run retryable.
-    egress = prepare_egress(image)
+    egress = prepare_egress()
     # Reserve once, before starting the process: an ambiguous outcome is not retried.
     reservation = CommandRequest(
         call_id="agent-execution", argv=(request.backend, request.credential_key)
@@ -180,7 +169,7 @@ def execute_agent(session_id: str, request: AgentInput) -> AgentOutput:
 
 def check_agent(request: AgentCheckInput) -> AgentOutput:
     """Run the login's CLI once with a fixed prompt, no tools and no repository."""
-    image = require_agent_configuration()
+    image = require_agent_configuration(request.backend)
     auth_path = provision_auth(request)
     name = f"check-{request.credential_key}-{uuid.uuid4().hex[:8]}"
     configuration: AgentConfig = {
@@ -193,7 +182,7 @@ def check_agent(request: AgentCheckInput) -> AgentOutput:
         configuration["model"] = request.model
     return run_agent_container(
         agent_name(name),
-        agent_command(name, auth_path, image, prepare_egress(image)),
+        agent_command(name, auth_path, image, prepare_egress()),
         configuration,
         CHECK_TIMEOUT_SECONDS,
     )

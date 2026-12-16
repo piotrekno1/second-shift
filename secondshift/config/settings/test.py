@@ -39,7 +39,6 @@ RUNNER_CPUS = "2"
 RUNNER_PIDS_LIMIT = 256
 RUNNER_SANDBOX_UID = os.getuid()
 RUNNER_SANDBOX_GID = os.getgid()
-AGENT_IMAGE_TAGS_ALLOWED = False
 # The runner's settings, which the control plane never reads.
 RUNNER_ENVIRONMENTS = RunnerEnvironments(
     images={"python": "python:3.13-slim"}, default="python"

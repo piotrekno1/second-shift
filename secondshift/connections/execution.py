@@ -55,7 +55,7 @@ def recent_login_runs(workspace_id: int) -> Counter[int]:
 
 
 def cli_enabled() -> bool:
-    return bool(settings.AGENT_IMAGE and settings.AGENT_BROKER_URL)
+    return bool(settings.AGENT_BROKER_URL)
 
 
 def model_problem(model: Connection) -> str:

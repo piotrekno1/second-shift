@@ -286,30 +286,26 @@ upgrade)
   dc ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}'
   record_image upgraded
   ;;
-agent-image)
+agent-images)
   load_env
-  step "Build the agent image with the guide's command"
-  if ! grep -q 'secondshift.agent.build' docs/production-deployment.md; then
-    echo "0 checks passed: this guide builds the agent image from a checkout"
-    exit 0
-  fi
-  run_doc 1 "Optional subscription agents" | tee "$STATE/agent-build.out"
-  image=$(tail -1 "$STATE/agent-build.out")
-  case "$image" in sha256:*) ;; *) echo "No image ID from the build: $image" >&2; exit 1 ;; esac
-  docker run --rm --entrypoint sh "$image" -c 'claude --version && codex --version'
-  echo "1 checks passed: the runner builds an agent image with both CLIs"
+  step "The runner pulls Docker's Claude Code and Codex images at startup"
+  images=$(dc exec -T runner python -c \
+    'from secondshift.runner.agent_images import AGENT_IMAGES; print(*AGENT_IMAGES.values())')
+  for image in $images; do
+    docker image inspect "$image" >/dev/null
+    docker run --rm --user 10001:10001 --read-only --entrypoint sh "$image" -c \
+      'claude --version 2>/dev/null || codex --version'
+  done
+  echo "1 checks passed: the runner pulled both agent images, and each CLI runs"
   ;;
 agent-probe)
   load_env
-  docker build -q -t secondshift-agent:e2e-probe -f "$E/Dockerfile.agent-probe" "$E" >/dev/null
-  image=$(docker image inspect --format '{{.Id}}' secondshift-agent:e2e-probe)
-  printf '\nAGENT_IMAGE=%s\n' "$image" >> deploy/production/compose.env
   for storage in s3 filesystem; do
     printf '\nARTIFACT_STORAGE=%s\n' "$storage" >> deploy/production/compose.env
     dc up -d --wait web gateway worker runner agent-proxy
     dc exec -T web python /scripts/production_e2e/agent_run.py
   done
-  printf '\nARTIFACT_STORAGE=s3\nAGENT_IMAGE=\n' >> deploy/production/compose.env
+  printf '\nARTIFACT_STORAGE=s3\n' >> deploy/production/compose.env
   dc up -d --wait web gateway worker runner
   ;;
 runner-host)
@@ -327,10 +323,6 @@ s#^RUNNER_DATABASE_PASSWORD=.*#RUNNER_DATABASE_PASSWORD=$(hex)#" deploy/runner/c
   docker run --rm --user 0:0 -v "$PWD/deploy/runner:$PWD/deploy/runner" \
     -w "$PWD/deploy/runner" "$SECONDSHIFT_IMAGE" \
     python -m secondshift.config.container_env --runner --hostname runner-b.e2e.test
-  # The deterministic agent, built here: each host builds its own agent image.
-  docker build -q -t secondshift-agent:e2e-probe -f "$E/Dockerfile.agent-probe" "$E" >/dev/null
-  image=$(docker image inspect --format '{{.Id}}' secondshift-agent:e2e-probe)
-  sed -i "s#^AGENT_IMAGE=.*#AGENT_IMAGE=$image#" deploy/runner/compose.env
   # shellcheck disable=SC1091
   . deploy/runner/compose.env
   mkdir -p "$RUNNER_ROOT"
@@ -349,11 +341,6 @@ second-runner)
   pass() { echo "PASS  $1"; passed=$((passed + 1)); }
   step "Reach the second host"
   printf '\nRUNNER_B_ADDRESS=%s\n' "$RUNNER_B_ADDRESS" >> deploy/production/compose.env
-  # Subscriptions are on when the control plane names an agent image. Each
-  # runner runs the one in its own configuration.
-  image=$(docker image inspect --format '{{.Id}}' secondshift-agent:e2e-probe)
-  printf '\nAGENT_IMAGE=%s\n' "$image" >> deploy/production/compose.env
-  load_env
   dc up -d --wait web gateway worker runner agent-proxy
 
   step "Register it, as in the deployment guide"
@@ -379,9 +366,6 @@ second-runner)
     exit 1
   fi
   pass "the runner is removed after deleting its logins"
-  printf '\nAGENT_IMAGE=\n' >> deploy/production/compose.env
-  load_env
-  dc up -d --wait web gateway worker runner
   echo
   echo "$passed checks passed"
   ;;

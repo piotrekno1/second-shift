@@ -111,16 +111,14 @@ def start(
     agent_host = None
     if agents:
         try:
-            local_agents.prepare_agent_image(settings.AGENT_IMAGE, terminal.note)
             agent_host = local_agents.container_gateway_host()
-            terminal.done("Agent image is ready")
         except local_agents.AgentSetupError as error:
             raise click.ClickException(
                 f"{error} Run with --no-agents to start without agent subscriptions."
             ) from error
     else:
-        # An empty value overrides the local default, in every process.
-        parent[AppEnv.AGENT_IMAGE] = ""
+        # An empty broker URL turns agents off, in every process.
+        parent[AppEnv.AGENT_BROKER_URL] = ""
     services = launcher.services(host, port, parent, agent_host=agent_host)
     runner = next(service for service in services if service.name == Service.RUNNER)
     prepare_runner(runner, debug)

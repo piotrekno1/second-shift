@@ -10,43 +10,13 @@ bridge's gateway address instead, which other machines cannot route to.
 import ipaddress
 import socket
 import sys
-from collections.abc import Callable
 
-from secondshift.agent.build import build_agent_image
-from secondshift.config.constants import LOCAL_AGENT_TAG
 from secondshift.docker import commands
-from secondshift.docker.commands import DockerError, resolve_image_id
+from secondshift.docker.commands import DockerError
 
 
 class AgentSetupError(Exception):
     pass
-
-
-def prepare_agent_image(image: str, echo: Callable[[str], None]) -> None:
-    """Build the local tag the runner resolves. A chosen image is left alone."""
-    if image != LOCAL_AGENT_TAG:
-        return
-    built = existing_image()
-    if built:
-        echo("Checking the agent image.")
-    else:
-        echo("Preparing the agent image. The first start takes a few minutes.")
-    try:
-        build_agent_image()
-    except DockerError as error:
-        if built:
-            echo("Couldn't update the agent image, so using the last one built.")
-            return
-        raise AgentSetupError(
-            f"Couldn't prepare the agent image: {error.reason}"
-        ) from error
-
-
-def existing_image() -> str | None:
-    try:
-        return resolve_image_id(LOCAL_AGENT_TAG)
-    except DockerError:
-        return None
 
 
 def with_container_binds(binds: list[str]) -> list[str]:

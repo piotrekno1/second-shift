@@ -34,7 +34,7 @@ runner and the control plane may both use it. `core/tests/test_runner_boundary.p
 checks this.
 
 `secondshift/docker` is a plain package, not an app. It answers the questions
-several parts ask Docker: whether it runs and which image ID a tag names. It also builds the agent image. A failure raises
+several parts ask Docker: whether it runs and which image ID a tag names. A failure raises
 `DockerError`. The runner still builds its sandbox command lines itself, next
 to the checks that keep repository input out of them. Like `git`, the package
 imports nothing else from SecondShift.
@@ -77,10 +77,10 @@ neither side, so both settings modules can use it too. The runner imports no
 control plane code. The control plane reaches the runner only through this
 package. `core/tests/test_runner_boundary.py` checks this.
 
-`secondshift/agent` is a plain package for the agent image, the container that
-runs a subscription CLI for one run. `agent/image` holds the files the image
-ships. They use only the standard library, because the image has nothing else
-installed. Each CLI has its own package, `image/claude` and `image/codex`, with
+`secondshift/agent` is a plain package for the agent container, which runs a
+subscription CLI for one run. `agent/image` holds the wrapper the runner
+mounts into Docker's image of each CLI, pinned in `runner/agent_images.py`.
+It uses only the standard library, so the images need nothing else. Each CLI has its own package, `image/claude` and `image/codex`, with
 its command, its event reader and its config files. Config files are real
 files. `outcomes.fill_template` puts each run value in as a JSON literal and
 parses the result, so a value can never add a setting. The runner starts the image, and the control plane reads the

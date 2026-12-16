@@ -118,7 +118,7 @@ def save_agent_connection(
     auth: str,
     connection: AgentConnection | None = None,
 ) -> AgentConnection:
-    if not settings.AGENT_IMAGE or not settings.AGENT_BROKER_URL:
+    if not settings.AGENT_BROKER_URL:
         raise AgentConnectionError("CLI execution is not configured on this server.")
     cleaned = validate_agent_auth(backend, auth.strip())
     if connection is None:

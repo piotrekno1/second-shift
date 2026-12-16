@@ -1,6 +1,11 @@
 # Test-only override for compose.runner.yaml on the second test host. Caddy
 # serves a certificate from the test CA instead of asking a public CA.
 services:
+  # The agent wrapper the runner mounts in Docker's Claude Code and Codex
+  # images is the deterministic probe, which never signs in to a provider.
+  runner:
+    volumes:
+      - ./scripts/production_e2e/agent_probe.py:/app/.venv/lib/python3.13/site-packages/secondshift/agent/image/agent.py:ro
   caddy:
     volumes:
       - ./scripts/production_e2e/Caddyfile.runner:/etc/caddy/Caddyfile:ro

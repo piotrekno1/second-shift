@@ -9,6 +9,7 @@ from pathlib import Path
 from django.conf import settings
 from django.db import IntegrityError, transaction
 
+from secondshift.runner.agent_images import AGENT_IMAGES, agents_configured
 from secondshift.runner.collection import (
     BASELINE_DIR,
     collect,
@@ -31,6 +32,7 @@ from secondshift.runner.dao import (
     set_command_timeout,
     set_session_status,
 )
+from secondshift.runner.egress import PROXY_IMAGE
 from secondshift.runner.hosts import (
     RunnerConfigurationError,
     SandboxHost,
@@ -69,6 +71,14 @@ COMMAND_KILL_AFTER_SECONDS = 5
 COMMAND_STOP_GRACE_SECONDS = 10
 
 
+def support_images(hosts: SandboxHosts) -> list[str]:
+    """The agents' images, and the proxies' when the runner starts them."""
+    images = list(AGENT_IMAGES.values()) if agents_configured(hosts) else []
+    if settings.AGENT_MANAGED_PROXY or settings.RUNNER_SETUP_MANAGED_PROXY:
+        images.append(PROXY_IMAGE)
+    return images
+
+
 def enabled_images() -> list[str]:
     """The images this runner pulls and runs. Nothing else runs."""
     return list(dict.fromkeys(settings.RUNNER_ENVIRONMENTS.images.values()))
@@ -88,8 +98,8 @@ class DockerRunnerService:
             self.ensure_image(self.hosts.shared)
 
     def ensure_image(self, host: SandboxHost) -> None:
-        """Pull every environment's image at startup, so no run waits on it."""
-        for image in enabled_images():
+        """Pull every image this runner uses at startup, so no run waits on it."""
+        for image in [*enabled_images(), *support_images(self.hosts)]:
             self.pull_image(host, image)
 
     def pull_image(self, host: SandboxHost, image: str) -> None:
@@ -99,9 +109,7 @@ class DockerRunnerService:
         if pulled.returncode:
             detail = (pulled.stderr or pulled.stdout).strip().splitlines()
             reason = detail[-1] if detail else "no output"
-            raise RunnerConfigurationError(
-                f"Couldn't pull the sandbox image {image}: {reason}"
-            )
+            raise RunnerConfigurationError(f"Couldn't pull the image {image}: {reason}")
 
     def start(self, spec: RunnerSessionSpec) -> str:
         image = settings.RUNNER_ENVIRONMENTS.image(spec.environment)

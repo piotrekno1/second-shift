@@ -74,7 +74,7 @@ def test_a_server_uses_its_proxy_on_an_internal_network(
     server: Any, docker: Any
 ) -> None:
     fake = docker({"network inspect": (0, "true\n")})
-    assert prepare_egress(IMAGE) == AgentEgress("172.30.0.3")
+    assert prepare_egress() == AgentEgress("172.30.0.3")
     assert fake.commands() == ["network inspect"]
 
 
@@ -87,7 +87,7 @@ def test_a_server_refuses_a_network_with_a_way_out(
 ) -> None:
     fake = docker({"network inspect": answer})
     with pytest.raises(RunnerProtocolError, match=message):
-        prepare_egress(IMAGE)
+        prepare_egress()
     # A server never creates or changes its network. Compose owns it.
     assert fake.commands() == ["network inspect"]
 
@@ -96,7 +96,7 @@ def test_a_server_without_a_proxy_fails_closed(server: Any, docker: Any) -> None
     server.AGENT_PROXY_ADDRESS = ""
     fake = docker({})
     with pytest.raises(RunnerProtocolError, match="not configured"):
-        prepare_egress(IMAGE)
+        prepare_egress()
     assert fake.calls == []
 
 
@@ -110,7 +110,7 @@ def test_one_machine_creates_an_internal_network_and_starts_the_proxy(
             "container inspect --format {{json": (0, networks("172.24.0.2")),
         }
     )
-    result = prepare_egress(IMAGE)
+    result = prepare_egress()
 
     assert result == AgentEgress("172.24.0.2", ("host.docker.internal",))
     assert ("network", "create", "--internal", "secondshift-agents") in fake.calls
@@ -118,6 +118,11 @@ def test_one_machine_creates_an_internal_network_and_starts_the_proxy(
     assert "--network=secondshift-agents" in create
     assert "--read-only" in create and "--cap-drop=ALL" in create
     assert create[-1] == "--forward=8001:host.docker.internal:8001"
+    # Docker's Python image runs the proxy's one file, mounted read-only.
+    assert egress.PROXY_IMAGE in create
+    assert create[create.index(egress.PROXY_IMAGE) + 1] == "/proxy/egress.py"
+    copied = local.RUNNER_WORK_ROOT / "proxy" / "egress.py"
+    assert copied.read_bytes() == egress.PROXY_FILE.read_bytes()
     assert ("network", "connect", "bridge", PROXY) in fake.calls
     assert ("start", PROXY) in fake.calls
 
@@ -125,7 +130,7 @@ def test_one_machine_creates_an_internal_network_and_starts_the_proxy(
 def test_a_running_proxy_with_the_same_settings_is_reused(
     local: Any, docker: Any
 ) -> None:
-    command = egress.local_proxy_command(IMAGE, "host.docker.internal", 8001)
+    command = egress.local_proxy_command("host.docker.internal", 8001)
     config = egress.config_hash(command)
     fake = docker(
         {
@@ -134,7 +139,7 @@ def test_a_running_proxy_with_the_same_settings_is_reused(
             "container inspect --format {{json": (0, networks("172.24.0.2")),
         }
     )
-    prepare_egress(IMAGE)
+    prepare_egress()
     assert "create" not in [call[0] for call in fake.calls]
 
 
@@ -146,7 +151,7 @@ def test_a_proxy_from_another_image_is_replaced(local: Any, docker: Any) -> None
             "container inspect --format {{json": (0, networks("172.24.0.2")),
         }
     )
-    prepare_egress(IMAGE)
+    prepare_egress()
     assert ("rm", "--force", PROXY) in fake.calls
     assert "create" in [call[0] for call in fake.calls]
 
@@ -157,7 +162,7 @@ def test_one_machine_refuses_an_existing_network_with_a_way_out(
     local.AGENT_NETWORK = "bridge"
     fake = docker({"network inspect": (0, "false\n")})
     with pytest.raises(RunnerProtocolError, match="must be internal"):
-        prepare_egress(IMAGE)
+        prepare_egress()
     assert "create" not in [call[0] for call in fake.calls]
 
 
@@ -167,7 +172,7 @@ def test_the_local_broker_must_be_a_name_the_proxy_can_stand_in_for(
     local.AGENT_BROKER_URL = "http://172.17.0.1:8001/gateway/agent/mcp"
     docker({"network inspect": (0, "true\n")})
     with pytest.raises(RunnerProtocolError, match="host name"):
-        prepare_egress(IMAGE)
+        prepare_egress()
 
 
 def test_agents_send_only_the_broker_around_the_proxy(local: Any) -> None:

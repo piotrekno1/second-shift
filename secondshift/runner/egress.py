@@ -10,13 +10,16 @@ import fcntl
 import hashlib
 import ipaddress
 import json
+import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from django.conf import settings
 
+from secondshift.agent.image import egress as proxy
 from secondshift.agent.image.egress import PROXY_PORT
 from secondshift.docker.commands import DockerError
 from secondshift.runner.containers import sandbox_flags
@@ -31,6 +34,15 @@ LOCAL_PROXY_PREFIX = "secondshift-agent-proxy"
 # Docker host through it.
 EGRESS_NETWORK = "bridge"
 CONFIG_LABEL = "secondshift.agent-proxy"
+# The proxies the runner starts itself run in Docker's Python image, with the
+# proxy's one file mounted. It is on Docker Hub, so a VM can pull it too. The
+# default python sandbox's digest.
+PROXY_IMAGE = (
+    "python:3.13-slim@sha256:"
+    "57b29a7c050c4e679e4bea572e14b3965cf4b5839de2da49d55e49ffc4024f39"
+)
+PROXY_MOUNT = "/proxy"
+PROXY_FILE = Path(proxy.__file__)
 
 
 @dataclass(frozen=True)
@@ -54,6 +66,29 @@ class AgentEgress:
             # Claude Code's telemetry, error reports and update checks.
             "--env=CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
         ]
+
+
+def proxy_program(host: SandboxHost, folder: Path) -> list[str]:
+    """Put the proxy in the folder and on the host. Returns the docker
+    arguments that run it, from the image on.
+    """
+    folder.mkdir(mode=0o755, parents=True, exist_ok=True)
+    # The sandbox user reads it, whoever the runner runs as.
+    folder.chmod(0o755)
+    copied = Path(shutil.copyfile(PROXY_FILE, folder / PROXY_FILE.name))
+    copied.chmod(0o644)
+    host.put(folder)
+    return [
+        f"--mount=type=bind,src={host.path(folder)},dst={PROXY_MOUNT},readonly",
+        "--entrypoint=python3",
+        PROXY_IMAGE,
+        f"{PROXY_MOUNT}/{PROXY_FILE.name}",
+    ]
+
+
+def proxy_folder() -> Path:
+    """Where the proxies on the runner's own Docker read their file from."""
+    return settings.RUNNER_WORK_ROOT.resolve() / "proxy"
 
 
 def require_internal_network(host: SandboxHost, network: str, create: bool) -> None:
@@ -84,7 +119,7 @@ def is_address(host: str) -> bool:
     return True
 
 
-def prepare_egress(image: str) -> AgentEgress:
+def prepare_egress() -> AgentEgress:
     """Check the network and find the proxy. Starts it on one machine."""
     if settings.AGENT_PROXY_ADDRESS:
         require_internal_network(get_host(), settings.AGENT_NETWORK, create=False)
@@ -101,7 +136,7 @@ def prepare_egress(image: str) -> AgentEgress:
     if is_address(broker.hostname):
         # The proxy stands in for the gateway's name. An address can't be.
         raise RunnerProtocolError("The local agent broker URL must use a host name.")
-    command = local_proxy_command(image, broker.hostname, broker.port)
+    command = local_proxy_command(broker.hostname, broker.port)
     with proxy_lock():
         require_internal_network(get_host(), settings.AGENT_NETWORK, create=True)
         address = ensure_local_proxy(
@@ -110,17 +145,15 @@ def prepare_egress(image: str) -> AgentEgress:
     return AgentEgress(address, (broker.hostname,))
 
 
-def local_proxy_command(image: str, gateway_host: str, gateway_port: int) -> list[str]:
+def local_proxy_command(gateway_host: str, gateway_port: int) -> list[str]:
     """The local proxy's docker create arguments. All of them are server-owned."""
+    host = get_host()
     return [
-        *sandbox_flags(get_host()),
+        *sandbox_flags(host),
         # The gateway listens on the Docker host. Native Linux Docker needs it added.
         f"--add-host={HOST_ALIAS}:host-gateway",
         f"--network={settings.AGENT_NETWORK}",
-        "--entrypoint=python3",
-        image,
-        "-m",
-        "secondshift.agent.image.egress",
+        *proxy_program(host, proxy_folder()),
         f"--forward={gateway_port}:{gateway_host}:{gateway_port}",
     ]
 

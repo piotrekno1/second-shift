@@ -19,7 +19,6 @@ x-artifacts: &artifacts
 # way on every runner. The worker collects their tool calls from the runner,
 # so nothing on the agents network reaches the control plane.
 x-agents: &agents
-  SECONDSHIFT_AGENT_IMAGE: ${AGENT_IMAGE:-}
   SECONDSHIFT_AGENT_BROKER_URL: http://${AGENT_PROXY_ADDRESS:-172.30.0.3}:${RELAY_FORWARD_PORT:-8001}/gateway/agent/mcp
 
 services:
