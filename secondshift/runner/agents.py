@@ -1,12 +1,17 @@
 """Server-owned agent containers. Repository command sessions stay offline."""
 
+import fcntl
 import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from django.conf import settings
@@ -24,10 +29,16 @@ from secondshift.runner.agent_images import (
     wrapper_folder,
 )
 from secondshift.runner.containers import agent_name, sandbox_flags
-from secondshift.runner.dao import is_session_active
-from secondshift.runner.egress import AgentEgress, prepare_egress
-from secondshift.runner.hosts import get_host, get_hosts
-from secondshift.runner.relay import relaying
+from secondshift.runner.dao import get_session, is_session_active
+from secondshift.runner.egress import (
+    PROXY_IMAGE,
+    AgentEgress,
+    prepare_egress,
+    session_egress,
+)
+from secondshift.runner.hosts import SandboxHost, SandboxHosts, get_host, get_hosts
+from secondshift.runner.inbox import session_inbox
+from secondshift.runner.relay import relay_enabled, relaying
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput, AgentOutput
@@ -37,21 +48,40 @@ from secondshift.runner_protocol.sessions import CommandRequest, RunnerProtocolE
 CHECK_PROMPT = "Reply with the single word OK."
 CHECK_TOKEN_BUDGET = 50_000
 CHECK_TIMEOUT_SECONDS = 20
+# A check on a VM waits this long for a Codex run with the same login.
+CHECK_LOGIN_WAIT_SECONDS = 60
+LOGIN_POLL_SECONDS = 1
+# The folders in a session, or a check, that go to its own host.
+AGENT_PROXY_DIR = "agent-proxy"
+AGENT_LOGIN_DIR = "agent-login"
+INBOX_DIR = "inbox"
+LOGIN_LOCK_DIR = "login-locks"
+# A Codex login is a few kilobytes.
+MAX_LOGIN_BYTES = 64 * 1024
 
 
 def require_agent_configuration(backend: AgentBackend) -> str:
     """The pinned image the backend's CLI runs in."""
-    if not agents_configured(get_hosts()):
+    hosts = get_hosts()
+    if not agents_configured(hosts):
         raise RunnerProtocolError(
             "CLI agent execution is not configured on the runner."
         )
-    get_host().verify_runtime()
+    if not hosts.proxies_per_session:
+        get_host().verify_runtime()
     return AGENT_IMAGES[backend]
 
 
 def agent_command(
-    session_id: str, auth_path: Path, image: str, egress: AgentEgress
+    session_id: str,
+    auth_path: Path,
+    image: str,
+    egress: AgentEgress,
+    host: SandboxHost | None = None,
 ) -> list[str]:
+    """The agent container's docker arguments, on the runner's own Docker
+    unless a host is named."""
+    host = host or get_host()
     uid, gid = settings.RUNNER_SANDBOX_UID, settings.RUNNER_SANDBOX_GID
     # No resolver. Agents reach the proxy and the gateway by address, and the
     # proxy looks up provider names itself.
@@ -61,13 +91,13 @@ def agent_command(
         "--interactive",
         "--name",
         agent_name(session_id),
-        *sandbox_flags(get_host()),
+        *sandbox_flags(host),
         # Internal, so the egress proxy is the only way out.
         f"--network={settings.AGENT_NETWORK}",
         *egress.flags(),
         f"--tmpfs=/tmp:rw,nosuid,size=256m,uid={uid},gid={gid}",
-        f"--mount=type=bind,src={auth_path},dst=/auth",
-        f"--mount=type=bind,src={wrapper_folder()},dst={WRAPPER_MOUNT},readonly",
+        f"--mount=type=bind,src={host.path(auth_path)},dst=/auth",
+        f"--mount=type=bind,src={host.path(wrapper_folder())},dst={WRAPPER_MOUNT},readonly",
         f"--env=PYTHONPATH={WRAPPER_MOUNT}",
         "--workdir=/tmp",
         "--env=HOME=/tmp",
@@ -137,6 +167,9 @@ def execute_agent(session_id: str, request: AgentInput) -> AgentOutput:
     image = require_agent_configuration(request.backend)
     if not is_session_active(session_id):
         raise RunnerProtocolError("Unknown or inactive runner session.")
+    hosts = get_hosts()
+    if hosts.proxies_per_session:
+        return execute_on_session_host(hosts, session_id, request, image)
     # Before the reservation, so a missing proxy leaves the run retryable.
     egress = prepare_egress()
     # Reserve once, before starting the process: an ambiguous outcome is not retried.
@@ -147,6 +180,17 @@ def execute_agent(session_id: str, request: AgentInput) -> AgentOutput:
     if service.reserve_command(session_id, reservation) is not None:
         raise RunnerProtocolError("This agent execution cannot be repeated.")
     auth_path = provision_auth(request)
+    configuration = run_configuration(request)
+    with relaying(session_id, request.broker_token.get_secret_value()):
+        return run_agent_container(
+            agent_name(session_id),
+            agent_command(session_id, auth_path, image, egress),
+            configuration,
+            request.timeout_seconds,
+        )
+
+
+def run_configuration(request: AgentInput) -> AgentConfig:
     configuration: AgentConfig = {
         "backend": request.backend,
         "broker_url": settings.AGENT_BROKER_URL,
@@ -158,13 +202,131 @@ def execute_agent(session_id: str, request: AgentInput) -> AgentOutput:
     }
     if request.model:
         configuration["model"] = request.model
-    with relaying(session_id, request.broker_token.get_secret_value()):
-        return run_agent_container(
-            agent_name(session_id),
-            agent_command(session_id, auth_path, image, egress),
-            configuration,
-            request.timeout_seconds,
+    return configuration
+
+
+def execute_on_session_host(
+    hosts: SandboxHosts, session_id: str, request: AgentInput, image: str
+) -> AgentOutput:
+    """Run the agent on the session's own host, such as its VM.
+
+    Its proxy and inbox run there too. The worker still answers its tool
+    calls through the relay.
+    """
+    if not relay_enabled():
+        raise RunnerProtocolError("CLI agents on this runner need its relay.")
+    session = get_session(session_id)
+    folder = Path(session.workspace_path).parent
+    host = hosts.attach(session_id)
+    with one_run_per_login(request, request.timeout_seconds / 2):
+        # Before the reservation, so a missing proxy leaves the run retryable.
+        egress = session_egress(host, folder / AGENT_PROXY_DIR)
+        reservation = CommandRequest(
+            call_id="agent-execution", argv=(request.backend, request.credential_key)
         )
+        if DockerRunnerService(hosts).reserve_command(session_id, reservation):
+            raise RunnerProtocolError("This agent execution cannot be repeated.")
+        login = provision_auth(request)
+        copy = copy_login(login, folder / AGENT_LOGIN_DIR, request.backend)
+        host.put(copy)
+        host.put(wrapper_folder())
+        token = request.broker_token.get_secret_value()
+        with (
+            relaying(session_id, token),
+            session_inbox(host, folder / INBOX_DIR, settings.AGENT_NETWORK) as broker,
+        ):
+            configuration = run_configuration(request)
+            configuration["broker_url"] = broker
+            output = run_agent_container(
+                agent_name(session_id),
+                agent_command(
+                    session_id, copy, image, replace(egress, broker_url=broker), host
+                ),
+                configuration,
+                request.timeout_seconds,
+                host,
+            )
+        keep_refreshed_login(host, copy, login, request.backend)
+        return output
+
+
+@contextmanager
+def one_run_per_login(
+    request: AgentInput | AgentCheckInput, wait_seconds: float
+) -> Iterator[None]:
+    """Codex runs on VMs take turns with a login.
+
+    Each VM has a copy of the login. Codex refreshes it now and then, and the
+    refresh replaces the old token, so two copies refreshing at once would
+    break one of them. Claude Code's login never changes.
+    """
+    if request.backend != AgentBackend.CODEX:
+        yield
+        return
+    folder = settings.RUNNER_WORK_ROOT / LOGIN_LOCK_DIR
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (folder / request.credential_key).open("a") as stream:
+        deadline = time.monotonic() + wait_seconds
+        while True:
+            try:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise RunnerProtocolError(
+                        "Another run is using this Codex login. Try again when it ends."
+                    ) from None
+                time.sleep(LOGIN_POLL_SECONDS)
+        try:
+            yield
+        finally:
+            fcntl.flock(stream, fcntl.LOCK_UN)
+
+
+def copy_login(login: Path, copy: Path, backend: AgentBackend) -> Path:
+    """The login file alone, in a folder that goes to the VM."""
+    shutil.rmtree(copy, ignore_errors=True)
+    copy.mkdir(parents=True, mode=0o700)
+    name = AUTH_FILES[backend]
+    target = copy / name
+    shutil.copyfile(login / name, target)
+    target.chmod(0o600)
+    if os.geteuid() == 0:
+        uid, gid = settings.RUNNER_SANDBOX_UID, settings.RUNNER_SANDBOX_GID
+        os.chown(target, uid, gid)
+        os.chown(copy, uid, gid)
+    return copy
+
+
+def keep_refreshed_login(
+    host: SandboxHost, copy: Path, login: Path, backend: AgentBackend
+) -> None:
+    """Bring back a login the CLI refreshed on the VM, so later runs use it.
+
+    Only Codex refreshes its login. A file that isn't a login is ignored.
+    """
+    if backend != AgentBackend.CODEX:
+        return
+    name = AUTH_FILES[backend]
+    try:
+        host.get(copy)
+        refreshed = (copy / name).read_bytes()
+    except (OSError, RunnerProtocolError):
+        return
+    if len(refreshed) > MAX_LOGIN_BYTES or refreshed == (login / name).read_bytes():
+        return
+    try:
+        tokens = json.loads(refreshed).get("tokens")
+    except (ValueError, AttributeError):
+        return
+    if not isinstance(tokens, dict):
+        return
+    staging = login / f".{name}.refreshed"
+    staging.write_bytes(refreshed)
+    staging.chmod(0o600)
+    if os.geteuid() == 0:
+        os.chown(staging, settings.RUNNER_SANDBOX_UID, settings.RUNNER_SANDBOX_GID)
+    staging.replace(login / name)
 
 
 def check_agent(request: AgentCheckInput) -> AgentOutput:
@@ -180,6 +342,9 @@ def check_agent(request: AgentCheckInput) -> AgentOutput:
     }
     if request.model:
         configuration["model"] = request.model
+    hosts = get_hosts()
+    if hosts.proxies_per_session:
+        return check_on_own_host(hosts, request, name, image, auth_path, configuration)
     return run_agent_container(
         agent_name(name),
         agent_command(name, auth_path, image, prepare_egress()),
@@ -188,11 +353,50 @@ def check_agent(request: AgentCheckInput) -> AgentOutput:
     )
 
 
+def check_on_own_host(
+    hosts: SandboxHosts,
+    request: AgentCheckInput,
+    name: str,
+    image: str,
+    login: Path,
+    configuration: AgentConfig,
+) -> AgentOutput:
+    """A check on a host of its own, such as a VM made just for it."""
+    folder = settings.RUNNER_WORK_ROOT.resolve() / "checks" / name
+    try:
+        with (
+            one_run_per_login(request, CHECK_LOGIN_WAIT_SECONDS),
+            hosts.check_host() as host,
+        ):
+            service = DockerRunnerService(hosts)
+            service.pull_image(host, image)
+            service.pull_image(host, PROXY_IMAGE)
+            egress = session_egress(host, folder / AGENT_PROXY_DIR)
+            copy = copy_login(login, folder / AGENT_LOGIN_DIR, request.backend)
+            host.put(copy)
+            host.put(wrapper_folder())
+            output = run_agent_container(
+                agent_name(name),
+                agent_command(name, copy, image, egress, host),
+                configuration,
+                CHECK_TIMEOUT_SECONDS,
+                host,
+            )
+            keep_refreshed_login(host, copy, login, request.backend)
+            return output
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def run_agent_container(
-    name: str, command: list[str], configuration: AgentConfig, timeout: int
+    name: str,
+    command: list[str],
+    configuration: AgentConfig,
+    timeout: int,
+    host: SandboxHost | None = None,
 ) -> AgentOutput:
     # Auth and the broker token never appear in argv, Docker env, logs, or DBOS.
-    host = get_host()
+    host = host or get_host()
     with tempfile.TemporaryFile() as output:
         try:
             exit_code = host.stream(

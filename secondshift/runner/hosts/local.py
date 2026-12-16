@@ -52,6 +52,14 @@ class LocalHost(SandboxHost):
         )
         return completed.returncode
 
+    def start(self, arguments: Sequence[str]) -> "subprocess.Popen[bytes]":
+        return subprocess.Popen(
+            ["docker", *arguments],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+
     def runtime_flags(self) -> list[str]:
         if settings.RUNNER_RUNTIME == SandboxRuntime.DOCKER:
             return self.seccomp_flags()

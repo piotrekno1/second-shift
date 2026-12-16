@@ -6,6 +6,7 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import PurePosixPath
 
+from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.environments import (
     DEFAULT_ENVIRONMENT,
     ENVIRONMENT_NAME_PATTERN,
@@ -106,10 +107,14 @@ class RunnerSessionSpec:
     setup: tuple[str, ...] = ()
     # The run's time limit. Setup commands run before it starts counting.
     time_limit_seconds: int = DEFAULT_RUN_SECONDS
+    # Who runs the agent. A runner whose sessions run on their own host, such
+    # as a VM, runs Claude Code or Codex there too.
+    agent: AgentBackend = AgentBackend.PYDANTIC
 
     def __post_init__(self) -> None:
         # JSON brings a list.
         object.__setattr__(self, "setup", tuple(self.setup))
+        object.__setattr__(self, "agent", AgentBackend(self.agent))
         validate_setup(self.setup)
         validate_time_limit(self.time_limit_seconds)
         if self.run_id < 1:

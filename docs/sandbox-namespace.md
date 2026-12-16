@@ -35,11 +35,13 @@ a round trip to the VM's region for each command.
 Each VM gets:
 
 - the smallest size that fits the sandbox. It has the sandbox's CPUs, and its
-  memory plus 2 GiB for Docker and the VM's own system. The default sandbox
-  limits give 2 CPUs and 4 GiB. Change the size with
-  [the sandbox limits](sandbox.md#server-settings).
-- no network, or only the package registries when the job has setup
-  commands. See [Setup commands](#setup-commands).
+  memory plus 2 GiB for Docker and the VM's own system. A run with Claude Code
+  or Codex gets the sandbox's memory twice, once for the agent. The default
+  sandbox limits give 2 CPUs and 4 GiB, or 8 GiB with Claude Code or Codex.
+  Change the size with [the sandbox limits](sandbox.md#server-settings).
+- no network, apart from the package registries when the job has setup
+  commands, and the provider when Claude Code or Codex runs the job. See
+  [Setup commands](#setup-commands) and [Claude Code and Codex](#claude-code-and-codex).
 - a token that can't do anything in your Namespace workspace. Namespace's
   default would let it create VMs and run commands in them.
 - a deadline: the run's time limit, plus time for its setup commands and half
@@ -63,9 +65,29 @@ The VM pulls images from Docker Hub, through Namespace's mirror. It can't
 reach any other registry, so every sandbox image must be on Docker Hub. The
 default `python` and `python_node` images are.
 
-## Not supported yet
+## Claude Code and Codex
 
-Claude Code and Codex. A Namespace runner offers the built-in agent only.
+[Subscriptions](agent-subscriptions.md) run on the session's VM too, next to
+its sandbox. They need the runner's relay, which both Compose files turn on.
+Without it, the runner shows `agents=no`.
+
+On the VM, the runner starts:
+
+- the CLI in [Docker's image of it](agent-subscriptions.md#the-agent-images),
+  pulled when the session starts.
+- the egress proxy, which lets it reach only its provider.
+- a small inbox for its tool calls. The VM can't reach the runner, so the
+  runner keeps the inbox's input and output open over its SSH connection. It
+  reads each call there, and the worker answers it as on any runner. Nothing
+  on the VM listens for the runner, and the runner opens no port.
+
+The runner copies the login to the VM for the run. Codex refreshes its login
+now and then, so the runner copies a refreshed one back afterwards. Codex runs
+with the same login take turns, so two VMs never refresh it at once. Claude
+Code's runs don't wait.
+
+A login check runs on a VM of its own, which reaches only the providers. It
+takes about a minute, and the check runs in the background.
 
 ## Settings
 

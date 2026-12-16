@@ -297,8 +297,11 @@ requests and issues use short-lived tokens.
   alone. Each VM gets a token that can do nothing there, no network, and a
   deadline. A VM for a job with setup commands can reach the package
   registries for the whole session, not only during setup. Its sandbox stays
-  offline, so only code that escapes the sandbox onto the VM could use that. Namespace runs the VMs, so repository files and their changes
-  pass through its machines while a run lasts.
+  offline, so only code that escapes the sandbox onto the VM could use that.
+  The same holds for the provider hosts on a VM whose job runs Claude Code or
+  Codex. Namespace runs the VMs, so repository files and their changes pass
+  through its machines while a run lasts. So does the run's subscription
+  login, which the runner copies to the VM for the run.
 
 - **Claude Code and Codex come from Docker's images.** The runner pins
   [`sbx/claude-image` and `sbx/codex-image`](agent-subscriptions.md#the-agent-images)

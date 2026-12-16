@@ -35,6 +35,7 @@ PROXY_FAILURE_STATUSES = frozenset({502, 503, 504})
 # copies the files in before it answers. A start can't be retried once it
 # times out, so this is generous.
 START_TIMEOUT_SECONDS = 600
+CHECK_REQUEST_SECONDS = 180
 
 
 def agent_payload(request: AgentInput | AgentCheckInput) -> dict[str, Any]:
@@ -282,8 +283,9 @@ class HttpRunnerClient:
         response = self.send(
             "POST",
             "/v1/agent-checks",
-            # The runner stops the CLI after its own limit. This covers startup.
-            timeout=28,
+            # The runner stops the CLI after its own limit. This covers startup,
+            # including a VM made for the check.
+            timeout=CHECK_REQUEST_SECONDS,
             json=agent_payload(request) | {"auth": request.auth.get_secret_value()},
         )
         return AgentOutput.model_validate(self.response_payload(response))

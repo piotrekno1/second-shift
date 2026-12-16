@@ -2,8 +2,8 @@
 
 Agents join an internal Docker network with no route out. The proxy is the
 one container on that network that can also reach the internet. A server runs
-it as its own service. On one machine the runner starts it from the agent
-image and points the gateway's host name at it.
+it as its own service. On one machine the runner starts it itself and points
+the gateway's host name at it. A session's own VM runs one beside its agent.
 """
 
 import fcntl
@@ -34,6 +34,8 @@ LOCAL_PROXY_PREFIX = "secondshift-agent-proxy"
 # Docker host through it.
 EGRESS_NETWORK = "bridge"
 CONFIG_LABEL = "secondshift.agent-proxy"
+# A session's own host, such as a VM, runs one agent proxy.
+SESSION_PROXY = LOCAL_PROXY_PREFIX
 # The proxies the runner starts itself run in Docker's Python image, with the
 # proxy's one file mounted. It is on Docker Hub, so a VM can pull it too. The
 # default python sandbox's digest.
@@ -52,10 +54,16 @@ class AgentEgress:
     proxy_address: str
     # Host names the agent resolves to the proxy, such as the local gateway.
     proxied_hosts: tuple[str, ...] = ()
+    # Where the agent sends its tool calls. Empty means the configured one.
+    broker_url: str = ""
+
+    @property
+    def broker(self) -> str:
+        return self.broker_url or settings.AGENT_BROKER_URL
 
     def flags(self) -> list[str]:
         proxy = f"http://{self.proxy_address}:{PROXY_PORT}"
-        broker_host = urlsplit(settings.AGENT_BROKER_URL).hostname or ""
+        broker_host = urlsplit(self.broker).hostname or ""
         return [
             *(f"--add-host={host}:{self.proxy_address}" for host in self.proxied_hosts),
             f"--env=HTTPS_PROXY={proxy}",
@@ -68,21 +76,23 @@ class AgentEgress:
         ]
 
 
-def proxy_program(host: SandboxHost, folder: Path) -> list[str]:
-    """Put the proxy in the folder and on the host. Returns the docker
-    arguments that run it, from the image on.
+def proxy_program(
+    host: SandboxHost, folder: Path, program: Path = PROXY_FILE
+) -> list[str]:
+    """Put the program, the proxy unless named, in the folder and on the host.
+    Returns the docker arguments that run it, from the image on.
     """
     folder.mkdir(mode=0o755, parents=True, exist_ok=True)
     # The sandbox user reads it, whoever the runner runs as.
     folder.chmod(0o755)
-    copied = Path(shutil.copyfile(PROXY_FILE, folder / PROXY_FILE.name))
+    copied = Path(shutil.copyfile(program, folder / program.name))
     copied.chmod(0o644)
     host.put(folder)
     return [
         f"--mount=type=bind,src={host.path(folder)},dst={PROXY_MOUNT},readonly",
         "--entrypoint=python3",
         PROXY_IMAGE,
-        f"{PROXY_MOUNT}/{PROXY_FILE.name}",
+        f"{PROXY_MOUNT}/{program.name}",
     ]
 
 
@@ -143,6 +153,22 @@ def prepare_egress() -> AgentEgress:
             get_host(), local_proxy_name(broker.port), command, settings.AGENT_NETWORK
         )
     return AgentEgress(address, (broker.hostname,))
+
+
+def session_egress(host: SandboxHost, folder: Path) -> AgentEgress:
+    """Start the agent proxy on a session's own host, such as a VM, and find it.
+
+    The agent's tool calls go to the inbox beside it, so the proxy forwards
+    nothing.
+    """
+    network = settings.AGENT_NETWORK
+    require_internal_network(host, network, create=True)
+    command = [
+        *sandbox_flags(host),
+        f"--network={network}",
+        *proxy_program(host, folder),
+    ]
+    return AgentEgress(ensure_local_proxy(host, SESSION_PROXY, command, network))
 
 
 def local_proxy_command(gateway_host: str, gateway_port: int) -> list[str]:
@@ -217,6 +243,16 @@ def ensure_local_proxy(
             )
             host.output("network", "connect", EGRESS_NETWORK, name)
             host.output("start", name)
+        return container_address(host, name, network)
+    except (DockerError, RunnerProtocolError) as error:
+        raise RunnerProtocolError(
+            f"The runner could not start the egress proxy {name}."
+        ) from error
+
+
+def container_address(host: SandboxHost, name: str, network: str) -> str:
+    """A running container's address on one of its networks."""
+    try:
         networks = json.loads(
             host.output(
                 "container",
@@ -226,9 +262,6 @@ def ensure_local_proxy(
                 name,
             )
         )
-        address = networks[network]["IPAddress"]
-        return str(ipaddress.ip_address(address))
+        return str(ipaddress.ip_address(networks[network]["IPAddress"]))
     except (DockerError, KeyError, TypeError, ValueError) as error:
-        raise RunnerProtocolError(
-            f"The runner could not start the egress proxy {name}."
-        ) from error
+        raise RunnerProtocolError(f"The runner could not find {name}.") from error
