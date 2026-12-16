@@ -386,6 +386,54 @@ def test_an_old_session_with_the_same_run_id_does_not_block_a_new_run(
     assert RunnerSession.objects.filter(run_id=7).count() == 2
 
 
+@pytest.mark.django_db
+def test_a_stop_during_start_removes_the_sandbox_and_stays_stopped(
+    settings, monkeypatch, tmp_path: Path
+) -> None:
+    settings.RUNNER_WORK_ROOT = tmp_path
+    settings.RUNNER_ENVIRONMENTS = sandboxes("secondshift-runner:test")
+    calls: list[list[str]] = []
+
+    def run(command: list[str], timeout: int = 30) -> Mock:
+        calls.append(command)
+        return completed(0)
+
+    answer_docker(monkeypatch, run)
+    service = DockerRunnerService()
+    spec = RunnerSessionSpec(
+        run_id=8,
+        session_key="c" * 32,
+        repository="example/project",
+        commit_sha="a" * 40,
+        environment="default",
+        source_sha256="d" * 64,
+    )
+    original = DockerRunnerService.prepare_sandbox
+
+    def prepare_then_stop(self, *args, **kwargs) -> None:
+        original(self, *args, **kwargs)
+        # The control plane gave up and stopped the session meanwhile.
+        RunnerSession.objects.filter(session_id=spec.session_id).update(
+            status=RunnerSession.Status.STOPPED
+        )
+
+    monkeypatch.setattr(DockerRunnerService, "prepare_sandbox", prepare_then_stop)
+    monkeypatch.setattr(
+        DockerRunnerService, "prepare_workspace_permissions", lambda *a, **k: None
+    )
+    monkeypatch.setattr(
+        "secondshift.runner.services.unpack_source", lambda *a, **k: None
+    )
+
+    with pytest.raises(RunnerProtocolError, match="stopped while it started"):
+        service.start(spec)
+
+    session = RunnerSession.objects.get(session_id=spec.session_id)
+    assert session.status == RunnerSession.Status.STOPPED
+    assert ["rm", "--force", session.container_name] in calls[-3:]
+    assert not (tmp_path / "sessions" / spec.session_id).exists()
+
+
 def fake_inspect(running: bool, oom_killed: bool):
     def run_command(command: list[str], timeout: int = 30) -> Mock:
         if command[:1] != ["inspect"]:

@@ -26,11 +26,11 @@ from secondshift.runner.dao import (
     complete_command,
     create_command,
     create_session,
+    finish_starting,
     get_session,
     lock_session,
     session_command,
     set_command_timeout,
-    set_session_status,
 )
 from secondshift.runner.egress import PROXY_IMAGE
 from secondshift.runner.hosts import (
@@ -174,9 +174,12 @@ class DockerRunnerService:
                 self.remove_container(host, container_name)
             self.hosts.close(session_id)
             self.remove_workspace(session_root)
-            set_session_status(session_id, RunnerSession.Status.ERROR)
+            finish_starting(session_id, RunnerSession.Status.ERROR)
             raise
-        set_session_status(session_id, RunnerSession.Status.ACTIVE)
+        if not finish_starting(session_id, RunnerSession.Status.ACTIVE):
+            # A stop came while the sandbox started, so remove what it missed.
+            self.stop(session_id)
+            raise RunnerProtocolError("The session was stopped while it started.")
         return session_id
 
     @staticmethod

@@ -170,9 +170,10 @@ def save_github_source(
 
 
 def mark_expired(connection_id: int) -> None:
-    Connection.objects.filter(pk=connection_id).update(
-        status=Connection.Status.EXPIRED, updated_at=timezone.now()
-    )
+    """Expire a connected connection. A revoke in the meantime stays a revoke."""
+    Connection.objects.filter(
+        pk=connection_id, status=Connection.Status.CONNECTED
+    ).update(status=Connection.Status.EXPIRED, updated_at=timezone.now())
 
 
 def usable_models(workspace: Workspace) -> QuerySet[Connection]:
