@@ -1,0 +1,135 @@
+# Standalone example with sandboxes on Namespace VMs. See
+# docs/sandbox-namespace.md. The runner needs no Docker socket, gVisor or
+# proxies here: each session's VM runs its own.
+name: secondshift
+
+x-application: &application
+  image: ${SECONDSHIFT_IMAGE:?Set SECONDSHIFT_IMAGE in deploy/namespace/compose.env}
+  restart: unless-stopped
+
+x-artifacts: &artifacts
+  SECONDSHIFT_ARTIFACT_STORAGE: ${ARTIFACT_STORAGE:-s3}
+  SECONDSHIFT_ARTIFACT_BUCKET: ${ARTIFACT_BUCKET:-}
+  SECONDSHIFT_ARTIFACT_REGION: ${ARTIFACT_REGION:-}
+  SECONDSHIFT_ARTIFACT_ACCESS_KEY_ID: ${ARTIFACT_ACCESS_KEY_ID:-}
+  SECONDSHIFT_ARTIFACT_SECRET_ACCESS_KEY: ${ARTIFACT_SECRET_ACCESS_KEY:-}
+  SECONDSHIFT_ARTIFACT_ENDPOINT_URL: ${ARTIFACT_ENDPOINT_URL:-}
+  SECONDSHIFT_ARTIFACT_ROOT: /var/lib/secondshift/artifacts
+  SECONDSHIFT_ARTIFACT_ADDRESSING_STYLE: ${ARTIFACT_ADDRESSING_STYLE:-auto}
+
+services:
+  postgres:
+    image: postgres:18-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD}
+      RUNNER_DATABASE_PASSWORD: ${RUNNER_DATABASE_PASSWORD:?Set RUNNER_DATABASE_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./deploy/production/init-postgres.sql:/docker-entrypoint-initdb.d/10-secondshift.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    <<: *application
+    env_file: ./deploy/namespace/web.env
+    environment:
+      <<: *artifacts
+      SECONDSHIFT_DATABASE_URL: postgres://secondshift:${APP_DATABASE_PASSWORD:?}@postgres:5432/secondshift
+      SECONDSHIFT_TRUSTED_PROXY_COUNT: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - artifacts:/var/lib/secondshift/artifacts
+    stop_grace_period: 40s
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8000/-/health/up/', timeout=5).close()"]
+      interval: 10s
+      timeout: 6s
+      retries: 10
+
+  gateway:
+    <<: *application
+    env_file: ./deploy/namespace/gateway.env
+    environment:
+      <<: *artifacts
+      # A separate key that may only read (s3:GetObject).
+      SECONDSHIFT_ARTIFACT_ACCESS_KEY_ID: ${ARTIFACT_READ_ACCESS_KEY_ID:-}
+      SECONDSHIFT_ARTIFACT_SECRET_ACCESS_KEY: ${ARTIFACT_READ_SECRET_ACCESS_KEY:-}
+      SECONDSHIFT_DATABASE_URL: postgres://secondshift:${APP_DATABASE_PASSWORD:?}@postgres:5432/secondshift
+    networks:
+      default:
+        aliases: [secondshift-gateway]
+    volumes:
+      - artifacts:/var/lib/secondshift/artifacts:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    stop_grace_period: 610s
+
+  worker:
+    <<: *application
+    command: [python, manage.py, run_dbos_worker]
+    env_file: ./deploy/namespace/worker.env
+    environment:
+      <<: *artifacts
+      SECONDSHIFT_DATABASE_URL: postgres://secondshift:${APP_DATABASE_PASSWORD:?}@postgres:5432/secondshift
+    depends_on:
+      postgres:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+      runner:
+        condition: service_started
+    volumes:
+      - artifacts:/var/lib/secondshift/artifacts
+    stop_grace_period: 60s
+
+  # Reaches each session's VM over SSH. Agents on the VM send their tool calls
+  # back over that connection, so the runner opens no port for them.
+  runner:
+    <<: *application
+    env_file: ./deploy/namespace/runner.env
+    environment:
+      SECONDSHIFT_RUNNER_SANDBOX_BACKEND: namespace
+      SECONDSHIFT_RUNNER_DATABASE_URL: postgres://secondshift_runner:${RUNNER_DATABASE_PASSWORD:?}@postgres:5432/secondshift_runner
+      SECONDSHIFT_DATA_DIR: /var/lib/secondshift
+      SECONDSHIFT_RUNNER_WORK_ROOT: /var/lib/secondshift
+    volumes:
+      - runner_data:/var/lib/secondshift
+    networks:
+      default:
+        aliases: [secondshift-runner]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    stop_grace_period: 40s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN to your public hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/production/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  artifacts:
+  postgres_data:
+  runner_data:
+  caddy_data:
+  caddy_config:
