@@ -14,7 +14,9 @@ import shutil
 import subprocess
 import tarfile
 import time
-from collections.abc import Sequence
+import uuid
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -23,7 +25,7 @@ from typing import IO, Any, BinaryIO
 import httpx
 from django.conf import settings
 
-from secondshift.agent.image.egress import REGISTRY_HOSTS
+from secondshift.agent.image.egress import ALLOWED_HOSTS, REGISTRY_HOSTS
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS, DockerError
 from secondshift.runner.dao import session_host_instance, set_session_host_instance
 from secondshift.runner.hosts.base import (
@@ -38,6 +40,10 @@ API_URL = "https://{region}.compute.namespaceapis.com"
 COMPUTE = "/namespace.cloud.compute.v1beta.ComputeService/"
 API_TIMEOUT_SECONDS = 60
 SESSION_LABEL = "secondshift-session"
+CHECK_LABEL = "secondshift-check"
+# A login check takes about a minute. Namespace deletes its VM after this,
+# even if the runner never does.
+CHECK_VM_SECONDS = 15 * 60
 # The VM's own token. Without an entry it gets the workspace's default
 # workload permissions, which can create instances and run commands in every
 # other one. An empty list counts as unset, so it grants one harmless action.
@@ -116,12 +122,43 @@ class NamespaceApi:
         self.call("ListInstances", {"maxEntries": 1})
 
     def create(self, spec: RunnerSessionSpec) -> str:
-        lifetime = timedelta(seconds=session_lifetime_seconds(spec))
+        # Setup reaches the registries through its proxy on the VM, and Claude
+        # Code or Codex their provider through theirs. The VM's own policy is
+        # the second wall, and lasts the whole session.
+        domains = [
+            *(REGISTRY_HOSTS if spec.setup else ()),
+            *(() if spec.agent.uses_model_api else sorted(ALLOWED_HOSTS)),
+        ]
+        # The agent's container gets the sandbox's limits too.
+        containers = 1 if spec.agent.uses_model_api else 2
+        return self.create_instance(
+            SESSION_LABEL,
+            spec.session_id,
+            timedelta(seconds=session_lifetime_seconds(spec)),
+            domains,
+            containers,
+        )
+
+    def create_check(self, name: str) -> str:
+        """A VM for one login check, which reaches only the providers."""
+        return self.create_instance(
+            CHECK_LABEL,
+            name,
+            timedelta(seconds=CHECK_VM_SECONDS),
+            sorted(ALLOWED_HOSTS),
+            1,
+        )
+
+    def create_instance(
+        self,
+        label: str,
+        value: str,
+        lifetime: timedelta,
+        domains: Sequence[str],
+        containers: int,
+    ) -> str:
         deadline = datetime.now(UTC) + lifetime
-        # Setup reaches the registries through its proxy on the VM. The VM's
-        # own policy is the second wall, and lasts the whole session.
-        domains = REGISTRY_HOSTS if spec.setup else NO_EGRESS_DOMAINS
-        shape = vm_shape(settings.RUNNER_CPUS, settings.RUNNER_MEMORY)
+        shape = vm_shape(settings.RUNNER_CPUS, settings.RUNNER_MEMORY, containers)
         payload = self.call(
             "CreateInstance",
             {
@@ -133,8 +170,10 @@ class NamespaceApi:
                 },
                 "deadline": deadline.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "documentedPurpose": "SecondShift sandbox session",
-                "labels": [{"name": SESSION_LABEL, "value": spec.session_id}],
-                "networkPolicy": {"egress": egress_policy(domains)},
+                "labels": [{"name": label, "value": value}],
+                "networkPolicy": {
+                    "egress": egress_policy(domains or NO_EGRESS_DOMAINS)
+                },
                 "workloadPermissions": WORKLOAD_PERMISSIONS,
             },
         )
@@ -195,8 +234,9 @@ class VmShape:
     memory_gib: int
 
 
-def vm_shape(sandbox_cpus: str, sandbox_memory: str) -> VmShape:
-    """The smallest VM that holds one sandbox with these Docker limits."""
+def vm_shape(sandbox_cpus: str, sandbox_memory: str, containers: int = 1) -> VmShape:
+    """The smallest VM that holds this many containers with these Docker
+    limits. They share the CPUs."""
     try:
         cpus = math.ceil(float(sandbox_cpus))
     except ValueError as error:
@@ -208,7 +248,7 @@ def vm_shape(sandbox_cpus: str, sandbox_memory: str) -> VmShape:
         )
     number, unit = memory.groups()
     gib = float(number) * DOCKER_MEMORY_UNITS[unit.lower()] / 1024**3
-    needed = max(cpus, math.ceil(gib) + VM_EXTRA_MEMORY_GIB)
+    needed = max(cpus, math.ceil(gib * containers) + VM_EXTRA_MEMORY_GIB)
     vm_cpus = next((size for size in VM_CPUS if size >= cpus), None)
     vm_memory = next((size for size in VM_MEMORY_GIB if size >= needed), None)
     if vm_cpus is None or vm_memory is None:
@@ -295,6 +335,15 @@ class NamespaceHost(SandboxHost):
             check=False,
         )
         return completed.returncode
+
+    def start(self, arguments: Sequence[str]) -> "subprocess.Popen[bytes]":
+        return subprocess.Popen(
+            self.ssh("docker", *arguments),
+            cwd=self.access,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
 
     def path(self, local: Path) -> str:
         root = settings.RUNNER_WORK_ROOT.resolve()
@@ -399,9 +448,8 @@ class LimitedReader:
 
 
 class NamespaceHosts(SandboxHosts):
-    """A fresh Namespace VM for each session."""
+    """A fresh Namespace VM for each session, and for each login check."""
 
-    supports_agents = False
     proxies_per_session = True
 
     def __init__(self, api: NamespaceApi | None = None) -> None:
@@ -439,6 +487,21 @@ class NamespaceHosts(SandboxHosts):
             return
         self.api.destroy(instance)
         shutil.rmtree(self.access_root() / instance, ignore_errors=True)
+
+    @property
+    def supports_agents(self) -> bool:  # type: ignore[override]
+        """The agent's tool calls reach the worker through the runner's relay."""
+        return bool(settings.AGENT_RELAY_PORT)
+
+    @contextmanager
+    def check_host(self) -> Iterator[SandboxHost]:
+        instance = self.api.create_check(f"check-{uuid.uuid4().hex[:12]}")
+        try:
+            self.api.wait_ready(instance)
+            yield self.connect(instance)
+        finally:
+            self.api.destroy(instance)
+            shutil.rmtree(self.access_root() / instance, ignore_errors=True)
 
     def access_root(self) -> Path:
         return settings.RUNNER_WORK_ROOT.resolve() / "hosts"

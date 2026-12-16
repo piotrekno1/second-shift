@@ -222,6 +222,7 @@ def start_runner_session_step(run_id: int) -> str:
                 skill_sha256=skill_sha256,
                 setup=plan.runner.setup,
                 time_limit_seconds=run_timeout_seconds(run),
+                agent=plan.execution.backend,
             )
         )
     update_run(run.pk, sandbox_runtime=RunSandbox.ISOLATED_RUNNER)

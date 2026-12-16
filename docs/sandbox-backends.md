@@ -19,17 +19,17 @@ and no credentials, and capped memory, CPU and processes.
 | What you install | Docker and gVisor | Nothing. You need a Namespace token |
 | Setup commands | Yes | Yes |
 | Sandbox images | Any registry | Docker Hub only |
-| Claude Code and Codex | Yes | Not yet |
+| Claude Code and Codex | Yes | Yes, with the runner's relay on |
 | Extra time | None | About 10 seconds to start a session, and a round trip to the VM for each command |
 
 ## Which one to pick
 
-Pick Docker and gVisor if you have a Linux host for the runner, or your jobs
-use Claude Code or Codex. It's the default, and the
-[Compose deployment](production-deployment.md) sets it up for you.
+Pick Docker and gVisor if you have a Linux host for the runner. It's the
+default, and the [Compose deployment](production-deployment.md) sets it up for
+you.
 
 Pick Namespace if you'd rather keep repository code off your own machines, or
-can't install gVisor. For now it suits jobs that use the built-in agent.
+can't install gVisor.
 
 To see what your runners use, open **Settings → Server**. Each runner's card
 shows its own as well.

@@ -2,7 +2,8 @@ import json
 import re
 import subprocess
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 from typing import BinaryIO
 
@@ -65,6 +66,14 @@ class SandboxHost(ABC):
 
         Standard error goes to the same file, or nowhere without keep_stderr.
         Raises subprocess.TimeoutExpired when docker outlives the timeout.
+        """
+
+    @abstractmethod
+    def start(self, arguments: Sequence[str]) -> "subprocess.Popen[bytes]":
+        """Start docker and keep it running, with pipes to its input and output.
+
+        For a container the runner talks to while it runs. Standard error
+        goes nowhere.
         """
 
     @abstractmethod
@@ -147,7 +156,7 @@ class SandboxHosts(ABC):
     """Gives each session the host its containers run on."""
 
     # Whether Claude Code or Codex can run on these hosts.
-    supports_agents = True
+    supports_agents: bool = True
     # Whether each session's host runs its own proxies. A VM can't reach the
     # ones on the runner's own Docker.
     proxies_per_session = False
@@ -175,6 +184,10 @@ class SandboxHosts(ABC):
     def close(self, session_id: str) -> None:
         """Release the session's host, if it has one. Safe to repeat."""
 
+    @abstractmethod
+    def check_host(self) -> AbstractContextManager[SandboxHost]:
+        """A host for one login check, released when the block ends."""
+
 
 class SameHost(SandboxHosts):
     """Every session runs on one host, such as the runner's own Docker."""
@@ -194,3 +207,7 @@ class SameHost(SandboxHosts):
 
     def close(self, session_id: str) -> None:
         return None
+
+    @contextmanager
+    def check_host(self) -> Iterator[SandboxHost]:
+        yield self.host

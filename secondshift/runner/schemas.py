@@ -1,6 +1,7 @@
 from ninja import Schema
 from pydantic import ConfigDict, Field
 
+from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.sessions import (
     DEFAULT_RUN_SECONDS,
     MAX_RUN_SECONDS,
@@ -26,6 +27,7 @@ class SessionInput(StrictSchema):
     time_limit_seconds: int = Field(
         default=DEFAULT_RUN_SECONDS, ge=1, le=MAX_RUN_SECONDS
     )
+    agent: AgentBackend = AgentBackend.PYDANTIC
 
 
 class SessionOutput(Schema):
