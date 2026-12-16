@@ -8,6 +8,7 @@ from dbos import DBOS
 from django.db import transaction
 from django.utils import timezone
 
+from secondshift.connections.agents import run_login_check
 from secondshift.connections.dao import connection_binding, get_connection
 from secondshift.connections.webhooks import deliver_webhook
 from secondshift.jobs.dao import scheduled_job
@@ -22,6 +23,7 @@ from secondshift.runner_protocol.sandbox import SANDBOX_SKILL_DIR
 from secondshift.runner_protocol.sessions import RunnerSessionSpec
 from secondshift.runs.artifacts import read_output_excerpt, store_collection
 from secondshift.runs.constants import (
+    CHECK_AGENT_LOGIN_WORKFLOW,
     EVENT_PHASE,
     EXECUTE_RUN_WORKFLOW,
     RETRY_HAND_BACK_WORKFLOW,
@@ -519,6 +521,17 @@ def notify(run_id: int) -> None:
     # Delivery problems are recorded on the run but never change its outcome.
     for connection_id in notification_targets_step(run_id):
         deliver_notification(run_id, connection_id)
+
+
+# No retries: each check uses a little of the plan's allowance.
+@durable.step(name="secondshift.check_agent_login")
+def check_agent_login_step(connection_id: int) -> None:
+    run_login_check(connection_id)
+
+
+@durable.workflow(name=CHECK_AGENT_LOGIN_WORKFLOW)
+def check_agent_login_workflow(connection_id: int) -> None:
+    check_agent_login_step(connection_id)
 
 
 @durable.workflow(name=RETRY_NOTIFICATION_WORKFLOW)

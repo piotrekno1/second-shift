@@ -13,7 +13,7 @@ from secondshift.connections.models import AgentConnection
 from secondshift.runner.tests.fakes import agent_runner
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("inline_login_checks")]
 
 
 @pytest.fixture(autouse=True)

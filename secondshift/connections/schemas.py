@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 from ninja import Schema
 from pydantic import Field, SecretStr, WithJsonSchema
 
-from secondshift.connections.agents import MODEL_CHOICES, ModelChoice
+from secondshift.connections.agents import MODEL_CHOICES, ModelChoice, is_checking
 from secondshift.connections.dao import has_pending_cleanup
 from secondshift.connections.execution import recent_login_runs
 from secondshift.connections.mcp.base import SOURCE_AUTH
@@ -284,6 +284,8 @@ class AgentConnectionSchema(Schema):
     last_check: AgentCheckSchema | None
     # The runner still holds a cached copy of an earlier login.
     runner_cleanup_pending: bool = False
+    # A check runs now. Its result replaces last_check when it ends.
+    checking: bool = False
 
     @staticmethod
     def resolve_recent_runs(obj: AgentConnection) -> int:
@@ -292,6 +294,10 @@ class AgentConnectionSchema(Schema):
         if counted is None:
             counted = recent_login_runs(obj.workspace_id)[obj.pk]
         return counted
+
+    @staticmethod
+    def resolve_checking(obj: AgentConnection) -> bool:
+        return is_checking(obj)
 
     @staticmethod
     def resolve_model_choices(obj: AgentConnection) -> list[ModelChoice]:

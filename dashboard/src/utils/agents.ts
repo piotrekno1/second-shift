@@ -26,3 +26,41 @@ export function parseRunCap(draft: string): ParsedRunCap {
   }
   return { value, problem: null }
 }
+
+export interface CheckedLogin {
+  checking: boolean
+}
+
+export interface CheckWait {
+  pollMs: number
+  limitMs: number
+  sleep: (ms: number) => Promise<void>
+  now: () => number
+}
+
+/** A check can take a minute when the runner starts a VM for it. */
+export const CHECK_WAIT: CheckWait = {
+  pollMs: 2000,
+  limitMs: 5 * 60 * 1000,
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now: () => Date.now(),
+}
+
+/** Wait for a login's background check to end, and return the login then. */
+export async function waitForCheck<T extends CheckedLogin>(
+  started: T,
+  reload: () => Promise<T | undefined>,
+  wait: CheckWait = CHECK_WAIT,
+): Promise<T> {
+  let login = started
+  const deadline = wait.now() + wait.limitMs
+  while (login.checking) {
+    if (wait.now() >= deadline)
+      throw new Error('The check is still running. Look again in a minute.')
+    await wait.sleep(wait.pollMs)
+    const found = await reload()
+    if (!found) throw new Error('This login was removed during the check.')
+    login = found
+  }
+  return login
+}

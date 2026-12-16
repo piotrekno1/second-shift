@@ -12,6 +12,7 @@ import {
   type AgentLoginInput,
 } from '../services/agents'
 import type { AgentConfiguration, AgentConnection } from '../types'
+import { waitForCheck } from '../utils/agents'
 
 export const useAgentsStore = defineStore('agents', {
   state: () => ({
@@ -38,11 +39,16 @@ export const useAgentsStore = defineStore('agents', {
       await Promise.all([this.refresh(), useAppStore().refresh()])
       return saved
     },
-    /** Try the login once. A refused sign-in changes what can run jobs. */
+    /** Try the login once and wait for the result. A refused sign-in changes what can run jobs. */
     async check(id: number): Promise<AgentConnection> {
-      const checked = await checkAgent(id)
-      await Promise.all([this.refresh(), useAppStore().refresh()])
-      return checked
+      try {
+        return await waitForCheck(await checkAgent(id), async () => {
+          this.connections = await fetchAgentConnections()
+          return this.connections.find((login) => login.id === id)
+        })
+      } finally {
+        await Promise.all([this.refresh(), useAppStore().refresh()])
+      }
     },
     async setRunLimit(id: number, maxRunsPerDay: number | null): Promise<void> {
       const updated = await setAgentRunLimit(id, maxRunsPerDay)

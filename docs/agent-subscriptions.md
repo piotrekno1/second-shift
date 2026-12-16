@@ -80,9 +80,10 @@ Owners add logins on **Models**.
 
 SecondShift checks the token's format when you save it, then checks the login
 itself. The runner starts the CLI in the agent container with no tools and asks
-for a one-word reply. This uses a little of your plan. Only the result is kept:
-**Signed in**, **Check failed** with a reason, or nothing if the check could not
-run. **Check** on the login's menu tries again.
+for a one-word reply. This uses a little of your plan. The check runs in the
+background and usually takes a few seconds. Only the result is kept:
+**Signed in**, or **Check failed** with a reason. **Check** on the login's
+menu tries again.
 
 - A refused sign-in stops runs until you reconnect the login.
 - A used-up allowance, or a check that did not finish, does not stop runs.

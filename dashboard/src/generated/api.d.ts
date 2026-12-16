@@ -1182,6 +1182,11 @@ export interface components {
        * @default false
        */
       runner_cleanup_pending: boolean
+      /**
+       * Checking
+       * @default false
+       */
+      checking: boolean
     }
     /** AgentModelChoiceSchema */
     AgentModelChoiceSchema: {
