@@ -1,5 +1,7 @@
 import json
+import subprocess
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Any, BinaryIO, Self
 from unittest.mock import MagicMock
 
@@ -98,3 +100,35 @@ def stream_docker(
         return answer(list(arguments), output, timeout, stdin)
 
     monkeypatch.setattr(LocalHost, "stream", stream)
+
+
+class RecordingHost(LocalHost):
+    """A host whose folders live elsewhere. Records each copy and docker call.
+
+    Folders map to /host plus their runner path. Docker answers every command
+    with success, and says containers have stopped.
+    """
+
+    def __init__(self) -> None:
+        self.steps: list[tuple[str, str]] = []
+
+    def path(self, local: Path) -> str:
+        return f"/host{local}"
+
+    def put(self, local: Path) -> None:
+        self.steps.append(("put", local.name))
+
+    def get(self, local: Path) -> None:
+        self.steps.append(("get", local.name))
+
+    def discard(self, local: Path) -> None:
+        self.steps.append(("discard", local.name))
+
+    def run(
+        self, *arguments: str, timeout: float = DEFAULT_TIMEOUT_SECONDS
+    ) -> subprocess.CompletedProcess[str]:
+        self.steps.append(("docker", arguments[0]))
+        return subprocess.CompletedProcess(arguments, 0, "false\n", "")
+
+    def runtime_flags(self) -> list[str]:
+        return ["--runtime", "runsc"]

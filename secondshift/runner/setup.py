@@ -114,7 +114,7 @@ def setup_command(
     Only the shell command comes from the repository. It is one argument
     after the image, so it can't add a Docker flag.
     """
-    workspace = Path(session.workspace_path)
+    workspace = get_host().path(Path(session.workspace_path))
     proxy = f"http://{proxy_address}:{PROXY_PORT}"
     return [
         "run",
@@ -184,5 +184,7 @@ def run_setup(session_id: str, index: int) -> CommandResult:
     workspace = Path(session.workspace_path)
     last = index == len(session.setup) - 1
     if last and result.exit_code == 0 and (workspace.parent / BASELINE_DIR).is_dir():
+        # The baseline stays on the runner, so it takes in setup's changes here.
+        get_host().get(workspace)
         record_setup_baseline(workspace.parent, workspace)
     return result
