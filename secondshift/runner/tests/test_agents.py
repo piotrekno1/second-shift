@@ -44,6 +44,12 @@ def proxy(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(agents, "prepare_egress", lambda: EGRESS)
 
 
+@pytest.fixture(autouse=True)
+def work_root(settings: Any, tmp_path: Path) -> None:
+    """The wrapper copy each agent command mounts goes here, not in the repo."""
+    settings.RUNNER_WORK_ROOT = tmp_path / "work"
+
+
 def test_agent_container_configuration_is_server_owned(
     settings: Any, tmp_path: Path
 ) -> None:
