@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -91,6 +92,14 @@ def support_images(hosts: SandboxHosts) -> list[str]:
 def enabled_images() -> list[str]:
     """The images this runner pulls and runs. Nothing else runs."""
     return list(dict.fromkeys(settings.RUNNER_ENVIRONMENTS.images.values()))
+
+
+def ignore_missing(
+    function: Callable[..., object], path: str, error: BaseException
+) -> None:
+    """For rmtree: a file that is already gone is fine."""
+    if not isinstance(error, FileNotFoundError):
+        raise error
 
 
 class DockerRunnerService:
@@ -541,8 +550,8 @@ class DockerRunnerService:
     def remove_workspace(self, path: Path) -> None:
         path = path.resolve()
         self.require_owned_path(path)
-        if path.exists():
-            shutil.rmtree(path)
+        # Two stops of one session can remove it at the same time.
+        shutil.rmtree(path, onexc=ignore_missing)
 
     @staticmethod
     def require_owned_path(path: Path) -> None:

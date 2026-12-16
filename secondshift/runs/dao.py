@@ -1020,5 +1020,14 @@ def add_session_cleanup(run_id: int, runner_id: int, session_id: str) -> None:
     )
 
 
+def stopped_run_session_cleanups() -> list[SessionCleanup]:
+    """Sessions of canceled runs, on runners that are not down."""
+    return list(
+        SessionCleanup.objects.filter(run__status=Run.Status.CANCELED)
+        .exclude(runner__state=Runner.State.DOWN)
+        .select_related("runner")
+    )
+
+
 def session_cleanups_on(runner_id: int) -> list[SessionCleanup]:
     return list(SessionCleanup.objects.filter(runner_id=runner_id))

@@ -1,6 +1,7 @@
 import json
+import shutil
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -905,3 +906,23 @@ def test_the_runner_checks_the_image_for_timeout(
         DockerRunnerService.has_timeout(LocalHost(), "secondshift-run-7") is available
     )
     assert calls == [["exec", "secondshift-run-7", "timeout", "1", "true"]]
+
+
+def test_a_workspace_another_stop_removed_meanwhile_is_fine(
+    settings, tmp_path: Path
+) -> None:
+    settings.RUNNER_WORK_ROOT = tmp_path
+    session = tmp_path / "sessions" / "run-9-" / "workspace"
+    session.mkdir(parents=True)
+    (session / "file.txt").write_text("x")
+    original = shutil.rmtree
+
+    def removed_by_another_stop(path: Path, **kwargs: object) -> None:
+        # The other stop gets there first.
+        original(path)
+        original(path, **kwargs)
+
+    with patch("secondshift.runner.services.shutil.rmtree", removed_by_another_stop):
+        DockerRunnerService().remove_workspace(session.parent)
+
+    assert not session.parent.exists()

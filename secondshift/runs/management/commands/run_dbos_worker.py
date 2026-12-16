@@ -34,7 +34,10 @@ from secondshift.runs.orchestration.reconciliation import (
 )
 from secondshift.runs.orchestration.schedules import synchronize_schedules
 from secondshift.runs.retention import prune_runs
-from secondshift.runs.runner_health import refresh_runners
+from secondshift.runs.runner_health import (
+    refresh_runners,
+    stop_sessions_of_stopped_runs,
+)
 from secondshift.runs.runners import sync_configured_runner
 
 logger = logging.getLogger(__name__)
@@ -49,6 +52,8 @@ RUNNER_SYNC_SECONDS = 60 * 60
 # How often to check each runner: that it answers, and which environments it
 # offers.
 RUNNER_CHECK_SECONDS = 60
+# How often to stop the sessions of runs someone stopped.
+STOPPED_SESSION_SECONDS = 2
 # How often the loop wakes. Requested syncs start within this, and the other
 # tasks wait for their own interval.
 TICK_SECONDS = 1
@@ -115,6 +120,11 @@ def worker_tasks(client: DBOSClient, every_pass: float) -> list[PeriodicTask]:
             "refresh runners",
             every=RUNNER_CHECK_SECONDS,
             run=refresh_runners,
+        ),
+        PeriodicTask(
+            "stop sessions of stopped runs",
+            every=STOPPED_SESSION_SECONDS,
+            run=stop_sessions_of_stopped_runs,
         ),
         PeriodicTask("reconcile runs", every=every_pass, run=reconcile),
         PeriodicTask(

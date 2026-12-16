@@ -31,5 +31,11 @@ the next run. A run keeps the plan it started with.
    its [limits](spend.md#run-limits), and adjust them.
 6. Then turn on its schedule or trigger.
 
+## Stop a run
+
+Choose **Stop** on a queued or running run's page. A running run's sandbox is
+removed within a few seconds, and the run ends as canceled without a report or
+notifications. Owners and admins can stop runs.
+
 For the threat model behind these controls, and the risks they leave, see the
 [security model](security-model.md#remaining-risks).

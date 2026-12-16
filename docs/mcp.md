@@ -109,7 +109,7 @@ An ID from another workspace is reported as not found.
 | `get_run_report` | `read` | `run_id` | The run's Markdown report. A report over 200 KB is cut and marked as cut. |
 | `inspect_skill` | `run` | `repository`, `path`, `ref?`, `repository_id?` | A skill from another GitHub repository, pinned to a commit: its `SKILL.md` text and the MCP tools it names, each with its status in this workspace. |
 | `submit_task` | `run` | `repository_id`, `definition`, `idempotency_key`, `revision?`, `input?`, `not_before?`, `pull_request?` | The assignment ID, `run` details and whether a new run was accepted. |
-| `cancel_task` | `run` | `run_id` | Cancel an ad hoc task that has not started. |
+| `stop_run` | `run` | `run_id` | Stop a queued or running run. Its sandbox is removed and it ends as canceled. |
 | `run_job` | `run` | `job_id` | The new run's ID and status. Poll `get_run` to follow it. |
 | `sync_repository` | `run` | `repository_id` | The synced commit, whether the manifest is valid, and the repository's jobs. |
 
@@ -193,11 +193,11 @@ then acceptance order; a future task does not block an immediate one. The worker
 checks waiting tasks every 15 seconds by default and recovers submissions after
 a restart or execution-queue outage. This is an earliest start, not a guaranteed
 execution time. Repository state and the submitter's role are checked again
-before execution. Use `cancel_task` or **Cancel task** on the run page before it
-starts. Cancellation is idempotent; running tasks cannot be canceled this way.
+before execution. Use `stop_run` or **Stop** on the run page to end a task,
+whether it is queued or running. Stopping a canceled run changes nothing.
 
 HTTP clients use `POST /api/tasks` with the same submission fields and
-`POST /api/runs/{run_id}/cancel` to cancel a queued ad hoc task. Both require
+`POST /api/runs/{run_id}/stop` to stop a run. Both require
 workspace run permission. Queue saturation is a 409 refusal; a retry with the
 original key still returns the accepted run.
 

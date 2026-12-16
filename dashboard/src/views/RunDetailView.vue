@@ -10,7 +10,6 @@ import StatusPill from '../components/StatusPill.vue'
 import DocsLink from '../components/DocsLink.vue'
 import { DocsPage } from '../utils/docs'
 import {
-  cancelTask,
   fetchRun,
   isDeliveryInProgress,
   isRunActive,
@@ -18,6 +17,7 @@ import {
   runChangesUrl,
   runFileUrl,
   runTaskAgain,
+  stopRun,
   savedFileUrl,
   scheduleSkill,
   type ScheduledSkill,
@@ -56,7 +56,8 @@ const run = ref<RunDetail | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const rerunning = ref(false)
-const canceling = ref(false)
+const stopping = ref(false)
+const confirmingStop = ref(false)
 const retrying = ref<number | null>(null)
 const now = ref(Date.now())
 let pollTimer: number | null = null
@@ -139,17 +140,24 @@ const activeNote = computed(() => {
     : 'Waiting to start…'
 })
 
-async function cancel(): Promise<void> {
+// A queued run has done nothing yet, so only a running one asks first.
+function askToStop(): void {
+  if (run.value?.status === 'running') confirmingStop.value = true
+  else void stop()
+}
+
+async function stop(): Promise<void> {
   if (!run.value) return
-  canceling.value = true
+  stopping.value = true
   try {
-    await cancelTask(run.value.id)
+    await stopRun(run.value.id)
     await load()
     await app.refreshRuns()
   } catch (cause) {
-    error.value = errorMessage(cause, 'Unable to cancel this task')
+    error.value = errorMessage(cause, 'Unable to stop this run')
   } finally {
-    canceling.value = false
+    stopping.value = false
+    confirmingStop.value = false
   }
 }
 
@@ -374,11 +382,11 @@ onUnmounted(stopPolling)
       :parent="{ label: 'Runs', to: '/runs' }"
     >
       <Button
-        v-if="run?.job_id === null && run.status === 'queued' && app.can(Action.RunJobs)"
-        label="Cancel task"
+        v-if="active && app.can(Action.RunJobs)"
+        label="Stop"
         severity="secondary"
-        :loading="canceling"
-        @click="cancel"
+        :loading="stopping"
+        @click="askToStop"
       />
       <Button
         v-if="run?.job_id === null && run.skill_source && !active && !tried"
@@ -845,6 +853,20 @@ onUnmounted(stopPolling)
           </dl>
         </aside>
       </div>
+      <Dialog
+        v-model:visible="confirmingStop"
+        modal
+        header="Stop this run?"
+        :style="{ width: 'min(440px, calc(100vw - 32px))' }"
+      >
+        <p class="run-details-muted">
+          Its sandbox is removed and the work so far is lost. The run ends as canceled.
+        </p>
+        <template #footer>
+          <Button label="Keep running" severity="secondary" text @click="confirmingStop = false" />
+          <Button label="Stop" severity="danger" :loading="stopping" @click="stop" />
+        </template>
+      </Dialog>
       <Dialog
         v-model:visible="scheduling"
         modal
