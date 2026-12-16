@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from secondshift.runner import egress, setup
+from secondshift.runner import setup
+from secondshift.runner.hosts import LocalHost
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.setup import run_setup, setup_command, setup_proxy_address
@@ -180,19 +181,14 @@ class FakeDocker:
                 return subprocess.CompletedProcess(arguments, code, out, "")
         return subprocess.CompletedProcess(arguments, 0, "", "")
 
-    def output(self, *arguments: str, **kwargs: Any) -> str:
-        result = self.run(*arguments)
-        if result.returncode:
-            raise egress.DockerError("failed")
-        return result.stdout.strip()
-
 
 @pytest.fixture
 def docker(monkeypatch: pytest.MonkeyPatch) -> Any:
     def install(answers: dict[str, tuple[int, str]]) -> FakeDocker:
         fake = FakeDocker(answers)
-        monkeypatch.setattr(egress, "run", fake.run)
-        monkeypatch.setattr(egress, "output", fake.output)
+        monkeypatch.setattr(
+            LocalHost, "run", lambda host, *arguments, **kwargs: fake.run(*arguments)
+        )
         return fake
 
     return install
@@ -234,7 +230,7 @@ def test_one_machine_starts_a_proxy_that_allows_only_registries(
     settings.RUNNER_SETUP_MANAGED_PROXY = True
     settings.RUNNER_SETUP_NETWORK = "secondshift-setup"
     settings.AGENT_IMAGE = "secondshift-agent:local"
-    monkeypatch.setattr(setup, "resolve_image_id", lambda image: IMAGE)
+    monkeypatch.setattr(LocalHost, "resolve_image_id", lambda host, image: IMAGE)
     networks = '{"secondshift-setup": {"IPAddress": "172.25.0.2"}, "bridge": {}}'
     fake = docker(
         {

@@ -9,6 +9,7 @@ import pytest
 
 from secondshift.runner import egress
 from secondshift.runner.egress import AgentEgress, prepare_egress
+from secondshift.runner.hosts import LocalHost
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 
 IMAGE = "sha256:" + "a" * 64
@@ -30,12 +31,6 @@ class FakeDocker:
                 return subprocess.CompletedProcess(arguments, code, out, "")
         return subprocess.CompletedProcess(arguments, 0, "", "")
 
-    def output(self, *arguments: str, **kwargs: Any) -> str:
-        result = self.run(*arguments)
-        if result.returncode:
-            raise egress.DockerError("failed")
-        return result.stdout.strip()
-
     def commands(self) -> list[str]:
         return [" ".join(call[:2]) for call in self.calls]
 
@@ -44,8 +39,9 @@ class FakeDocker:
 def docker(monkeypatch: pytest.MonkeyPatch) -> Any:
     def install(answers: dict[str, tuple[int, str]]) -> FakeDocker:
         fake = FakeDocker(answers)
-        monkeypatch.setattr(egress, "run", fake.run)
-        monkeypatch.setattr(egress, "output", fake.output)
+        monkeypatch.setattr(
+            LocalHost, "run", lambda host, *arguments, **kwargs: fake.run(*arguments)
+        )
         return fake
 
     return install

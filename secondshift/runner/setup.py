@@ -20,20 +20,18 @@ from pathlib import Path
 from django.conf import settings
 
 from secondshift.agent.image.egress import PROXY_PORT
-from secondshift.docker.commands import DockerError, resolve_image_id, run
+from secondshift.docker.commands import DockerError
 from secondshift.runner.collection import BASELINE_DIR, record_setup_baseline
+from secondshift.runner.containers import sandbox_flags, setup_name
 from secondshift.runner.dao import complete_command, get_session
 from secondshift.runner.egress import (
     ensure_local_proxy,
     proxy_lock,
     require_internal_network,
 )
+from secondshift.runner.hosts import get_host
 from secondshift.runner.models import RunnerSession
-from secondshift.runner.services import (
-    DockerRunnerService,
-    sandbox_flags,
-    setup_name,
-)
+from secondshift.runner.services import DockerRunnerService
 from secondshift.runner_protocol.sandbox import SANDBOX_WORKSPACE_DIR
 from secondshift.runner_protocol.sessions import (
     CommandRequest,
@@ -60,7 +58,7 @@ def local_setup_proxy_name() -> str:
 def local_setup_proxy_command(image: str) -> list[str]:
     """The local setup proxy's docker create arguments. All server-owned."""
     return [
-        *sandbox_flags(),
+        *sandbox_flags(get_host()),
         f"--network={settings.RUNNER_SETUP_NETWORK}",
         "--entrypoint=python3",
         image,
@@ -75,7 +73,7 @@ def proxy_image() -> str:
     if not settings.AGENT_IMAGE:
         raise RunnerProtocolError(SETUP_OFF)
     try:
-        return resolve_image_id(settings.AGENT_IMAGE)
+        return get_host().resolve_image_id(settings.AGENT_IMAGE)
     except DockerError as error:
         raise RunnerProtocolError(
             "The agent image isn't built, and the setup proxy runs from it. "
@@ -105,7 +103,7 @@ def stop_local_setup_proxy() -> None:
     if not settings.RUNNER_SETUP_MANAGED_PROXY:
         return
     with suppress(DockerError):
-        run("rm", "--force", local_setup_proxy_name())
+        get_host().run("rm", "--force", local_setup_proxy_name())
 
 
 def setup_command(
@@ -119,12 +117,11 @@ def setup_command(
     workspace = Path(session.workspace_path)
     proxy = f"http://{proxy_address}:{PROXY_PORT}"
     return [
-        "docker",
         "run",
         "--rm",
         "--name",
         setup_name(session.session_id),
-        *sandbox_flags(),
+        *sandbox_flags(get_host()),
         # Internal, so the registry proxy is the only way out.
         f"--network={settings.RUNNER_SETUP_NETWORK}",
         # Package caches live here and go with the container.

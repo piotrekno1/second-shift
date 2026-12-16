@@ -16,12 +16,14 @@ from secondshift.agent.image.outcomes import (
     AgentConfig,
     AgentOutcome,
 )
-from secondshift.docker.commands import DockerError, resolve_image_id
+from secondshift.docker.commands import DockerError
 from secondshift.runner.agent_credentials import decrypt_agent_auth
+from secondshift.runner.containers import agent_name, sandbox_flags
 from secondshift.runner.dao import is_session_active
 from secondshift.runner.egress import AgentEgress, prepare_egress
+from secondshift.runner.hosts import get_host
 from secondshift.runner.relay import relaying
-from secondshift.runner.services import DockerRunnerService, agent_name, sandbox_flags
+from secondshift.runner.services import DockerRunnerService
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput, AgentOutput
 from secondshift.runner_protocol.sessions import CommandRequest, RunnerProtocolError
 
@@ -47,12 +49,12 @@ def require_agent_configuration() -> str:
         if not settings.AGENT_IMAGE_TAGS_ALLOWED:
             raise RunnerProtocolError("The agent image must be pinned by digest.")
         try:
-            image = resolve_image_id(image)
+            image = get_host().resolve_image_id(image)
         except DockerError as error:
             raise RunnerProtocolError(
                 "The agent image isn't built. Restart SecondShift to build it."
             ) from error
-    DockerRunnerService().verify_runtime()
+    get_host().verify_runtime()
     return image
 
 
@@ -63,13 +65,12 @@ def agent_command(
     # No resolver. Agents reach the proxy and the gateway by address, and the
     # proxy looks up provider names itself.
     return [
-        "docker",
         "run",
         "--rm",
         "--interactive",
         "--name",
         agent_name(session_id),
-        *sandbox_flags(),
+        *sandbox_flags(get_host()),
         # Internal, so the egress proxy is the only way out.
         f"--network={settings.AGENT_NETWORK}",
         *egress.flags(),
@@ -198,19 +199,19 @@ def run_agent_container(
     name: str, command: list[str], configuration: AgentConfig, timeout: int
 ) -> AgentOutput:
     # Auth and the broker token never appear in argv, Docker env, logs, or DBOS.
+    service = DockerRunnerService()
     with tempfile.TemporaryFile() as output:
         try:
-            completed = subprocess.run(
+            exit_code = service.host.stream(
                 command,
-                input=json.dumps(configuration).encode(),
-                stdout=output,
-                stderr=subprocess.DEVNULL,
-                timeout=timeout,
-                check=False,
+                output,
+                timeout,
+                stdin=json.dumps(configuration).encode(),
+                keep_stderr=False,
             )
             output.seek(0)
             data = output.read(settings.RUNNER_COMMAND_OUTPUT_MAX_BYTES + 1)
-            if completed.returncode:
+            if exit_code:
                 return AgentOutput(reason=AgentOutcome.AGENT_STOPPED)
             if len(data) > settings.RUNNER_COMMAND_OUTPUT_MAX_BYTES:
                 return AgentOutput(reason=AgentOutcome.AGENT_FAILED)
@@ -221,7 +222,7 @@ def run_agent_container(
         except subprocess.TimeoutExpired:
             return AgentOutput(reason=AgentOutcome.TIMED_OUT)
         finally:
-            DockerRunnerService().remove_container(name)
+            service.remove_container(name)
 
 
 def remove_agent_credentials(key: str) -> None:
@@ -229,15 +230,12 @@ def remove_agent_credentials(key: str) -> None:
     if not re.fullmatch(r"[0-9a-f]{32}", key):
         raise RunnerProtocolError("Invalid credential key.")
     service = DockerRunnerService()
-    listed = service.run_command(
-        [
-            "docker",
-            "ps",
-            "--all",
-            "--quiet",
-            "--filter",
-            f"label=secondshift.agent-credential={key}",
-        ],
+    listed = service.host.run(
+        "ps",
+        "--all",
+        "--quiet",
+        "--filter",
+        f"label=secondshift.agent-credential={key}",
         timeout=15,
     )
     if listed.returncode:

@@ -18,8 +18,9 @@ from urllib.parse import urlsplit
 from django.conf import settings
 
 from secondshift.agent.image.egress import PROXY_PORT
-from secondshift.docker.commands import DockerError, output, run
-from secondshift.runner.services import sandbox_flags
+from secondshift.docker.commands import DockerError
+from secondshift.runner.containers import sandbox_flags
+from secondshift.runner.hosts import get_host
 from secondshift.runner_protocol.agents import HOST_ALIAS
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 
@@ -57,10 +58,11 @@ class AgentEgress:
 
 def require_internal_network(network: str, create: bool) -> None:
     """Fail closed unless the network has no route out."""
+    host = get_host()
     try:
-        found = run("network", "inspect", "--format", "{{.Internal}}", network)
+        found = host.run("network", "inspect", "--format", "{{.Internal}}", network)
         if found.returncode and create:
-            output("network", "create", "--internal", network)
+            host.output("network", "create", "--internal", network)
             return
     except DockerError as error:
         raise RunnerProtocolError(
@@ -112,7 +114,7 @@ def prepare_egress(image: str) -> AgentEgress:
 def local_proxy_command(image: str, gateway_host: str, gateway_port: int) -> list[str]:
     """The local proxy's docker create arguments. All of them are server-owned."""
     return [
-        *sandbox_flags(),
+        *sandbox_flags(get_host()),
         # The gateway listens on the Docker host. Native Linux Docker needs it added.
         f"--add-host={HOST_ALIAS}:host-gateway",
         f"--network={settings.AGENT_NETWORK}",
@@ -152,7 +154,7 @@ def stop_local_proxy() -> None:
         return
     # If Docker is gone too, the next start replaces any proxy left behind.
     with suppress(DockerError):
-        run("rm", "--force", local_proxy_name(port))
+        get_host().run("rm", "--force", local_proxy_name(port))
 
 
 def ensure_local_proxy(name: str, command: list[str], network: str) -> str:
@@ -161,8 +163,9 @@ def ensure_local_proxy(name: str, command: list[str], network: str) -> str:
     Returns its address on the internal network.
     """
     config = config_hash(command)
+    host = get_host()
     try:
-        state = run(
+        state = host.run(
             "container",
             "inspect",
             "--format",
@@ -170,18 +173,18 @@ def ensure_local_proxy(name: str, command: list[str], network: str) -> str:
             name,
         )
         if state.returncode or state.stdout.split() != ["true", config]:
-            run("rm", "--force", name)
-            output(
+            host.run("rm", "--force", name)
+            host.output(
                 "create",
                 "--name",
                 name,
                 f"--label={CONFIG_LABEL}={config}",
                 *command,
             )
-            output("network", "connect", EGRESS_NETWORK, name)
-            output("start", name)
+            host.output("network", "connect", EGRESS_NETWORK, name)
+            host.output("start", name)
         networks = json.loads(
-            output(
+            host.output(
                 "container",
                 "inspect",
                 "--format",
