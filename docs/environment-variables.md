@@ -206,7 +206,7 @@ The production Compose example sets these from its server-owned env file:
 
 | Variable | Meaning and default |
 | --- | --- |
-| `SECONDSHIFT_AGENT_BROKER_URL` | Agent-reachable run-scoped MCP URL: the egress proxy's forward to the runner's relay on a server, or the gateway with `secondshift up`. Empty turns Claude Code and Codex off. |
+| `SECONDSHIFT_AGENT_BROKER_URL` | Agent-reachable run-scoped MCP URL: the egress proxy's forward to the runner's relay on a server, or the gateway with `secondshift up`. A runner on Docker needs it to run Claude Code and Codex. |
 | `SECONDSHIFT_AGENT_NETWORK` | Internal Docker network for transient agent containers. Default `secondshift-agents`. The runner refuses a network that isn't internal. On one machine it creates the network. |
 | `SECONDSHIFT_AGENT_PROXY_ADDRESS` | Runner-only address of the egress proxy on the agent network. Compose sets `172.30.0.3`. Empty on a server stops subscription runs. On one machine the runner starts its own proxy. |
 

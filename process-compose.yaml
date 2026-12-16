@@ -8,16 +8,16 @@ environment:
 processes:
   stack:
     description: PostgreSQL is healthy
-    command: docker compose -f docker-compose.localdev.yml up -d --wait
+    command: docker compose -f compose.dev.yaml up -d --wait
 
   stack_logs:
     description: Docker service logs
-    command: docker compose -f docker-compose.localdev.yml logs --follow
+    command: docker compose -f compose.dev.yaml logs --follow
     depends_on:
       stack:
         condition: process_completed_successfully
     shutdown:
-      command: docker compose -f docker-compose.localdev.yml down
+      command: docker compose -f compose.dev.yaml down
       timeout_seconds: 30
 
   initialize:

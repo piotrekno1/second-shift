@@ -835,6 +835,11 @@ def runner_sandboxes() -> set[str]:
     )
 
 
+def runners_offer_agents() -> bool:
+    """Whether a runner that is not down said it runs Claude Code and Codex."""
+    return Runner.objects.exclude(state=Runner.State.DOWN).filter(agents=True).exists()
+
+
 def several_runners() -> bool:
     return Runner.objects.all()[:2].count() > 1
 

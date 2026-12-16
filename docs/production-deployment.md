@@ -13,8 +13,8 @@ availability.
 
 Install Docker Engine with the Compose plugin, Git, and gVisor's
 [`runsc` runtime](https://gvisor.dev/docs/user_guide/install/). To run
-sandboxes on Namespace VMs instead of this host, see
-[Sandbox backends](sandbox-backends.md). Point a DNS hostname at this server
+sandboxes on Namespace VMs instead, without gVisor, see
+[Namespace](sandbox-namespace.md#a-new-server). Point a DNS hostname at this server
 and allow inbound TCP 80/443 (optionally UDP 443 for HTTP/3). Only Caddy
 publishes ports. Run these commands on the Docker host, using Bash, from a
 checkout of the version you intend to deploy:

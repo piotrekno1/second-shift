@@ -1,5 +1,4 @@
 import json
-from typing import Any
 from unittest.mock import Mock
 
 import pytest
@@ -19,6 +18,7 @@ from secondshift.connections.models import AgentConnection, AgentCredentialClean
 from secondshift.connections.tests.fixtures import TOKEN
 from secondshift.runner.tests.fakes import closable_mock
 from secondshift.runner_protocol.sessions import RunnerProtocolError
+from secondshift.runs.models import Runner
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
 
@@ -52,12 +52,17 @@ def test_auth_import_discards_config_and_rejects_api_keys() -> None:
 
 
 @pytest.mark.django_db
-def test_logins_need_cli_execution_to_be_configured(settings: Any) -> None:
-    settings.AGENT_IMAGE = ""
+def test_logins_need_a_runner_that_runs_agents() -> None:
     owner = get_user_model().objects.create_user(username="owner")
     workspace = create_workspace(name="Plain", slug="plain", owner=owner)
-    with pytest.raises(AgentConnectionError, match="not configured"):
+    Runner.objects.create(name="plain", url="http://plain:8002", agents=False)
+    Runner.objects.create(
+        name="gone", url="http://gone:8002", agents=True, state=Runner.State.DOWN
+    )
+    with pytest.raises(AgentConnectionError, match="No runner"):
         save_agent_connection(workspace, owner, "claude_code", "", TOKEN)
+    Runner.objects.filter(name="plain").update(agents=True)
+    assert save_agent_connection(workspace, owner, "claude_code", "", TOKEN).connected
 
 
 @pytest.mark.django_db

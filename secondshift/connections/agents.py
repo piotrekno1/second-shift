@@ -30,6 +30,7 @@ from secondshift.runs.constants import CHECK_AGENT_LOGIN_WORKFLOW
 from secondshift.runs.models import Runner
 from secondshift.runs.orchestration.dbos_runtime import new_dbos_client
 from secondshift.runs.runners import (
+    agents_offered,
     registered_runners,
     runner_client,
     runner_for_login,
@@ -125,8 +126,10 @@ def save_agent_connection(
     auth: str,
     connection: AgentConnection | None = None,
 ) -> AgentConnection:
-    if not settings.AGENT_BROKER_URL:
-        raise AgentConnectionError("CLI execution is not configured on this server.")
+    if not agents_offered():
+        raise AgentConnectionError(
+            "No runner on this server runs Claude Code or Codex."
+        )
     cleaned = validate_agent_auth(backend, auth.strip())
     if connection is None:
         connection = AgentConnection(workspace=workspace, owner=owner, backend=backend)

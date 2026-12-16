@@ -90,8 +90,9 @@ def test_setup_leaves_only_through_a_registry_proxy_and_is_off_by_default() -> N
     )
 
 
-def test_gateway_artifacts_are_read_only_and_runner_has_no_store() -> None:
-    services = production_services()
+@pytest.mark.parametrize("name", ["compose.production.yaml", "compose.namespace.yaml"])
+def test_gateway_artifacts_are_read_only_and_runner_has_no_store(name: str) -> None:
+    services = compose_file(name)["services"]
     assert (
         "artifacts:/var/lib/secondshift/artifacts:ro" in services["gateway"]["volumes"]
     )
@@ -107,3 +108,22 @@ def test_gateway_artifacts_are_read_only_and_runner_has_no_store() -> None:
         "ARTIFACT_READ_SECRET_ACCESS_KEY"
         in services["gateway"]["environment"]["SECONDSHIFT_ARTIFACT_SECRET_ACCESS_KEY"]
     )
+
+
+def test_a_runner_on_namespace_has_no_docker_or_proxies() -> None:
+    compose = compose_file("compose.namespace.yaml")
+    services = compose["services"]
+    assert set(services) == {"postgres", "web", "gateway", "worker", "runner", "caddy"}
+    assert "networks" not in compose
+    runner = services["runner"]
+    # The image's own unprivileged user.
+    assert "user" not in runner
+    assert runner["volumes"] == ["runner_data:/var/lib/secondshift"]
+    assert runner["environment"]["SECONDSHIFT_RUNNER_SANDBOX_BACKEND"] == "namespace"
+    for service in services.values():
+        environment = service.get("environment", {})
+        assert "SECONDSHIFT_AGENT_BROKER_URL" not in environment
+        assert "SECONDSHIFT_RUNNER_AGENT_RELAY_PORT" not in environment
+        assert not any(
+            "docker.sock" in str(mount) for mount in service.get("volumes", [])
+        )

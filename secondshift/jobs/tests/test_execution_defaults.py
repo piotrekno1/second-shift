@@ -24,7 +24,7 @@ from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.serialization import serialize_workspace_jobs
 from secondshift.runner_protocol.agents import AgentBackend
-from secondshift.runs.models import Run
+from secondshift.runs.models import Run, Runner
 from secondshift.workspaces.models import WorkspaceMembership
 
 CODEX_AUTH = {
@@ -346,7 +346,7 @@ def test_an_unusable_default_login_says_what_is_wrong(
     workspace = run.job.workspace
     login = workspace.default_agent_connection
     if change == "not_set_up":
-        settings.AGENT_BROKER_URL = ""
+        Runner.objects.update(agents=False)
         expected = "Agent subscriptions are not set up on this server."
     elif change == "disconnected":
         login.connected = False

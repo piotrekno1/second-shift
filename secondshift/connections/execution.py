@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -23,6 +22,7 @@ from secondshift.connections.dao import (
 )
 from secondshift.connections.models import AgentConnection, Connection
 from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runs.runners import agents_offered
 from secondshift.workspaces.models import Workspace
 
 # Choice keys name one model key or one login, for example "model:3" or "agent:7".
@@ -55,7 +55,7 @@ def recent_login_runs(workspace_id: int) -> Counter[int]:
 
 
 def cli_enabled() -> bool:
-    return bool(settings.AGENT_BROKER_URL)
+    return agents_offered()
 
 
 def model_problem(model: Connection) -> str:
