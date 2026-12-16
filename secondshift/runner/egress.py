@@ -244,7 +244,11 @@ def ensure_local_proxy(
             host.output("network", "connect", EGRESS_NETWORK, name)
             host.output("start", name)
         return container_address(host, name, network)
-    except (DockerError, RunnerProtocolError) as error:
+    except DockerError as error:
+        raise RunnerProtocolError(
+            f"The runner could not start the egress proxy {name}: {error.reason}"
+        ) from error
+    except RunnerProtocolError as error:
         raise RunnerProtocolError(
             f"The runner could not start the egress proxy {name}."
         ) from error

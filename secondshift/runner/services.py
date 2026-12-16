@@ -1,3 +1,4 @@
+import logging
 import os
 import shutil
 import subprocess
@@ -54,6 +55,8 @@ from secondshift.runner_protocol.sessions import (
     RunnerProtocolError,
     RunnerSessionSpec,
 )
+
+logger = logging.getLogger(__name__)
 
 TRUNCATION_MARKER = b"\n[... command output truncated by SecondShift ...]\n"
 # Beside the workspace: the files earlier runs of the job saved.
@@ -176,9 +179,13 @@ class DockerRunnerService:
             self.prepare_sandbox(host, spec, image, container_name, workspace)
             set_command_timeout(session_id, self.has_timeout(host, container_name))
         except Exception:
-            if host is not None:
-                self.remove_container(host, container_name)
-            self.hosts.close(session_id)
+            # Raise why the start failed, not why the cleanup did.
+            try:
+                if host is not None:
+                    self.remove_container(host, container_name)
+                self.hosts.close(session_id)
+            except Exception:
+                logger.exception("Could not release session %s's host", session_id)
             self.remove_workspace(session_root)
             finish_starting(session_id, RunnerSession.Status.ERROR)
             raise
@@ -226,13 +233,9 @@ class DockerRunnerService:
             self.pull_image(host, PROXY_IMAGE)
         for name in MOUNTED_DIRS:
             host.put(workspace.parent / name)
-        create = self.create_command(host, image, container_name, workspace)
-        completed = host.run(*create)
-        if completed.returncode:
-            # Docker on a Namespace VM now and then drops a create with a
-            # transport error. Once more, without what the first left behind.
-            self.remove_container(host, container_name)
-            completed = host.run(*create)
+        completed = host.run(
+            *self.create_command(host, image, container_name, workspace)
+        )
         if completed.returncode:
             raise RunnerProtocolError(
                 f"The runner could not create the sandbox: {docker_reason(completed)}"
