@@ -55,8 +55,9 @@ ENV PATH="/app/.venv/bin:$PATH" \
 WORKDIR /app
 
 # Docker talks to a host daemon. No daemon is started inside this container.
+# A runner on Namespace reaches each session's VM over SSH.
 RUN apt-get update && \
-    apt-get install --no-install-recommends -y git && \
+    apt-get install --no-install-recommends -y git openssh-client && \
     rm -rf /var/lib/apt/lists/* && \
     groupadd --gid 10001 secondshift && \
     useradd --uid 10001 --gid secondshift --home-dir /var/lib/secondshift --no-create-home secondshift && \
