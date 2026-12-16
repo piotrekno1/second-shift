@@ -1,6 +1,7 @@
 import json
 import subprocess
 from collections.abc import Sequence
+from pathlib import Path
 from typing import BinaryIO
 
 from django.conf import settings
@@ -12,7 +13,22 @@ from secondshift.runner.hosts.base import RunnerConfigurationError, SandboxHost
 
 
 class LocalHost(SandboxHost):
-    """The runner's own machine, through its Docker socket."""
+    """The runner's own machine, through its Docker socket.
+
+    Containers mount the runner's folders directly, so there is nothing to copy.
+    """
+
+    def path(self, local: Path) -> str:
+        return str(local)
+
+    def put(self, local: Path) -> None:
+        return None
+
+    def get(self, local: Path) -> None:
+        return None
+
+    def discard(self, local: Path) -> None:
+        return None
 
     def run(
         self, *arguments: str, timeout: float = DEFAULT_TIMEOUT_SECONDS

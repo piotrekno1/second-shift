@@ -10,6 +10,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 
 from secondshift.runner.collection import (
+    BASELINE_DIR,
     collect,
     record_baseline,
     record_workspace_commit,
@@ -52,6 +53,9 @@ TRUNCATION_MARKER = b"\n[... command output truncated by SecondShift ...]\n"
 HISTORY_DIR = "history"
 # Beside the workspace: a skill from another repository.
 SKILL_DIR = "skill"
+WORKSPACE_DIR = "workspace"
+# The session folders the command sandbox mounts, and so all that reaches its host.
+MOUNTED_DIRS = (WORKSPACE_DIR, OUTPUTS_DIR, HISTORY_DIR, SKILL_DIR)
 # A command past its limit gets this long to stop after timeout's TERM
 # before timeout sends KILL.
 COMMAND_KILL_AFTER_SECONDS = 5
@@ -103,7 +107,7 @@ class DockerRunnerService:
         container_name = sandbox_name(session_id)
         session_root = (settings.RUNNER_WORK_ROOT / "sessions" / session_id).resolve()
         self.require_owned_path(session_root)
-        workspace = session_root / "workspace"
+        workspace = session_root / WORKSPACE_DIR
 
         with transaction.atomic():
             session = lock_session(session_id)
@@ -186,6 +190,8 @@ class DockerRunnerService:
         self.prepare_workspace_permissions(outputs)
         self.prepare_workspace_permissions(history)
         self.prepare_workspace_permissions(skill)
+        for name in MOUNTED_DIRS:
+            self.host.put(workspace.parent / name)
         completed = self.host.run(
             *self.create_command(image, container_name, workspace)
         )
@@ -302,6 +308,10 @@ class DockerRunnerService:
         self.host.run("kill", session.container_name)
         if self.container_running(session.container_name):
             raise RunnerProtocolError("The runner could not stop the sandbox.")
+        # The comparison runs here, against the baseline the host never had.
+        if (session_root / BASELINE_DIR).is_dir():
+            self.host.get(workspace)
+        self.host.get(session_root / OUTPUTS_DIR)
         return collect(session_root, workspace)
 
     def stop(self, session_id: str) -> None:
@@ -316,6 +326,7 @@ class DockerRunnerService:
         self.remove_container(agent_name(session_id))
         self.remove_container(setup_name(session_id))
         self.remove_container(container_name)
+        self.host.discard(workspace.parent)
         self.remove_workspace(workspace.parent)
 
     def reserve_command(
@@ -389,6 +400,7 @@ class DockerRunnerService:
         self, image: str, container_name: str, workspace: Path
     ) -> list[str]:
         """The docker create arguments for a session's command sandbox."""
+        root = workspace.parent
         return [
             "create",
             "--name",
@@ -397,16 +409,16 @@ class DockerRunnerService:
             "--network=none",
             "--tmpfs=/tmp:rw,noexec,nosuid,size=256m",
             # Bind mounts are writable by default. Docker rejects a bare "rw" field.
-            f"--mount=type=bind,src={workspace},dst=/workspace",
+            f"--mount=type=bind,src={self.host.path(workspace)},dst=/workspace",
             # Files the agent hands back. The runner collects them at the end.
-            f"--mount=type=bind,src={workspace.parent / OUTPUTS_DIR},"
+            f"--mount=type=bind,src={self.host.path(root / OUTPUTS_DIR)},"
             f"dst={SANDBOX_OUTPUTS_DIR}",
             # Files earlier runs of the job saved. The sandbox can only read them.
-            f"--mount=type=bind,src={workspace.parent / HISTORY_DIR},"
+            f"--mount=type=bind,src={self.host.path(root / HISTORY_DIR)},"
             f"dst={SANDBOX_HISTORY_DIR},readonly",
             # A skill from another repository. The sandbox can only read it,
             # and it is never part of the repository's changes.
-            f"--mount=type=bind,src={workspace.parent / SKILL_DIR},"
+            f"--mount=type=bind,src={self.host.path(root / SKILL_DIR)},"
             f"dst={SANDBOX_SKILL_DIR},readonly",
             "--workdir=/workspace",
             "--env=HOME=/tmp",

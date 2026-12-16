@@ -2,6 +2,7 @@ import re
 import subprocess
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from pathlib import Path
 from typing import BinaryIO
 
 from secondshift.docker.commands import (
@@ -20,6 +21,10 @@ class SandboxHost(ABC):
 
     The runner builds every Docker argument itself. A host only runs them, so
     the hardening is the same wherever a sandbox runs.
+
+    The runner keeps each session's files and copies to the host only the
+    folders its containers mount. Anything else, such as the baseline the
+    changes are compared with, never leaves the runner.
     """
 
     @abstractmethod
@@ -45,6 +50,25 @@ class SandboxHost(ABC):
         Standard error goes to the same file, or nowhere without keep_stderr.
         Raises subprocess.TimeoutExpired when docker outlives the timeout.
         """
+
+    @abstractmethod
+    def path(self, local: Path) -> str:
+        """Where a runner folder is on this host, for a bind mount."""
+
+    @abstractmethod
+    def put(self, local: Path) -> None:
+        """Copy a runner folder to this host, replacing the host's copy."""
+
+    @abstractmethod
+    def get(self, local: Path) -> None:
+        """Copy a folder back from this host, replacing the runner's copy.
+
+        Containers that use the folder must have stopped.
+        """
+
+    @abstractmethod
+    def discard(self, local: Path) -> None:
+        """Remove this host's copy of a runner folder, if it has one."""
 
     @abstractmethod
     def runtime_flags(self) -> list[str]:

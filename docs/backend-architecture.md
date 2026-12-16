@@ -47,6 +47,14 @@ names and the hardening every container gets, so they are the same whatever
 the host. `runner/tests/test_hosts.py` fails if a runner module runs docker
 any other way.
 
+A session's files stay on the runner. Before the sandbox starts, the runner
+copies to its host only the folders the sandbox mounts: the workspace,
+outputs, history and skill. The baseline that changes are compared with never
+leaves the runner. When setup ends, and again at collection once the sandbox
+has stopped, the runner copies the files back and compares them itself.
+On `LocalHost` the sandbox mounts the runner's folders, so nothing is copied.
+`runner/tests/test_host_files.py` covers this.
+
 `secondshift/runner_protocol` is a plain package, not an app. It holds what
 the runner and the control plane agree on: session and command specs, agent
 requests and results, agent backends, sandbox paths and size limits, the
