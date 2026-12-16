@@ -1,11 +1,13 @@
 from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
 from cryptography.fernet import Fernet
 
 from secondshift.config.container_env import (
     generate_environment,
     generate_runner_environment,
+    main,
 )
 
 
@@ -108,3 +110,35 @@ def test_hostname_cannot_inject_urls_credentials_or_env_variables(
     with pytest.raises(ValueError, match="DNS hostname"):
         generate_environment(hostname, tmp_path)
     assert not list(tmp_path.iterdir())
+
+
+def test_the_command_writes_the_files_once(tmp_path: Path) -> None:
+    arguments = ["--hostname", "app.example", "--directory", str(tmp_path)]
+
+    created = CliRunner().invoke(main, arguments)
+    again = CliRunner().invoke(main, arguments)
+
+    assert created.exit_code == 0, created.output
+    assert "Created web.env, gateway.env, worker.env and runner.env." in created.output
+    assert again.exit_code == 1
+    assert "Configuration already exists" in again.output
+
+
+def test_the_command_writes_only_runner_env_for_a_runner(tmp_path: Path) -> None:
+    result = CliRunner().invoke(
+        main,
+        ["--runner", "--hostname", "runner-b.example", "--directory", str(tmp_path)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert sorted(path.name for path in tmp_path.glob("*.env")) == ["runner.env"]
+
+
+def test_the_command_refuses_a_url_for_a_hostname(tmp_path: Path) -> None:
+    result = CliRunner().invoke(
+        main, ["--hostname", "https://app.example", "--directory", str(tmp_path)]
+    )
+
+    assert result.exit_code == 1
+    assert "Use a DNS hostname" in result.output
+    assert not list(tmp_path.glob("*.env"))
