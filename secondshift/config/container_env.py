@@ -1,11 +1,11 @@
 """Generate private per-role env files for a new container installation."""
 
-import argparse
 import os
 import re
 import secrets
 from pathlib import Path
 
+import click
 from cryptography.fernet import Fernet
 
 from secondshift.config.constants import (
@@ -118,32 +118,30 @@ def generate_environment(hostname: str, directory: Path) -> None:
         write_env(directory, role, values)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--hostname", required=True, help="Public DNS hostname, without https://"
-    )
-    parser.add_argument(
-        "--directory",
-        type=Path,
-        default=Path.cwd(),
-        help="Output directory (default: current directory)",
-    )
-    parser.add_argument(
-        "--runner",
-        action="store_true",
-        help="Only runner.env, for a runner on another host. --hostname is its own.",
-    )
-    args = parser.parse_args()
-    generate = generate_runner_environment if args.runner else generate_environment
+@click.command(help=__doc__)
+@click.option("--hostname", required=True, help="Public DNS hostname, without https://")
+@click.option(
+    "--directory",
+    type=click.Path(file_okay=False, path_type=Path),
+    default=Path.cwd,
+    show_default="current directory",
+    help="Output directory.",
+)
+@click.option(
+    "--runner",
+    is_flag=True,
+    help="Only runner.env, for a runner on another host. --hostname is its own.",
+)
+def main(hostname: str, directory: Path, runner: bool) -> None:
+    generate = generate_runner_environment if runner else generate_environment
     try:
-        generate(args.hostname, args.directory)
+        generate(hostname, directory)
     except (ValueError, OSError) as error:
-        parser.exit(1, f"{error}\n")
-    if args.runner:
-        print("Created runner.env. Keep it private.")
+        raise click.ClickException(str(error)) from error
+    if runner:
+        click.echo("Created runner.env. Keep it private.")
     else:
-        print(
+        click.echo(
             "Created web.env, gateway.env, worker.env and runner.env. "
             "Keep these files private."
         )
