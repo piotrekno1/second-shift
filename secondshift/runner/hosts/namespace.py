@@ -23,14 +23,16 @@ from typing import IO, Any, BinaryIO
 import httpx
 from django.conf import settings
 
+from secondshift.agent.image.egress import REGISTRY_HOSTS
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS, DockerError
 from secondshift.runner.dao import session_host_instance, set_session_host_instance
 from secondshift.runner.hosts.base import (
     RunnerConfigurationError,
     SandboxHost,
     SandboxHosts,
+    session_lifetime_seconds,
 )
-from secondshift.runner_protocol.sessions import RunnerProtocolError
+from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
 
 API_URL = "https://{region}.compute.namespaceapis.com"
 COMPUTE = "/namespace.cloud.compute.v1beta.ComputeService/"
@@ -41,11 +43,9 @@ SESSION_LABEL = "secondshift-session"
 # other one. An empty list counts as unset, so it grants one harmless action.
 WORKLOAD_PERMISSIONS = [{"resourceType": "tenant", "actions": ["get"]}]
 # BLOCK needs a rule. This name never resolves, so nothing on the VM gets out.
-# Docker's own image pulls don't pass through the policy.
-NO_EGRESS = {
-    "mode": "BLOCK",
-    "rules": [{"op": "ALLOW", "matcher": {"matchDomains": ["nothing.invalid"]}}],
-}
+# Docker Hub pulls go through Namespace's mirror, which the policy doesn't
+# cover. Every other registry is blocked too.
+NO_EGRESS_DOMAINS = ("nothing.invalid",)
 # The VM holds the session's sandbox, Docker and its own system. It gets the
 # sandbox's CPUs, and its memory plus this much for the rest.
 VM_EXTRA_MEMORY_GIB = 2
@@ -115,8 +115,12 @@ class NamespaceApi:
     def check(self) -> None:
         self.call("ListInstances", {"maxEntries": 1})
 
-    def create(self, session_id: str, lifetime_seconds: int) -> str:
-        deadline = datetime.now(UTC) + timedelta(seconds=lifetime_seconds)
+    def create(self, spec: RunnerSessionSpec) -> str:
+        lifetime = timedelta(seconds=session_lifetime_seconds(spec))
+        deadline = datetime.now(UTC) + lifetime
+        # Setup reaches the registries through its proxy on the VM. The VM's
+        # own policy is the second wall, and lasts the whole session.
+        domains = REGISTRY_HOSTS if spec.setup else NO_EGRESS_DOMAINS
         shape = vm_shape(settings.RUNNER_CPUS, settings.RUNNER_MEMORY)
         payload = self.call(
             "CreateInstance",
@@ -129,8 +133,8 @@ class NamespaceApi:
                 },
                 "deadline": deadline.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "documentedPurpose": "SecondShift sandbox session",
-                "labels": [{"name": SESSION_LABEL, "value": session_id}],
-                "networkPolicy": {"egress": NO_EGRESS},
+                "labels": [{"name": SESSION_LABEL, "value": spec.session_id}],
+                "networkPolicy": {"egress": egress_policy(domains)},
                 "workloadPermissions": WORKLOAD_PERMISSIONS,
             },
         )
@@ -212,6 +216,14 @@ def vm_shape(sandbox_cpus: str, sandbox_memory: str) -> VmShape:
             "No Namespace VM is large enough for the sandbox's CPU and memory limits"
         )
     return VmShape(vm_cpus, max(vm_memory, vm_cpus))
+
+
+def egress_policy(domains: Sequence[str]) -> dict[str, Any]:
+    """Everything blocked but these names."""
+    return {
+        "mode": "BLOCK",
+        "rules": [{"op": "ALLOW", "matcher": {"matchDomains": list(domains)}}],
+    }
 
 
 def decode_bytes(value: str) -> bytes:
@@ -389,8 +401,8 @@ class LimitedReader:
 class NamespaceHosts(SandboxHosts):
     """A fresh Namespace VM for each session."""
 
-    supports_setup = False
     supports_agents = False
+    proxies_per_session = True
 
     def __init__(self, api: NamespaceApi | None = None) -> None:
         self.api = api or NamespaceApi(
@@ -404,13 +416,12 @@ class NamespaceHosts(SandboxHosts):
         except RunnerProtocolError as error:
             raise RunnerConfigurationError(str(error)) from error
 
-    def open(self, session_id: str, lifetime_seconds: int) -> SandboxHost:
+    def open(self, spec: RunnerSessionSpec) -> SandboxHost:
+        session_id = spec.session_id
         instance = session_host_instance(session_id)
         if not instance:
             # A start that failed after creating the VM left it labelled.
-            instance = self.api.find(session_id) or self.api.create(
-                session_id, lifetime_seconds
-            )
+            instance = self.api.find(session_id) or self.api.create(spec)
             set_session_host_instance(session_id, instance)
         self.api.wait_ready(instance)
         return self.connect(instance)

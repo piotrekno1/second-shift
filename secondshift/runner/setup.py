@@ -14,11 +14,13 @@ the session yet, and the session's first agent call closes setup for good.
 
 import hashlib
 import ipaddress
+import shutil
 from contextlib import suppress
 from pathlib import Path
 
 from django.conf import settings
 
+from secondshift.agent.image import egress
 from secondshift.agent.image.egress import PROXY_PORT
 from secondshift.docker.commands import DockerError
 from secondshift.runner.collection import BASELINE_DIR, record_setup_baseline
@@ -41,9 +43,17 @@ from secondshift.runner_protocol.sessions import (
 )
 
 LOCAL_SETUP_PROXY_PREFIX = "secondshift-setup-proxy"
-SETUP_ON_VMS_OFF = (
-    "This runner's sandboxes run on VMs, which don't run setup commands yet."
+# A session's own host, such as a VM, runs its own setup proxy.
+SESSION_SETUP_PROXY = LOCAL_SETUP_PROXY_PREFIX
+# A VM can pull only from Docker Hub, so its proxy runs in Docker's Python
+# image with the proxy's one file mounted. The default python sandbox's digest.
+SESSION_PROXY_IMAGE = (
+    "python:3.13-slim@sha256:"
+    "57b29a7c050c4e679e4bea572e14b3965cf4b5839de2da49d55e49ffc4024f39"
 )
+# Beside the session's workspace, so it goes to the host and away with it.
+SESSION_PROXY_DIR = "proxy"
+SESSION_PROXY_MOUNT = "/proxy"
 SETUP_OFF = (
     "This server doesn't run setup commands. Its admin turns them on by "
     "running the setup proxy and setting SECONDSHIFT_RUNNER_SETUP_PROXY_ADDRESS."
@@ -88,7 +98,7 @@ def setup_proxy_address() -> str:
     """Check the setup network and find its proxy. Starts it on one machine."""
     network = settings.RUNNER_SETUP_NETWORK
     if settings.RUNNER_SETUP_PROXY_ADDRESS:
-        require_internal_network(network, create=False)
+        require_internal_network(get_host(), network, create=False)
         try:
             return str(ipaddress.ip_address(settings.RUNNER_SETUP_PROXY_ADDRESS))
         except ValueError:
@@ -97,8 +107,39 @@ def setup_proxy_address() -> str:
         raise RunnerProtocolError(SETUP_OFF)
     command = local_setup_proxy_command(proxy_image())
     with proxy_lock():
-        require_internal_network(network, create=True)
-        return ensure_local_proxy(local_setup_proxy_name(), command, network)
+        require_internal_network(get_host(), network, create=True)
+        return ensure_local_proxy(
+            get_host(), local_setup_proxy_name(), command, network
+        )
+
+
+def session_setup_proxy_command(host: SandboxHost, folder: Path) -> list[str]:
+    """The session host's setup proxy: the same proxy and flags, from a
+    folder holding its one file."""
+    return [
+        *sandbox_flags(host),
+        f"--network={settings.RUNNER_SETUP_NETWORK}",
+        f"--mount=type=bind,src={host.path(folder)},dst={SESSION_PROXY_MOUNT},readonly",
+        "--entrypoint=python3",
+        SESSION_PROXY_IMAGE,
+        f"{SESSION_PROXY_MOUNT}/{Path(egress.__file__).name}",
+        "--allow-registries",
+    ]
+
+
+def session_setup_proxy_address(host: SandboxHost, session: RunnerSession) -> str:
+    """Start the setup proxy on the session's own host, and find it."""
+    folder = Path(session.workspace_path).parent / SESSION_PROXY_DIR
+    folder.mkdir(mode=0o755, exist_ok=True)
+    # The sandbox user reads it, whoever the runner runs as.
+    folder.chmod(0o755)
+    copied = Path(shutil.copyfile(egress.__file__, folder / Path(egress.__file__).name))
+    copied.chmod(0o644)
+    host.put(folder)
+    network = settings.RUNNER_SETUP_NETWORK
+    require_internal_network(host, network, create=True)
+    command = session_setup_proxy_command(host, folder)
+    return ensure_local_proxy(host, SESSION_SETUP_PROXY, command, network)
 
 
 def stop_local_setup_proxy() -> None:
@@ -161,8 +202,6 @@ def run_setup(session_id: str, index: int) -> CommandResult:
     succeeds, the baseline takes in what setup changed.
     """
     hosts = get_hosts()
-    if not hosts.supports_setup:
-        raise RunnerProtocolError(SETUP_ON_VMS_OFF)
     service = DockerRunnerService(hosts)
     try:
         session = get_session(session_id)
@@ -171,9 +210,12 @@ def run_setup(session_id: str, index: int) -> CommandResult:
     if not 0 <= index < len(session.setup):
         raise RunnerProtocolError("The session has no setup command at that index.")
     request = setup_request(session.setup[index], index)
-    # Before the reservation, so a missing proxy leaves the run retryable.
-    proxy_address = setup_proxy_address()
     host = hosts.attach(session_id)
+    # Before the reservation, so a missing proxy leaves the run retryable.
+    if hosts.proxies_per_session:
+        proxy_address = session_setup_proxy_address(host, session)
+    else:
+        proxy_address = setup_proxy_address()
     result = service.reserve_command(session_id, request, setup=True)
     if result is None:
         name = setup_name(session_id)

@@ -63,7 +63,9 @@ again and releases it, and a `SandboxHost` that runs docker and copies
 folders. A host made for a session must expire on its own after the lifetime
 it is given, in case the runner never releases it. Containers that serve every
 session, like the egress and setup proxies, stay on the runner's own Docker
-through `get_host()`. `runner/tests/test_namespace_live.py` runs a whole
+through `get_host()`. A host that can't reach them, like a VM, sets
+`proxies_per_session`, and setup starts its proxy on the session's host.
+`runner/tests/test_namespace_live.py` runs a whole
 session on a real VM when given a token.
 
 `secondshift/runner_protocol` is a plain package, not an app. It holds what

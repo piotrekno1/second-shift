@@ -108,7 +108,7 @@ offline.
 
 - `secondshift up` on one machine allows setup. The runner starts the proxy
   from the agent image, so setup needs the agent image too.
-- A server allows setup only when the runner has
+- A server on Docker allows setup only when the runner has
   `SECONDSHIFT_RUNNER_SETUP_PROXY_ADDRESS`. With Compose, uncomment
   `COMPOSE_PROFILES=setup` and `SETUP_PROXY_ADDRESS` in `compose.env`. See the
   [production guide](production-deployment.md#setup-commands).

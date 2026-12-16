@@ -38,19 +38,34 @@ Each VM gets:
   memory plus 2 GiB for Docker and the VM's own system. The default sandbox
   limits give 2 CPUs and 4 GiB. Change the size with
   [the sandbox limits](sandbox.md#server-settings).
-- no network.
+- no network, or only the package registries when the job has setup
+  commands. See [Setup commands](#setup-commands).
 - a token that can't do anything in your Namespace workspace. Namespace's
   default would let it create VMs and run commands in them.
 - a deadline: the run's time limit, plus time for its setup commands and half
   an hour to spare. Namespace deletes the VM then, so nothing is left running
   if the runner goes down.
 
+## Setup commands
+
+[Setup commands](runners.md#setup-commands) work with nothing to configure.
+The runner starts the setup proxy on the session's VM, and each command
+reaches the package registries through it, as on Docker. The VM itself can
+reach only those registries, for the whole session. The agent's sandbox stays
+offline.
+
+The proxy allows the default registries only. A private index doesn't work on
+Namespace yet.
+
+## Sandbox images
+
+The VM pulls images from Docker Hub, through Namespace's mirror. It can't
+reach any other registry, so every sandbox image must be on Docker Hub. The
+default `python` and `python_node` images are.
+
 ## Not supported yet
 
-- Setup commands, Claude Code and Codex. A Namespace runner offers the
-  built-in agent only, and a job with setup commands fails.
-- Private sandbox images. The VM pulls images itself, so they must be public
-  or reachable from Namespace.
+Claude Code and Codex. A Namespace runner offers the built-in agent only.
 
 ## Settings
 

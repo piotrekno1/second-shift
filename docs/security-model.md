@@ -295,7 +295,9 @@ requests and issues use short-lived tokens.
 - **A runner on [Namespace](sandbox-namespace.md) holds a Namespace token.** It can create and
   destroy VMs in your Namespace workspace. Use a workspace for SecondShift
   alone. Each VM gets a token that can do nothing there, no network, and a
-  deadline. Namespace runs the VMs, so repository files and their changes
+  deadline. A VM for a job with setup commands can reach the package
+  registries for the whole session, not only during setup. Its sandbox stays
+  offline, so only code that escapes the sandbox onto the VM could use that. Namespace runs the VMs, so repository files and their changes
   pass through its machines while a run lasts.
 
 - **Approved tools can be misused.** A prompt injection in repository content,

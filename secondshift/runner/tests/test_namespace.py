@@ -4,7 +4,9 @@ import io
 import json
 import shlex
 import stat
+import subprocess
 import tarfile
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,8 @@ from typing import Any
 import httpx
 import pytest
 
+from secondshift.agent.image import egress
+from secondshift.agent.image.egress import REGISTRY_HOSTS
 from secondshift.runner import agents, setup
 from secondshift.runner.hosts import namespace
 from secondshift.runner.hosts.base import RunnerConfigurationError
@@ -25,9 +29,20 @@ from secondshift.runner.hosts.namespace import (
     write_access,
 )
 from secondshift.runner.models import RunnerSession
-from secondshift.runner_protocol.sessions import RunnerProtocolError
+from secondshift.runner.tests.fakes import RecordingHost
+from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
 
 TOKEN = "nsct_secret-token"
+SPEC = RunnerSessionSpec(
+    run_id=7,
+    session_key="7" * 32,
+    repository="example/project",
+    commit_sha="a" * 40,
+    environment="python",
+    source_sha256="d" * 64,
+    time_limit_seconds=1800,
+)
+SESSION_ID = SPEC.session_id
 
 
 class FakeNamespace:
@@ -64,14 +79,14 @@ class FakeNamespace:
 
 def session(tmp_path: Path, **fields: Any) -> RunnerSession:
     return RunnerSession.objects.create(
-        session_id="run-7",
+        session_id=SESSION_ID,
         run_id=7,
         repository="example/project",
         commit_sha="a" * 40,
         image="python",
         source_sha256="d" * 64,
         container_name="secondshift-run-7",
-        workspace_path=str(tmp_path / "sessions" / "run-7" / "workspace"),
+        workspace_path=str(tmp_path / "sessions" / SESSION_ID / "workspace"),
         status=RunnerSession.Status.ACTIVE,
         **fields,
     )
@@ -95,7 +110,7 @@ def test_every_vm_gets_a_token_that_can_do_nothing_and_no_way_out(
     settings.RUNNER_MEMORY = "5g"
     fake = FakeNamespace()
 
-    assert fake.api().create("run-7", 3600) == "vm1"
+    assert fake.api().create(SPEC) == "vm1"
 
     ((method, body),) = fake.calls
     assert method == "CreateInstance"
@@ -118,7 +133,7 @@ def test_every_vm_gets_a_token_that_can_do_nothing_and_no_way_out(
         "virtualCpu": 4,
         "memoryMegabytes": 8192,
     }
-    assert body["labels"] == [{"name": "secondshift-session", "value": "run-7"}]
+    assert body["labels"] == [{"name": "secondshift-session", "value": SESSION_ID}]
     deadline = datetime.fromisoformat(body["deadline"])
     assert abs(deadline - datetime.now(UTC) - timedelta(hours=1)) < timedelta(minutes=1)
     assert fake.headers == [f"Bearer {TOKEN}"]
@@ -171,12 +186,12 @@ def test_a_session_gets_its_own_vm_and_records_it(hosts: Any, tmp_path: Path) ->
     fake, provider = hosts
     session(tmp_path)
 
-    provider.open("run-7", 3600)
-    provider.open("run-7", 3600)
+    provider.open(SPEC)
+    provider.open(SPEC)
 
     assert RunnerSession.objects.get().host_instance == "vm1"
     assert fake.methods().count("CreateInstance") == 1
-    assert provider.attach("run-7").instance == "vm1"
+    assert provider.attach(SESSION_ID).instance == "vm1"
 
 
 @pytest.mark.django_db
@@ -190,12 +205,12 @@ def test_a_vm_from_a_start_that_crashed_is_found_again(
     ]
     session(tmp_path)
 
-    provider.open("run-7", 3600)
+    provider.open(SPEC)
 
     assert "CreateInstance" not in fake.methods()
     _, listed = fake.calls[0]
     assert listed["labelFilter"] == [
-        {"name": "secondshift-session", "value": "run-7", "op": "EQUAL"}
+        {"name": "secondshift-session", "value": SESSION_ID, "op": "EQUAL"}
     ]
     assert RunnerSession.objects.get().host_instance == "vm0"
 
@@ -208,7 +223,7 @@ def test_a_vm_whose_start_crashed_before_recording_it_is_still_destroyed(
     fake.instances = [{"instanceId": "vm0", "status": "RUNNING"}]
     session(tmp_path)
 
-    provider.close("run-7")
+    provider.close(SESSION_ID)
 
     assert fake.methods() == ["ListInstances", "DestroyInstance"]
     assert fake.calls[1][1]["instanceId"] == "vm0"
@@ -221,9 +236,9 @@ def test_closing_destroys_the_vm_once_and_a_session_without_one_has_no_host(
     fake, provider = hosts
     session(tmp_path, host_instance="vm1")
 
-    provider.close("run-7")
+    provider.close(SESSION_ID)
     RunnerSession.objects.update(host_instance="")
-    provider.close("run-7")
+    provider.close(SESSION_ID)
 
     assert fake.methods() == ["DestroyInstance", "ListInstances"]
     assert fake.calls[0][1] == {
@@ -231,7 +246,7 @@ def test_closing_destroys_the_vm_once_and_a_session_without_one_has_no_host(
         "reason": "SecondShift session ended",
     }
     with pytest.raises(RunnerProtocolError, match="no VM"):
-        provider.attach("run-7")
+        provider.attach(SESSION_ID)
 
 
 def test_repository_words_reach_the_vm_as_words(tmp_path: Path) -> None:
@@ -354,19 +369,66 @@ def test_files_from_a_vm_have_a_size_limit(
         vm.get(tmp_path / "work" / "sessions" / "s" / "workspace")
 
 
+def test_a_vm_for_setup_reaches_only_the_package_registries() -> None:
+    fake = FakeNamespace()
+
+    fake.api().create(replace(SPEC, setup=("npm ci",)))
+
+    ((_, body),) = fake.calls
+    (rule,) = body["networkPolicy"]["egress"]["rules"]
+    assert body["networkPolicy"]["egress"]["mode"] == "BLOCK"
+    assert rule["matcher"]["matchDomains"] == list(REGISTRY_HOSTS)
+
+
+class VmDocker(RecordingHost):
+    """A VM's Docker with no setup network or proxy yet."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.calls: list[tuple[str, ...]] = []
+
+    def run(
+        self, *arguments: str, timeout: float = 0
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append(arguments)
+        missing = arguments[:2] in {("network", "inspect"), ("container", "inspect")}
+        if arguments[-2:] == (
+            "{{json .NetworkSettings.Networks}}",
+            "secondshift-setup-proxy",
+        ):
+            networks = '{"secondshift-setup": {"IPAddress": "172.18.0.2"}}'
+            return subprocess.CompletedProcess(arguments, 0, networks, "")
+        return subprocess.CompletedProcess(arguments, 1 if missing else 0, "", "")
+
+
 @pytest.mark.django_db
-def test_vms_run_no_setup_or_cli_agents_yet(
-    settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_setup_on_a_vm_goes_through_a_proxy_on_that_vm(
+    settings: Any, tmp_path: Path
 ) -> None:
+    settings.RUNNER_WORK_ROOT = tmp_path
+    settings.RUNNER_SETUP_NETWORK = "secondshift-setup"
+    host = VmDocker()
+    record = session(tmp_path, setup=["npm ci"])
+    Path(record.workspace_path).mkdir(parents=True)
+
+    assert setup.session_setup_proxy_address(host, record) == "172.18.0.2"
+
+    assert ("put", "proxy") in host.steps
+    assert ("network", "create", "--internal", "secondshift-setup") in host.calls
+    create = next(call for call in host.calls if call[0] == "create")
+    assert "--network=secondshift-setup" in create
+    assert "--read-only" in create
+    assert setup.SESSION_PROXY_IMAGE in create
+    assert create[-2:] == ("/proxy/egress.py", "--allow-registries")
+    copied = Path(record.workspace_path).parent / "proxy" / "egress.py"
+    assert copied.read_bytes() == Path(egress.__file__).read_bytes()
+
+
+@pytest.mark.django_db
+def test_vms_run_no_cli_agents_yet(settings: Any) -> None:
     settings.RUNNER_SANDBOX_BACKEND = "namespace"
     settings.RUNNER_NAMESPACE_TOKEN = TOKEN
     settings.AGENT_IMAGE = "sha256:" + "a" * 64
     settings.AGENT_BROKER_URL = "http://gateway/mcp"
-    session(tmp_path, setup=["npm ci"])
-    monkeypatch.setattr(
-        setup, "setup_proxy_address", lambda: pytest.fail("reached the proxy")
-    )
 
-    with pytest.raises(RunnerProtocolError, match="don't run setup commands"):
-        setup.run_setup("run-7", 0)
     assert agents.agents_configured() is False

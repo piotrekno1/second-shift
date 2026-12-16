@@ -20,6 +20,7 @@ from typing import Any
 import httpx
 import pytest
 
+from secondshift.runner.hosts import namespace
 from secondshift.runner.hosts.namespace import (
     API_URL,
     COMPUTE,
@@ -28,6 +29,7 @@ from secondshift.runner.hosts.namespace import (
 )
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.services import DockerRunnerService
+from secondshift.runner.setup import run_setup
 from secondshift.runner.sources import receive_source
 from secondshift.runner.tests.fakes import sandboxes
 from secondshift.runner_protocol.sessions import CommandRequest, RunnerSessionSpec
@@ -58,8 +60,12 @@ def lap(label: str, started: float) -> float:
 
 
 @pytest.mark.django_db
-def test_a_whole_session_runs_on_its_own_vm(settings: Any, tmp_path: Path) -> None:
+def test_a_whole_session_runs_on_its_own_vm(
+    settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     token = Path(TOKEN_FILE).read_text().strip()
+    # Namespace deletes the VM after 15 minutes, if the test can't.
+    monkeypatch.setattr(namespace, "session_lifetime_seconds", lambda spec: 15 * 60)
     settings.RUNNER_WORK_ROOT = tmp_path
     settings.RUNNER_SANDBOX_BACKEND = "namespace"
     settings.RUNNER_NAMESPACE_TOKEN = token
@@ -74,8 +80,11 @@ def test_a_whole_session_runs_on_its_own_vm(settings: Any, tmp_path: Path) -> No
         environment="python",
         source_sha256=sha256,
         collect_changes=True,
-        # Namespace deletes the VM about half an hour on, if the test can't.
-        time_limit_seconds=60,
+        # Reaches a registry through the VM's own proxy, and nothing else.
+        setup=(
+            "pip download -q --no-deps -d .deps six && ls .deps && ! python3 -c "
+            "\"import urllib.request as u; u.urlopen('https://example.com', timeout=5)\"",
+        ),
     )
     api = NamespaceApi(token, settings.RUNNER_NAMESPACE_REGION)
     hosts = NamespaceHosts(api)
@@ -88,6 +97,11 @@ def test_a_whole_session_runs_on_its_own_vm(settings: Any, tmp_path: Path) -> No
         at = lap("start", started)
         instance = RunnerSession.objects.get().host_instance
         host = hosts.connect(instance)
+
+        installed = run_setup(session_id, 0)
+        at = lap("setup", at)
+        assert installed.exit_code == 0, installed.output
+        assert ".whl" in installed.output
 
         result = service.execute(
             session_id,
@@ -151,6 +165,8 @@ def test_a_whole_session_runs_on_its_own_vm(settings: Any, tmp_path: Path) -> No
             patch = archive.extractfile("changes.patch").read().decode()
         assert manifest["changes"]["captured"], manifest
         assert "+after" in patch
+        # Setup's installs are part of the baseline, not the agent's changes.
+        assert ".deps" not in patch
         assert any(name.endswith("report.md") for name in names), names
 
         service.stop(session_id)
