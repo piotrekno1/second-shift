@@ -28,9 +28,9 @@ def sandbox_flags(host: SandboxHost) -> list[str]:
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges:true",
         f"--pids-limit={settings.RUNNER_PIDS_LIMIT}",
-        f"--memory={settings.RUNNER_MEMORY}",
+        f"--memory={settings.RUNNER_MEMORY}b",
         # Docker otherwise lets the sandbox swap as much again as its memory.
-        f"--memory-swap={settings.RUNNER_MEMORY}",
-        f"--cpus={settings.RUNNER_CPUS}",
+        f"--memory-swap={settings.RUNNER_MEMORY}b",
+        f"--cpus={settings.RUNNER_CPUS:g}",
         f"--user={settings.RUNNER_SANDBOX_UID}:{settings.RUNNER_SANDBOX_GID}",
     ]

@@ -6,8 +6,9 @@ Namespace VM for each session, as the server's operator chooses.
 """
 
 from django.conf import settings
+from django.utils.module_loading import import_string
 
-from secondshift.config.constants import SandboxBackend, SandboxRuntime
+from secondshift.config.constants import SandboxBackend
 from secondshift.runner.hosts.base import (
     RunnerConfigurationError,
     SameHost,
@@ -26,9 +27,16 @@ __all__ = [
     "SandboxHosts",
     "get_host",
     "get_hosts",
+    "hosts_class",
     "sandbox_isolation",
     "session_lifetime_seconds",
 ]
+
+# Each backend's hosts. A backend is imported only when chosen, with its client.
+BACKENDS = {
+    SandboxBackend.DOCKER: "secondshift.runner.hosts.local.LocalHosts",
+    SandboxBackend.NAMESPACE: "secondshift.runner.hosts.namespace.NamespaceHosts",
+}
 
 
 def get_host() -> SandboxHost:
@@ -36,21 +44,16 @@ def get_host() -> SandboxHost:
     return LocalHost()
 
 
-def get_hosts() -> SandboxHosts:
-    """Where this runner's sessions run, as its operator configured."""
-    if settings.RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE:
-        from secondshift.runner.hosts.namespace import (  # noqa: PLC0415
-            NamespaceHosts,
-        )
+def hosts_class() -> type[SandboxHosts]:
+    """The hosts of the backend this runner's operator configured."""
+    return import_string(BACKENDS[settings.RUNNER_SANDBOX_BACKEND])
 
-        return NamespaceHosts()
-    return SameHost(get_host())
+
+def get_hosts() -> SandboxHosts:
+    """Where this runner's sessions run."""
+    return hosts_class()()
 
 
 def sandbox_isolation() -> SandboxIsolation:
     """What separates this runner's sandboxes, for the control plane to show."""
-    if settings.RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE:
-        return SandboxIsolation.NAMESPACE
-    if settings.RUNNER_RUNTIME == SandboxRuntime.GVISOR:
-        return SandboxIsolation.GVISOR
-    return SandboxIsolation.DOCKER
+    return hosts_class().isolation()

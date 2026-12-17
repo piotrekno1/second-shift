@@ -10,8 +10,10 @@ from typing import Any, BinaryIO
 import pytest
 
 import secondshift.runner
+from secondshift.config.constants import SandboxBackend
 from secondshift.runner.containers import sandbox_flags
-from secondshift.runner.hosts import LocalHost
+from secondshift.runner.hosts import LocalHost, SandboxHosts, hosts_class
+from secondshift.runner_protocol.environments import SandboxIsolation
 
 RUNNER = Path(secondshift.runner.__file__).parent
 HOSTS = RUNNER / "hosts"
@@ -93,3 +95,15 @@ def test_the_local_host_runs_docker_with_server_arguments(
     assert seen["input"] == b"{}"
     assert seen["stderr"] == subprocess.DEVNULL
     assert seen["timeout"] == 5
+
+
+@pytest.mark.parametrize("backend", list(SandboxBackend))
+def test_every_backend_has_hosts_that_say_how_they_isolate(
+    settings: Any, backend: SandboxBackend
+) -> None:
+    settings.RUNNER_SANDBOX_BACKEND = backend
+
+    hosts = hosts_class()
+
+    assert issubclass(hosts, SandboxHosts)
+    assert hosts.isolation() in set(SandboxIsolation)

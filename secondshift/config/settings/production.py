@@ -5,6 +5,7 @@ from secondshift.config.constants import (
     Environment,
     Service,
 )
+from secondshift.config.env_values import refuse_problems
 from secondshift.config.settings.base import *
 
 if ENVIRONMENT != Environment.PRODUCTION:
@@ -71,8 +72,8 @@ problems = [
         f"{AppEnv.RUNNER_SERVICE_URL} must be set",
     ),
     (
-        SERVICE == Service.WORKER and len(RUNNER_SERVICE_TOKEN) < 32,
-        f"{AppEnv.RUNNER_SERVICE_TOKEN} must contain at least 32 characters",
+        SERVICE == Service.WORKER and not RUNNER_SERVICE_TOKEN,
+        f"{AppEnv.RUNNER_SERVICE_TOKEN} must be set",
     ),
     (
         SERVICE == Service.WORKER and not MODEL_GATEWAY_URL,
@@ -84,10 +85,7 @@ problems = [
         "All SECONDSHIFT_GITHUB_APP_* settings must be set together",
     ),
 ]
-if found := [message for problem, message in problems if problem]:
-    raise ImproperlyConfigured(
-        "Production settings are incomplete:\n- " + "\n- ".join(found)
-    )
+refuse_problems("Production settings are incomplete", problems)
 
 # --- HTTPS hardening ---------------------------------------------------------
 
