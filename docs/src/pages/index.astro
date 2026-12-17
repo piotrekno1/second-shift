@@ -1,7 +1,16 @@
 ---
-// The landing page, told as one night: scrolling moves the
+// The landing page follows the night shift: scrolling moves the
 // sky from 18:00 to 08:00, night to dawn, and each section
 // is something a job did at that time, shown as the thing it left behind.
+import { Image } from 'astro:assets';
+import Brand from '../components/Brand.astro';
+import ShiftLettering from '../components/ShiftLettering.astro';
+import alarm from '../assets/alarm.webp';
+import review from '../assets/review.webp';
+import repair from '../assets/repair.webp';
+import bedtime from '../assets/bedtime.webp';
+import nightShift from '../assets/night-shift.webp';
+import '../styles/type.css';
 import { github, docsLink, siteLinks } from '../site-nav';
 import { stackRows } from '../works-with';
 import { agentPrompt } from '../agent-prompt';
@@ -14,9 +23,11 @@ const shareImage = new URL(shareImageAsset.src, site).href;
 const title = 'SecondShift | Give your skills a second shift.';
 const description = 'Unattended agent jobs for your team, defined in Git. The agent never holds your service credentials and calls only the tools an owner approved. Open source and self-hosted.';
 const demoVideo = 'https://github.com/user-attachments/assets/70105ec6-a9dd-4e13-8cf2-153f9d16a53d';
+const demoLabel = 'See it in action · 1:10';
 const quickstart = '/docs/quickstart/';
 const deployment = '/docs/production-deployment/';
 const installCommands = ['uv tool install secondshift', 'secondshift up'];
+const reviewedCommit = '153371df30c1adb07d221781e52cb5a1b8209646';
 const uvInstall = 'https://docs.astral.sh/uv/getting-started/installation/';
 // The lock screen, newest first, as the night left it.
 const notes = [
@@ -68,7 +79,7 @@ const footerColumns = [
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Give your skills a second shift. A receipt for one night of four jobs: $0.70 in model tokens, paid to your provider." />
+    <meta property="og:image:alt" content="Give your skills a second shift. A crescent moon in headphones types at a computer." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
@@ -78,60 +89,79 @@ const footerColumns = [
     <meta name="twitter:label2" content="Runs on" />
     <meta name="twitter:data2" content="Your own server" />
     <meta property="og:locale" content="en_US" />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>{title}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
-      @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap');
-      :root { --sky: #17151a; --stars: 1; --moon: 1; --amber: #ffb454; --mint: #71dbb6; font-family: Geist, system-ui, sans-serif; color: #ededed; font-synthesis: none; }
+      :root { --sky: #17151a; --stars: 1; --amber: #ffb454; --mint: #71dbb6; font-family: var(--font-sans); color: #ededed; font-synthesis: none; }
       * { box-sizing: border-box; }
       html { background: var(--sky); overflow-x: clip; }
       body { min-width: 320px; margin: 0; overflow-x: clip; background: var(--sky); }
       a { color: inherit; text-decoration: none; }
       a:focus-visible, button:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 4px; }
       .shell { width: min(100% - 48px, 1200px); margin: auto; }
-      .mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+      .mono { font-family: var(--font-mono); }
 
-      /* The sky behind everything: a star field drawn once into a canvas, a
-         few stars that twinkle, and a crescent moon that sets as the night
-         goes. All of it fades as the night turns to dawn. */
+      /* The sky behind everything: a star field drawn once into a canvas and
+         a few stars that twinkle. Both fade as the night turns to dawn. */
       .sky { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
       .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--stars); }
       .twinkle { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 1px rgb(255 255 255 / .5); opacity: calc(var(--stars) * .9); animation: twinkle 4s ease-in-out infinite; }
       @keyframes twinkle { 50% { opacity: calc(var(--stars) * .15); } }
-      .moon { position: absolute; top: 0; left: 0; width: 44px; height: 44px; border-radius: 50%; box-shadow: inset -11px 7px 0 0 #efe6d2; filter: drop-shadow(0 0 14px rgb(239 230 210 / .35)); opacity: var(--moon, 1); will-change: transform; }
       .page { position: relative; z-index: 1; }
 
-      .site-header { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid rgb(255 255 255 / .07); background: color-mix(in srgb, var(--sky) 80%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-      .header-inner { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; height: 60px; }
-      .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
-      .brand img { width: 24px; height: 24px; }
-      nav { display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; }
-      .nav-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 6px; color: #b5b5b5; }
-      .nav-link:hover { color: #ededed; background: rgb(255 255 255 / .06); }
-      .star-link { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-left: 8px; padding: 0 12px; border: 1px solid #555; border-radius: 6px; background: #242424; color: #f3f3f3; white-space: nowrap; }
-      .star-link:hover { border-color: #ffb454; background: #303030; }
-      .star-link svg { width: 16px; height: 16px; fill: none; stroke: #ffb454; stroke-width: 1.8; stroke-linejoin: round; }
-      .star-count { padding-left: 8px; border-left: 1px solid #555; color: #ededed; font: 12px 'Geist Mono', ui-monospace, monospace; }
-      .button.nav-cta { min-height: 36px; margin-left: 8px; padding: 0 14px; white-space: nowrap; transition: opacity .2s, visibility .2s; }
-      .site-header[data-hero-visible] .nav-cta { visibility: hidden; opacity: 0; }
-      @media (max-width: 760px) { .nav-wide { display: none; } .site-header[data-hero-visible] .nav-cta { display: none; } }
-      @media (max-width: 400px) { .site-header .brand span { display: none; } .star-link > span:not(.star-count) { display: none; } }
-      .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 17px; border-radius: 8px; background: #ededed; color: #0d0d0d; font-size: 13px; font-weight: 600; }
-      .button:hover { background: #fff; }
-      .secondary { color: #ededed; font-size: 13px; }
+      .site-header { position: sticky; top: 0; z-index: 10; background: var(--sky); }
+      .header-inner { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 84px; border-bottom: 1px solid rgb(255 241 210 / .22); }
+      .site-header[data-compact] .header-inner { min-height: 64px; --mark-size: 2rem; }
+      nav { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 36px); font-size: 1.0625rem; font-weight: 700; }
+      .nav-link { display: inline-flex; align-items: center; min-height: 44px; color: #fff1d2; }
+      .nav-link:hover { color: #ffb13e; text-decoration: underline; text-underline-offset: .35em; }
+      .star-link { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 42px; border-radius: 32px; color: #17151b; background: #dbb8fa; font-size: .9375rem; white-space: nowrap; }
+      .star-link:hover { background: #fff1d2; }
+      .star-link svg { width: 18px; height: 18px; fill: currentColor; }
+      .star-count { padding-left: 9px; border-left: 1px solid #816897; font: 500 .875rem var(--font-mono); }
+      .button.nav-cta { min-height: 42px; padding: 0 16px; font-size: .9375rem; white-space: nowrap; }
+      .site-header:not([data-compact]) .nav-cta, .menu-button { display: none; }
+      .mobile-links { position: fixed; inset: 64px 16px auto auto; width: min(280px, 100% - 32px); margin: 0; padding: 10px 20px; background: #211d28; border: 1px solid #685374; border-radius: 18px; }
+      .mobile-links a { display: flex; align-items: center; min-height: 48px; color: #fff1d2; font-weight: 700; }
+      .mobile-links a:hover { color: #ffb13e; }
+      .mobile-links a + a { border-top: 1px solid #453b4c; }
+      @media (prefers-reduced-motion: no-preference) {
+        .star-link { transition: transform .18s ease-out; }
+        .star-link:hover { transform: rotate(-3deg); }
+      }
+      @media (max-width: 860px) {
+        .header-inner, .site-header[data-compact] .header-inner { min-height: 68px; --mark-size: 2rem; gap: 8px; }
+        nav { gap: 10px; }
+        .nav-link { display: none; }
+        .menu-button { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #746576; background: transparent; color: #fff1d2; border-radius: 50%; cursor: pointer; }
+      }
+      @media (max-width: 620px) {
+        .site-header[data-compact] .star-link, .star-link span { display: none; }
+        .star-link { justify-content: center; padding: 0; width: 42px; }
+        .header-inner, .site-header[data-compact] .header-inner { --mark-size: clamp(1.375rem, 6.85vw, 2rem); }
+        .button.nav-cta { font-size: .8125rem; padding: 0 12px; }
+        nav { gap: 6px; }
+      }
+      .button { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 32px; background: #ffb13e; color: #17151b; font-size: 1rem; font-weight: 720; }
+      .button:hover { background: #fff1d2; }
+      .secondary { color: #dbc0ff; font-size: 1rem; font-weight: 600; }
       .secondary:hover { color: var(--amber); }
 
       /* 18:00, the hero. */
-      .hero { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: center; gap: 64px; min-height: calc(100vh - 60px); padding: 48px 0 80px; }
-      .stamp { margin: 0 0 18px; color: var(--amber); font: 500 13px 'Geist Mono', ui-monospace, monospace; letter-spacing: .04em; }
-      .stamp span { color: #8f8f8f; }
-      h1 { max-width: 640px; margin: 0; font-size: clamp(44px, 5.4vw, 76px); font-weight: 500; line-height: 1; letter-spacing: -.05em; text-wrap: balance; }
-      h1 em { color: var(--amber); font-style: normal; }
-      .lead { max-width: 500px; margin: 24px 0 0; color: #b5b5b5; font-size: 17px; line-height: 1.6; }
+      .hero { display: grid; grid-template-columns: 58% 42%; align-items: center; padding: clamp(48px, 6vw, 100px) 0; }
+      .mascot { display: block; width: 100%; height: auto; }
+      .walkthrough { display: grid; grid-template-columns: minmax(0, 1fr) 42%; align-items: center; padding: 56px 0; border-top: 1px solid rgb(255 255 255 / .12); }
+      .night-title { position: relative; max-width: 600px; margin-bottom: 36px; }
+      .night-title h2 { width: 72%; transform: rotate(-3deg) skewX(-5deg); }
+      .night-title img { position: absolute; width: 28%; height: auto; right: -6%; top: -18%; transform: rotate(12deg); }
+      .watch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+      h1 { margin: 0 0 2.4rem; color: #fff1d2; transform: rotate(-3deg) skewX(-5deg); }
+      .lead { max-width: min(94%, 47ch); margin: 24px 0 0; color: #e6dfd3; font-size: clamp(1.125rem, 1.55vw, 1.375rem); line-height: 1.45; text-wrap: pretty; }
       .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 26px; }
       .install { position: relative; max-width: 470px; margin-top: 24px; border: 1px solid rgb(255 255 255 / .1); border-radius: 8px; background: rgb(0 0 0 / .25); }
-      .install pre { margin: 0; padding: 16px 52px 16px 18px; overflow-x: auto; font: 13px/1.85 'Geist Mono', ui-monospace, monospace; }
+      .install pre { margin: 0; padding: 16px 52px 16px 18px; overflow-x: auto; font: 13px/1.85 var(--font-mono); }
       .install pre span { color: var(--amber); user-select: none; }
       .install-copy { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; color: #8f8f8f; cursor: pointer; transition: color .15s, background-color .15s; }
       .install-copy:hover { background: rgb(255 255 255 / .06); color: #ededed; }
@@ -163,30 +193,35 @@ const footerColumns = [
       .note header time { margin-left: auto; text-transform: none; }
       .note b { display: block; overflow: hidden; color: #fff; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
       .note p { margin: 0; overflow: hidden; color: #d7d8e3; text-overflow: ellipsis; white-space: nowrap; }
-      .phone-play { position: absolute; right: 16px; bottom: 18px; left: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; border: 0; border-radius: 23px; background: var(--amber); color: #111; font: 600 14px Geist, system-ui, sans-serif; cursor: pointer; }
-      .phone-play::before { width: 0; height: 0; border-style: solid; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent #111; content: ''; }
 
-      /* The night: one beat per time, each with the thing the job left behind. */
-      .night { position: relative; }
-      .night::before { position: absolute; top: 0; bottom: 0; left: 59px; width: 1px; background: linear-gradient(transparent, rgb(255 255 255 / .14) 6%, rgb(255 255 255 / .14) 94%, transparent); content: ''; }
-      .beat { display: grid; grid-template-columns: 120px minmax(0, .85fr) minmax(0, 1.15fr); align-items: start; gap: 48px; padding: 96px 0; }
-      .beat-time { position: sticky; top: 100px; display: grid; justify-items: center; gap: 6px; }
-      .beat-time > * { position: relative; padding: 6px 10px; border: 1px solid rgb(255 180 84 / .5); border-radius: 999px; background: var(--sky); color: var(--amber); font: 500 15px 'Geist Mono', ui-monospace, monospace; }
-      h2 { margin: 0; font-size: clamp(28px, 3vw, 40px); font-weight: 500; line-height: 1.1; letter-spacing: -.04em; text-wrap: balance; }
-      .beat-copy p { max-width: 440px; margin: 16px 0 0; color: #b5b5b5; font-size: 16px; line-height: 1.6; }
+      /* The overnight jobs and their output. */
+      .beat { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; gap: 7%; padding: clamp(56px, 7vw, 108px) 0; border-top: 1px solid rgb(255 241 210 / .16); }
+      @media (min-width: 961px) {
+        .beat:nth-child(even) { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+        .beat:nth-child(even) .beat-copy { grid-area: 1 / 2; }
+      }
+      .beat-copy { position: relative; min-width: 0; }
+      .beat-copy time, .dawn time { display: block; width: fit-content; margin-bottom: 20px; font: 500 1.125rem var(--font-mono); color: #17151b; background: #ffb13e; padding: 3px 10px; transform: rotate(-4deg); }
+      .beat:nth-child(even) .beat-copy > time { background: #dbb8fa; transform: rotate(3deg); }
+      .spot { display: block; width: clamp(105px, 11vw, 154px); height: auto; margin: -62px 4% 12px auto; }
+      h2 { margin: 0; font-size: clamp(2.125rem, 3.9vw, 3.625rem); font-weight: 750; color: #fff1d2; line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; }
+      .beat-copy p { max-width: 45ch; margin: 18px 0 0; color: #e6dfd3; font-size: 1.125rem; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
       .links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 18px; }
-      .links a { color: #a3a3a3; font-size: 13px; }
+      .links a { color: #dbc0ff; font-size: 1rem; font-weight: 600; }
       .links a:hover { color: #ededed; }
 
       /* The objects. */
-      .obj { min-width: 0; overflow: hidden; border-radius: 12px; box-shadow: 0 30px 80px rgb(0 0 0 / .45); font-size: 14px; line-height: 1.5; }
-      .obj code { padding: 1px 5px; border-radius: 5px; background: rgb(110 118 129 / .3); font: 12.5px 'Geist Mono', ui-monospace, monospace; }
+      .obj { min-width: 0; overflow: hidden; overflow-wrap: anywhere; border-radius: 14px; font-size: 14px; line-height: 1.5; }
+      .obj code { padding: 1px 5px; border-radius: 5px; background: rgb(110 118 129 / .3); font: 12.5px var(--font-mono); }
       .file { border: 1px solid #30363d; background: #0d1117; }
       .install pre, .file pre, .diff pre { overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #30363d transparent; }
-      .file-path { padding: 12px 18px; border-bottom: 1px solid #30363d; color: #9198a1; font: 12px 'Geist Mono', ui-monospace, monospace; }
-      .file pre { margin: 0; padding: 16px 18px 20px; overflow-x: auto; color: #d0d0d0; font: 12.5px/1.75 'Geist Mono', ui-monospace, monospace; }
+      .file-path { padding: 12px 18px; border-bottom: 1px solid #30363d; color: #9198a1; font: 12px var(--font-mono); }
+      .file pre { margin: 0; padding: 16px 18px 20px; overflow-x: auto; color: #d0d0d0; font: 12.5px/1.75 var(--font-mono); }
       .file .k { color: var(--amber); }
-      .file .c { color: #6e7681; }
+      .file summary { padding: 13px 18px; border-top: 1px solid #30363d; cursor: pointer; color: #dbc0ff; }
+      .file summary:hover { color: var(--amber); }
+      .file summary:focus-visible { outline-offset: -3px; }
+      .beat-copy p a, .stack p a, .finding a { color: #dbc0ff; text-decoration: underline; text-underline-offset: 3px; }
       .gh { border: 1px solid #30363d; background: #0d1117; color: #e6edf3; }
       .gh-bar { padding: 11px 18px; border-bottom: 1px solid #30363d; background: #010409; color: #9198a1; font-size: 12.5px; }
       .gh-bar b { color: #e6edf3; font-weight: 600; }
@@ -203,14 +238,14 @@ const footerColumns = [
       .gh-comment p:last-child { padding-bottom: 12px; color: #9198a1; }
       .gh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 18px 16px; padding: 10px 12px; border: 1px solid #30363d; border-radius: 8px; }
       .diff { margin: 14px 18px; overflow: hidden; border: 1px solid #30363d; border-radius: 8px; }
-      .diff header { padding: 8px 12px; border-bottom: 1px solid #30363d; background: #151b23; font: 12px 'Geist Mono', ui-monospace, monospace; }
-      .diff pre { margin: 0; padding: 6px 0; overflow-x: auto; font: 12.5px/1.7 'Geist Mono', ui-monospace, monospace; }
+      .diff header { padding: 8px 12px; border-bottom: 1px solid #30363d; background: #151b23; font: 12px var(--font-mono); }
+      .diff pre { margin: 0; padding: 6px 0; overflow-x: auto; font: 12.5px/1.7 var(--font-mono); }
       .diff pre span { display: block; padding: 0 12px; white-space: pre; }
       .diff .ctx { background: rgb(56 139 253 / .1); color: #9198a1; }
       .diff .del { background: rgb(248 81 73 / .15); color: #ffa198; }
       .diff .add { background: rgb(46 160 67 / .18); color: #7ee787; }
       .gh-row.checks { color: #e6edf3; }
-      .gh-row.checks b { margin-left: auto; color: #3fb950; font: 500 12.5px 'Geist Mono', ui-monospace, monospace; }
+      .gh-row.checks b { margin-left: auto; color: #3fb950; font: 500 12.5px var(--font-mono); }
       .slack { border: 1px solid #34363b; background: #1a1d21; color: #d1d2d3; }
       .slack-bar { padding: 12px 18px; border-bottom: 1px solid #2f3237; color: #fff; font-weight: 700; }
       .slack-bar span { margin-left: 8px; color: #8d8f93; font-weight: 400; font-size: 12.5px; }
@@ -225,22 +260,28 @@ const footerColumns = [
       .slack-msg ul { margin: 6px 0 0; padding-left: 18px; }
       .slack-msg li { margin-bottom: 4px; }
       .slack-msg b { color: #fff; font-weight: 600; }
-      .slack-msg a { color: #4fa3ff; }
       .run { border: 1px solid #2a2a2a; background: #141414; }
       .run-bar { display: flex; justify-content: space-between; gap: 12px; padding: 11px 18px; border-bottom: 1px solid #2a2a2a; color: #9a9a9a; font-size: 12.5px; }
-      .run-bar b { color: #ededed; font-weight: 500; }
+      .run-bar > :last-child { flex: none; }
       .run-step { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 12px; padding: 10px 18px; color: #c4c4c4; font-size: 13px; }
-      .run-step time { color: #6b6b6b; font: 12px 'Geist Mono', ui-monospace, monospace; }
+      .run-step time { color: #aaa; font: 12px var(--font-mono); }
       .run-step small { display: block; color: #8a8a8a; font-size: 12px; }
-      .run-step.blocked { margin: 4px 12px; border: 1px solid var(--amber); border-radius: 8px; background: rgb(255 180 84 / .06); }
-      .run-step.blocked b { color: #f3d1a3; font-weight: 500; }
-      .run-step.blocked code { display: block; margin-top: 8px; padding: 6px 8px; background: #0c0c0c; color: #d0d0d0; overflow-wrap: anywhere; }
-      .run-step.faint { opacity: .55; }
+      .run-step.blocked { margin-block: 8px; padding-block: 18px; background: #ffb13e; color: #211929; font-size: 1rem; }
+      .blocked time { color: inherit; line-height: 1.5rem; }
+      .blocked strong { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; line-height: 1.2; letter-spacing: -.02em; }
+      .blocked svg { flex: none; }
+      .blocked p { margin: 6px 0 10px; }
+      .run .blocked code { padding: 0; background: none; font-weight: 500; overflow-wrap: anywhere; }
+      .run-step.continued strong { color: var(--mint); font-weight: 600; }
+      .obj :is(.file-path, .gh-bar, .slack-bar, .run-bar) { background: #dbb8fa; color: #211929; font-size: .9375rem; font-weight: 600; }
+      .obj :is(.gh-bar b, .run-bar b, .slack-bar span) { color: inherit; }
+      .obj.file .file-path { background: #ffb13e; }
+      .obj.run .run-bar { background: #fff1d2; }
 
       /* 08:00, the bill, fed out of a printer as it scrolls into view. */
       .printer { position: relative; max-width: 400px; margin: 0 auto; }
       .printer::before { display: block; height: 18px; border-radius: 9px; background: #1f1f22; box-shadow: 0 10px 30px rgb(0 0 0 / .6), inset 0 -4px 0 #0c0c0d; content: ''; }
-      .receipt { margin: -9px 22px 0; padding: 22px 24px 20px; background: #eeeae1; color: #1b1b1b; font: 13px/1.75 'Geist Mono', ui-monospace, monospace; clip-path: inset(0 0 0 0); box-shadow: 0 30px 60px rgb(0 0 0 / .45); transition: clip-path 2.4s steps(24); }
+      .receipt { margin: -9px 22px 0; padding: 22px 24px 20px; background: #eeeae1; color: #1b1b1b; font: 13px/1.75 var(--font-mono); clip-path: inset(0 0 0 0); box-shadow: 0 30px 60px rgb(0 0 0 / .45); transition: clip-path 2.4s steps(24); }
       .printer:not([data-printed]) .receipt { clip-path: inset(0 0 100% 0); }
       .receipt p { margin: 0; }
       .receipt-head { font-size: 16px; font-weight: 600; letter-spacing: .3em; text-align: center; }
@@ -255,21 +296,21 @@ const footerColumns = [
 
       /* 08:30, dawn. */
       /* Works with: every row at once, the logos grey until a row is pointed at. */
-      .stack { max-width: 880px; margin: 0 auto; padding: 72px 0 24px; }
-      .stack h2 { margin: 0 0 18px; color: var(--amber); font: 500 12px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+      .stack { display: grid; grid-template-columns: 27% minmax(0, 1fr); align-items: center; gap: 6%; padding: 72px 0; border-block: 1px solid rgb(255 241 210 / .16); }
+      .stack h2 { transform: rotate(-4deg) skewX(-5deg); }
       .stack ul { margin: 0; padding: 0; border-top: 1px solid rgb(255 255 255 / .08); list-style: none; }
       .stack li { border-bottom: 1px solid rgb(255 255 255 / .08); }
       .stack-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 18px; min-height: 56px; padding: 10px 12px; }
       .stack-row:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
-      .stack-kind { color: #ededed; font-size: 14px; font-weight: 600; }
+      .stack-kind { color: #ffb13e; font-size: 1rem; font-weight: 600; }
       .stack-brands { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
       .stack-brand { display: inline-flex; align-items: center; gap: 7px; color: #b5b5b5; font-size: 13px; white-space: nowrap; }
       .stack-brand-icon { width: 18px; height: 18px; flex: none; background: var(--brand-color); -webkit-mask: var(--icon-url) center / contain no-repeat; mask: var(--icon-url) center / contain no-repeat; transition: background .2s, filter .2s; }
       .stack-brand-icon.wide { width: 25px; }
       .stack-brand-icon.full-color { background: none; -webkit-mask: none; mask: none; object-fit: contain; }
-      .stack-tag { padding: 2px 7px; border: 1px solid rgb(255 255 255 / .14); border-radius: 4px; color: #b5b5b5; font: 12px 'Geist Mono', ui-monospace, monospace; white-space: nowrap; }
+      .stack-tag { padding: 2px 7px; border: 1px solid rgb(255 255 255 / .14); border-radius: 4px; color: #b5b5b5; font: 12px var(--font-mono); white-space: nowrap; }
       .stack-more { color: #8f8f8f; font-size: 13px; white-space: nowrap; }
-      .stack-arrow { color: #777; font-size: 16px; }
+      .stack-arrow { color: #dbc0ff; font-size: 20px; }
       @media (hover: hover) {
         .stack-row .stack-brand-icon { background: #8f8f8f; }
         .stack-row .stack-brand-icon.full-color { background: none; filter: grayscale(1) brightness(1.3) opacity(.75); }
@@ -278,12 +319,18 @@ const footerColumns = [
         .stack-row:hover .stack-brand-icon.full-color { background: none; filter: none; }
         .stack-row:hover .stack-arrow { color: var(--amber); }
       }
-      .dawn { position: relative; padding: 120px 0 140px; text-align: center; }
-      .dawn::before { position: absolute; inset: 0 -50vw; z-index: -1; background: radial-gradient(ellipse 70% 75% at 50% 118%, rgb(255 180 84 / .55), rgb(255 130 110 / .16) 50%, transparent 80%); content: ''; }
-      .dawn h2 { font-size: clamp(36px, 4.4vw, 60px); }
-      .dawn p { max-width: 520px; margin: 18px auto 0; color: #d6c9bb; font-size: 17px; line-height: 1.6; }
-      .dawn .actions { justify-content: center; }
-      .dawn .install { margin: 26px auto 0; text-align: left; }
+      .dawn { position: relative; display: grid; grid-template-columns: 40% minmax(0, 1fr); align-items: center; gap: 8%; padding: 100px 0; }
+      .dawn::before { position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: radial-gradient(ellipse 70% 75% at 50% 118%, rgb(255 180 84 / .55), rgb(255 130 110 / .16) 50%, transparent 80%); content: ''; }
+      .stack p { margin: 28px 0 0; color: #e6dfd3; line-height: 1.55; text-wrap: pretty; }
+      .bedtime { display: block; width: 76%; height: auto; margin: auto; }
+      .finding { margin: 0; padding: 20px; background: #17151b; border-left: 3px solid #dbb8fa; border-radius: 0 12px 12px 0; line-height: 1.5; }
+      .finding figcaption, .finding small { font: 500 .8125rem/1.5 var(--font-mono); color: #c9c1d5; }
+      .finding strong { color: var(--amber); }
+      .finding p { margin: 12px 0; }
+      .copy-status:not(:empty) { margin-top: 12px; color: var(--amber); }
+      .copy-area textarea { width: 100%; max-width: 470px; font: .875rem/1.5 var(--font-mono); }
+      .dawn h2 { max-width: 520px; transform: rotate(-3deg) skewX(-5deg); margin: 32px 0; }
+      .dawn .install { background: #17151b; }
 
       dialog { width: min(100% - 32px, 1100px); padding: 0; border: 1px solid #333; border-radius: 12px; background: #0b0b0c; }
       dialog::backdrop { background: rgb(0 0 0 / .8); }
@@ -295,35 +342,61 @@ const footerColumns = [
       .footer-inner { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 32px; padding: 56px 0 64px; }
       .footer-brand p { max-width: 280px; margin: 14px 0 0; color: #8f8f8f; font-size: 13px; line-height: 1.6; }
       .footer-brand p a { color: #b5b5b5; text-decoration: underline; text-underline-offset: 3px; }
-      .footer-column h2 { margin: 0 0 14px; color: #8f8f8f; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+      .footer-column h2 { margin: 0 0 14px; color: #ffb13e; font: 700 1.125rem var(--font-sans); letter-spacing: -.02em; }
       .footer-column ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
       .footer-column a { color: #b5b5b5; font-size: 14px; }
       .footer-column a:hover { color: #ededed; }
 
       @media (max-width: 960px) {
-        .hero { grid-template-columns: 1fr; min-height: 0; gap: 48px; }
-        .night::before { display: none; }
+        .walkthrough { grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; }
+        .install pre { padding-inline: 12px 42px; font-size: .75rem; }
+        .install-copy { right: 4px; }
+        .stack { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 56px 0; }
+        .stack h2 { max-width: 270px; }
+        .spot { width: 96px; }
+        .beat-copy p { max-width: 58ch; }
         .beat { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 64px 0; }
         .stack-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 4px; }
         .stack-kind { grid-column: 1; }
         .stack-arrow { grid-column: 2; grid-row: 1; }
         .stack-brands { grid-column: 1 / -1; gap: 10px 16px; }
-        .beat-time { position: static; justify-items: start; }
+        .beat-copy h2 { max-width: 22ch; }
         .footer-inner { grid-template-columns: 1fr 1fr; }
       }
+      @media (max-width: 760px) {
+        .hero, .walkthrough { grid-template-columns: minmax(0, 1fr); padding: 36px 0; }
+        .hero-copy { display: contents; }
+        .night-title { max-width: 450px; margin: 18px 0 30px; }
+        .dawn { grid-template-columns: minmax(0, 1fr); padding: 48px 0; gap: 12px; }
+        .bedtime { width: min(60%, 260px); margin: 0 auto; }
+        .start-copy { grid-row: 1; }
+        .dawn h2 { margin: 24px 0; }
+        .run-step { grid-template-columns: 1fr; gap: 6px; padding: 10px 12px; }
+        h1 { margin-bottom: 12px; }
+        .mascot { grid-row: 2; width: min(74%, 340px); margin: 0 auto; }
+        .lead { max-width: 100%; font-size: 1.0625rem; margin-top: 16px; }
+        .actions { gap: 14px; margin-top: 18px; }
+        .button { padding-inline: 15px; font-size: .9375rem; }
+        .secondary { font-size: .9375rem; }
+      }
       @media (max-width: 560px) {
-        .moon { width: 26px; height: 26px; box-shadow: inset -7px 4px 0 0 #efe6d2; }
         .shell { width: min(100% - 32px, 1200px); }
-        .phone { width: 288px; height: 584px; border-radius: 46px; }
+        .phone { width: 288px; height: 636px; border-radius: 46px; }
         .phone-screen { border-radius: 36px; }
         .phone-time { font-size: 62px; }
-        .note { font-size: 11.5px; }
+        .note { padding-block: 7px; font-size: 11.5px; }
         .obj { font-size: 13px; }
         .gh h3 { font-size: 17px; }
         .printer { max-width: 100%; }
         .receipt { margin: -9px 10px 0; padding: 18px 14px 16px; font-size: 11.5px; }
         .receipt dt span { margin-right: 6px; }
-        .footer-inner { grid-template-columns: 1fr; }
+        .footer-inner { grid-template-columns: 1fr 1fr; gap: 28px 16px; }
+        .footer-brand { grid-column: 1 / -1; }
+        .beat { padding: 44px 0; }
+        .beat-copy p { font-size: 1.0625rem; }
+        .spot { width: 80px; }
+        .finding { padding: 16px 12px; }
+        .finding figcaption, .finding small { font-size: .75rem; }
       }
       @media (prefers-reduced-motion: reduce) {
         .note, .twinkle { animation: none; }
@@ -332,31 +405,47 @@ const footerColumns = [
     </style>
   </head>
   <body>
-    <div class="sky" aria-hidden="true"><canvas data-stars></canvas><span class="moon" data-moon></span></div>
+    <div class="sky" aria-hidden="true"><canvas data-stars></canvas></div>
     <div class="page">
       <header class="site-header">
         <div class="shell header-inner">
-          <a class="brand" href="/"><img src="/secondshift-mark.svg" alt="" /><span>SecondShift</span></a>
+          <Brand />
           <nav aria-label="Site">
-            <a class="nav-link docs" href={docsLink.href}>{docsLink.label}</a>
+            <a class="nav-link" href={docsLink.href}>{docsLink.label}</a>
             {siteLinks.map(({ label, href, external }) => (
-              <a class="nav-link nav-wide" href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{label}</a>
+              <a class="nav-link" href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>{label}</a>
             ))}
-            <a class="star-link" href={github} target="_blank" rel="noopener noreferrer" aria-label="Star SecondShift on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6 1-4.8 4.7 1.1 6.7-5.8-3.1-5.8 3.1 1.1-6.7-4.8-4.7 6.6-1z"/></svg><span>Star</span><span class="star-count" id="star-count" hidden></span></a>
+            <a class="star-link" href={github} target="_blank" rel="noopener noreferrer" aria-label="Star SecondShift on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6 1-4.8 4.7 1.1 6.7-5.8-3.1-5.8 3.1 1.1-6.7-4.8-4.7 6.6-1z"/></svg><span>Star on GitHub</span><span class="star-count" id="star-count" hidden></span></a>
             <a class="button nav-cta" href={quickstart}>Try it locally</a>
+            <button type="button" class="menu-button" popovertarget="site-links" aria-label="Site menu">
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 7h16M3 15h16"/></svg>
+            </button>
+            <div class="mobile-links" id="site-links" popover>
+              <a href={docsLink.href}>{docsLink.label}</a>
+              {siteLinks.map(({ label, href }) => <a href={href}>{label}</a>)}
+              <a href={github} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+              <a href={quickstart}>Try it locally →</a>
+            </div>
           </nav>
         </div>
       </header>
 
       <main class="shell">
         <section class="hero" data-at="0">
-          <div>
-            <h1>Give your skills <em>a second shift.</em></h1>
-            <p class="lead">SecondShift runs your team's agent skills on your own server, on a schedule or when an alert fires. Agents hold no credentials and use only the tools an owner approved.</p>
+          <div class="hero-copy">
+            <h1><ShiftLettering lines={['Give your skills', 'a second shift.']} /></h1>
+            <p class="lead">Run your team’s agent skills on your own server. Schedule a code review or trigger an investigation when an alert fires. You decide which tools each job can use.</p>
             <div class="actions">
               <a class="button" href={quickstart} data-hero-cta>Try it locally →</a>
-              <a class="secondary" href="/docs/skill-catalog/">Browse skills →</a>
+              <button class="secondary watch" type="button" data-play>
+                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                  <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  <path d="M8 5.8 14.5 10 8 14.2Z" fill="currentColor" />
+                </svg>
+                {demoLabel}
+              </button>
             </div>
+            <div class="copy-area">
             <div class="install">
               <pre>{installCommands.map((command) => <div><span>$ </span>{command}</div>)}</pre>
               <button class="install-copy" type="button" data-copy={installCommands.join('\n')} aria-label="Copy install commands" title="Copy">
@@ -364,9 +453,22 @@ const footerColumns = [
                 <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
               </button>
             </div>
-            <p class="install-note">Needs <a href={uvInstall} target="_blank" rel="noopener noreferrer">uv</a> and Docker. <button class="prompt-copy" type="button" data-copy={agentPrompt}><span class="prompt-copy-idle">Or copy a setup prompt for your coding agent</span><span class="prompt-copy-done">Prompt copied</span></button></p>
+            <div role="status" class="copy-status"></div>
+            <textarea hidden readonly aria-label="Select and copy manually" rows="5"></textarea>
+            </div>
           </div>
-          <div class="phone" role="img" aria-label="A phone's lock screen at 07:02 with five notifications from the night: a security issue at 01:06, a Grafana alert at 03:14, the triage at 03:17, a draft fix at 05:35 and the team briefing at 07:02.">
+          <Image class="mascot" src={nightShift} widths={[360, 640, 960, 1200]} sizes="(max-width: 760px) min(74vw, 340px), min(42vw, 504px)" priority alt="A crescent moon in headphones typing away at a computer" />
+        </section>
+
+        <section class="walkthrough" aria-labelledby="t-night">
+          <div>
+            <div class="night-title">
+              <h2 id="t-night"><ShiftLettering lines={['What ran', 'last night']} stretch={1.68} /></h2>
+              <Image src={alarm} alt="" width={300} />
+            </div>
+            <p class="lead">At 7:02, the briefing lands in #eng: two security issues to review, a draft fix for a flaky test and an explanation for the 3 a.m. alert.</p>
+          </div>
+          <div class="phone" role="group" aria-label="A phone's lock screen at 07:02 with five notifications from the night: a security issue at 01:06, a Grafana alert at 03:14, the triage at 03:17, a draft fix at 05:35 and the team briefing at 07:02.">
             <div class="phone-screen">
               <p class="phone-focus">☾ Sleep</p>
               <p class="phone-time" data-phone-time>7:02</p>
@@ -379,17 +481,16 @@ const footerColumns = [
                   </li>
                 ))}
               </ol>
-              <button class="phone-play" type="button" data-play aria-label="Watch the night, a 70 second video">Watch the night · 1:10</button>
             </div>
           </div>
         </section>
 
         <div class="night">
           <section class="beat" data-at="30" aria-labelledby="t-roster">
-            <div class="beat-time"></div>
             <div class="beat-copy">
-              <h2 id="t-roster">The night shift is a file in your repository.</h2>
-              <p>Each job is a skill, from the catalog or your own SKILL.md, and a few lines of YAML that say when it runs and where its results go.</p>
+              <time>18:30</time>
+              <h2 id="t-roster">Set the schedule in Git.</h2>
+              <p>Try a skill in <a href="/docs/explore/">Explore</a> or use your own <code>SKILL.md</code>. Here, the team schedules a security review for 1 a.m. and sends findings to GitHub Issues.</p>
               <div class="links"><a href="/docs/skill-catalog/">Skill catalog →</a><a href="/docs/skills/">Bring your own →</a><a href="/docs/repository-configuration/">How jobs work →</a></div>
             </div>
             <div class="obj file">
@@ -399,8 +500,10 @@ const footerColumns = [
   <span class="k">security-regression:</span>
     <span class="k">skill:</span> .agents/skills/security-regression/SKILL.md
     <span class="k">schedule:</span> "0 1 * * *"
-    <span class="k">open_issues:</span> true
-  <span class="k">alert-triage:</span>
+    <span class="k">open_issues:</span> true</pre>
+              <details>
+                <summary>The other three jobs</summary>
+                <pre>  <span class="k">alert-triage:</span>
     <span class="k">skill:</span> .agents/skills/alert-triage/SKILL.md
     <span class="k">triggers:</span> [webhook]
     <span class="k">notify:</span> [{'{'} <span class="k">binding:</span> alerts-slack {'}'}]
@@ -412,14 +515,16 @@ const footerColumns = [
     <span class="k">skill:</span> .agents/skills/engineering-briefing/SKILL.md
     <span class="k">schedule:</span> "0 7 * * 1-5"
     <span class="k">notify:</span> [{'{'} <span class="k">binding:</span> engineering-reports {'}'}]</pre>
+              </details>
             </div>
           </section>
 
           <section class="beat" data-at="426" aria-labelledby="t-security">
-            <div class="beat-time"><time>01:06</time></div>
             <div class="beat-copy">
-              <h2 id="t-security">A security review files two issues.</h2>
-              <p>It runs at 01:00, after the day's last merge, and reads every change. It can read the code and open issues.</p>
+              <time>01:06</time>
+              <Image class="spot" src={review} alt="" width={320} />
+              <h2 id="t-security">Who can download that export?</h2>
+              <p>The nightly review finds that any signed-in user can download another tenant’s export. It also spots a token in the debug logs and files both issues on GitHub.</p>
             </div>
             <div class="obj gh">
               <div class="gh-bar"><b>acme / platform</b> · Issues</div>
@@ -435,27 +540,40 @@ const footerColumns = [
           </section>
 
           <section class="beat" data-at="555" aria-labelledby="t-refused">
-            <div class="beat-time"><time>03:15</time></div>
             <div class="beat-copy">
-              <h2 id="t-refused">A tool call was blocked.</h2>
-              <p>A Grafana alert started the triage job. The agent asked for another team's logs, which it isn't approved to read.</p>
-              <p>Owners approve each tool a job asks for and can lock its arguments. The sandbox holds no credentials, and each run has a budget.</p>
-              <div class="links"><a href="/docs/access/">How access works →</a></div>
+              <time>03:15</time>
+              <h2 id="t-refused">Your agent doesn’t get the keys.</h2>
+              <p>You choose which tools each job can use, which arguments it can pass and how much it can spend. Service credentials stay outside the sandbox.</p>
+              <p>At 03:15, the agent asks for another team’s logs. SecondShift blocks the request. The agent keeps investigating with the metrics and logs you approved.</p>
+              <div class="links"><a href="/docs/services/#restrict-arguments">How permissions work →</a></div>
             </div>
             <div class="obj run">
               <div class="run-bar"><span><b>acme/platform</b> · Alert triage · Run #5</span><span>Running</span></div>
               <div class="run-step"><time>03:14:18</time><span>Running .agents/skills/alert-triage/SKILL.md</span></div>
               <div class="run-step"><time>03:14:24</time><span>8 tool calls<small>mcp.grafana.query_prometheus ×3, alerting_rules_read, list_datasources…</small></span></div>
-              <div class="run-step blocked"><time>03:15:34</time><span><b>⚠ Tool blocked by a restriction: mcp.grafana.query_loki_logs</b><code>`datasourceUid` must be one of the approved values.</code></span></div>
-              <div class="run-step faint"><time>03:15:46</time><span>5 tool calls<small>The run went on with the data it was allowed to read.</small></span></div>
+              <div class="run-step blocked">
+                <time>03:15:34</time>
+                <div>
+                  <strong>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                      <circle cx="10" cy="10" r="8.5" />
+                      <path d="M4 4l12 12" />
+                    </svg>
+                    Log request blocked
+                  </strong>
+                  <p>This job can’t read from the requested Grafana data source.</p>
+                  <code>mcp.grafana.query_loki_logs</code>
+                </div>
+              </div>
+              <div class="run-step continued"><time>03:15:46</time><span><strong>Investigation continued</strong><br />5 more tool calls using approved data sources</span></div>
             </div>
           </section>
 
           <section class="beat" data-at="557" aria-labelledby="t-alert">
-            <div class="beat-time"><time>03:17</time></div>
             <div class="beat-copy">
-              <h2 id="t-alert">Three minutes after the alert, the triage is in #incidents.</h2>
-              <p>With the tools it was allowed, the agent read metrics, logs and errors, and posted the likely cause with its evidence.</p>
+              <time>03:17</time>
+              <h2 id="t-alert">Why are 4,812 messages stuck?</h2>
+              <p>Three minutes after the alert, SecondShift posts its findings in #incidents. A worker ran out of memory while holding a lock. The queue has been growing ever since.</p>
             </div>
             <div class="obj slack">
               <div class="slack-bar"># incidents<span>Acme</span></div>
@@ -470,17 +588,17 @@ const footerColumns = [
                     <li><b>Logs:</b> <code>compaction lock held by worker-3</code>, every hour since 23:00.</li>
                   </ul>
                   <p><b>Likely cause:</b> worker-3 on app-2 was OOM-killed at 22:41 and never released the lock.</p>
-                  <p><a>Open run #5</a></p>
                 </div>
               </div>
             </div>
           </section>
 
           <section class="beat" data-at="695" aria-labelledby="t-ci">
-            <div class="beat-time"><time>05:35</time></div>
             <div class="beat-copy">
-              <h2 id="t-ci">A flaky test gets a draft fix.</h2>
-              <p>The CI job finds the test that fails 9 runs in 40, traces it and opens a draft pull request.</p>
+              <time>05:35</time>
+              <Image class="spot" src={repair} alt="" width={320} />
+              <h2 id="t-ci">A draft fix for that flaky test.</h2>
+              <p>The CSV test failed 9 times in 40 runs. SecondShift traced the failures to a shared file, opened a draft PR and ran the test another 50 times. Every run passed.</p>
             </div>
             <div class="obj gh">
               <div class="gh-bar"><b>acme / platform</b> · Pull requests</div>
@@ -494,37 +612,12 @@ const footerColumns = [
             </div>
           </section>
 
-          <section class="beat" data-at="782" aria-labelledby="t-brief">
-            <div class="beat-time"><time>07:02</time></div>
-            <div class="beat-copy">
-              <h2 id="t-brief">The briefing is in #eng before standup.</h2>
-              <p>A summary of yesterday's merges, stuck reviews and last night's runs.</p>
-            </div>
-            <div class="obj slack">
-              <div class="slack-bar"># eng<span>Acme</span></div>
-              <div class="slack-msg">
-                <div class="avatar"><img src="/secondshift-mark.svg" alt="" /></div>
-                <div>
-                  <div class="who">SecondShift<small>APP</small><time>07:02</time></div>
-                  <p><b>Engineering briefing</b></p>
-                  <p><b>Shipped yesterday.</b> 14 pull requests, 9 in the events pipeline.</p>
-                  <p><b>Blocked.</b> #405, the retention settings page, has waited 3 days for a review.</p>
-                  <p><b>Overnight.</b> Consumer lag at 03:14, traced to a stale compaction lock. Issues #418 and #419 filed. Draft #421 fixes a flaky export test.</p>
-                </div>
-              </div>
-              <div class="slack-msg">
-                <div class="avatar" style="background:#2b6b55">S</div>
-                <div><div class="who">Sam Okoro<time>07:42</time></div><p>thanks. the CI fix is up as #421, can someone review?</p></div>
-              </div>
-            </div>
-          </section>
-
           <section class="beat" data-at="840" aria-labelledby="t-bill">
-            <div class="beat-time"><time>08:00</time></div>
             <div class="beat-copy">
-              <h2 id="t-bill">The night cost 70 cents.</h2>
-              <p>You pay your model provider for the tokens. Use an API key, a local model, or a Claude Code or Codex subscription.</p>
-              <div class="links"><a href="/docs/models/">Models →</a><a href="/docs/agent-subscriptions/">Subscriptions →</a></div>
+              <time>08:00</time>
+              <h2 id="t-bill">70¢ for last night.</h2>
+              <p>The security review accounted for nearly half the bill. You can set token limits and timeouts for each job.</p>
+              <div class="links"><a href="/docs/spend/#run-limits">Set run limits →</a></div>
             </div>
             <div class="printer" data-printer>
               <div class="receipt" role="img" aria-label="Receipt for the night: security regression $0.31, alert triage $0.19, CI failures $0.12, engineering briefing $0.08. Hours of sleep lost 0. Total $0.70 in model tokens, paid to your provider.">
@@ -542,7 +635,10 @@ const footerColumns = [
         </div>
 
         <section class="stack" aria-labelledby="t-stack">
-          <h2 id="t-stack">Works with</h2>
+          <div>
+            <h2 id="t-stack"><ShiftLettering lines={['Your tools']} /></h2>
+            <p>Bring your API key, <a href="/docs/models/">run a local model</a> or use your <a href="/docs/agent-subscriptions/">Claude Code or Codex subscription</a>.</p>
+          </div>
           <ul>
             {stackRows.map((row) => (
               <li>
@@ -568,26 +664,43 @@ const footerColumns = [
           </ul>
         </section>
         <section class="dawn" data-at="870" aria-labelledby="t-start">
-          <p class="stamp">08:30 <span>· Your shift</span></p>
-          <h2 id="t-start">Try running your first skill.</h2>
-          <div class="actions">
-            <a class="button" href={quickstart}>Try it locally →</a>
-            <a class="secondary" href={deployment}>Deploy for your team →</a>
+          <div class="report">
+            <Image class="bedtime" src={bedtime} alt="The night shift moon curls up with a pillow." width={580} />
+            <figure class="finding">
+              <figcaption>Documentation drift · 21 Nov 2026</figcaption>
+              <p><a href={`${github}/blob/${reviewedCommit}/README.md#L47`}>README.md:47</a> and <a href={`${github}/blob/${reviewedCommit}/docs/mcp.md`}>docs/mcp.md</a> sent readers to “Connect your agent” in the account menu.</p>
+              <p>The actual path was <strong>API tokens → Create API token</strong>.</p>
+              <small>Codex · 3m 34s · 0 files changed</small>
+            </figure>
           </div>
-          <div class="install">
+          <div class="start-copy copy-area">
+            <time>08:30</time>
+            <h2 id="t-start"><ShiftLettering lines={['Try it on our', 'repo first.']} stretch={1.79} /></h2>
+            <p class="lead">Run a read-only check on SecondShift’s public repo to find outdated instructions. You can try it without connecting your own code.</p>
+            <div class="actions">
+              <a class="button" href={quickstart}>Try it locally →</a>
+              <a class="secondary" href={deployment}>Deploy for your team →</a>
+            </div>
+            <div class="install">
               <pre>{installCommands.map((command) => <div><span>$ </span>{command}</div>)}</pre>
               <button class="install-copy" type="button" data-copy={installCommands.join('\n')} aria-label="Copy install commands" title="Copy">
                 <svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>
                 <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
               </button>
             </div>
+            <p class="install-note">You’ll need <a href={uvInstall}>uv</a>, Docker, Git and a model API key or subscription.<br />
+              <button class="prompt-copy" type="button" data-copy={agentPrompt}><span class="prompt-copy-idle">Copy setup prompt for your coding agent</span><span class="prompt-copy-done">Prompt copied</span></button>
+            </p>
+            <div role="status" class="copy-status"></div>
+            <textarea hidden readonly aria-label="Select and copy manually" rows="5"></textarea>
+          </div>
         </section>
       </main>
 
       <footer class="site-footer">
         <div class="shell footer-inner">
           <div class="footer-brand">
-            <a class="brand" href="/"><img src="/secondshift-mark.svg" alt="" /><span>SecondShift</span></a>
+            <Brand />
             <p>Scheduled agent skills on your own server. Open source under <a href={`${github}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">Apache 2.0</a>.</p>
           </div>
           {footerColumns.map((column) => (
@@ -625,21 +738,41 @@ const footerColumns = [
 
       document.querySelectorAll<HTMLButtonElement>('.install-copy, .prompt-copy').forEach((button) => {
         let timer: number | undefined;
-        button.addEventListener('click', () => {
-          navigator.clipboard?.writeText(button.dataset.copy ?? '').then(() => {
+        const area = button.closest('.copy-area')!;
+        const copyStatus = area.querySelector<HTMLElement>('.copy-status')!;
+        const manualCopy = area.querySelector<HTMLTextAreaElement>('textarea')!;
+        button.addEventListener('click', async () => {
+          const content = button.dataset.copy ?? '';
+          clearTimeout(timer);
+          delete button.dataset.copied;
+          if (button.title) button.title = 'Copy';
+          manualCopy.hidden = true;
+          copyStatus.textContent = '';
+          try {
+            await navigator.clipboard.writeText(content);
             button.dataset.copied = '';
             if (button.title) button.title = 'Copied';
-            clearTimeout(timer);
             timer = window.setTimeout(() => { delete button.dataset.copied; if (button.title) button.title = 'Copy'; }, 1600);
-          }).catch(() => {});
+          } catch {
+            copyStatus.textContent = 'Clipboard unavailable. Copy the selected text below.';
+            manualCopy.value = content;
+            manualCopy.hidden = false;
+            manualCopy.focus();
+            manualCopy.select();
+          }
         });
       });
+
+      const menu = document.getElementById('site-links');
+      matchMedia('(max-width: 860px)').addEventListener('change', () => menu?.hidePopover?.());
 
       // The header's button shows once the hero's own button has scrolled away.
       const header = document.querySelector('.site-header');
       const heroCta = document.querySelector('[data-hero-cta]');
       if (header && heroCta && 'IntersectionObserver' in window) {
-        new IntersectionObserver(([entry]) => header.toggleAttribute('data-hero-visible', entry.isIntersecting)).observe(heroCta);
+        new IntersectionObserver(([entry]) => {
+          header.toggleAttribute('data-compact', entry.boundingClientRect.bottom <= 0);
+        }).observe(heroCta);
       }
     </script>
     <script>
@@ -684,7 +817,7 @@ const footerColumns = [
       addEventListener('resize', () => { clearTimeout(resizing); resizing = window.setTimeout(draw, 150); });
     </script>
     <script>
-      // The colour of the sky and the moon follow the scroll:
+      // The colour of the sky and the stars follow the scroll:
       // each section has its time in minutes after 18:00, and between two
       // sections the night moves on evenly.
       const SKY: [number, number[]][] = [
@@ -721,21 +854,6 @@ const footerColumns = [
         const [r, g, b] = mix(minutes);
         root.style.setProperty('--sky', `rgb(${r} ${g} ${b})`);
         root.style.setProperty('--stars', String(Math.max(0, Math.min(1, (760 - minutes) / 160))));
-        moonAt(minutes);
-      };
-      // The moon rides down the right edge, outside the text where there is
-      // room for it, and sets by 07:00.
-      const moon = document.querySelector<HTMLElement>('[data-moon]');
-      const moonAt = (minutes: number) => {
-        if (!moon) return;
-        const k = Math.min(1, minutes / 780);
-        const w = window.innerWidth, h = window.innerHeight;
-        const narrow = w < 960;
-        const gutter = Math.max(0, (w - 1200) / 2);
-        const x = narrow ? w - 44 : gutter > 90 ? w - gutter / 2 - 22 - Math.sin(Math.PI * k) * 30 : w - 70;
-        const y = narrow ? 76 + k * 40 : h * (0.14 + 0.78 * k) - Math.sin(Math.PI * k) * h * 0.08;
-        moon.style.transform = `translate(${x}px, ${y}px) rotate(${-20 + 50 * k}deg)`;
-        root.style.setProperty('--moon', String(Math.max(0, Math.min(narrow ? 0.7 : 1, (780 - minutes) / 90))));
       };
       const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
       addEventListener('scroll', queue, { passive: true });
@@ -743,26 +861,31 @@ const footerColumns = [
       update();
     </script>
     <script>
-      // The phone runs through the night once when the page opens, each
+      // The phone runs through the night once it comes into view, each
       // notification arriving at its time. With reduced motion it starts at 07:02.
       const time = document.querySelector<HTMLElement>('[data-phone-time]');
       const notes = [...document.querySelectorAll<HTMLElement>('[data-note]')];
       const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (time && !calm) {
+      if (time && !calm && 'IntersectionObserver' in window) {
         // Each step is a time and how many notifications have arrived by then.
         // The list is newest first, so the last ones in it arrive first.
         const steps: [string, number][] = [['18:00', 0], ['22:30', 0], ['1:06', 1], ['3:14', 2], ['3:17', 3], ['5:35', 4], ['7:02', 5]];
         notes.forEach((note) => { note.hidden = true; });
-        steps.forEach(([step, arrived], i) => setTimeout(() => {
-          time.textContent = step;
-          notes.forEach((note, j) => { note.hidden = j < notes.length - arrived; });
-        }, 400 + i * 900));
+        time.textContent = steps[0][0];
+        new IntersectionObserver(([entry], observer) => {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+          steps.forEach(([step, arrived], i) => setTimeout(() => {
+            time.textContent = step;
+            notes.forEach((note, j) => { note.hidden = j < notes.length - arrived; });
+          }, 400 + i * 900));
+        }).observe(time);
       }
       const dialog = document.querySelector<HTMLDialogElement>('[data-video]');
-      document.querySelector('[data-play]')?.addEventListener('click', () => {
+      document.querySelectorAll('[data-play]').forEach((button) => button.addEventListener('click', () => {
         dialog?.showModal();
         dialog?.querySelector('video')?.play().catch(() => {});
-      });
+      }));
       dialog?.addEventListener('close', () => dialog.querySelector('video')?.pause());
       // The receipt prints once it scrolls into view.
       const printer = document.querySelector<HTMLElement>('[data-printer]');
