@@ -24,7 +24,7 @@ SecondShift is built on a few ideas:
 
 | | SecondShift | GitHub Agentic Workflows | GitLab Duo Agent Platform | Harness Agents |
 | --- | --- | --- | --- | --- |
-| Runs on | <ul><li>AWS</li><li>GCP</li><li>Azure</li><li>On premises</li></ul> | GitHub Actions runners | GitLab runners, hosted or your own | Harness Cloud, or your own Kubernetes |
+| Runs on | Your server:<ul><li>AWS</li><li>GCP</li><li>Azure</li><li>On premises</li></ul>Sandboxes there, or on:<ul><li>Namespace</li><li>E2B</li></ul> | GitHub Actions runners | GitLab runners, hosted or your own | Harness Cloud, or your own Kubernetes |
 | Models | <ul><li><strong>Any API key or local model</strong></li><li>Claude Code or Codex subscription</li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>GitLab's models</li><li>Self-hosted models</li><li>Claude Code or Codex, through GitLab</li></ul> | <ul><li>Harness's managed models</li><li>Your Anthropic, OpenAI or Copilot key</li></ul> |
 | Other services | <ul><li>MCP servers</li><li>HTTP APIs</li></ul> | MCP servers | Approved MCP servers from GitLab's catalog | MCP servers |
 | Agent holds credentials | No. A broker calls tools for it | No, by design | A GitLab token limited to the lower of the user's and the agent's roles | Yes, a token limited to the pipeline's grants and the user's roles |
