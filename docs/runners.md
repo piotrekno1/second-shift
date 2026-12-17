@@ -18,7 +18,7 @@ environment, and the control plane sends the run to a runner that offers it.
 
 Each runner chooses where its sandboxes run with
 `SECONDSHIFT_RUNNER_SANDBOX_BACKEND`: `docker` on its own host under gVisor,
-or `namespace` on a fresh Namespace VM for each session.
+or `namespace` or `e2b` on a fresh Namespace or E2B VM for each session.
 [Sandbox backends](sandbox-backends.md) compares them.
 
 ## Sandbox images

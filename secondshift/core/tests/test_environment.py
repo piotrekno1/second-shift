@@ -340,3 +340,42 @@ def test_a_runner_lists_every_problem_and_checks_its_limits(tmp_path: Path) -> N
     # On Docker too, a bad limit stops the runner, not its first sandbox.
     assert memory.returncode != 0
     assert "SECONDSHIFT_RUNNER_MEMORY must be a memory size" in memory.stderr
+
+
+def test_an_e2b_runner_needs_a_key_and_no_gvisor(tmp_path: Path) -> None:
+    e2b = {
+        **SANDBOX,
+        "SECONDSHIFT_RUNNER_SANDBOX_BACKEND": "e2b",
+        "SECONDSHIFT_RUNNER_RUNTIME": "docker",
+    }
+    missing = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "missing",
+        script=BACKEND,
+        **e2b,
+    )
+    ready = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "ready",
+        script=BACKEND,
+        SECONDSHIFT_RUNNER_E2B_API_KEY="e2b-key",
+        **e2b,
+    )
+    bad_template = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "template",
+        script=BACKEND,
+        SECONDSHIFT_RUNNER_E2B_API_KEY="e2b-key",
+        SECONDSHIFT_RUNNER_E2B_TEMPLATE="Not A Template",
+        **e2b,
+    )
+
+    assert missing.returncode != 0
+    assert "SECONDSHIFT_RUNNER_E2B_API_KEY must be set" in missing.stderr
+    assert ready.returncode == 0, ready.stderr
+    assert ready.stdout.strip() == "e2b"
+    assert bad_template.returncode != 0
+    assert (
+        "SECONDSHIFT_RUNNER_E2B_TEMPLATE must be an E2B template name"
+        in bad_template.stderr
+    )

@@ -64,6 +64,7 @@ export default defineConfig({
               { label: 'Overview', slug: 'docs/sandbox-backends' },
               { label: 'Docker and gVisor', slug: 'docs/sandbox-docker' },
               { label: 'Namespace', slug: 'docs/sandbox-namespace' },
+              { label: 'E2B', slug: 'docs/sandbox-e2b' },
           ] },
           { label: 'GitHub', slug: 'docs/github-app', attrs: { 'data-icon': 'branch' } },
           { label: 'Variables', slug: 'docs/environment-variables', attrs: { 'data-icon': 'sliders' } },

@@ -107,6 +107,7 @@ class SandboxBackend(StrEnum):
 
     DOCKER = "docker"
     NAMESPACE = "namespace"
+    E2B = "e2b"
 
 
 RUNNER_SETTINGS = settings_module(Service.RUNNER)

@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO, BinaryIO, Protocol
 
 from django.conf import settings
 
@@ -35,6 +35,17 @@ def session_lifetime_seconds(spec: RunnerSessionSpec) -> int:
         + spec.time_limit_seconds
         + SESSION_MARGIN_SECONDS
     )
+
+
+class HostProcess(Protocol):
+    """A docker command the runner keeps talking to, like subprocess.Popen."""
+
+    stdin: IO[bytes] | None
+    stdout: IO[bytes] | None
+
+    def wait(self, timeout: float | None = None) -> int: ...
+
+    def kill(self) -> None: ...
 
 
 class SandboxHost(ABC):
@@ -73,11 +84,11 @@ class SandboxHost(ABC):
         """
 
     @abstractmethod
-    def start(self, arguments: Sequence[str]) -> "subprocess.Popen[bytes]":
+    def start(self, arguments: Sequence[str]) -> HostProcess:
         """Start docker and keep it running, with pipes to its input and output.
 
         For a container the runner talks to while it runs. Standard error
-        goes nowhere.
+        goes nowhere. Its output is a real pipe, so callers can select() on it.
         """
 
     @abstractmethod
@@ -114,6 +125,13 @@ class SandboxHost(ABC):
     @abstractmethod
     def verify_runtime(self) -> None:
         """Fail closed unless this host can run sandboxes as configured."""
+
+    def proxy_flags(self) -> list[str]:
+        """Docker flags for the egress proxies on this host.
+
+        A host whose own network has no DNS pins the names they reach here.
+        """
+        return []
 
     def output(self, *arguments: str, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> str:
         """Docker's output, without the trailing newline. Raises DockerError."""

@@ -165,6 +165,7 @@ def session_egress(host: SandboxHost, folder: Path) -> AgentEgress:
     require_internal_network(host, network, create=True)
     command = [
         *sandbox_flags(host),
+        *host.proxy_flags(),
         f"--network={network}",
         *proxy_program(host, folder),
     ]

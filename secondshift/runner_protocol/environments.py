@@ -32,6 +32,8 @@ class SandboxIsolation(StrEnum):
     DOCKER = "docker"
     # A fresh Namespace VM for each session.
     NAMESPACE = "namespace"
+    # A fresh E2B sandbox, a Firecracker VM, for each session.
+    E2B = "e2b"
 
 
 @dataclass(frozen=True)
