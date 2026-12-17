@@ -19,9 +19,9 @@ from secondshift.agent.image.egress import ALLOWED_HOSTS, REGISTRY_HOSTS
 from secondshift.runner import agents, inbox
 from secondshift.runner.agent_credentials import provisioning_public_key
 from secondshift.runner.agent_images import AGENT_IMAGES, agents_configured
+from secondshift.runner.backends import SandboxHost, SandboxHosts, get_hosts
+from secondshift.runner.backends.namespace import NamespaceHosts, VmShape, vm_shape
 from secondshift.runner.egress import PROXY_IMAGE
-from secondshift.runner.hosts import SandboxHost, SandboxHosts, get_hosts
-from secondshift.runner.hosts.namespace import NamespaceHosts, VmShape, vm_shape
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.relay import RelayFull, relay_enabled
 from secondshift.runner.schemas import SessionInput

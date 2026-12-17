@@ -20,8 +20,8 @@ from typing import Any
 import httpx
 import pytest
 
-from secondshift.runner.hosts import namespace
-from secondshift.runner.hosts.namespace import (
+from secondshift.runner.backends import namespace
+from secondshift.runner.backends.namespace import (
     API_URL,
     COMPUTE,
     NamespaceApi,

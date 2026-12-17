@@ -40,11 +40,11 @@ to the checks that keep repository input out of them. Like `git`, the package
 imports nothing else from SecondShift.
 
 The runner sends every docker command through a sandbox host,
-`runner.hosts.SandboxHost`. A host is the machine the containers run on, and
+`runner.backends.SandboxHost`. A host is the machine the containers run on, and
 `LocalHost` is the runner's own Docker. A host only chooses the OCI runtime
 and runs the arguments it is given. `runner.containers` holds the container
 names and the hardening every container gets, so they are the same whatever
-the host. `runner/tests/test_hosts.py` fails if a runner module runs docker
+the host. `runner/tests/test_backends.py` fails if a runner module runs docker
 any other way.
 
 A session's files stay on the runner. Before the sandbox starts, the runner
@@ -55,18 +55,26 @@ has stopped, the runner copies the files back and compares them itself.
 On `LocalHost` the sandbox mounts the runner's folders, so nothing is copied.
 `runner/tests/test_host_files.py` covers this.
 
-Each session gets its host from `runner.hosts.SandboxHosts`, chosen by
+Each session gets its host from `runner.backends.SandboxHosts`, chosen by
 `SECONDSHIFT_RUNNER_SANDBOX_BACKEND`. `SameHost` gives every session the
-runner's own Docker. `NamespaceHosts` gives each session a fresh VM. To add a
-backend, write a `SandboxHosts` that opens a host for a session, finds it
-again and releases it, and a `SandboxHost` that runs docker and copies
-folders. A host made for a session must expire on its own after the lifetime
-it is given, in case the runner never releases it. Containers that serve every
-session, like the egress and setup proxies, stay on the runner's own Docker
-through `get_host()`. A host that can't reach them, like a VM, sets
+runner's own Docker. `NamespaceHosts` and `E2BHosts` give each session a
+fresh VM. Each backend is a module in `runner/backends/`, listed in its
+`BACKENDS` table. To add one, write a `SandboxHosts` that opens a host for a
+session, finds it again and releases it, and a `SandboxHost` that runs docker
+and copies folders. A host made for a session must expire on its own after the
+lifetime it is given, in case the runner never releases it. Containers that
+serve every session, like the egress and setup proxies, stay on the runner's
+own Docker through `get_host()`. A host that can't reach them, like a VM, sets
 `proxies_per_session`, and setup starts its proxy on the session's host.
-`runner/tests/test_namespace_live.py` runs a whole
-session on a real VM when given a token.
+
+A backend with a VM for each session builds on `runner.backends.vm`.
+`VmHosts` records each session's VM, finds one a crashed start left behind by
+its label, and destroys it when the session or a login check ends. The backend
+supplies its provider's calls and how to reach a VM. `VmHost` keeps the
+runner's folders under one root on the VM. The same module decides which hosts
+a session's VM may reach and how much memory it needs, so every VM backend
+agrees. `runner/tests/test_vm.py` covers these. `test_namespace_live.py` and
+`test_e2b_live.py` run a whole session on a real VM when given credentials.
 
 `secondshift/runner_protocol` is a plain package, not an app. It holds what
 the runner and the control plane agree on: session and command specs, agent

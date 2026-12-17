@@ -17,10 +17,10 @@ import pytest
 from secondshift.agent.image import egress
 from secondshift.agent.image.egress import REGISTRY_HOSTS
 from secondshift.runner import setup
-from secondshift.runner.egress import PROXY_IMAGE
-from secondshift.runner.hosts import namespace
-from secondshift.runner.hosts.base import RunnerConfigurationError
-from secondshift.runner.hosts.namespace import (
+from secondshift.runner.backends import namespace
+from secondshift.runner.backends import vm as vm_backend
+from secondshift.runner.backends.base import RunnerConfigurationError
+from secondshift.runner.backends.namespace import (
     DOCKER_TRANSPORT_ERROR,
     NamespaceApi,
     NamespaceHost,
@@ -30,6 +30,7 @@ from secondshift.runner.hosts.namespace import (
     vm_shape,
     write_access,
 )
+from secondshift.runner.egress import PROXY_IMAGE
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.tests.fakes import RecordingHost
 from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
@@ -93,17 +94,6 @@ def session(tmp_path: Path, **fields: Any) -> RunnerSession:
         status=RunnerSession.Status.ACTIVE,
         **fields,
     )
-
-
-@pytest.fixture
-def hosts(settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    settings.RUNNER_WORK_ROOT = tmp_path
-    fake = FakeNamespace()
-    provider = NamespaceHosts(fake.api())
-    monkeypatch.setattr(
-        provider, "connect", lambda instance: NamespaceHost(instance, tmp_path)
-    )
-    return fake, provider
 
 
 def test_every_vm_gets_a_token_that_can_do_nothing_and_no_way_out(
@@ -182,72 +172,44 @@ def test_a_refusal_names_the_call_but_never_the_token() -> None:
     assert TOKEN not in str(raised.value)
 
 
-@pytest.mark.django_db
-def test_a_session_gets_its_own_vm_and_records_it(hosts: Any, tmp_path: Path) -> None:
-    fake, provider = hosts
-    session(tmp_path)
+def test_a_vm_is_found_by_its_session_label_while_it_lives() -> None:
+    fake = FakeNamespace(
+        [
+            {"instanceId": "gone", "status": "DESTROYED"},
+            {"instanceId": "vm0", "status": "RUNNING"},
+        ]
+    )
 
-    provider.open(SPEC)
-    provider.open(SPEC)
-
-    assert RunnerSession.objects.get().host_instance == "vm1"
-    assert fake.methods().count("CreateInstance") == 1
-    assert provider.attach(SESSION_ID).instance == "vm1"
-
-
-@pytest.mark.django_db
-def test_a_vm_from_a_start_that_crashed_is_found_again(
-    hosts: Any, tmp_path: Path
-) -> None:
-    fake, provider = hosts
-    fake.instances = [
-        {"instanceId": "gone", "status": "DESTROYED"},
-        {"instanceId": "vm0", "status": "RUNNING"},
-    ]
-    session(tmp_path)
-
-    provider.open(SPEC)
-
-    assert "CreateInstance" not in fake.methods()
+    assert fake.api().find(SESSION_ID) == "vm0"
     _, listed = fake.calls[0]
     assert listed["labelFilter"] == [
         {"name": "secondshift-session", "value": SESSION_ID, "op": "EQUAL"}
     ]
-    assert RunnerSession.objects.get().host_instance == "vm0"
 
 
-@pytest.mark.django_db
-def test_a_vm_whose_start_crashed_before_recording_it_is_still_destroyed(
-    hosts: Any, tmp_path: Path
+def test_a_vm_is_destroyed_with_a_reason() -> None:
+    fake = FakeNamespace()
+
+    fake.api().destroy("vm1")
+
+    assert fake.calls == [
+        (
+            "DestroyInstance",
+            {"instanceId": "vm1", "reason": "SecondShift session ended"},
+        )
+    ]
+
+
+def test_closing_a_session_removes_its_vms_ssh_access(
+    settings: Any, tmp_path: Path
 ) -> None:
-    fake, provider = hosts
-    fake.instances = [{"instanceId": "vm0", "status": "RUNNING"}]
-    session(tmp_path)
+    settings.RUNNER_WORK_ROOT = tmp_path
+    access = tmp_path / "hosts" / "vm1"
+    access.mkdir(parents=True)
 
-    provider.close(SESSION_ID)
+    NamespaceHosts(FakeNamespace().api()).forget("vm1")
 
-    assert fake.methods() == ["ListInstances", "DestroyInstance"]
-    assert fake.calls[1][1]["instanceId"] == "vm0"
-
-
-@pytest.mark.django_db
-def test_closing_destroys_the_vm_once_and_a_session_without_one_has_no_host(
-    hosts: Any, tmp_path: Path
-) -> None:
-    fake, provider = hosts
-    session(tmp_path, host_instance="vm1")
-
-    provider.close(SESSION_ID)
-    RunnerSession.objects.update(host_instance="")
-    provider.close(SESSION_ID)
-
-    assert fake.methods() == ["DestroyInstance", "ListInstances"]
-    assert fake.calls[0][1] == {
-        "instanceId": "vm1",
-        "reason": "SecondShift session ended",
-    }
-    with pytest.raises(RunnerProtocolError, match="no VM"):
-        provider.attach(SESSION_ID)
+    assert not access.exists()
 
 
 def test_repository_words_reach_the_vm_as_words(tmp_path: Path) -> None:
@@ -259,17 +221,6 @@ def test_repository_words_reach_the_vm_as_words(tmp_path: Path) -> None:
     assert command[:5] == ["ssh", "-F", str(tmp_path / "config"), "vm", "--"]
     # The VM's shell splits the one string back into exactly these words.
     assert shlex.split(command[5]) == ["docker", *argv]
-
-
-def test_only_the_runners_own_folders_reach_a_vm(settings: Any, tmp_path: Path) -> None:
-    settings.RUNNER_WORK_ROOT = tmp_path / "work"
-    host = NamespaceHost("vm1", tmp_path)
-
-    assert host.path(tmp_path / "work" / "sessions" / "s" / "workspace") == (
-        "/srv/secondshift/sessions/s/workspace"
-    )
-    with pytest.raises(RunnerProtocolError):
-        host.path(tmp_path / "elsewhere")
 
 
 def answer_ssh(
@@ -360,7 +311,7 @@ class ShellHost(NamespaceHost):
 @pytest.fixture
 def vm(settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     settings.RUNNER_WORK_ROOT = tmp_path / "work"
-    monkeypatch.setattr(namespace, "HOST_ROOT", str(tmp_path / "vm"))
+    monkeypatch.setattr(vm_backend, "HOST_ROOT", str(tmp_path / "vm"))
     return ShellHost("vm1", tmp_path)
 
 

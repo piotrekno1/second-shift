@@ -28,6 +28,7 @@ from secondshift.runner.agent_images import (
     agents_configured,
     wrapper_folder,
 )
+from secondshift.runner.backends import SandboxHost, SandboxHosts, get_host, get_hosts
 from secondshift.runner.containers import agent_name, sandbox_flags
 from secondshift.runner.dao import get_session, is_session_active
 from secondshift.runner.egress import (
@@ -36,7 +37,6 @@ from secondshift.runner.egress import (
     prepare_egress,
     session_egress,
 )
-from secondshift.runner.hosts import SandboxHost, SandboxHosts, get_host, get_hosts
 from secondshift.runner.inbox import session_inbox
 from secondshift.runner.relay import relaying
 from secondshift.runner.services import DockerRunnerService

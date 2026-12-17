@@ -1,9 +1,7 @@
 """Sandboxes on Namespace: a fresh VM for each session, reached over SSH.
 
-The runner creates the VM when a session starts and destroys it when the
-session stops. The VM's deadline deletes it even if the runner never does.
-Docker on the VM runs the same server-owned arguments as on the runner's own
-machine, and the VM is the boundary between sessions.
+What every VM backend shares is in secondshift.runner.backends.vm. The VM's
+deadline deletes it even if the runner never does.
 """
 
 import base64
@@ -13,25 +11,34 @@ import shutil
 import subprocess
 import tarfile
 import time
-import uuid
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import IO, Any, BinaryIO
+from typing import Any, BinaryIO
 
 import httpx
 from django.conf import settings
 
-from secondshift.agent.image.egress import ALLOWED_HOSTS, REGISTRY_HOSTS
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS, DockerError
-from secondshift.runner.dao import session_host_instance, set_session_host_instance
-from secondshift.runner.hosts.base import (
+from secondshift.runner.backends.base import (
     RunnerConfigurationError,
-    SandboxHost,
-    SandboxHosts,
     session_lifetime_seconds,
+)
+from secondshift.runner.backends.vm import (
+    CHECK_LABEL,
+    CHECK_VM_SECONDS,
+    COPY_TIMEOUT_SECONDS,
+    MAX_FETCHED_BYTES,
+    PROVIDER_DOMAINS,
+    SESSION_LABEL,
+    LimitedReader,
+    VmHost,
+    VmHosts,
+    safe_member,
+    session_containers,
+    session_domains,
+    vm_memory_gib,
 )
 from secondshift.runner_protocol.environments import SandboxIsolation
 from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
@@ -39,11 +46,6 @@ from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSess
 API_URL = "https://{region}.compute.namespaceapis.com"
 COMPUTE = "/namespace.cloud.compute.v1beta.ComputeService/"
 API_TIMEOUT_SECONDS = 60
-SESSION_LABEL = "secondshift-session"
-CHECK_LABEL = "secondshift-check"
-# A login check takes about a minute. Namespace deletes its VM after this,
-# even if the runner never does.
-CHECK_VM_SECONDS = 15 * 60
 # The VM's own token. Without an entry it gets the workspace's default
 # workload permissions, which can create instances and run commands in every
 # other one. An empty list counts as unset, so it grants one harmless action.
@@ -52,20 +54,12 @@ WORKLOAD_PERMISSIONS = [{"resourceType": "tenant", "actions": ["get"]}]
 # Docker Hub pulls go through Namespace's mirror, which the policy doesn't
 # cover. Every other registry is blocked too.
 NO_EGRESS_DOMAINS = ("nothing.invalid",)
-# The VM holds the session's sandbox, Docker and its own system. It gets the
-# sandbox's CPUs, and its memory plus this much for the rest.
-VM_EXTRA_MEMORY_GIB = 2
 # Sizes every page of Namespace's docs accepts. The VM gets the smallest that
 # fits, and never less memory in GiB than CPUs.
 VM_CPUS = (2, 4, 8, 16, 32)
 VM_MEMORY_GIB = (2, 4, 8, 16, 32, 64, 128, 256, 512)
 READY_TIMEOUT_SECONDS = 180
 READY_POLL_SECONDS = 1
-# Where the runner's folders go on the VM.
-HOST_ROOT = "/srv/secondshift"
-# Folders coming back from a VM were written by the sandbox.
-MAX_FETCHED_BYTES = 4 * 1024**3
-COPY_TIMEOUT_SECONDS = 600
 # Namespace instance IDs are 13 characters. This leaves room to spare.
 MAX_INSTANCE_ID_LENGTH = 32
 # SSH's control socket is a Unix socket, whose whole path must fit in about
@@ -127,21 +121,12 @@ class NamespaceApi:
         self.call("ListInstances", {"maxEntries": 1})
 
     def create(self, spec: RunnerSessionSpec) -> str:
-        # Setup reaches the registries through its proxy on the VM, and Claude
-        # Code or Codex their provider through theirs. The VM's own policy is
-        # the second wall, and lasts the whole session.
-        domains = [
-            *(REGISTRY_HOSTS if spec.setup else ()),
-            *(() if spec.agent.uses_model_api else sorted(ALLOWED_HOSTS)),
-        ]
-        # The agent's container gets the sandbox's limits too.
-        containers = 1 if spec.agent.uses_model_api else 2
         return self.create_instance(
             SESSION_LABEL,
             spec.session_id,
             timedelta(seconds=session_lifetime_seconds(spec)),
-            domains,
-            containers,
+            session_domains(spec),
+            session_containers(spec),
         )
 
     def create_check(self, name: str) -> str:
@@ -150,7 +135,7 @@ class NamespaceApi:
             CHECK_LABEL,
             name,
             timedelta(seconds=CHECK_VM_SECONDS),
-            sorted(ALLOWED_HOSTS),
+            PROVIDER_DOMAINS,
             1,
         )
 
@@ -245,8 +230,7 @@ def vm_shape(
     """The smallest VM that holds this many containers with these Docker
     limits. They share the CPUs."""
     cpus = math.ceil(sandbox_cpus)
-    gib = sandbox_memory_bytes / 1024**3
-    needed = max(cpus, math.ceil(gib * containers) + VM_EXTRA_MEMORY_GIB)
+    needed = max(cpus, vm_memory_gib(sandbox_memory_bytes, containers))
     vm_cpus = next((size for size in VM_CPUS if size >= cpus), None)
     vm_memory = next((size for size in VM_MEMORY_GIB if size >= needed), None)
     if vm_cpus is None or vm_memory is None:
@@ -262,17 +246,6 @@ def egress_policy(domains: Sequence[str]) -> dict[str, Any]:
         "mode": "BLOCK",
         "rules": [{"op": "ALLOW", "matcher": {"matchDomains": list(domains)}}],
     }
-
-
-def safe_member(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
-    """The sandbox wrote these files. Leave out what the data filter refuses:
-    links and paths that leave the folder, and devices. A virtualenv's link to
-    its Python is one, and fails the whole copy otherwise.
-    """
-    try:
-        return tarfile.data_filter(member, dest)
-    except tarfile.FilterError:
-        return None
 
 
 def created_name(arguments: Sequence[str]) -> str | None:
@@ -298,13 +271,12 @@ def instance_id(metadata: object) -> str:
     return str(metadata["instanceId"])
 
 
-class NamespaceHost(SandboxHost):
+class NamespaceHost(VmHost):
     """One session's VM. Docker and file copies go over SSH."""
 
     def __init__(self, instance: str, access: Path) -> None:
         self.instance = instance
         self.access = access
-        self.runtime: list[str] | None = None
 
     def ssh(self, *remote: str) -> list[str]:
         """SSH arguments that run one command on the VM, from the access folder.
@@ -376,12 +348,6 @@ class NamespaceHost(SandboxHost):
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
         )
-
-    def path(self, local: Path) -> str:
-        root = settings.RUNNER_WORK_ROOT.resolve()
-        if not local.is_relative_to(root):
-            raise RunnerProtocolError("Only the runner's own folders reach a VM.")
-        return f"{HOST_ROOT}/{local.relative_to(root).as_posix()}"
 
     def put(self, local: Path) -> None:
         remote = self.path(local)
@@ -469,35 +435,9 @@ class NamespaceHost(SandboxHost):
             check=False,
         )
 
-    def runtime_flags(self) -> list[str]:
-        # The VM runs plain Docker, and the VM is the boundary.
-        if self.runtime is None:
-            self.runtime = self.seccomp_flags()
-        return self.runtime
 
-    def verify_runtime(self) -> None:
-        self.runtime_flags()
-
-
-class LimitedReader:
-    """Fails once more than a limit of bytes has been read."""
-
-    def __init__(self, stream: IO[bytes], limit: int) -> None:
-        self.stream = stream
-        self.remaining = limit
-
-    def read(self, size: int = -1) -> bytes:
-        data = self.stream.read(size)
-        self.remaining -= len(data)
-        if self.remaining < 0:
-            raise OSError("The files from the VM are too large.")
-        return data
-
-
-class NamespaceHosts(SandboxHosts):
+class NamespaceHosts(VmHosts):
     """A fresh Namespace VM for each session, and for each login check."""
-
-    proxies_per_session = True
 
     @classmethod
     def isolation(cls) -> SandboxIsolation:
@@ -510,55 +450,24 @@ class NamespaceHosts(SandboxHosts):
 
     def verify(self) -> None:
         vm_shape(settings.RUNNER_CPUS, settings.RUNNER_MEMORY)
-        try:
-            self.api.check()
-        except RunnerProtocolError as error:
-            raise RunnerConfigurationError(str(error)) from error
+        super().verify()
 
-    def open(self, spec: RunnerSessionSpec) -> SandboxHost:
-        session_id = spec.session_id
-        instance = session_host_instance(session_id)
-        if not instance:
-            # A start that failed after creating the VM left it labelled.
-            instance = self.api.find(session_id) or self.api.create(spec)
-            set_session_host_instance(session_id, instance)
-        self.api.wait_ready(instance)
-        return self.connect(instance)
+    def wait_ready(self, vm: str) -> None:
+        self.api.wait_ready(vm)
 
-    def attach(self, session_id: str) -> SandboxHost:
-        instance = session_host_instance(session_id)
-        if not instance:
-            raise RunnerProtocolError("The session has no VM.")
-        return self.connect(instance)
-
-    def close(self, session_id: str) -> None:
-        # A start that crashed before recording its VM left it labelled.
-        instance = session_host_instance(session_id) or self.api.find(session_id)
-        if not instance:
-            return
-        self.api.destroy(instance)
-        shutil.rmtree(self.access_root() / instance, ignore_errors=True)
-
-    @contextmanager
-    def check_host(self) -> Iterator[SandboxHost]:
-        instance = self.api.create_check(f"check-{uuid.uuid4().hex[:12]}")
-        try:
-            self.api.wait_ready(instance)
-            yield self.connect(instance)
-        finally:
-            self.api.destroy(instance)
-            shutil.rmtree(self.access_root() / instance, ignore_errors=True)
+    def forget(self, vm: str) -> None:
+        shutil.rmtree(self.access_root() / vm, ignore_errors=True)
 
     def access_root(self) -> Path:
         return settings.RUNNER_WORK_ROOT.resolve() / "hosts"
 
-    def connect(self, instance: str) -> NamespaceHost:
-        if len(instance) > MAX_INSTANCE_ID_LENGTH or not instance.isalnum():
+    def connect(self, vm: str) -> NamespaceHost:
+        if len(vm) > MAX_INSTANCE_ID_LENGTH or not vm.isalnum():
             raise RunnerProtocolError("Namespace returned an invalid instance ID.")
-        access = self.access_root() / instance
+        access = self.access_root() / vm
         if not (access / "config").is_file():
-            write_access(access, self.api.ssh_access(instance))
-        return NamespaceHost(instance, access)
+            write_access(access, self.api.ssh_access(vm))
+        return NamespaceHost(vm, access)
 
 
 def write_access(access: Path, ssh: SshAccess) -> None:

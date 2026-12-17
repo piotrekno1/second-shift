@@ -9,14 +9,14 @@ from django.conf import settings
 from django.utils.module_loading import import_string
 
 from secondshift.config.constants import SandboxBackend
-from secondshift.runner.hosts.base import (
+from secondshift.runner.backends.base import (
     RunnerConfigurationError,
     SameHost,
     SandboxHost,
     SandboxHosts,
     session_lifetime_seconds,
 )
-from secondshift.runner.hosts.local import LocalHost
+from secondshift.runner.backends.local import LocalHost
 from secondshift.runner_protocol.environments import SandboxIsolation
 
 __all__ = [
@@ -34,9 +34,9 @@ __all__ = [
 
 # Each backend's hosts. A backend is imported only when chosen, with its client.
 BACKENDS = {
-    SandboxBackend.DOCKER: "secondshift.runner.hosts.local.LocalHosts",
-    SandboxBackend.NAMESPACE: "secondshift.runner.hosts.namespace.NamespaceHosts",
-    SandboxBackend.E2B: "secondshift.runner.hosts.e2b.E2BHosts",
+    SandboxBackend.DOCKER: "secondshift.runner.backends.local.LocalHosts",
+    SandboxBackend.NAMESPACE: "secondshift.runner.backends.namespace.NamespaceHosts",
+    SandboxBackend.E2B: "secondshift.runner.backends.e2b.E2BHosts",
 }
 
 

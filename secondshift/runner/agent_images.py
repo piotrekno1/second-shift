@@ -13,7 +13,7 @@ from pathlib import Path
 from django.conf import settings
 
 from secondshift.agent.image import outcomes
-from secondshift.runner.hosts import SandboxHosts
+from secondshift.runner.backends import SandboxHosts
 from secondshift.runner_protocol.agents import AgentBackend
 
 # Docker's images, by their multi-arch index digest. To update one, run

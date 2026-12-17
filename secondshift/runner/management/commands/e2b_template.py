@@ -3,7 +3,7 @@
 import djclick as click
 from django.conf import settings
 
-from secondshift.runner.hosts.e2b import E2BHosts, build_template
+from secondshift.runner.backends.e2b import E2BHosts, build_template
 from secondshift.runner.services import enabled_images, support_images
 
 

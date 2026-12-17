@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from secondshift.runner import setup
-from secondshift.runner.hosts import SameHost, session_lifetime_seconds
+from secondshift.runner.backends import SameHost, session_lifetime_seconds
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.setup import run_setup, setup_command

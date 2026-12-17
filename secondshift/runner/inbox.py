@@ -21,10 +21,10 @@ from django.db import connections
 
 from secondshift.agent.image import inbox as program
 from secondshift.agent.image.inbox import INBOX_PORT
+from secondshift.runner.backends import SandboxHost
+from secondshift.runner.backends.base import HostProcess
 from secondshift.runner.containers import sandbox_flags
 from secondshift.runner.egress import container_address, proxy_program
-from secondshift.runner.hosts import SandboxHost
-from secondshift.runner.hosts.base import HostProcess
 from secondshift.runner.relay import RelayFull, submit_call, wait_for_answer
 from secondshift.runner_protocol.agents import AGENT_BROKER_PATH
 from secondshift.runner_protocol.relay import MAX_CALL_BYTES

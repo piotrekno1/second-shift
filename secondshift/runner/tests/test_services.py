@@ -6,8 +6,8 @@ from unittest.mock import Mock, patch
 import pytest
 
 from secondshift.runner.agent_images import AGENT_IMAGES
+from secondshift.runner.backends import LocalHost, RunnerConfigurationError, SameHost
 from secondshift.runner.egress import PROXY_IMAGE
-from secondshift.runner.hosts import LocalHost, RunnerConfigurationError, SameHost
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.services import (
     DockerRunnerService,

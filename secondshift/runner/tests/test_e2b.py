@@ -18,9 +18,9 @@ from e2b import CommandExitException, CommandResult, SandboxException
 from secondshift.agent.image.egress import ALLOWED_HOSTS, REGISTRY_HOSTS
 from secondshift.docker.commands import DockerError
 from secondshift.runner import setup
-from secondshift.runner.hosts import e2b
-from secondshift.runner.hosts.base import RunnerConfigurationError
-from secondshift.runner.hosts.e2b import (
+from secondshift.runner.backends import e2b, vm
+from secondshift.runner.backends.base import RunnerConfigurationError
+from secondshift.runner.backends.e2b import (
     E2BApi,
     E2BHost,
     E2BHosts,
@@ -174,56 +174,19 @@ def test_a_runner_whose_key_e2b_refuses_does_not_start(fake: FakeSandboxApi) -> 
         E2BHosts(E2BApi(API_KEY, "tpl")).verify()
 
 
-@pytest.mark.django_db
-def test_a_session_gets_its_own_sandbox_and_records_it(
-    fake: FakeSandboxApi, tmp_path: Path
-) -> None:
-    session(tmp_path)
-    hosts = E2BHosts(E2BApi(API_KEY, "tpl"))
-
-    hosts.open(SPEC)
-    hosts.open(SPEC)
-
-    assert RunnerSession.objects.get().host_instance == "sbx1"
-    assert fake.methods().count("create") == 1
-    assert hosts.attach(SESSION_ID) == "sandbox sbx1"
-    # Connecting with a timeout would move the sandbox's own.
-    for method, arguments in fake.calls:
-        if method == "connect":
-            assert "timeout" not in arguments
-
-
-@pytest.mark.django_db
-def test_a_sandbox_from_a_start_that_crashed_is_found_again(
-    fake: FakeSandboxApi, tmp_path: Path
-) -> None:
+def test_a_sandbox_is_found_by_its_session_label(fake: FakeSandboxApi) -> None:
     fake.listed = [Listed("sbx0")]
-    session(tmp_path)
 
-    E2BHosts(E2BApi(API_KEY, "tpl")).open(SPEC)
-
-    assert "create" not in fake.methods()
+    assert E2BApi(API_KEY, "tpl").find(SESSION_ID) == "sbx0"
     _, listed = fake.calls[0]
     assert listed["query"].metadata == {"secondshift-session": SESSION_ID}
-    assert RunnerSession.objects.get().host_instance == "sbx0"
 
 
-@pytest.mark.django_db
-def test_closing_kills_the_sandbox_even_when_its_start_never_recorded_it(
-    fake: FakeSandboxApi, tmp_path: Path
-) -> None:
-    fake.listed = [Listed("sbx0")]
-    session(tmp_path)
-    hosts = E2BHosts(E2BApi(API_KEY, "tpl"))
+def test_reaching_a_sandbox_leaves_its_timeout_alone(fake: FakeSandboxApi) -> None:
+    E2BApi(API_KEY, "tpl").connect("sbx1")
 
-    hosts.close(SESSION_ID)
-    fake.listed = []
-    hosts.close(SESSION_ID)
-
-    assert fake.methods() == ["list", "kill", "list"]
-    assert fake.calls[1][1]["sandbox_id"] == "sbx0"
-    with pytest.raises(RunnerProtocolError, match="no sandbox"):
-        hosts.attach(SESSION_ID)
+    # Connecting with a timeout would move the sandbox's own.
+    assert fake.calls == [("connect", {"sandbox_id": "sbx1", "api_key": API_KEY})]
 
 
 def test_a_sandbox_id_from_e2b_must_look_like_one(fake: FakeSandboxApi) -> None:
@@ -447,26 +410,13 @@ def test_a_long_running_command_talks_through_a_pipe_the_runner_can_select() -> 
     assert sandbox.commands.closed == [1]
 
 
-def test_only_the_runners_own_folders_reach_a_sandbox(
-    settings: Any, tmp_path: Path
-) -> None:
-    settings.RUNNER_WORK_ROOT = tmp_path / "work"
-    host = E2BHost(FakeSandbox())
-
-    assert host.path(tmp_path / "work" / "sessions" / "s" / "workspace") == (
-        "/srv/secondshift/sessions/s/workspace"
-    )
-    with pytest.raises(RunnerProtocolError):
-        host.path(tmp_path / "elsewhere")
-
-
 @pytest.fixture
 def sandbox_files(
     settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> E2BHost:
     """A sandbox whose shell and files are this machine's, under tmp_path."""
     settings.RUNNER_WORK_ROOT = tmp_path / "work"
-    monkeypatch.setattr(e2b, "HOST_ROOT", str(tmp_path / "vm"))
+    monkeypatch.setattr(vm, "HOST_ROOT", str(tmp_path / "vm"))
     monkeypatch.setattr(e2b, "TRANSFER_DIR", str(tmp_path / "vm-tmp"))
     (tmp_path / "vm-tmp").mkdir()
     return E2BHost(FakeSandbox())

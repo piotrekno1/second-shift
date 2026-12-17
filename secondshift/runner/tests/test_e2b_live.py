@@ -20,9 +20,9 @@ from typing import Any
 
 import pytest
 
+from secondshift.runner.backends import e2b
+from secondshift.runner.backends.e2b import E2BApi, E2BHosts, build_template
 from secondshift.runner.egress import PROXY_IMAGE
-from secondshift.runner.hosts import e2b
-from secondshift.runner.hosts.e2b import E2BApi, E2BHosts, build_template
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.setup import run_setup
@@ -206,4 +206,4 @@ def test_a_whole_session_runs_on_its_own_sandbox(
     finally:
         leftover = api.find(session_id)
         if leftover:
-            api.kill(leftover)
+            api.destroy(leftover)

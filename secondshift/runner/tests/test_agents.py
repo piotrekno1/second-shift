@@ -19,9 +19,9 @@ from secondshift.runner.agent_credentials import (
 )
 from secondshift.runner.agent_images import AGENT_IMAGES, WRAPPER_SOURCE, wrapper_folder
 from secondshift.runner.agents import agent_command, require_agent_configuration
+from secondshift.runner.backends import LocalHost
 from secondshift.runner.containers import sandbox_flags
 from secondshift.runner.egress import AgentEgress
-from secondshift.runner.hosts import LocalHost
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.tests.fakes import answer_docker, stream_docker

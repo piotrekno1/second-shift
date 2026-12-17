@@ -8,7 +8,7 @@ from django.conf import settings
 from secondshift.config.constants import SandboxRuntime
 from secondshift.docker import commands
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS
-from secondshift.runner.hosts.base import (
+from secondshift.runner.backends.base import (
     RunnerConfigurationError,
     SameHost,
     SandboxHost,
