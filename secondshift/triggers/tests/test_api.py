@@ -16,7 +16,11 @@ from secondshift.connections.execution import choose_execution
 from secondshift.connections.models import Connection
 from secondshift.jobs.models import JOB_REMOVED, CapabilityRequest, Job
 from secondshift.repositories.models import Repository
+from secondshift.runs.constants import RunStart
 from secondshift.runs.models import Run, Task
+from secondshift.runs.services import start_run
+from secondshift.triggers import services as trigger_services
+from secondshift.triggers.filters import repeat_key
 from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.triggers.verification import SIGNATURE_HEADER, TIMESTAMP_HEADER
 from secondshift.workspaces.dao import create_workspace
@@ -498,6 +502,67 @@ def test_hourly_cap_refuses_and_records(
         "This trigger already started 2 runs in the last hour."
     )
     assert TriggerEvent.objects.filter(outcome="refused").count() == 1
+
+
+def race_for_the_lock(
+    monkeypatch: pytest.MonkeyPatch, job: Job, key: str | None
+) -> list[Run]:
+    """Start and finish another webhook run before a request takes the job lock.
+
+    The request has already passed the checks made before the lock, as it
+    would when two deliveries overlap.
+    """
+    raced: list[Run] = []
+
+    def late_start(*args: object, **kwargs: object) -> Run:
+        raced.append(start_run(job, RunStart.WEBHOOK, b"{}", key))
+        finish(raced[0].pk, timedelta())
+        return start_run(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(trigger_services, "start_run", late_start)
+    return raced
+
+
+def test_a_repeat_that_finished_while_waiting_for_the_lock_is_ignored(
+    client: Client,
+    owner: AbstractUser,
+    job: Job,
+    queued: list[int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with_webhook(job, repeat_key="groupKey")
+    change = turn_on(client, owner, job)
+    raced = race_for_the_lock(monkeypatch, job, repeat_key(FIRING, "groupKey"))
+
+    response = send(client, path_of(change), str(change["secret"]), FIRING)
+
+    assert response.status_code == 200
+    assert response.json()["detail"] == (
+        f"Repeat of the event that started run #{raced[0].pk}."
+    )
+    assert list(job.runs.all()) == raced
+    assert TriggerEvent.objects.get().outcome == TriggerEvent.Outcome.IGNORED
+
+
+def test_the_hourly_cap_counts_a_run_that_finished_while_waiting_for_the_lock(
+    client: Client,
+    owner: AbstractUser,
+    job: Job,
+    queued: list[int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    change = turn_on(client, owner, job)
+    JobTrigger.objects.filter(job=job).update(max_runs_per_hour=1)
+    raced = race_for_the_lock(monkeypatch, job, None)
+
+    response = send(client, path_of(change), str(change["secret"]), FIRING)
+
+    assert response.status_code == 429
+    assert response.json()["detail"] == (
+        "This trigger already started 1 run in the last hour."
+    )
+    assert list(job.runs.all()) == raced
+    assert TriggerEvent.objects.get().outcome == TriggerEvent.Outcome.REFUSED
 
 
 def set_cap(client: Client, job: Job, value: int | None) -> object:

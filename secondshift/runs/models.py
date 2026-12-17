@@ -354,7 +354,8 @@ class RunHandBack(models.Model):
     """An approved issue the agent handed back to a person.
 
     After the run, SecondShift comments on the issue and swaps its labels.
-    The comment keeps its URL, so a retry doesn't post it twice.
+    The comment keeps its URL, so a retry doesn't post it twice. A comment
+    posted whose URL never arrived is found on the issue by its text.
     """
 
     run = models.OneToOneField(Run, on_delete=models.CASCADE, related_name="hand_back")
