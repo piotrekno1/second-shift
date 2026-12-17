@@ -4,6 +4,7 @@ import signal
 import sys
 import threading
 import time
+from contextlib import ExitStack
 from pathlib import Path
 from types import FrameType
 
@@ -247,35 +248,33 @@ def end_running_workflows(before: set[threading.Thread]) -> None:
 @click.option("--sync-interval", type=int, default=15, show_default=True)
 @click.option("--ready-file", type=click.Path(path_type=Path), hidden=True)
 def command(sync_interval: int, ready_file: Path | None) -> None:
-    """Run DBOS workers and reconcile database-backed schedules."""
-    previous = signal.signal(signal.SIGTERM, stop)
+    """Run the DBOS worker and the tasks that keep runs and repositories moving."""
     before = set(threading.enumerate())
-    client = None
     stopped = threading.Event()
-    try:
-        launch_dbos_worker()
-        click.echo("DBOS worker started")
-        client = new_dbos_client()
-        tasks = worker_tasks(client, every_pass=sync_interval)
-        start_repository_thread(stopped)
-        if ready_file is not None:
-            ready_file.touch(mode=0o600)
-        while True:
-            # The periodic tasks run on this thread, outside any request.
-            refresh_connections()
-            for task in tasks:
-                task.run_if_due()
-            time.sleep(TICK_SECONDS)
-    except (KeyboardInterrupt, StopWorker):
-        click.echo("Stopping DBOS worker")
-    finally:
-        stopped.set()
+    # Each cleanup runs when the worker stops, last registered first, even if
+    # one before it failed.
+    with ExitStack() as cleanup:
+        cleanup.callback(end_running_workflows, before)
+        previous = signal.signal(signal.SIGTERM, stop)
+        cleanup.callback(signal.signal, signal.SIGTERM, previous)
+        cleanup.callback(DBOS.destroy, workflow_completion_timeout_sec=10)
         try:
-            if client is not None:
-                client.destroy()
-        finally:
-            try:
-                DBOS.destroy(workflow_completion_timeout_sec=10)
-            finally:
-                signal.signal(signal.SIGTERM, previous)
-                end_running_workflows(before)
+            launch_dbos_worker()
+            click.echo("DBOS worker started")
+            client = new_dbos_client()
+            cleanup.callback(client.destroy)
+            tasks = worker_tasks(client, every_pass=sync_interval)
+            cleanup.callback(stopped.set)
+            start_repository_thread(stopped)
+            if ready_file is not None:
+                ready_file.touch(mode=0o600)
+            while True:
+                # The periodic tasks run on this thread, outside any request.
+                refresh_connections()
+                for task in tasks:
+                    task.run_if_due()
+                # Not stopped.wait: SIGTERM raises StopWorker here, and an
+                # Event would take a lock that the raise could leave held.
+                time.sleep(TICK_SECONDS)
+        except (KeyboardInterrupt, StopWorker):
+            click.echo("Stopping DBOS worker")
