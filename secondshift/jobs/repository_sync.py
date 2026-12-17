@@ -2,9 +2,10 @@
 
 The repositories app reads the source. This module reads the manifest and
 skills from it and syncs the jobs, so source code never knows about jobs.
-Git runs outside database transactions. Syncs run only in the worker, one
-at a time. Resync, adding a repository and new commits all ask for one with
-request_sync, and the page shows it as syncing until it finishes.
+Git runs outside database transactions. Syncs run only on the worker's
+repository thread, one at a time. Resync, adding a repository and new
+commits all ask for one with request_sync, and the page shows it as syncing
+until it finishes.
 """
 
 import logging
@@ -69,9 +70,9 @@ class LinkedSkillUnavailable(RepositoryConfigError):
 
 
 UNEXPECTED_SYNC_ERROR = "The sync failed unexpectedly. The worker log has details."
-# Syncs share the worker's thread with dispatch and schedule updates. One per
-# pass keeps a slow fetch from holding those back for a whole backlog. The
-# worker comes back for the next one within a second.
+# Syncs share the worker's repository thread with the check for new commits.
+# One per pass lets that check run between syncs of a long backlog. The
+# thread comes back for the next one within a second.
 SYNCS_PER_PASS = 1
 
 

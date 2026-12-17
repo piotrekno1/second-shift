@@ -10,6 +10,7 @@ from types import FrameType
 import djclick as click
 from dbos import DBOS, DBOSClient
 from django.conf import settings
+from django.db import connections
 
 from secondshift.connections.agents import retry_credential_cleanups
 from secondshift.connections.mcp.client import refresh_built_in_tools
@@ -54,7 +55,7 @@ RUNNER_SYNC_SECONDS = 60 * 60
 RUNNER_CHECK_SECONDS = 60
 # How often to stop the sessions of runs someone stopped.
 STOPPED_SESSION_SECONDS = 2
-# How often the loop wakes. Requested syncs start within this, and the other
+# How often each loop wakes. Requested syncs start within this, and the other
 # tasks wait for their own interval.
 TICK_SECONDS = 1
 
@@ -136,14 +137,6 @@ def worker_tasks(client: DBOSClient, every_pass: float) -> list[PeriodicTask]:
         PeriodicTask("sync schedules", every=every_pass, run=schedules),
         PeriodicTask("prune runs", every=PRUNE_INTERVAL_SECONDS, run=prune),
         PeriodicTask(
-            "find new commits",
-            every=settings.REPOSITORY_SYNC_INTERVAL_SECONDS,
-            run=find_new_commits,
-            enabled=server_syncs,
-        ),
-        # Resync, adding a repository and new commits all ask for a sync.
-        PeriodicTask("run requested syncs", every=0, run=run_syncs),
-        PeriodicTask(
             "check GitHub connections",
             every=SOURCE_CHECK_POLL_SECONDS,
             run=sources,
@@ -159,6 +152,54 @@ def worker_tasks(client: DBOSClient, every_pass: float) -> list[PeriodicTask]:
             run=remove_cached_logins,
         ),
     ]
+
+
+def repository_tasks() -> list[PeriodicTask]:
+    """What the repository thread repeats, in order.
+
+    A Git fetch, a mirror lock or a linked skill can take minutes. On their
+    own thread they never hold back dispatch, schedule updates or recovery.
+    One thread runs every sync, so a repository's syncs stay in order.
+    """
+    return [
+        PeriodicTask(
+            "find new commits",
+            every=settings.REPOSITORY_SYNC_INTERVAL_SECONDS,
+            run=find_new_commits,
+            enabled=server_syncs,
+        ),
+        # Resync, adding a repository and new commits all ask for a sync.
+        PeriodicTask("run requested syncs", every=0, run=run_syncs),
+    ]
+
+
+def run_until_stopped(tasks: list[PeriodicTask], stopped: threading.Event) -> None:
+    """Repeat the tasks on this thread until `stopped` is set."""
+    try:
+        while not stopped.is_set():
+            refresh_connections()
+            for task in tasks:
+                task.run_if_due()
+            stopped.wait(TICK_SECONDS)
+    finally:
+        connections.close_all()
+
+
+def start_repository_thread(stopped: threading.Event) -> threading.Thread:
+    """Start the repository tasks beside the main loop.
+
+    The thread is a daemon, so a fetch in flight never keeps a stopping
+    worker alive. The OS drops the mirror's lock with the process, and a sync
+    cut short is still requested, so the next worker runs it again.
+    """
+    thread = threading.Thread(
+        target=run_until_stopped,
+        args=(repository_tasks(), stopped),
+        name="repository syncs",
+        daemon=True,
+    )
+    thread.start()
+    return thread
 
 
 class StopWorker(BaseException):
@@ -210,11 +251,13 @@ def command(sync_interval: int, ready_file: Path | None) -> None:
     previous = signal.signal(signal.SIGTERM, stop)
     before = set(threading.enumerate())
     client = None
+    stopped = threading.Event()
     try:
         launch_dbos_worker()
         click.echo("DBOS worker started")
         client = new_dbos_client()
         tasks = worker_tasks(client, every_pass=sync_interval)
+        start_repository_thread(stopped)
         if ready_file is not None:
             ready_file.touch(mode=0o600)
         while True:
@@ -226,6 +269,7 @@ def command(sync_interval: int, ready_file: Path | None) -> None:
     except (KeyboardInterrupt, StopWorker):
         click.echo("Stopping DBOS worker")
     finally:
+        stopped.set()
         try:
             if client is not None:
                 client.destroy()

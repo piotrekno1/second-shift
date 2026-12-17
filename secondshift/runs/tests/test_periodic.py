@@ -4,6 +4,7 @@ from secondshift.runs.management.commands.run_dbos_worker import (
     CREDENTIAL_CLEANUP_SECONDS,
     PRUNE_INTERVAL_SECONDS,
     SOURCE_CHECK_POLL_SECONDS,
+    repository_tasks,
     worker_tasks,
 )
 from secondshift.runs.orchestration.periodic import PeriodicTask
@@ -87,16 +88,23 @@ def test_the_worker_syncs_repositories_only_when_the_server_does(
 ) -> None:
     settings.LOCAL_REPOSITORIES_ENABLED = True  # type: ignore[attr-defined]
     settings.REPOSITORY_SYNC_INTERVAL_SECONDS = 300  # type: ignore[attr-defined]
-    tasks = {task.name: task for task in worker_tasks(client=object(), every_pass=15)}  # type: ignore[arg-type]
+    tasks = {task.name: task for task in repository_tasks()}
 
-    assert tasks["prune runs"].every == PRUNE_INTERVAL_SECONDS
     assert tasks["find new commits"].every == 300
     assert tasks["find new commits"].enabled() is True
-    assert tasks["check GitHub connections"].every == SOURCE_CHECK_POLL_SECONDS
-    assert tasks["remove cached agent logins"].every == CREDENTIAL_CLEANUP_SECONDS
+    assert tasks["run requested syncs"].every == 0
 
     settings.REPOSITORY_SYNC_INTERVAL_SECONDS = 0  # type: ignore[attr-defined]
     assert tasks["find new commits"].enabled() is False
+
+
+def test_the_main_loop_leaves_repository_work_to_its_own_thread() -> None:
+    tasks = {task.name: task for task in worker_tasks(client=object(), every_pass=15)}  # type: ignore[arg-type]
+
+    assert tasks["prune runs"].every == PRUNE_INTERVAL_SECONDS
+    assert tasks["check GitHub connections"].every == SOURCE_CHECK_POLL_SECONDS
+    assert tasks["remove cached agent logins"].every == CREDENTIAL_CLEANUP_SECONDS
+    assert not tasks.keys() & {task.name for task in repository_tasks()}
 
 
 def test_the_worker_registers_the_configured_runner_first() -> None:
