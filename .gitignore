@@ -6,11 +6,11 @@
 !.env.example
 !deploy/production/compose.env.example
 !deploy/runner/compose.env.example
-!deploy/namespace/compose.env.example
+!deploy/hosted/compose.env.example
 # Default sandbox images. Not secret, and the package ships it.
 !secondshift/config/runner_images.env
 deploy/production/runner/
-deploy/namespace/runner/
+deploy/hosted/runner/
 .venv/
 .pytest_cache/
 .ruff_cache/

@@ -1,10 +1,10 @@
-# Standalone example with sandboxes on Namespace VMs. See
-# docs/sandbox-namespace.md. The runner needs no Docker socket, gVisor or
+# Standalone example with sandboxes on Namespace or E2B VMs. See
+# docs/sandbox-backends.md. The runner needs no Docker socket, gVisor or
 # proxies here: each session's VM runs its own.
 name: secondshift
 
 x-application: &application
-  image: ${SECONDSHIFT_IMAGE:?Set SECONDSHIFT_IMAGE in deploy/namespace/compose.env}
+  image: ${SECONDSHIFT_IMAGE:?Set SECONDSHIFT_IMAGE in deploy/hosted/compose.env}
   restart: unless-stopped
 
 x-artifacts: &artifacts
@@ -36,7 +36,7 @@ services:
 
   web:
     <<: *application
-    env_file: ./deploy/namespace/web.env
+    env_file: ./deploy/hosted/web.env
     environment:
       <<: *artifacts
       SECONDSHIFT_DATABASE_URL: postgres://secondshift:${APP_DATABASE_PASSWORD:?}@postgres:5432/secondshift
@@ -55,7 +55,7 @@ services:
 
   gateway:
     <<: *application
-    env_file: ./deploy/namespace/gateway.env
+    env_file: ./deploy/hosted/gateway.env
     environment:
       <<: *artifacts
       # A separate key that may only read (s3:GetObject).
@@ -75,7 +75,7 @@ services:
   worker:
     <<: *application
     command: [python, manage.py, run_dbos_worker]
-    env_file: ./deploy/namespace/worker.env
+    env_file: ./deploy/hosted/worker.env
     environment:
       <<: *artifacts
       SECONDSHIFT_DATABASE_URL: postgres://secondshift:${APP_DATABASE_PASSWORD:?}@postgres:5432/secondshift
@@ -90,13 +90,13 @@ services:
       - artifacts:/var/lib/secondshift/artifacts
     stop_grace_period: 60s
 
-  # Reaches each session's VM over SSH. Agents on the VM send their tool calls
-  # back over that connection, so the runner opens no port for them.
+  # Reaches each session's VM through the backend's own connection. Agents on
+  # the VM send their tool calls back over it, so the runner opens no port.
   runner:
     <<: *application
-    env_file: ./deploy/namespace/runner.env
+    env_file: ./deploy/hosted/runner.env
     environment:
-      SECONDSHIFT_RUNNER_SANDBOX_BACKEND: namespace
+      SECONDSHIFT_RUNNER_SANDBOX_BACKEND: ${SANDBOX_BACKEND:?Set SANDBOX_BACKEND to namespace or e2b}
       SECONDSHIFT_RUNNER_DATABASE_URL: postgres://secondshift_runner:${RUNNER_DATABASE_PASSWORD:?}@postgres:5432/secondshift_runner
       SECONDSHIFT_DATA_DIR: /var/lib/secondshift
       SECONDSHIFT_RUNNER_WORK_ROOT: /var/lib/secondshift
