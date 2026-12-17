@@ -37,28 +37,15 @@ away. Before the token expires, create a new one and replace it.
 
 ## A new server
 
-[`compose.namespace.yaml`](../compose.namespace.yaml) runs SecondShift on one
-host with every sandbox on Namespace. The host needs Docker with the Compose
-plugin, but not gVisor. The runner gets no Docker socket and runs as the
-image's own user.
+[`compose.hosted.yaml`](../compose.hosted.yaml) runs SecondShift on one host
+with every sandbox on Namespace. Follow
+[A server with every sandbox on Namespace or E2B](sandbox-backends.md#a-server-with-every-sandbox-on-namespace-or-e2b)
+with `SANDBOX_BACKEND=namespace`. After generating the env files, add the token
+to `runner.env`:
 
-Follow [Deploy with Docker Compose](production-deployment.md) with these
-changes:
-
-- Use `deploy/namespace` instead of `deploy/production`, and skip
-  `RUNNER_ROOT`, the agent network and setup proxy settings. The example
-  `compose.env` there has none of them.
-- Use this shortcut:
-
-  ```bash
-  dc() { docker compose --env-file deploy/namespace/compose.env -f compose.namespace.yaml "$@"; }
-  ```
-
-- After generating the env files, add the token to `runner.env`:
-
-  ```bash
-  echo "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN=..." >> deploy/namespace/runner.env
-  ```
+```bash
+echo "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN=..." >> deploy/hosted/runner.env
+```
 
 Claude Code, Codex and setup commands then work with nothing more to set up.
 

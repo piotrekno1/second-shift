@@ -18,7 +18,7 @@ need gVisor.
    ```
 
 3. Build the template every sandbox starts from, with the runner's settings.
-   With Compose:
+   With Compose, using the `dc` shortcut of your deployment:
 
    ```sh
    dc run --rm --no-deps runner python manage.py e2b_template \
@@ -35,6 +35,22 @@ need gVisor.
 When the runner starts, it checks the key and the template. Each build is
 tagged with the images, CPUs and memory it was built for. A runner whose
 template was built with others refuses to start until you build it again.
+
+## A new server
+
+[`compose.hosted.yaml`](../compose.hosted.yaml) runs SecondShift on one host
+with every sandbox on E2B. Follow
+[A server with every sandbox on Namespace or E2B](sandbox-backends.md#a-server-with-every-sandbox-on-namespace-or-e2b)
+with `SANDBOX_BACKEND=e2b`. After generating the env files, add the key to
+`runner.env` and build the template before starting the server:
+
+```bash
+echo "SECONDSHIFT_RUNNER_E2B_API_KEY=..." >> deploy/hosted/runner.env
+dc run --rm --no-deps runner python manage.py e2b_template \
+  --settings=secondshift.config.settings.runner
+```
+
+Claude Code, Codex and setup commands then work with nothing more to set up.
 
 ## What happens during a run
 

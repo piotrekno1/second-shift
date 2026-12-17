@@ -88,7 +88,7 @@ def test_setup_leaves_only_through_a_registry_proxy_and_is_off_by_default() -> N
     )
 
 
-@pytest.mark.parametrize("name", ["compose.production.yaml", "compose.namespace.yaml"])
+@pytest.mark.parametrize("name", ["compose.production.yaml", "compose.hosted.yaml"])
 def test_gateway_artifacts_are_read_only_and_runner_has_no_store(name: str) -> None:
     services = compose_file(name)["services"]
     assert (
@@ -108,8 +108,8 @@ def test_gateway_artifacts_are_read_only_and_runner_has_no_store(name: str) -> N
     )
 
 
-def test_a_runner_on_namespace_has_no_docker_or_proxies() -> None:
-    compose = compose_file("compose.namespace.yaml")
+def test_a_runner_on_hosted_vms_has_no_docker_or_proxies() -> None:
+    compose = compose_file("compose.hosted.yaml")
     services = compose["services"]
     assert set(services) == {"postgres", "web", "gateway", "worker", "runner", "caddy"}
     assert "networks" not in compose
@@ -117,7 +117,10 @@ def test_a_runner_on_namespace_has_no_docker_or_proxies() -> None:
     # The image's own unprivileged user.
     assert "user" not in runner
     assert runner["volumes"] == ["runner_data:/var/lib/secondshift"]
-    assert runner["environment"]["SECONDSHIFT_RUNNER_SANDBOX_BACKEND"] == "namespace"
+    # Compose refuses to start until the operator picks the backend.
+    assert runner["environment"]["SECONDSHIFT_RUNNER_SANDBOX_BACKEND"] == (
+        "${SANDBOX_BACKEND:?Set SANDBOX_BACKEND to namespace or e2b}"
+    )
     for service in services.values():
         environment = service.get("environment", {})
         assert "SECONDSHIFT_AGENT_BROKER_URL" not in environment

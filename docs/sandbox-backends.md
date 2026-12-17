@@ -34,5 +34,36 @@ machines, or can't install gVisor. E2B starts sessions faster and takes images
 from any registry, but caps how long a session lasts and needs its template
 built again when the images change.
 
+## A server with every sandbox on Namespace or E2B
+
+[`compose.hosted.yaml`](../compose.hosted.yaml) runs SecondShift on one host
+with every sandbox on Namespace or E2B. The host needs Docker with the Compose
+plugin, but not gVisor. The runner gets no Docker socket and runs as the
+image's own user.
+
+Follow [Deploy with Docker Compose](production-deployment.md) with these
+changes:
+
+- Use `deploy/hosted` instead of `deploy/production`, and skip `RUNNER_ROOT`,
+  the agent network and setup proxy settings. The example `compose.env` there
+  has none of them.
+- Set `SANDBOX_BACKEND` in `compose.env` to `namespace` or `e2b`. Compose
+  refuses to start without it, and it overrides the backend in `runner.env`.
+- Use this shortcut:
+
+  ```bash
+  dc() { docker compose --env-file deploy/hosted/compose.env -f compose.hosted.yaml "$@"; }
+  ```
+
+- After generating the env files, add the backend's credential to
+  `deploy/hosted/runner.env`, as in [Namespace](sandbox-namespace.md#a-new-server)
+  or [E2B](sandbox-e2b.md#a-new-server).
+
+| File | Sandboxes run on |
+| --- | --- |
+| [`compose.production.yaml`](../compose.production.yaml) | Docker and gVisor on the same host |
+| [`compose.runner.yaml`](../compose.runner.yaml) | Docker and gVisor on [another host](runners.md) |
+| [`compose.hosted.yaml`](../compose.hosted.yaml) | Namespace or E2B |
+
 To see what your runners use, open **Settings → Server**. Each runner's card
 shows its own as well.
