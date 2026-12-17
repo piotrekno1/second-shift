@@ -1,4 +1,4 @@
-/* SecondShift theme for Django admin, using the dashboard's greys and Geist
+/* SecondShift theme for Django admin, using the dashboard's greys and Bricolage Grotesque
    (dashboard/src/styles.css). The dashboard is dark-only, so the palette is
    applied regardless of the admin's light/dark/auto setting. */
 :root,
@@ -62,8 +62,8 @@ html[data-theme] {
   --object-tools-bg: var(--close-button-bg);
   --object-tools-hover-bg: var(--close-button-hover-bg);
 
-  --font-family-primary: 'Geist', system-ui, sans-serif;
-  --font-family-monospace: 'Geist Mono', ui-monospace, monospace;
+  --font-family-primary: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-family-monospace: 'IBM Plex Mono', ui-monospace, monospace;
 
   color-scheme: dark;
 }
@@ -77,7 +77,7 @@ h1, h2, #site-name, .module caption { font-weight: 600; letter-spacing: -.01em; 
 
 #header { border-bottom: 1px solid #1c1c1c; }
 .ss-brand { display: inline-flex; align-items: center; gap: 10px; }
-.ss-brand img { width: 32px; height: 32px; }
+.ss-brand img { flex: none; }
 #site-name .ss-brand span { font-weight: 600; color: var(--header-branding-color); }
 #user-tools a { border-bottom-color: rgba(255,255,255,.18); }
 
@@ -129,7 +129,7 @@ body.login #container {
 }
 body.login #header { padding: 24px 16px 12px; background: transparent; border-bottom: 0; }
 body.login #site-name .ss-brand { flex-direction: column; gap: 12px; }
-body.login .ss-brand img { width: 56px; height: 56px; }
+body.login .ss-brand img:first-child { width: 48px; height: 48px; }
 body.login #site-name .ss-brand span { font-size: 1.35rem; }
 body.login .submit-row input { width: 100%; padding: 11px; color: #0d0d0d; background: #ededed; font-weight: 600; }
 body.login .submit-row input:hover { background: #fff; }
