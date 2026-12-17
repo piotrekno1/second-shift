@@ -198,8 +198,8 @@ class SandboxHosts(ABC):
         """What separates these sandboxes, for the control plane to show."""
 
     @abstractmethod
-    def verify(self) -> None:
-        """Fail closed at startup unless sessions can get a host."""
+    def verify(self, images: Sequence[str]) -> None:
+        """Fail closed at startup unless sessions can get a host with these images."""
 
     @abstractmethod
     def open(self, spec: RunnerSessionSpec) -> SandboxHost:
@@ -235,7 +235,7 @@ class SameHost(SandboxHosts):
             return SandboxIsolation.GVISOR
         return SandboxIsolation.DOCKER
 
-    def verify(self) -> None:
+    def verify(self, images: Sequence[str]) -> None:
         self.host.verify_runtime()
 
     def open(self, spec: RunnerSessionSpec) -> SandboxHost:

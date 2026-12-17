@@ -102,7 +102,7 @@ class OwnHosts(SandboxHosts):
         self.vm = vm
         self.checks = 0
 
-    def verify(self) -> None:
+    def verify(self, images: Sequence[str]) -> None:
         return None
 
     def open(self, spec: RunnerSessionSpec) -> SandboxHost:
