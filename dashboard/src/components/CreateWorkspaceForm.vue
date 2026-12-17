@@ -29,7 +29,7 @@ async function create(): Promise<void> {
       <InputText
         v-model="name"
         maxlength="160"
-        placeholder="Workspace name, e.g. Platform team"
+        placeholder="Name, e.g. Platform team"
         aria-label="Workspace name"
         autofocus
       />
