@@ -11,7 +11,7 @@ from secondshift.mcp_server.tests.test_job_tools import call, error_text, token
 from secondshift.repositories.models import Repository
 from secondshift.repositories.tests.fixtures import PATH, REPOSITORY
 from secondshift.runner.tests.fakes import closable_mock
-from secondshift.runner_protocol.sessions import CommandResult
+from secondshift.runner_protocol.sessions import CommandResult, StartedSession
 from secondshift.runs.constants import RunStart
 from secondshift.runs.execution import run as execution
 from secondshift.runs.execution.run import capture_run_input_step, run_prompt
@@ -84,7 +84,7 @@ def test_the_runner_gets_only_the_skill_folder_beside_the_repository(
     run = start(repository, owner)
     prepare_source_step.__wrapped__(run.pk)
     runner = closable_mock()
-    runner.start.return_value = "sandbox-1"
+    runner.start.return_value = StartedSession(session_id="sandbox-1")
     monkeypatch.setattr(
         "secondshift.runs.orchestration.workflows.runner_client_for",
         lambda run_id: runner,

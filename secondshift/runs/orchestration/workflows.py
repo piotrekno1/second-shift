@@ -79,6 +79,7 @@ from secondshift.runs.runners import assign_runner, runner_client_for
 from secondshift.runs.services import create_scheduled_run
 from secondshift.runs.stopping import require_unfinished, was_stopped
 from secondshift.runs.transitions import RunStopped, finish_run, mark_running
+from secondshift.workspaces.server_settings import isolation_label
 
 logger = logging.getLogger(__name__)
 
@@ -213,7 +214,7 @@ def start_runner_session_step(run_id: int) -> str:
             )
             client.upload_source(skill.sha256, skill.path)
             skill_sha256 = skill.sha256
-        session_id = client.start(
+        started = client.start(
             RunnerSessionSpec(
                 run_id=run.pk,
                 session_key=run.runner_session_key.hex,
@@ -234,11 +235,15 @@ def start_runner_session_step(run_id: int) -> str:
         except RunStopped:
             # Stopped while the session started, maybe after the worker had
             # already tried to stop it.
-            client.stop(session_id)
+            client.stop(started.session_id)
             raise
-    update_run(run.pk, sandbox_runtime=RunSandbox.ISOLATED_RUNNER)
-    add_event(run.pk, "Sandbox started without network access.")
-    return session_id
+    # Recorded per run: the runner's own record changes with its backend.
+    update_run(run.pk, sandbox_runtime=started.sandbox or RunSandbox.ISOLATED_RUNNER)
+    message = "Sandbox started without network access."
+    if started.sandbox:
+        message += f" Isolation: {isolation_label(started.sandbox)}."
+    add_event(run.pk, message)
+    return started.session_id
 
 
 @durable.step(

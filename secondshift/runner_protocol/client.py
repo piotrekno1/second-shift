@@ -28,6 +28,7 @@ from secondshift.runner_protocol.sessions import (
     RunnerProtocolError,
     RunnerSessionSpec,
     RunnerUnreachable,
+    StartedSession,
 )
 
 PROXY_FAILURE_STATUSES = frozenset({502, 503, 504})
@@ -152,12 +153,15 @@ class HttpRunnerClient:
             sandbox=sandbox,
         )
 
-    def start(self, spec: RunnerSessionSpec) -> str:
+    def start(self, spec: RunnerSessionSpec) -> StartedSession:
         response = self.send(
             "POST", "/v1/sessions", timeout=START_TIMEOUT_SECONDS, json=asdict(spec)
         )
         payload = self.response_payload(response)
-        return str(payload["session_id"])
+        return StartedSession(
+            session_id=str(payload["session_id"]),
+            sandbox=str(payload.get("sandbox") or "")[:32],
+        )
 
     def execute(self, session_id: str, request: CommandRequest) -> CommandResult:
         response = self.send(
