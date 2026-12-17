@@ -5,7 +5,7 @@ The repository names the trigger. Turning it on creates its URL and secret.
 
 import secrets
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -180,24 +180,61 @@ def refusal(trigger: JobTrigger) -> Received | None:
     return None
 
 
-def hourly_refusal(trigger: JobTrigger) -> Received | None:
+class RepeatedEvent(RunRefused):
+    """The request repeats the event that started an earlier run."""
+
+    def __init__(self, run: Run) -> None:
+        super().__init__(repeat_reason(run))
+        self.run = run
+
+
+class HourlyLimitReached(RunRefused):
+    """The trigger already started as many runs as it may this hour."""
+
+
+def check_hourly_limit(trigger: JobTrigger) -> None:
     limit = runs_per_hour(trigger)
     started = started_run_count(
         trigger.job,
         RunStart.WEBHOOK,
         timezone.now() - timedelta(hours=1),
     )
-    if started < limit:
-        return None
-    runs = "run" if limit == 1 else "runs"
-    return refuse(
-        trigger, 429, f"This trigger already started {limit} {runs} in the last hour."
-    )
+    if started >= limit:
+        runs = "run" if limit == 1 else "runs"
+        raise HourlyLimitReached(
+            f"This trigger already started {limit} {runs} in the last hour."
+        )
 
 
-def start(trigger: JobTrigger, body: bytes, key: str | None) -> Received:
+def admission(
+    trigger: JobTrigger, key: str | None, webhook: WebhookManifest
+) -> Callable[[], None]:
+    """The repeat and hourly checks, which start_run repeats under the job lock.
+
+    A request that passed them can wait for the lock while another run starts
+    and finishes. Checking again under the lock counts that run.
+    """
+
+    def admit() -> None:
+        if key is not None and (earlier := earlier_run(trigger.job, key, webhook)):
+            raise RepeatedEvent(earlier)
+        check_hourly_limit(trigger)
+
+    return admit
+
+
+def start(
+    trigger: JobTrigger, body: bytes, key: str | None, admit: Callable[[], None]
+) -> Received:
     try:
-        run = start_run(trigger.job, RunStart.WEBHOOK, body, key)
+        # Checked first without the lock, so a repeat or a capped trigger
+        # answers before the job's state is looked at.
+        admit()
+        run = start_run(trigger.job, RunStart.WEBHOOK, body, key, admit=admit)
+    except RepeatedEvent as error:
+        return ignore(trigger, str(error))
+    except HourlyLimitReached as error:
+        return refuse(trigger, 429, str(error))
     except RunInProgress as error:
         if key is not None and error.run.inputs.repeat_key == key:
             return ignore(trigger, repeat_reason(error.run))
@@ -239,8 +276,4 @@ def receive(trigger: JobTrigger, headers: Mapping[str, str], body: bytes) -> Rec
     if reason := skip_reason(data, webhook.skip_when):
         return ignore(trigger, reason)
     key = repeat_key(data, webhook.repeat_key)
-    if key is not None and (earlier := earlier_run(trigger.job, key, webhook)):
-        return ignore(trigger, repeat_reason(earlier))
-    if refused := hourly_refusal(trigger):
-        return refused
-    return start(trigger, body, key)
+    return start(trigger, body, key, admission(trigger, key, webhook))

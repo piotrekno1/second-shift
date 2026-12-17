@@ -1,9 +1,11 @@
 """Handing an approved issue back to a person after the run."""
 
 import asyncio
+import json
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 import pytest
 from django.utils import timezone
 from pydantic import ValidationError
@@ -12,6 +14,7 @@ from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage
 
 from secondshift.connections.models import Connection
+from secondshift.github import rest
 from secondshift.github.errors import GitHubError
 from secondshift.github.issues import IssueState
 from secondshift.jobs.manifest import ApprovedIssuesManifest
@@ -52,6 +55,11 @@ class GitHub:
         assert (token, full_name, number) == ("ghs_token", "current/project", 12)
         return self.state
 
+    def find(
+        self, token: str, full_name: str, number: int, body: str, since: datetime
+    ) -> str | None:
+        return COMMENT_URL if body in self.comments else None
+
     def comment(self, token: str, full_name: str, number: int, body: str) -> str:
         self.comments.append(body)
         return COMMENT_URL
@@ -70,6 +78,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> GitHub:
     fake = GitHub()
     monkeypatch.setattr(hand_back_delivery, "github_access", fake.access)
     monkeypatch.setattr(hand_back_delivery, "issue_state", fake.read)
+    monkeypatch.setattr(hand_back_delivery, "find_comment", fake.find)
     monkeypatch.setattr(hand_back_delivery, "comment_on_issue", fake.comment)
     monkeypatch.setattr(hand_back_delivery, "remove_issue_label", fake.remove)
     monkeypatch.setattr(hand_back_delivery, "add_issue_labels", fake.add)
@@ -273,3 +282,71 @@ def test_without_issues_allowed_nothing_is_touched(run: Run, github: GitHub) -> 
     assert delivery(run).message == (
         "An owner has not allowed issues for this repository."
     )
+
+
+class StoringGitHub:
+    """GitHub's issue API for issue 12. The first comment's reply is lost."""
+
+    def __init__(self) -> None:
+        self.labels = ["bug", "fix-approved"]
+        self.comments: list[dict[str, str]] = []
+        self.lose_reply = True
+        self.since: list[str] = []
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        issue = "/repos/current/project/issues/12"
+        path = request.url.path
+        if (request.method, path) == ("GET", issue):
+            labels = [{"name": name} for name in self.labels]
+            return httpx.Response(200, json={"state": "open", "labels": labels})
+        if (request.method, path) == ("GET", f"{issue}/comments"):
+            self.since.append(request.url.params["since"])
+            return httpx.Response(200, json=self.comments)
+        if (request.method, path) == ("POST", f"{issue}/comments"):
+            url = f"{COMMENT_URL[:-1]}{len(self.comments) + 1}"
+            body = json.loads(request.content)["body"]
+            self.comments.append({"html_url": url, "body": body})
+            if self.lose_reply:
+                self.lose_reply = False
+                raise httpx.ReadTimeout("The reply was lost.")
+            return httpx.Response(201, json={"html_url": url})
+        if request.method == "DELETE" and path == f"{issue}/labels/fix-approved":
+            self.labels.remove("fix-approved")
+            return httpx.Response(200, json=[])
+        if (request.method, path) == ("POST", f"{issue}/labels"):
+            self.labels.extend(json.loads(request.content)["labels"])
+            return httpx.Response(200, json=[])
+        raise AssertionError(f"Unexpected {request.method} {path}")
+
+
+def test_a_retry_finds_a_comment_whose_reply_was_lost(
+    run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = StoringGitHub()
+    monkeypatch.setattr(hand_back_delivery, "github_access", lambda *args: ACCESS)
+    monkeypatch.setattr(
+        rest,
+        "client",
+        lambda: httpx.Client(transport=httpx.MockTransport(fake.handle)),
+    )
+    handed_back(run)
+
+    workflows.hand_back_step(run.pk)
+    failed = delivery(run)
+    assert failed.status == RunDelivery.Status.FAILED
+    assert failed.message == "GitHub could not be reached."
+    assert len(fake.comments) == 1
+    assert "fix-approved" in fake.labels
+
+    workflows.hand_back_step(run.pk)
+
+    [comment] = fake.comments
+    assert comment["body"].startswith("**Needs a person.**")
+    assert fake.labels == ["bug", "needs-design"]
+    done = delivery(run)
+    assert done.status == RunDelivery.Status.DELIVERED
+    assert done.external_url == comment["html_url"]
+    assert RunHandBack.objects.get(run=run).comment_url == comment["html_url"]
+    # Only comments made since the hand-back was recorded are read.
+    created = RunHandBack.objects.get(run=run).created_at
+    assert fake.since[-1] == created.strftime("%Y-%m-%dT%H:%M:%SZ")

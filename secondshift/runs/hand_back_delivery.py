@@ -13,6 +13,7 @@ from secondshift.github.errors import GitHubError
 from secondshift.github.issues import (
     add_issue_labels,
     comment_on_issue,
+    find_comment,
     issue_state,
     remove_issue_label,
 )
@@ -141,6 +142,8 @@ def apply_hand_back(
     The agent names the issue, so its labels decide what SecondShift may
     touch: only an open issue a maintainer approved for this job. Once the
     comment is posted, a retry finishes the labels whatever they are now.
+    GitHub can store the comment and its reply still be lost. Before posting,
+    look for that comment on the issue, so a retry doesn't post it twice.
     """
     number = hand_back.number
     if not hand_back.comment_url:
@@ -153,7 +156,9 @@ def apply_hand_back(
             not in {label.casefold() for label in state.labels}
         ):
             return False
-        hand_back.comment_url = comment_on_issue(token, full_name, number, comment)
+        hand_back.comment_url = find_comment(
+            token, full_name, number, comment, hand_back.created_at
+        ) or comment_on_issue(token, full_name, number, comment)
         hand_back.save(update_fields=["comment_url"])
     remove_issue_label(token, full_name, number, approved.label)
     if approved.hand_back:

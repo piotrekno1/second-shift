@@ -2,11 +2,12 @@
 
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
 from secondshift.github.errors import GitHubError
-from secondshift.github.rest import GITHUB_API_URL, parsed, reason, send
+from secondshift.github.rest import GITHUB_API_URL, paginated, parsed, reason, send
 
 # GitHub refuses a longer title or body.
 MAX_TITLE_CHARS = 256
@@ -139,6 +140,39 @@ def comment_on_issue(token: str, full_name: str, number: int, body: str) -> str:
     if not isinstance(url, str):
         raise GitHubError("GitHub returned an invalid comment.")
     return url
+
+
+def same_body(left: str, right: str) -> bool:
+    return left.replace("\r\n", "\n").strip() == right.replace("\r\n", "\n").strip()
+
+
+def find_comment(
+    token: str, full_name: str, number: int, body: str, since: datetime
+) -> str | None:
+    """The URL of a comment with this body, posted or edited since then.
+
+    A comment GitHub stored whose reply was lost is found here, so a retry
+    doesn't post it again.
+    """
+    stamp = since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    comments = paginated(
+        f"{issue_url(full_name, number)}/comments?since={stamp}",
+        token,
+        None,
+        "The issue has too many comments to check for an earlier one.",
+    )
+    for comment in comments:
+        if not isinstance(comment, dict):
+            continue
+        url = comment.get("html_url")
+        text = comment.get("body")
+        if (
+            isinstance(url, str)
+            and isinstance(text, str)
+            and same_body(text, body[:MAX_BODY_CHARS])
+        ):
+            return url
+    return None
 
 
 def remove_issue_label(token: str, full_name: str, number: int, label: str) -> None:

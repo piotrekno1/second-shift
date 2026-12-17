@@ -1,5 +1,6 @@
 """Create runs from job policy, whether started by cron, by hand or by a trigger."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from django.contrib.auth.models import User
@@ -108,13 +109,17 @@ def start_run(
     repeat_key: str | None = None,
     *,
     submitted_by: User | None = None,
+    admit: Callable[[], None] | None = None,
 ) -> Run:
     """Start a job now. Refuses while another run of the job has not finished.
 
     One run at a time per job also stops a client stuck in a loop from
     queuing runs faster than they finish. A trigger passes the request body as
     payload. The run keeps it with its input. repeat_key lets later requests
-    for the same event find this run.
+    for the same event find this run. admit runs under the job's lock, after
+    the active-run check, and raises RunRefused to stop the start. Checks
+    that count earlier runs belong there, so a run that started and finished
+    while this request waited for the lock still counts.
     """
     # Starting now does not need the schedule. It still needs the repository.
     if job.removed_at is not None:
@@ -127,6 +132,8 @@ def start_run(
         active = latest_active_run(job)
         if active is not None:
             raise RunInProgress(active)
+        if admit is not None:
+            admit()
         execution_plan = build_execution_plan(job)
         if not execution_plan.ready:
             raise RunNotReady(execution_problems(job.repository, execution_plan))
