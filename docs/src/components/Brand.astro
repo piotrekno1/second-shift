@@ -1,0 +1,15 @@
+<a class="brand" href="/">
+  <img class="symbol" src="/secondshift-mark.svg" width="42" height="42" alt="" />
+  <img class="name" src="/secondshift-wordmark.svg" width="184" height="30" alt="SecondShift" />
+</a>
+
+<style>
+  .brand { display: inline-flex; align-items: center; gap: .5rem; flex: none; }
+  .symbol { width: var(--mark-size, 2.625rem); height: auto; }
+  .name { width: calc(var(--mark-size, 2.625rem) * 4.38); height: auto; }
+  :global([data-theme="light"]) .name { filter: brightness(.15); }
+  @media (prefers-reduced-motion: no-preference) {
+    .symbol { transition: transform .24s ease-out; }
+    .brand:hover .symbol { transform: rotate(-15deg); }
+  }
+</style>
