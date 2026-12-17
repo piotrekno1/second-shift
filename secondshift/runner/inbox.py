@@ -1,7 +1,7 @@
 """Tool calls from an agent on a session's VM.
 
 The VM can't reach the runner. The runner starts the inbox on the VM, keeps
-its input and output open over SSH, and hands each call it reads to the
+its input and output open over SSH or E2B's API, and hands each call it reads to the
 relay, as if the agent had sent it to the relay port. See
 secondshift.agent.image.inbox.
 """
@@ -24,6 +24,7 @@ from secondshift.agent.image.inbox import INBOX_PORT
 from secondshift.runner.containers import sandbox_flags
 from secondshift.runner.egress import container_address, proxy_program
 from secondshift.runner.hosts import SandboxHost
+from secondshift.runner.hosts.base import HostProcess
 from secondshift.runner.relay import RelayFull, submit_call, wait_for_answer
 from secondshift.runner_protocol.agents import AGENT_BROKER_PATH
 from secondshift.runner_protocol.relay import MAX_CALL_BYTES
@@ -76,7 +77,7 @@ def session_inbox(host: SandboxHost, folder: Path, network: str) -> Iterator[str
         host.run("rm", "--force", INBOX_NAME)
 
 
-def wait_until_ready(process: "subprocess.Popen[bytes]") -> None:
+def wait_until_ready(process: HostProcess) -> None:
     stdout = process.stdout
     if stdout is None:
         raise RunnerProtocolError("The agent's inbox did not start.")
@@ -90,7 +91,7 @@ def wait_until_ready(process: "subprocess.Popen[bytes]") -> None:
         raise RunnerProtocolError("The agent's inbox did not start.")
 
 
-def relay_calls(process: "subprocess.Popen[bytes]") -> None:
+def relay_calls(process: HostProcess) -> None:
     """Hand each call to the relay, each in its own thread, until the inbox ends."""
     lock = threading.Lock()
     stdout, stdin = process.stdout, process.stdin

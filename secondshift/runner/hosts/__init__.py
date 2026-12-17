@@ -2,7 +2,7 @@
 
 The runner owns sessions and builds every Docker argument. A sandbox host is
 the machine that runs those arguments: the runner's own Docker, or a fresh
-Namespace VM for each session, as the server's operator chooses.
+Namespace or E2B VM for each session, as the server's operator chooses.
 """
 
 from django.conf import settings
@@ -36,6 +36,7 @@ __all__ = [
 BACKENDS = {
     SandboxBackend.DOCKER: "secondshift.runner.hosts.local.LocalHosts",
     SandboxBackend.NAMESPACE: "secondshift.runner.hosts.namespace.NamespaceHosts",
+    SandboxBackend.E2B: "secondshift.runner.hosts.e2b.E2BHosts",
 }
 
 

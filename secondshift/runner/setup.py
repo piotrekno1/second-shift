@@ -94,6 +94,7 @@ def session_setup_proxy_command(host: SandboxHost, folder: Path) -> list[str]:
     """The session host's setup proxy: the same proxy and flags."""
     return [
         *sandbox_flags(host),
+        *host.proxy_flags(),
         f"--network={settings.RUNNER_SETUP_NETWORK}",
         *proxy_program(host, folder),
         "--allow-registries",

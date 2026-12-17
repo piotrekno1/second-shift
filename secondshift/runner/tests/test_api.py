@@ -68,6 +68,7 @@ def test_the_runner_says_how_it_isolates_sandboxes(settings) -> None:
         ("docker", "runsc"),
         ("docker", "docker"),
         ("namespace", "runsc"),
+        ("e2b", "runsc"),
     ]:
         settings.RUNNER_SANDBOX_BACKEND = backend
         settings.RUNNER_RUNTIME = runtime
@@ -84,6 +85,7 @@ def test_the_runner_says_how_it_isolates_sandboxes(settings) -> None:
         ("docker", "runsc"): "gvisor",
         ("docker", "docker"): "docker",
         ("namespace", "runsc"): "namespace",
+        ("e2b", "runsc"): "e2b",
     }
 
 

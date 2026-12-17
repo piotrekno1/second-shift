@@ -103,12 +103,12 @@ except EnvironmentConfigError as error:
     raise ImproperlyConfigured(
         f"{error} secondshift/config/runner_images.env has the default sandboxes."
     ) from error
-# Where sandboxes run: this runner's Docker, or a fresh Namespace VM for each
-# session. Only the operator chooses.
+# Where sandboxes run: this runner's Docker, or a fresh Namespace or E2B VM for
+# each session. Only the operator chooses.
 RUNNER_SANDBOX_BACKEND = env_choice(
     AppEnv.RUNNER_SANDBOX_BACKEND, SandboxBackend, default=SandboxBackend.DOCKER
 )
-# The Docker backend's runtime. The Namespace backend ignores it.
+# The Docker backend's runtime. The Namespace and E2B backends ignore it.
 RUNNER_RUNTIME = env_choice(
     AppEnv.RUNNER_RUNTIME, SandboxRuntime, default=SandboxRuntime.GVISOR
 )
@@ -118,6 +118,14 @@ RUNNER_NAMESPACE_REGION = env_match(
     default="us",
     pattern=r"[a-z0-9-]+",
     what="a Namespace region, such as us",
+)
+RUNNER_E2B_API_KEY = env.str("SECONDSHIFT_RUNNER_E2B_API_KEY", default="")
+# The template the e2b_template command builds, with every image baked in.
+RUNNER_E2B_TEMPLATE = env_match(
+    "SECONDSHIFT_RUNNER_E2B_TEMPLATE",
+    default="secondshift-sandbox",
+    pattern=r"[a-z0-9][a-z0-9_-]*",
+    what="an E2B template name, such as secondshift-sandbox",
 )
 # Long enough for a project's full checks on the sandbox's 2 CPUs.
 RUNNER_COMMAND_TIMEOUT_SECONDS = env_int(
@@ -167,6 +175,10 @@ refuse_problems(
             and not RUNNER_NAMESPACE_TOKEN,
             "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN must be set to run sandboxes on "
             "Namespace",
+        ),
+        (
+            RUNNER_SANDBOX_BACKEND == SandboxBackend.E2B and not RUNNER_E2B_API_KEY,
+            "SECONDSHIFT_RUNNER_E2B_API_KEY must be set to run sandboxes on E2B",
         ),
         (
             other_sandbox_user,

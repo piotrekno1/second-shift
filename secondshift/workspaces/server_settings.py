@@ -26,6 +26,7 @@ ISOLATION_LABELS = {
     SandboxIsolation.GVISOR: "Docker with gVisor",
     SandboxIsolation.DOCKER: "Docker without gVisor",
     SandboxIsolation.NAMESPACE: "Namespace VM per session",
+    SandboxIsolation.E2B: "E2B VM per session",
 }
 
 

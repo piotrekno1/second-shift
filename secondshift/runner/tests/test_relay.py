@@ -232,9 +232,12 @@ def test_the_relay_and_its_calls_end_with_the_agent(relay_on: str) -> None:
     assert not AgentCall.objects.exists()
 
 
-def test_on_namespace_the_relay_is_on_but_no_port_serves_it(settings: Any) -> None:
+@pytest.mark.parametrize("backend", ["namespace", "e2b"])
+def test_on_a_vm_per_session_the_relay_is_on_but_no_port_serves_it(
+    settings: Any, backend: str
+) -> None:
     settings.AGENT_RELAY_PORT = 0
-    settings.RUNNER_SANDBOX_BACKEND = "namespace"
+    settings.RUNNER_SANDBOX_BACKEND = backend
 
     with relaying("run-1", BROKER_TOKEN):
         assert AgentRelay.objects.exists()

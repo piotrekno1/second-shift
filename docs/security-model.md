@@ -303,6 +303,16 @@ requests and issues use short-lived tokens.
   through its machines while a run lasts. So does the run's subscription
   login, which the runner copies to the VM for the run.
 
+- **A runner on [E2B](sandbox-e2b.md) holds an E2B API key.** It can create,
+  reach and kill every sandbox in your E2B team. Use a team for SecondShift
+  alone. Each sandbox gets no network, no DNS server, no way in and a
+  timeout. As on Namespace, a sandbox for a job with setup commands can reach
+  the package registries for the whole session, and one whose job runs Claude
+  Code or Codex the provider hosts. Its sandbox stays offline, so only code
+  that escapes it onto the VM could use that. E2B runs the VMs, so repository
+  files, their changes and the run's subscription login pass through its
+  machines while a run lasts.
+
 - **Claude Code and Codex come from Docker's images.** The runner pins
   [`sbx/claude-image` and `sbx/codex-image`](agent-subscriptions.md#the-agent-images)
   by digest, so an image changes only with a SecondShift release. You trust
