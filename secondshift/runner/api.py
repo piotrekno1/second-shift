@@ -99,7 +99,7 @@ def environments(request: HttpRequest) -> dict[str, dict[str, str] | str | bool]
 def start_session(request: HttpRequest, payload: SessionInput):
     spec = RunnerSessionSpec(**payload.model_dump())
     session_id = get_runner_service().start(spec)
-    return Status(201, {"session_id": session_id})
+    return Status(201, {"session_id": session_id, "sandbox": sandbox_isolation()})
 
 
 @api.post("/v1/sessions/{session_id}/commands", response=CommandOutput)

@@ -9,6 +9,7 @@ from secondshift.runner_protocol.environments import RunnerEnvironments
 from secondshift.runner_protocol.sessions import (
     RunnerProtocolError,
     RunnerSessionSpec,
+    StartedSession,
     session_id_for,
 )
 from secondshift.runs.dao import run_events
@@ -163,10 +164,10 @@ class StoppedWhileStarting(FakeRunnerClient):
         super().__init__()
         self.owner = owner
 
-    def start(self, spec: RunnerSessionSpec) -> str:
-        session_id = super().start(spec)
+    def start(self, spec: RunnerSessionSpec) -> StartedSession:
+        started = super().start(spec)
         stop_run(Run.objects.get(pk=spec.run_id), self.owner)
-        return session_id
+        return started
 
 
 def test_a_session_started_after_a_stop_is_stopped(

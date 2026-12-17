@@ -11,7 +11,11 @@ from secondshift.jobs.tests.plans import stored_plan
 from secondshift.repositories.models import Repository
 from secondshift.repositories.sources import SourceSnapshot
 from secondshift.runner.tests.fakes import ClosableFake
-from secondshift.runner_protocol.sessions import CommandResult, RunnerSessionSpec
+from secondshift.runner_protocol.sessions import (
+    CommandResult,
+    RunnerSessionSpec,
+    StartedSession,
+)
 from secondshift.runs.constants import RunSandbox, RunStart
 from secondshift.runs.dao import create_task
 from secondshift.runs.execution.result import AgentResult
@@ -26,7 +30,9 @@ from secondshift.workspaces.dao import create_workspace
 
 
 class FakeRunnerClient(ClosableFake):
-    def __init__(self) -> None:
+    def __init__(self, sandbox: str = "") -> None:
+        # Empty, as from a runner that doesn't say how it isolates sessions.
+        self.sandbox = sandbox
         self.started: list[RunnerSessionSpec] = []
         self.stopped: list[str] = []
         self.uploaded: list[tuple[str, Path]] = []
@@ -34,9 +40,9 @@ class FakeRunnerClient(ClosableFake):
     def upload_source(self, sha256: str, path: Path) -> None:
         self.uploaded.append((sha256, path))
 
-    def start(self, spec: RunnerSessionSpec) -> str:
+    def start(self, spec: RunnerSessionSpec) -> StartedSession:
         self.started.append(spec)
-        return f"run-{spec.run_id}"
+        return StartedSession(session_id=f"run-{spec.run_id}", sandbox=self.sandbox)
 
     def stop(self, session_id: str) -> None:
         self.stopped.append(session_id)
@@ -129,6 +135,26 @@ def test_runner_session_uses_only_the_frozen_server_plan(db, monkeypatch) -> Non
     # Pinned before the snapshot upload, so a retried step reaches the same runner.
     assert run.runner is not None
     assert run.runner.name == "default"
+
+
+@pytest.mark.django_db
+def test_a_run_keeps_how_its_session_was_isolated(db, monkeypatch) -> None:
+    run = execution_run(db)
+    monkeypatch.setattr(
+        "secondshift.runs.orchestration.workflows.runner_client_for",
+        lambda run_id: FakeRunnerClient(sandbox="namespace"),
+    )
+    monkeypatch.setattr(workflows, "source_snapshot", lambda *args: SNAPSHOT)
+
+    start_runner_session_step(run.pk)
+
+    run.refresh_from_db()
+    assert run.sandbox_runtime == "namespace"
+    assert RunEvent.objects.filter(
+        run=run,
+        message="Sandbox started without network access. "
+        "Isolation: Namespace VM per session.",
+    ).exists()
 
 
 @pytest.mark.django_db

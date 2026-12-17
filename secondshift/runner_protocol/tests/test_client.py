@@ -10,11 +10,21 @@ from secondshift.runner_protocol.relay import RelayedAnswer, RelayedCall
 from secondshift.runner_protocol.sessions import (
     CommandRequest,
     RunnerProtocolError,
+    RunnerSessionSpec,
     RunnerUnreachable,
+    StartedSession,
 )
 from secondshift.runner_protocol.tests.keys import public_key_pem
 
 Handler = Callable[[httpx.Request], httpx.Response]
+SPEC = RunnerSessionSpec(
+    run_id=7,
+    session_key="a" * 32,
+    repository="acme/widgets",
+    commit_sha="b" * 40,
+    environment="python",
+    source_sha256="c" * 64,
+)
 
 
 def runner(handler: Handler) -> tuple[HttpRunnerClient, list[httpx.Request]]:
@@ -220,6 +230,22 @@ def test_the_client_reads_how_the_runner_isolates_sandboxes(
     )
 
     assert client.environments().sandbox == sandbox
+
+
+@pytest.mark.parametrize(
+    ("answer", "sandbox"),
+    [({"sandbox": "e2b"}, "e2b"), ({}, ""), ({"sandbox": None}, "")],
+)
+def test_the_client_reads_how_the_runner_isolated_a_session(
+    answer: dict[str, Any], sandbox: str
+) -> None:
+    client, _ = runner(
+        lambda request: httpx.Response(201, json={"session_id": "run-7"} | answer)
+    )
+
+    started = client.start(SPEC)
+
+    assert started == StartedSession(session_id="run-7", sandbox=sandbox)
 
 
 def test_the_client_refuses_an_invalid_agents_answer() -> None:

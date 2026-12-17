@@ -181,6 +181,14 @@ class CommandRequest:
 
 
 @dataclass(frozen=True)
+class StartedSession:
+    session_id: str
+    # How the runner isolated the session, a SandboxIsolation value. Empty
+    # from an older runner, which doesn't say.
+    sandbox: str = ""
+
+
+@dataclass(frozen=True)
 class CommandResult:
     call_id: str
     exit_code: int | None

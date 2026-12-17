@@ -32,6 +32,8 @@ class SessionInput(StrictSchema):
 
 class SessionOutput(Schema):
     session_id: str
+    # How the runner isolated this session, a SandboxIsolation value.
+    sandbox: str
 
 
 class CommandInput(StrictSchema):

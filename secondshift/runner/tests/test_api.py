@@ -33,7 +33,7 @@ def test_runner_api_requires_service_auth(settings, monkeypatch) -> None:
 
     assert denied.status_code == 401
     assert allowed.status_code == 201
-    assert allowed.json() == {"session_id": "run-7"}
+    assert allowed.json() == {"session_id": "run-7", "sandbox": "gvisor"}
 
 
 @pytest.mark.django_db
