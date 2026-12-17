@@ -64,6 +64,19 @@ def env_choice[Choice: StrEnum](
         ) from None
 
 
+def env_secret(name: str, *, min_length: int) -> str:
+    """A token or key, empty when unset. One that is set must be long enough.
+
+    Whether it must be set depends on the process, so callers check that.
+    """
+    value = env.str(name, default="")
+    if value and len(value) < min_length:
+        raise ImproperlyConfigured(
+            f"{name} must contain at least {min_length} characters"
+        )
+    return value
+
+
 def env_match(name: str, *, default: str, pattern: str, what: str) -> str:
     """Text that matches a pattern in full, such as a region or a name.
 

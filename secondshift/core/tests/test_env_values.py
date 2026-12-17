@@ -10,6 +10,7 @@ from secondshift.config.env_values import (
     env_int,
     env_match,
     env_memory,
+    env_secret,
     refuse_problems,
 )
 
@@ -135,3 +136,17 @@ def test_every_problem_is_listed_at_once() -> None:
         )
 
     assert str(raised.value) == "Broken:\n- A is wrong\n- B too"
+
+
+def test_a_secret_that_is_set_must_be_long_enough(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Unset is for the caller to refuse, where the process needs it.
+    assert env_secret(NAME, min_length=32) == ""
+    monkeypatch.setenv(NAME, "t" * 32)
+    assert env_secret(NAME, min_length=32) == "t" * 32
+    monkeypatch.setenv(NAME, "t" * 31)
+    with pytest.raises(
+        ImproperlyConfigured, match=f"^{NAME} must contain at least 32 characters$"
+    ):
+        env_secret(NAME, min_length=32)

@@ -29,13 +29,14 @@ from secondshift.config.constants import (
     ENVIRONMENT_VAR,
     GITHUB_BASE_URL,
     LOCAL_GATEWAY_URL,
+    MIN_SERVICE_TOKEN_LENGTH,
     SERVICE_VAR,
     AppEnv,
     ArtifactStorage,
     Environment,
     Service,
 )
-from secondshift.config.env_values import env_choice, env_int
+from secondshift.config.env_values import env_choice, env_int, env_secret
 from secondshift.config.first_run import write_generated_env
 from secondshift.config.logging import logging_config
 from secondshift.config.static_storage import immutable_static_file
@@ -430,7 +431,9 @@ RUNNER_SERVICE_URL = env.str(
     "SECONDSHIFT_RUNNER_SERVICE_URL",
     default="http://127.0.0.1:8002" if SINGLE_HOST else "",
 )
-RUNNER_SERVICE_TOKEN = env.str(AppEnv.RUNNER_SERVICE_TOKEN, default="")
+RUNNER_SERVICE_TOKEN = env_secret(
+    AppEnv.RUNNER_SERVICE_TOKEN, min_length=MIN_SERVICE_TOKEN_LENGTH
+)
 # The trusted agent orchestrator calls this internal gateway. Command sandboxes
 # always use --network=none and never receive its run-scoped token.
 MODEL_GATEWAY_URL = env.str(

@@ -98,6 +98,10 @@ class SandboxRuntime(StrEnum):
     GVISOR = "runsc"
 
 
+# The token the control plane and runner share. Generated ones are longer.
+MIN_SERVICE_TOKEN_LENGTH = 32
+
+
 class SandboxBackend(StrEnum):
     """Where a runner's sandboxes run: its own Docker, or a VM per session."""
 

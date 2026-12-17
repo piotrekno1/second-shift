@@ -15,6 +15,7 @@ from environ import Env
 from secondshift.config.constants import (
     ENVIRONMENT_VAR,
     LOCAL_GATEWAY_URL,
+    MIN_SERVICE_TOKEN_LENGTH,
     AppEnv,
     Environment,
     SandboxBackend,
@@ -27,6 +28,7 @@ from secondshift.config.env_values import (
     env_int,
     env_match,
     env_memory,
+    env_secret,
     refuse_problems,
 )
 from secondshift.config.logging import logging_config
@@ -81,7 +83,9 @@ DATABASES = {
 
 # One person's machine: dev or local mode, not a server.
 SINGLE_HOST = os.environ.get(ENVIRONMENT_VAR) in {Environment.DEV, Environment.LOCAL}
-RUNNER_SERVICE_TOKEN = env.str(AppEnv.RUNNER_SERVICE_TOKEN, default="")
+RUNNER_SERVICE_TOKEN = env_secret(
+    AppEnv.RUNNER_SERVICE_TOKEN, min_length=MIN_SERVICE_TOKEN_LENGTH
+)
 # Sandbox images come only from the runner's env. Generated runner.env files
 # start with the ones in secondshift/config/runner_images.env.
 if os.environ.get("SECONDSHIFT_RUNNER_IMAGE"):
@@ -150,9 +154,9 @@ refuse_problems(
     "Runner settings are incomplete",
     [
         (
-            len(RUNNER_SERVICE_TOKEN) < 32,
-            "SECONDSHIFT_RUNNER_SERVICE_TOKEN must contain at least 32 characters. "
-            "On a single host, start SecondShift once to generate it in runner.env.",
+            not RUNNER_SERVICE_TOKEN,
+            "SECONDSHIFT_RUNNER_SERVICE_TOKEN must be set. On a single host, start "
+            "SecondShift once to generate it in runner.env.",
         ),
         (
             docker_on_a_server and RUNNER_RUNTIME != SandboxRuntime.GVISOR,

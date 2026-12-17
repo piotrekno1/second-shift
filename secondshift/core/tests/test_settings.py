@@ -19,7 +19,7 @@ PRODUCTION_ENV = {
     "SECONDSHIFT_CSRF_TRUSTED_ORIGINS": "https://app.example",
     "SECONDSHIFT_PUBLIC_URL": "https://app.example",
     "SECONDSHIFT_RUNNER_SERVICE_URL": "http://runner:8002",
-    "SECONDSHIFT_RUNNER_SERVICE_TOKEN": "runner-service-token",
+    "SECONDSHIFT_RUNNER_SERVICE_TOKEN": "runner-service-token-at-least-32-characters",
     "SECONDSHIFT_MODEL_GATEWAY_URL": "http://gateway:8001",
 }
 
@@ -272,7 +272,7 @@ def test_configured_keys_win_over_the_data_folder(tmp_path: Path) -> None:
     assert result.stdout.split()[:3] == [
         "test-secret",
         PRODUCTION_ENV["SECONDSHIFT_ENCRYPTION_KEY"],
-        "runner-service-token",
+        PRODUCTION_ENV["SECONDSHIFT_RUNNER_SERVICE_TOKEN"],
     ]
 
 

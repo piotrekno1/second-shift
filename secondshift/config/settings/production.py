@@ -72,8 +72,8 @@ problems = [
         f"{AppEnv.RUNNER_SERVICE_URL} must be set",
     ),
     (
-        SERVICE == Service.WORKER and len(RUNNER_SERVICE_TOKEN) < 32,
-        f"{AppEnv.RUNNER_SERVICE_TOKEN} must contain at least 32 characters",
+        SERVICE == Service.WORKER and not RUNNER_SERVICE_TOKEN,
+        f"{AppEnv.RUNNER_SERVICE_TOKEN} must be set",
     ),
     (
         SERVICE == Service.WORKER and not MODEL_GATEWAY_URL,
