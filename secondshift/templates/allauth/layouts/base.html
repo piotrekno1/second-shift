@@ -6,9 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block head_title %}{% endblock head_title %} · SecondShift</title>
     <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="{% static 'fonts/fonts.css' %}">
+    <link rel="apple-touch-icon" href="{% static 'apple-touch-icon.png' %}">
     <link rel="stylesheet" href="{% static 'core/account.css' %}">
     {% block extra_head %}{% endblock extra_head %}
   </head>
@@ -18,7 +17,7 @@
         <section class="account-card">
           <a href="/" class="account-brand">
             <img src="{% static 'secondshift-mark.svg' %}" alt="" width="32" height="32">
-            <span>SecondShift</span>
+            <img src="{% static 'secondshift-wordmark.svg' %}" alt="SecondShift" width="172" height="28">
           </a>
           <span class="account-eyebrow">{% trans "Your agents, safely on duty" %}</span>
           {% if messages %}

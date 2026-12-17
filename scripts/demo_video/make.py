@@ -179,7 +179,12 @@ def prepare_stage(seeded: dict) -> None:
     (STAGE / "stills").mkdir(parents=True, exist_ok=True)
     for item in (HERE / "stage").iterdir():
         shutil.copy(item, STAGE / item.name)
-    shutil.copy(ROOT / "docs" / "public" / "secondshift-mark.svg", STAGE / "mark.svg")
+    brand = ROOT / "dashboard" / "public"
+    shutil.copy(brand / "secondshift-mark.svg", STAGE / "mark.svg")
+    shutil.copy(brand / "secondshift-wordmark.svg", STAGE)
+    shutil.copytree(brand / "fonts", STAGE / "fonts", dirs_exist_ok=True)
+    shutil.copy(ROOT / "docs" / "src" / "lettering.js", STAGE)
+    shutil.copy(ROOT / "docs" / "src" / "assets" / "night-shift.webp", STAGE)
     config = {
         "run": seeded["runs"]["triage"],
         "runs": seeded["runs"],

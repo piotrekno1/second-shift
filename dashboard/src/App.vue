@@ -12,6 +12,7 @@ onMounted(() => app.initialize())
   <!-- Signed-out visitors stay here while they are sent to the sign-in page. -->
   <div v-if="app.initializing || !app.authenticated" class="boot-screen">
     <img src="/secondshift-mark.svg" alt="" class="boot-mark" />
+    <img src="/secondshift-wordmark.svg" alt="SecondShift" class="boot-wordmark" />
     <span>{{ app.error ?? 'Starting the shift…' }}</span>
   </div>
   <NoWorkspaceView v-else-if="!app.user?.workspace_slug" />

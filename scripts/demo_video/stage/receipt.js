@@ -1,5 +1,4 @@
-// The night's bill, as receipt rows. The video prints it and the share image
-// shows it, from the costs seed.py recorded for the night's runs.
+// The video prints the costs recorded by seed.py.
 const money = (value) => `$${value.toFixed(2)}`
 
 export function receiptRows(config) {

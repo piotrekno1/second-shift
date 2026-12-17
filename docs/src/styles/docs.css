@@ -1,8 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
+@import './type.css';
 
 :root {
-  --sl-font: 'Geist';
-  --sl-font-mono: 'Geist Mono';
+  --sl-font: var(--font-sans);
+  --sl-font-mono: var(--font-mono);
   --sl-color-black: #131313;
   --sl-color-gray-1: #ededed;
   --sl-color-gray-2: #c4c4c4;
@@ -16,7 +16,7 @@
   --sl-color-accent-high: #ffd38c;
   --sl-color-text-accent: #ffb454;
   --sl-color-bg: #131313;
-  --sl-color-bg-nav: #131313;
+  --sl-color-bg-nav: #17151b;
   --sl-color-bg-sidebar: #171717;
   --sl-color-bg-inline-code: #222;
   --sl-color-hairline: #292929;
@@ -61,9 +61,11 @@
   .sidebar-pane { border-inline-start: 1px solid var(--sl-color-hairline-light) !important; }
 }
 
-.site-title { gap: .65rem !important; color: var(--sl-color-white) !important; font-size: 1rem !important; letter-spacing: -.025em; }
-.site-title::before { display: inline-block; width: 1.65rem; height: 1.65rem; flex: none; background: url('/secondshift-mark.svg') center / contain no-repeat; content: ''; }
-.sl-markdown-content :is(h2, h3, h4) { letter-spacing: -.035em; font-weight: 500; }
+header.header { --mark-size: 2rem; }
+@media (max-width: 60rem) {
+  header.header { --mark-size: 1.65rem; }
+}
+.sl-markdown-content :is(h2, h3, h4) { letter-spacing: -.025em; font-weight: 570; text-wrap: balance; }
 .sl-markdown-content h2 { font-size: 1.6rem; }
 /* Starlight sizes the anchor icon from the wrapper, so it must match the heading. */
 .sl-markdown-content .sl-heading-wrapper { --sl-anchor-icon-gap: .4em; }
@@ -72,19 +74,19 @@
 .sl-markdown-content a { text-underline-offset: .18em; }
 .sl-markdown-content pre { border: 1px solid var(--sl-color-hairline-light); border-radius: 8px; }
 .sl-markdown-content :not(pre) > code { border: 1px solid var(--sl-color-hairline-light); border-radius: 4px; }
-.content-panel h1 { letter-spacing: -.05em; font-weight: 500; }
+.content-panel h1 { letter-spacing: -.035em; font-weight: 620; text-wrap: balance; }
 .sidebar-pane { border-inline-end: 1px solid var(--sl-color-hairline-light) !important; }
 .sidebar-pane .sidebar-content { padding-inline: 1.25rem; }
 .sidebar-pane .top-level > li + li { margin-top: 1.35rem; }
 .sidebar-pane ul ul li { margin-inline-start: 0; padding-inline-start: 0; border-inline-start: 0; }
 .sidebar-pane summary { padding: .2rem 0; }
-.sidebar-pane summary .large { color: var(--sl-color-gray-3); font: 600 .69rem 'Geist Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+.sidebar-pane summary .large { color: var(--sl-color-gray-3); font: 500 .69rem var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
 .sidebar-pane summary .caret { width: .85rem; height: .85rem; color: var(--sl-color-gray-4); }
 .sidebar-pane ul ul a { padding: .38rem 0 .38rem .75rem; border-radius: 0; color: var(--sl-color-gray-3); font-size: .84rem; font-weight: 400; }
 .sidebar-pane ul ul a:hover { color: var(--sl-color-white); }
 .sidebar-pane a[aria-current='page'], .sidebar-pane a[aria-current='page']:hover { background: transparent !important; color: var(--sl-color-text-accent) !important; font-weight: 500; box-shadow: inset 2px 0 var(--sl-color-text-accent); }
 .right-sidebar { border-inline-start: 0 !important; }
-.right-sidebar-panel h2 { color: var(--sl-color-gray-4) !important; font: 600 .68rem 'Geist Mono', ui-monospace, monospace !important; letter-spacing: .08em; text-transform: uppercase; }
+.right-sidebar-panel h2 { color: var(--sl-color-gray-4) !important; font: 500 .68rem var(--font-mono) !important; letter-spacing: .08em; text-transform: uppercase; }
 .content-panel + .content-panel { border-top: 0 !important; padding-top: .25rem; }
 .content-panel h1 { font-size: clamp(2rem, 3vw, 2.45rem); }
 .content-panel footer .meta { margin-top: 2rem; }
@@ -96,7 +98,7 @@
 .doc-paths { display: grid; margin: 2.5rem 0 2rem; border-top: 1px solid var(--sl-color-hairline-light); }
 .doc-paths a { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 1rem; align-items: center; gap: 1rem; padding: 1.35rem 0; border-bottom: 1px solid var(--sl-color-hairline-light); text-decoration: none; color: var(--sl-color-white); }
 .doc-paths a:hover strong, .doc-paths a:hover .path-arrow { color: var(--sl-color-text-accent); }
-.doc-paths .path-number { color: var(--sl-color-gray-4); font: .75rem 'Geist Mono', ui-monospace, monospace; }
+.doc-paths .path-number { color: var(--sl-color-gray-4); font: .75rem var(--font-mono); }
 .doc-paths strong { display: block; font-size: 1.18rem; font-weight: 500; letter-spacing: -.025em; }
 .doc-paths small { display: block; margin-top: .25rem; color: var(--sl-color-gray-3); font-size: .88rem; line-height: 1.5; }
 .doc-paths .path-arrow { font-size: 1.1rem; }

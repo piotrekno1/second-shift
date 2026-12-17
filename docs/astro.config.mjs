@@ -23,8 +23,9 @@ export default defineConfig({
       customSelectors: { all: ['.sl-anchor-link'] },
     })],
     customCss: ['./src/styles/docs.css'],
-    components: { SocialIcons: './src/components/SocialIcons.astro' },
+    components: { SiteTitle: './src/components/Brand.astro', SocialIcons: './src/components/SocialIcons.astro' },
     head: [
+      { tag: 'link', attrs: { rel: 'stylesheet', href: '/fonts/fonts.css' } },
       { tag: 'meta', attrs: { property: 'og:image', content: 'https://second-shift.app/og.png' } },
       { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
       { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },

@@ -26,7 +26,10 @@ async function handleSignOut(): Promise<void> {
   <main class="no-workspace">
     <InvitePrompt />
     <section class="no-workspace-card">
-      <img src="/secondshift-mark.svg" alt="SecondShift" />
+      <div class="brand-lockup">
+        <img src="/secondshift-mark.svg" alt="" class="brand-lockup-mark" />
+        <img src="/secondshift-wordmark.svg" alt="SecondShift" class="brand-lockup-name" />
+      </div>
       <span class="eyebrow">No workspace</span>
       <h1>You are not in a workspace yet</h1>
       <p v-if="app.user?.can_create_workspace">

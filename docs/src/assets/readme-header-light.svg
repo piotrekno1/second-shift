@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 234 42" role="img" aria-label="SecondShift">
+  <!-- The README header for GitHub's light theme. It copies the paths of
+       dashboard/public/secondshift-mark.svg and secondshift-wordmark.svg,
+       laid out like the site header. Update it when either changes. -->
+  <svg width="42" height="42" viewBox="0 0 64 64">
+  <path fill="#ffb13e" d="M37 2C17-1 2 13 2 32c0 18 15 31 32 30 14-1 24-10 27-23C36 53 12 23 37 2Z"/>
+  <path fill="#d9a8ff" d="M47 3c2 12 5 15 16 17-11 2-14 6-16 18-3-12-5-16-16-18C42 18 44 15 47 3Z"/>
+  </svg>
+  <svg x="50" y="6" width="184" height="30" viewBox="0 0 746 122">
+  <g fill="#17151b" fill-rule="evenodd" transform="translate(13 17) skewY(-1) skewX(-5)">
+    <path transform="translate(0) rotate(-2 30 50)" d="M1 66H26Q25 82 32 82 37 82 37 75C37 61 1 57 1 27Q1-2 32-2 63-2 61 32H37Q38 17 31 17 26 17 26 24C26 37 62 41 62 71Q62 102 31 102-1 102 1 66"/>
+    <path transform="translate(68) rotate(0 30 50)" d="M2 0H55V22H28V39H51V60H28V78H55V100H2Z"/>
+    <path transform="translate(129) rotate(-1 30 50)" d="M65 43H38C38 26 38 20 33 20S27 26 27 50 28 80 33 80 39 74 39 56H65Q67 102 32 102 0 102 0 50T33-2Q67-2 65 43"/>
+    <path transform="translate(200) rotate(2 30 50)" d="M0 50Q0-2 33-2 67-2 67 50T33 102 0 50M27 50Q27 81 33 81T39 50 33 19 27 50"/>
+    <path transform="translate(273) rotate(-1 30 50)" d="M2 0H27L43 47 41 0H67V100H42L26 54 28 100H2Z"/>
+    <path transform="translate(347) rotate(0 30 50)" d="M2 0H30Q66 0 66 50T30 100H2ZM29 21V79Q39 79 39 50T29 21"/>
+    <path transform="translate(426) rotate(2 30 50)" d="M1 66H26Q25 82 32 82 37 82 37 75C37 61 1 57 1 27Q1-2 32-2 63-2 61 32H37Q38 17 31 17 26 17 26 24C26 37 62 41 62 71Q62 102 31 102-1 102 1 66"/>
+    <path transform="translate(494) rotate(-1 30 50)" d="M2 0H29V38H38V0H66V100H38V61H29V100H2Z"/>
+    <path transform="translate(567) rotate(0 30 50)" d="M2 0H29V100H2Z"/>
+    <path transform="translate(603) rotate(1 30 50)" d="M2 0H56V23H29V41H52V64H29V100H2Z"/>
+    <path transform="translate(668) rotate(-1 30 50)" d="M0 0H61V24H44V100H17V24H0Z"/>
+  </g>
+  </svg>
+</svg>

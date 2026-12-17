@@ -1,7 +1,10 @@
 <h1 align="center">
-  <a href="https://second-shift.app/"><img src="dashboard/public/secondshift-mark.svg" width="64" height="64" alt="SecondShift homepage"></a>
-  <br>
-  SecondShift
+  <a href="https://second-shift.app/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/readme-header-dark.svg">
+      <img src="https://raw.githubusercontent.com/piotrekno1/second-shift/main/docs/src/assets/readme-header-light.svg" width="360" alt="SecondShift">
+    </picture>
+  </a>
 </h1>
 
 <p align="center"><strong>Give your skills a second shift.</strong></p>

@@ -1,7 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
-
 :root {
-  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-sans: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   /* Strong curves for things that open. Built-in ease starts too softly. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -100,11 +98,17 @@ h3 {
   place-content: center;
   justify-items: center;
   gap: 1rem;
+  padding: 1rem;
   color: var(--muted);
+  text-align: center;
 }
 .boot-mark {
   width: 64px;
   animation: breathe 1.6s ease-in-out infinite;
+}
+.boot-wordmark {
+  width: 168px;
+  height: auto;
 }
 @keyframes breathe {
   50% {
@@ -178,8 +182,8 @@ h3 {
   font-size: 16px;
 }
 .brand-mark {
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   flex: none;
 }
 .workspace-name {
@@ -483,9 +487,9 @@ body .account-menu {
 .page-header h1 {
   margin: 0 0 8px;
   font-size: var(--text-xl);
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 .page-header p {
   max-width: 650px;
@@ -1966,8 +1970,8 @@ body .p-select-overlay .p-select-header .p-inputtext {
     min-width: 0;
   }
   .mobile-brand img {
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
   }
   .mobile-brand strong {
     overflow: hidden;
@@ -3988,9 +3992,19 @@ summary.run-step-row::-webkit-details-marker {
   flex-direction: column;
   align-items: flex-start;
 }
-.no-workspace-card > img {
-  width: 56px;
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-bottom: 28px;
+}
+.brand-lockup-mark {
+  width: 40px;
+}
+/* The wordmark is drawn 4.38 times as wide as the mark. */
+.brand-lockup-name {
+  width: 175px;
+  height: auto;
 }
 .no-workspace-card h1 {
   margin: 8px 0 16px;

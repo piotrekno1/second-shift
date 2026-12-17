@@ -4,18 +4,16 @@ const root = new URL('../', import.meta.url);
 const output = new URL('../src/content/docs/docs/', import.meta.url);
 const publicScreenshots = new URL('../public/screenshots/', import.meta.url);
 const publicImages = new URL('../public/images/', import.meta.url);
-const publicMark = new URL('../public/secondshift-mark.svg', import.meta.url);
-const publicFavicon = new URL('../public/favicon.svg', import.meta.url);
 const publicShareImage = new URL('../public/og.png', import.meta.url);
 await mkdir(output, { recursive: true });
 await mkdir(publicScreenshots, { recursive: true });
-await copyFile(new URL('../../dashboard/public/secondshift-mark.svg', import.meta.url), publicMark);
-await copyFile(new URL('../../dashboard/public/favicon.svg', import.meta.url), publicFavicon);
+for (const asset of ['secondshift-mark.svg', 'secondshift-wordmark.svg', 'favicon.svg', 'apple-touch-icon.png', 'fonts']) {
+  await cp(new URL(`../../dashboard/public/${asset}`, import.meta.url), new URL(`../public/${asset}`, import.meta.url), { recursive: true });
+}
 await copyFile(new URL('../src/assets/og.png', import.meta.url), publicShareImage);
 await mkdir(new URL('../public/media/', import.meta.url), { recursive: true });
 await copyFile(new URL('../src/assets/ci-fixer-walkthrough.jpg', import.meta.url), new URL('../public/media/ci-fixer-walkthrough.jpg', import.meta.url));
 await copyFile(new URL('../src/assets/demo-video.jpg', import.meta.url), new URL('../public/media/demo-video.jpg', import.meta.url));
-await copyFile(new URL('../src/assets/apple-touch-icon.png', import.meta.url), new URL('../public/apple-touch-icon.png', import.meta.url));
 const files = (await readdir(root)).filter((name) => name.endsWith('.md'));
 for (const name of files) {
   let body = await readFile(new URL(name, root), 'utf8');

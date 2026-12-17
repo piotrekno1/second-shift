@@ -1,0 +1,25 @@
+---
+import { lettering } from '../lettering.js';
+
+interface Props {
+  lines: string[];
+  // How much taller than drawn the letters stand. Every row fills the
+  // headline's width, so the longest line sets the shape and copy changes
+  // keep it.
+  stretch?: number;
+}
+const { lines, stretch = 1.57 } = Astro.props;
+const rows = lines.map(lettering);
+const aspect = (Math.max(...rows.map(({ width }) => width)) + 6) / 110 / stretch;
+---
+<span class="headline-text">{lines.join(' ')}</span>
+{rows.map(({ letters, width }) => (
+  <svg style={{ aspectRatio: String(aspect) }} viewBox={`-3 -5 ${width + 6} 110`} preserveAspectRatio="none" aria-hidden="true" fill="currentColor" fill-rule="evenodd">
+    {letters.map(({ x, d, tilt }) => d && <path transform={`translate(${x}) rotate(${tilt} 30 50)`} d={d} />)}
+  </svg>
+))}
+<style>
+  .headline-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  svg { display: block; width: 100%; height: auto; }
+  svg + svg { color: #ffb13e; margin-top: -.3%; }
+</style>
