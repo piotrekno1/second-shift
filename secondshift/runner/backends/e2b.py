@@ -24,7 +24,7 @@ import tempfile
 import threading
 import uuid
 from collections.abc import Buffer, Callable, Iterator, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import suppress
 from pathlib import Path
 from typing import IO, BinaryIO
 
@@ -41,31 +41,30 @@ from e2b import (
     Template,
 )
 
-from secondshift.agent.image.egress import ALLOWED_HOSTS, REGISTRY_HOSTS
+from secondshift.agent.image.egress import REGISTRY_HOSTS
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS, DockerError
-from secondshift.runner.dao import session_host_instance, set_session_host_instance
-from secondshift.runner.hosts.base import (
-    RunnerConfigurationError,
-    SandboxHost,
-    SandboxHosts,
-    session_lifetime_seconds,
+from secondshift.runner.backends.base import SandboxHost, session_lifetime_seconds
+from secondshift.runner.backends.vm import (
+    CHECK_LABEL,
+    CHECK_VM_SECONDS,
+    COPY_TIMEOUT_SECONDS,
+    MAX_FETCHED_BYTES,
+    MAX_SESSION_CONTAINERS,
+    PROVIDER_DOMAINS,
+    SESSION_LABEL,
+    VmHost,
+    VmHosts,
+    safe_member,
+    session_domains,
+    vm_memory_gib,
 )
 from secondshift.runner_protocol.environments import SandboxIsolation
 from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
 
-SESSION_LABEL = "secondshift-session"
-CHECK_LABEL = "secondshift-check"
-# A login check takes about a minute. E2B kills its sandbox after this, even
-# if the runner never does.
-CHECK_SANDBOX_SECONDS = 15 * 60
 # Docker in the sandbox needs root. The commands themselves are the runner's.
 ROOT = "root"
-# Where the runner's folders go in the sandbox, and their archives on the way.
-HOST_ROOT = "/srv/secondshift"
+# Where the runner's folders go on their way in and out of the sandbox.
 TRANSFER_DIR = "/tmp"
-# Folders coming back from a sandbox were written by the sandbox.
-MAX_FETCHED_BYTES = 4 * 1024**3
-COPY_TIMEOUT_SECONDS = 600
 # E2B's sandbox IDs are about 20 lowercase letters and digits.
 SANDBOX_ID = re.compile(r"[a-z0-9]{1,64}")
 # E2B's idempotency keys: lowercase letters, digits and hyphens.
@@ -76,9 +75,6 @@ MAX_REASON_LENGTH = 200
 TEMPLATE_UBUNTU = "24.04"
 START_DOCKER = "sudo sh -c 'dockerd >/var/log/dockerd.log 2>&1 &'"
 DOCKER_READY = "sudo docker info >/dev/null 2>&1"
-# The sandbox holds the session's sandbox and agent containers, Docker and its
-# own system. It gets the sandbox's CPUs, and both containers' memory plus this.
-TEMPLATE_EXTRA_MEMORY_GIB = 2
 
 
 class E2BApi:
@@ -100,24 +96,16 @@ class E2BApi:
             raise self.failed("list sandboxes", error) from error
 
     def create(self, spec: RunnerSessionSpec) -> str:
-        # Setup reaches the registries through its proxy in the sandbox, and
-        # Claude Code or Codex their provider through theirs. The sandbox's own
-        # policy is the second wall, and lasts the whole session.
-        domains = [
-            *(REGISTRY_HOSTS if spec.setup else ()),
-            *(() if spec.agent.uses_model_api else sorted(ALLOWED_HOSTS)),
-        ]
         return self.create_sandbox(
             SESSION_LABEL,
             spec.session_id,
             session_lifetime_seconds(spec),
-            domains,
+            session_domains(spec),
         )
 
     def create_check(self, name: str) -> str:
-        """A sandbox for one login check, which reaches only the providers."""
         return self.create_sandbox(
-            CHECK_LABEL, name, CHECK_SANDBOX_SECONDS, sorted(ALLOWED_HOSTS)
+            CHECK_LABEL, name, CHECK_VM_SECONDS, PROVIDER_DOMAINS
         )
 
     def create_sandbox(
@@ -157,7 +145,7 @@ class E2BApi:
         except Exception as error:
             raise self.failed("reach the session's sandbox", error) from error
 
-    def kill(self, sandbox_id: str) -> None:
+    def destroy(self, sandbox_id: str) -> None:
         try:
             Sandbox.kill(sandbox_id, api_key=self.api_key)
         except Exception as error:
@@ -311,12 +299,11 @@ class E2BProcess:
             self.handle.kill()
 
 
-class E2BHost(SandboxHost):
+class E2BHost(VmHost):
     """One session's sandbox. Docker and file copies go through E2B's API."""
 
     def __init__(self, sandbox: Sandbox) -> None:
         self.sandbox = sandbox
-        self.runtime: list[str] | None = None
         self.pins: list[str] | None = None
 
     def begin(self, command: Sequence[str], has_input: bool) -> CommandHandle:
@@ -398,12 +385,6 @@ class E2BHost(SandboxHost):
     def shell(self, script: str, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> int:
         return self.execute(["sh", "-c", script], timeout)
 
-    def path(self, local: Path) -> str:
-        root = settings.RUNNER_WORK_ROOT.resolve()
-        if not local.is_relative_to(root):
-            raise RunnerProtocolError("Only the runner's own folders reach a sandbox.")
-        return f"{HOST_ROOT}/{local.relative_to(root).as_posix()}"
-
     def put(self, local: Path) -> None:
         remote = shlex.quote(self.path(local))
         archive = f"{TRANSFER_DIR}/secondshift-{uuid.uuid4().hex}.tar"
@@ -476,19 +457,10 @@ class E2BHost(SandboxHost):
         with suppress(RunnerProtocolError, subprocess.TimeoutExpired):
             self.shell(f"rm -rf {shlex.quote(self.path(local))}")
 
-    def runtime_flags(self) -> list[str]:
-        # The sandbox runs plain Docker, and the sandbox is the boundary.
-        if self.runtime is None:
-            self.runtime = self.seccomp_flags()
-        return self.runtime
-
-    def verify_runtime(self) -> None:
-        self.runtime_flags()
-
     def proxy_flags(self) -> list[str]:
         # The sandbox has no DNS server, so the proxies get the names they reach.
         if self.pins is None:
-            self.pins = pinned_hosts([*REGISTRY_HOSTS, *sorted(ALLOWED_HOSTS)])
+            self.pins = pinned_hosts([*REGISTRY_HOSTS, *PROVIDER_DOMAINS])
         return self.pins
 
 
@@ -502,22 +474,13 @@ def copy_limited(chunks: Iterator[bytes], output: IO[bytes], limit: int) -> None
         output.write(chunk)
 
 
-def safe_member(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
-    """The sandbox wrote these files. Leave out what the data filter refuses:
-    links and paths that leave the folder, and devices.
-    """
-    try:
-        return tarfile.data_filter(member, dest)
-    except tarfile.FilterError:
-        return None
-
-
 def template_size(sandbox_cpus: float, sandbox_memory_bytes: int) -> tuple[int, int]:
-    """CPUs and MiB for a sandbox that holds a sandbox and an agent container."""
-    gib = sandbox_memory_bytes / 1024**3
-    return math.ceil(sandbox_cpus), (
-        math.ceil(gib * 2) + TEMPLATE_EXTRA_MEMORY_GIB
-    ) * 1024
+    """CPUs and MiB for every session, with or without Claude Code or Codex.
+
+    A template has one size, so it fits the most containers a session runs.
+    """
+    memory_gib = vm_memory_gib(sandbox_memory_bytes, MAX_SESSION_CONTAINERS)
+    return math.ceil(sandbox_cpus), memory_gib * 1024
 
 
 def pull_script(images: Sequence[str]) -> str:
@@ -557,10 +520,11 @@ def build_template(
     )
 
 
-class E2BHosts(SandboxHosts):
-    """A fresh E2B sandbox for each session, and for each login check."""
+class E2BHosts(VmHosts):
+    """A fresh E2B sandbox for each session, and for each login check.
 
-    proxies_per_session = True
+    E2B answers a create once the sandbox runs, so there is nothing to wait for.
+    """
 
     @classmethod
     def isolation(cls) -> SandboxIsolation:
@@ -571,37 +535,5 @@ class E2BHosts(SandboxHosts):
             settings.RUNNER_E2B_API_KEY, settings.RUNNER_E2B_TEMPLATE
         )
 
-    def verify(self) -> None:
-        try:
-            self.api.check()
-        except RunnerProtocolError as error:
-            raise RunnerConfigurationError(str(error)) from error
-
-    def open(self, spec: RunnerSessionSpec) -> SandboxHost:
-        session_id = spec.session_id
-        sandbox_id = session_host_instance(session_id)
-        if not sandbox_id:
-            # A start that failed after creating the sandbox left it labelled.
-            sandbox_id = self.api.find(session_id) or self.api.create(spec)
-            set_session_host_instance(session_id, sandbox_id)
-        return E2BHost(self.api.connect(sandbox_id))
-
-    def attach(self, session_id: str) -> SandboxHost:
-        sandbox_id = session_host_instance(session_id)
-        if not sandbox_id:
-            raise RunnerProtocolError("The session has no sandbox.")
-        return E2BHost(self.api.connect(sandbox_id))
-
-    def close(self, session_id: str) -> None:
-        # A start that crashed before recording its sandbox left it labelled.
-        sandbox_id = session_host_instance(session_id) or self.api.find(session_id)
-        if sandbox_id:
-            self.api.kill(sandbox_id)
-
-    @contextmanager
-    def check_host(self) -> Iterator[SandboxHost]:
-        sandbox_id = self.api.create_check(f"check-{uuid.uuid4().hex[:12]}")
-        try:
-            yield E2BHost(self.api.connect(sandbox_id))
-        finally:
-            self.api.kill(sandbox_id)
+    def connect(self, vm: str) -> SandboxHost:
+        return E2BHost(self.api.connect(vm))

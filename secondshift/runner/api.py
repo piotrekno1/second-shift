@@ -14,8 +14,8 @@ from secondshift.runner.agents import (
     execute_agent,
     remove_agent_credentials,
 )
+from secondshift.runner.backends import get_hosts, sandbox_isolation
 from secondshift.runner.dao import has_sessions
-from secondshift.runner.hosts import get_hosts, sandbox_isolation
 from secondshift.runner.relay import (
     answer_call,
     collect_calls,

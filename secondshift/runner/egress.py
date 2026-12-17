@@ -22,8 +22,8 @@ from django.conf import settings
 from secondshift.agent.image import egress as proxy
 from secondshift.agent.image.egress import PROXY_PORT
 from secondshift.docker.commands import DockerError
+from secondshift.runner.backends import SandboxHost, get_host
 from secondshift.runner.containers import sandbox_flags
-from secondshift.runner.hosts import SandboxHost, get_host
 from secondshift.runner_protocol.agents import HOST_ALIAS
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 

@@ -11,19 +11,19 @@ import pytest
 
 import secondshift.runner
 from secondshift.config.constants import SandboxBackend
+from secondshift.runner.backends import LocalHost, SandboxHosts, hosts_class
 from secondshift.runner.containers import sandbox_flags
-from secondshift.runner.hosts import LocalHost, SandboxHosts, hosts_class
 from secondshift.runner_protocol.environments import SandboxIsolation
 
 RUNNER = Path(secondshift.runner.__file__).parent
-HOSTS = RUNNER / "hosts"
+BACKENDS = RUNNER / "backends"
 SKIPPED = {"tests", "migrations"}
 
 
 def runner_modules() -> Iterator[Path]:
     for path in sorted(RUNNER.rglob("*.py")):
         relative = path.relative_to(RUNNER)
-        if SKIPPED.intersection(relative.parts) or path.is_relative_to(HOSTS):
+        if SKIPPED.intersection(relative.parts) or path.is_relative_to(BACKENDS):
             continue
         yield path
 
@@ -82,7 +82,7 @@ def test_the_local_host_runs_docker_with_server_arguments(
         kwargs["stdout"].write(b"done")
         return subprocess.CompletedProcess(command, 3)
 
-    monkeypatch.setattr("secondshift.runner.hosts.local.subprocess.run", run)
+    monkeypatch.setattr("secondshift.runner.backends.local.subprocess.run", run)
     output: BinaryIO = io.BytesIO()
 
     code = LocalHost().stream(

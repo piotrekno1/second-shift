@@ -2,7 +2,7 @@
 
 from django.conf import settings
 
-from secondshift.runner.hosts import SandboxHost
+from secondshift.runner.backends import SandboxHost
 
 
 def sandbox_name(session_id: str) -> str:

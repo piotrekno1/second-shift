@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from secondshift.runner import setup
-from secondshift.runner.hosts import LocalHost
+from secondshift.runner.backends import LocalHost
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.setup import run_setup, setup_command, setup_proxy_address

@@ -8,8 +8,8 @@ from typing import Any
 import pytest
 
 from secondshift.runner import egress
+from secondshift.runner.backends import LocalHost
 from secondshift.runner.egress import AgentEgress, prepare_egress
-from secondshift.runner.hosts import LocalHost
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 
 IMAGE = "sha256:" + "a" * 64

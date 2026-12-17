@@ -14,7 +14,7 @@ from django.conf import settings
 from django.http import HttpRequest
 
 from secondshift.runner import dao
-from secondshift.runner.hosts import hosts_class
+from secondshift.runner.backends import hosts_class
 from secondshift.runner_protocol.relay import RelayedAnswer, RelayedCall
 
 # How long an agent waits for the worker to answer one call.

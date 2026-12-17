@@ -12,6 +12,12 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 
 from secondshift.runner.agent_images import AGENT_IMAGES, agents_configured
+from secondshift.runner.backends import (
+    RunnerConfigurationError,
+    SandboxHost,
+    SandboxHosts,
+    get_hosts,
+)
 from secondshift.runner.collection import (
     BASELINE_DIR,
     collect,
@@ -35,12 +41,6 @@ from secondshift.runner.dao import (
     set_command_timeout,
 )
 from secondshift.runner.egress import PROXY_IMAGE
-from secondshift.runner.hosts import (
-    RunnerConfigurationError,
-    SandboxHost,
-    SandboxHosts,
-    get_hosts,
-)
 from secondshift.runner.models import RunnerCommand, RunnerSession
 from secondshift.runner.sources import sweep_sources, unpack_source
 from secondshift.runner_protocol.collection import OUTPUTS_DIR

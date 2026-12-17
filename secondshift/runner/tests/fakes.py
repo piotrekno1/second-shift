@@ -10,7 +10,7 @@ import pytest
 
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS
 from secondshift.runner.agent_credentials import provisioning_public_key
-from secondshift.runner.hosts import LocalHost
+from secondshift.runner.backends import LocalHost
 from secondshift.runner_protocol.client import HttpRunnerClient
 from secondshift.runner_protocol.environments import RunnerEnvironments
 from secondshift.runner_protocol.relay import RELAY_OFF
