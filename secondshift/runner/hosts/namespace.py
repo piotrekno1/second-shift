@@ -8,7 +8,6 @@ machine, and the VM is the boundary between sessions.
 
 import base64
 import math
-import re
 import shlex
 import shutil
 import subprocess
@@ -34,6 +33,7 @@ from secondshift.runner.hosts.base import (
     SandboxHosts,
     session_lifetime_seconds,
 )
+from secondshift.runner_protocol.environments import SandboxIsolation
 from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
 
 API_URL = "https://{region}.compute.namespaceapis.com"
@@ -59,9 +59,6 @@ VM_EXTRA_MEMORY_GIB = 2
 # fits, and never less memory in GiB than CPUs.
 VM_CPUS = (2, 4, 8, 16, 32)
 VM_MEMORY_GIB = (2, 4, 8, 16, 32, 64, 128, 256, 512)
-# Docker's memory format, such as 2g or 512m.
-DOCKER_MEMORY = re.compile(r"(\d+(?:\.\d+)?)([bkmg]?)", re.IGNORECASE)
-DOCKER_MEMORY_UNITS = {"": 1, "b": 1, "k": 1024, "m": 1024**2, "g": 1024**3}
 READY_TIMEOUT_SECONDS = 180
 READY_POLL_SECONDS = 1
 # Where the runner's folders go on the VM.
@@ -242,20 +239,13 @@ class VmShape:
     memory_gib: int
 
 
-def vm_shape(sandbox_cpus: str, sandbox_memory: str, containers: int = 1) -> VmShape:
+def vm_shape(
+    sandbox_cpus: float, sandbox_memory_bytes: int, containers: int = 1
+) -> VmShape:
     """The smallest VM that holds this many containers with these Docker
     limits. They share the CPUs."""
-    try:
-        cpus = math.ceil(float(sandbox_cpus))
-    except ValueError as error:
-        raise RunnerConfigurationError("SECONDSHIFT_RUNNER_CPUS is invalid") from error
-    memory = DOCKER_MEMORY.fullmatch(sandbox_memory.strip())
-    if cpus < 1 or memory is None:
-        raise RunnerConfigurationError(
-            "SECONDSHIFT_RUNNER_CPUS or SECONDSHIFT_RUNNER_MEMORY is invalid"
-        )
-    number, unit = memory.groups()
-    gib = float(number) * DOCKER_MEMORY_UNITS[unit.lower()] / 1024**3
+    cpus = math.ceil(sandbox_cpus)
+    gib = sandbox_memory_bytes / 1024**3
     needed = max(cpus, math.ceil(gib * containers) + VM_EXTRA_MEMORY_GIB)
     vm_cpus = next((size for size in VM_CPUS if size >= cpus), None)
     vm_memory = next((size for size in VM_MEMORY_GIB if size >= needed), None)
@@ -508,6 +498,10 @@ class NamespaceHosts(SandboxHosts):
     """A fresh Namespace VM for each session, and for each login check."""
 
     proxies_per_session = True
+
+    @classmethod
+    def isolation(cls) -> SandboxIsolation:
+        return SandboxIsolation.NAMESPACE
 
     def __init__(self, api: NamespaceApi | None = None) -> None:
         self.api = api or NamespaceApi(

@@ -35,6 +35,7 @@ from secondshift.runner.tests.fakes import RecordingHost
 from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
 
 TOKEN = "nsct_secret-token"
+GIB = 1024**3
 SPEC = RunnerSessionSpec(
     run_id=7,
     session_key="7" * 32,
@@ -108,8 +109,8 @@ def hosts(settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any
 def test_every_vm_gets_a_token_that_can_do_nothing_and_no_way_out(
     settings: Any,
 ) -> None:
-    settings.RUNNER_CPUS = "3"
-    settings.RUNNER_MEMORY = "5g"
+    settings.RUNNER_CPUS = 3.0
+    settings.RUNNER_MEMORY = 5 * GIB
     fake = FakeNamespace()
 
     assert fake.api().create(SPEC) == "vm1"
@@ -145,25 +146,23 @@ def test_every_vm_gets_a_token_that_can_do_nothing_and_no_way_out(
     ("cpus", "memory", "shape"),
     [
         # The defaults: room for Docker and the VM's own system.
-        ("2", "2g", VmShape(2, 4)),
-        ("0.5", "512m", VmShape(2, 4)),
-        ("1.5", "1536M", VmShape(2, 4)),
-        ("3", "5g", VmShape(4, 8)),
-        ("16", "2g", VmShape(16, 16)),
-        ("2", "100g", VmShape(2, 128)),
+        (2, 2 * GIB, VmShape(2, 4)),
+        (0.5, 512 * 1024**2, VmShape(2, 4)),
+        (1.5, 1536 * 1024**2, VmShape(2, 4)),
+        (3, 5 * GIB, VmShape(4, 8)),
+        (16, 2 * GIB, VmShape(16, 16)),
+        (2, 100 * GIB, VmShape(2, 128)),
     ],
 )
 def test_the_vm_is_sized_from_the_sandbox_limits(
-    cpus: str, memory: str, shape: VmShape
+    cpus: float, memory: int, shape: VmShape
 ) -> None:
     assert vm_shape(cpus, memory) == shape
 
 
-@pytest.mark.parametrize(
-    ("cpus", "memory"), [("lots", "2g"), ("0", "2g"), ("2", "2t"), ("64", "2g")]
-)
+@pytest.mark.parametrize(("cpus", "memory"), [(2, 2048 * GIB), (64, 2 * GIB)])
 def test_a_runner_with_sandbox_limits_no_vm_fits_does_not_start(
-    cpus: str, memory: str
+    cpus: float, memory: int
 ) -> None:
     with pytest.raises(RunnerConfigurationError):
         vm_shape(cpus, memory)

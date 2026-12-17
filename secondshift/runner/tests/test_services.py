@@ -72,8 +72,8 @@ def test_call_id_cannot_be_reused_with_different_arguments(tmp_path: Path) -> No
 def test_container_flags_are_server_owned(settings, tmp_path: Path) -> None:
     settings.RUNNER_RUNTIME = "runsc"
     settings.RUNNER_PIDS_LIMIT = 64
-    settings.RUNNER_MEMORY = "1g"
-    settings.RUNNER_CPUS = "1"
+    settings.RUNNER_MEMORY = 1024**3
+    settings.RUNNER_CPUS = 1.5
     settings.RUNNER_SANDBOX_UID = 65534
     settings.RUNNER_SANDBOX_GID = 65534
     command = DockerRunnerService.create_command(
@@ -92,8 +92,9 @@ def test_container_flags_are_server_owned(settings, tmp_path: Path) -> None:
     # gVisor uses its own kernel and does not request Docker seccomp.
     assert not any("seccomp" in part for part in command)
     assert "--privileged" not in command
-    assert "--memory=1g" in command
-    assert "--memory-swap=1g" in command
+    assert "--memory=1073741824b" in command
+    assert "--memory-swap=1073741824b" in command
+    assert "--cpus=1.5" in command
     assert "--user=65534:65534" in command
     mounts = [
         part for part in command if part.startswith(("--mount", "-v", "--volume"))

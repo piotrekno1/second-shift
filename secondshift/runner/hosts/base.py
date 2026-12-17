@@ -7,12 +7,16 @@ from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 from typing import BinaryIO
 
+from django.conf import settings
+
+from secondshift.config.constants import SandboxRuntime
 from secondshift.docker.commands import (
     DEFAULT_TIMEOUT_SECONDS,
     IMAGE_ID_PATTERN,
     INFO_TIMEOUT_SECONDS,
     DockerError,
 )
+from secondshift.runner_protocol.environments import SandboxIsolation
 from secondshift.runner_protocol.sessions import MAX_SETUP_SECONDS, RunnerSessionSpec
 
 # Time a session needs past its run's limit: the last command in flight, and
@@ -170,6 +174,11 @@ class SandboxHosts(ABC):
     # when the runner starts.
     shared: SandboxHost | None = None
 
+    @classmethod
+    @abstractmethod
+    def isolation(cls) -> SandboxIsolation:
+        """What separates these sandboxes, for the control plane to show."""
+
     @abstractmethod
     def verify(self) -> None:
         """Fail closed at startup unless sessions can get a host."""
@@ -201,6 +210,12 @@ class SameHost(SandboxHosts):
     def __init__(self, host: SandboxHost) -> None:
         self.host = host
         self.shared = host
+
+    @classmethod
+    def isolation(cls) -> SandboxIsolation:
+        if settings.RUNNER_RUNTIME == SandboxRuntime.GVISOR:
+            return SandboxIsolation.GVISOR
+        return SandboxIsolation.DOCKER
 
     def verify(self) -> None:
         self.host.verify_runtime()

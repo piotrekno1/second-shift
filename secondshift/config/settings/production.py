@@ -5,6 +5,7 @@ from secondshift.config.constants import (
     Environment,
     Service,
 )
+from secondshift.config.env_values import refuse_problems
 from secondshift.config.settings.base import *
 
 if ENVIRONMENT != Environment.PRODUCTION:
@@ -84,10 +85,7 @@ problems = [
         "All SECONDSHIFT_GITHUB_APP_* settings must be set together",
     ),
 ]
-if found := [message for problem, message in problems if problem]:
-    raise ImproperlyConfigured(
-        "Production settings are incomplete:\n- " + "\n- ".join(found)
-    )
+refuse_problems("Production settings are incomplete", problems)
 
 # --- HTTPS hardening ---------------------------------------------------------
 

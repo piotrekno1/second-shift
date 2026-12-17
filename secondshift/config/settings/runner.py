@@ -5,7 +5,6 @@ has its own apps, database credentials, authentication token, and network policy
 """
 
 import os
-import re
 import secrets
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,7 +21,14 @@ from secondshift.config.constants import (
     SandboxRuntime,
     Service,
 )
-from secondshift.config.env_values import env_choice, env_int
+from secondshift.config.env_values import (
+    env_choice,
+    env_cpus,
+    env_int,
+    env_match,
+    env_memory,
+    refuse_problems,
+)
 from secondshift.config.logging import logging_config
 from secondshift.runner_protocol.agents import local_agent_broker_url
 from secondshift.runner_protocol.environments import (
@@ -103,7 +109,12 @@ RUNNER_RUNTIME = env_choice(
     AppEnv.RUNNER_RUNTIME, SandboxRuntime, default=SandboxRuntime.GVISOR
 )
 RUNNER_NAMESPACE_TOKEN = env.str("SECONDSHIFT_RUNNER_NAMESPACE_TOKEN", default="")
-RUNNER_NAMESPACE_REGION = env.str("SECONDSHIFT_RUNNER_NAMESPACE_REGION", default="us")
+RUNNER_NAMESPACE_REGION = env_match(
+    "SECONDSHIFT_RUNNER_NAMESPACE_REGION",
+    default="us",
+    pattern=r"[a-z0-9-]+",
+    what="a Namespace region, such as us",
+)
 # Long enough for a project's full checks on the sandbox's 2 CPUs.
 RUNNER_COMMAND_TIMEOUT_SECONDS = env_int(
     "SECONDSHIFT_RUNNER_COMMAND_TIMEOUT_SECONDS", default=300, minimum=1
@@ -111,8 +122,9 @@ RUNNER_COMMAND_TIMEOUT_SECONDS = env_int(
 RUNNER_COMMAND_OUTPUT_MAX_BYTES = env_int(
     "SECONDSHIFT_RUNNER_COMMAND_OUTPUT_MAX_BYTES", default=1024 * 1024, minimum=1024
 )
-RUNNER_MEMORY = env.str("SECONDSHIFT_RUNNER_MEMORY", default="2g")
-RUNNER_CPUS = env.str("SECONDSHIFT_RUNNER_CPUS", default="2")
+# In bytes.
+RUNNER_MEMORY = env_memory("SECONDSHIFT_RUNNER_MEMORY", default="2g")
+RUNNER_CPUS = env_cpus("SECONDSHIFT_RUNNER_CPUS", default="2")
 # Threads count too. SecondShift's own tests peak at about 520, and Node
 # starts a thread pool per process.
 RUNNER_PIDS_LIMIT = env_int("SECONDSHIFT_RUNNER_PIDS_LIMIT", default=1024, minimum=1)
@@ -125,33 +137,40 @@ RUNNER_SANDBOX_GID = env_int(
     "SECONDSHIFT_RUNNER_SANDBOX_GID", default=os.getgid() or UNPRIVILEGED_ID, minimum=0
 )
 
-if len(RUNNER_SERVICE_TOKEN) < 32:
-    raise ImproperlyConfigured(
-        "SECONDSHIFT_RUNNER_SERVICE_TOKEN must contain at least 32 characters. "
-        "On a single host, start SecondShift once to generate it in runner.env."
-    )
 # Plain Docker is for one person's machine. A server runs gVisor.
 docker_on_a_server = RUNNER_SANDBOX_BACKEND == SandboxBackend.DOCKER and not SINGLE_HOST
-if docker_on_a_server and RUNNER_RUNTIME != SandboxRuntime.GVISOR:
-    raise ImproperlyConfigured(
-        "SECONDSHIFT_RUNNER_RUNTIME must be runsc (gVisor) on a server"
-    )
-if RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE and not RUNNER_NAMESPACE_TOKEN:
-    raise ImproperlyConfigured(
-        "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN must be set to run sandboxes on Namespace"
-    )
-if not re.fullmatch(r"[a-z0-9-]+", RUNNER_NAMESPACE_REGION):
-    raise ImproperlyConfigured("SECONDSHIFT_RUNNER_NAMESPACE_REGION is invalid")
 # Each workspace is chowned to the sandbox user. Without root that only works
 # for the runner's own user and groups, so fail at startup, not on the first run.
-if os.geteuid() != 0 and (
+other_sandbox_user = os.geteuid() != 0 and (
     os.geteuid() != RUNNER_SANDBOX_UID
     or RUNNER_SANDBOX_GID not in {os.getegid(), *os.getgroups()}
-):
-    raise ImproperlyConfigured(
-        "SECONDSHIFT_RUNNER_SANDBOX_UID/GID name another user, which needs a "
-        "runner running as root. Unset them to use the runner's own user."
-    )
+)
+# The process refuses to start, and lists every problem at once.
+refuse_problems(
+    "Runner settings are incomplete",
+    [
+        (
+            len(RUNNER_SERVICE_TOKEN) < 32,
+            "SECONDSHIFT_RUNNER_SERVICE_TOKEN must contain at least 32 characters. "
+            "On a single host, start SecondShift once to generate it in runner.env.",
+        ),
+        (
+            docker_on_a_server and RUNNER_RUNTIME != SandboxRuntime.GVISOR,
+            "SECONDSHIFT_RUNNER_RUNTIME must be runsc (gVisor) on a server",
+        ),
+        (
+            RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE
+            and not RUNNER_NAMESPACE_TOKEN,
+            "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN must be set to run sandboxes on "
+            "Namespace",
+        ),
+        (
+            other_sandbox_user,
+            "SECONDSHIFT_RUNNER_SANDBOX_UID/GID name another user, which needs a "
+            "runner running as root. Unset them to use the runner's own user.",
+        ),
+    ],
+)
 
 LOGGING = logging_config(
     env.str(AppEnv.LOG_LEVEL, default="INFO").upper(), Service.RUNNER

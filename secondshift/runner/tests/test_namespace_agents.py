@@ -30,6 +30,7 @@ from secondshift.runner.tests.fakes import RecordingHost
 from secondshift.runner.tests.test_namespace import SPEC, TOKEN, FakeNamespace
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.credentials import encrypt_agent_auth
+from secondshift.runner_protocol.environments import SandboxIsolation
 from secondshift.runner_protocol.relay import RelayedAnswer
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput
 from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
@@ -92,6 +93,10 @@ class OwnHosts(SandboxHosts):
     """Each session and check on the one fake VM."""
 
     proxies_per_session = True
+
+    @classmethod
+    def isolation(cls) -> SandboxIsolation:
+        return SandboxIsolation.NAMESPACE
 
     def __init__(self, vm: AgentVm) -> None:
         self.vm = vm
@@ -406,8 +411,8 @@ def test_an_inbox_that_never_starts_fails_the_run(
 def test_a_vm_for_a_cli_agent_reaches_its_providers_and_fits_two_containers(
     settings: Any,
 ) -> None:
-    settings.RUNNER_CPUS = "2"
-    settings.RUNNER_MEMORY = "2g"
+    settings.RUNNER_CPUS = 2.0
+    settings.RUNNER_MEMORY = 2 * 1024**3
     fake = FakeNamespace()
 
     fake.api().create(replace(SPEC, agent=AgentBackend.CODEX, setup=("npm ci",)))
@@ -428,8 +433,8 @@ def test_a_vm_for_the_built_in_agent_still_reaches_nothing() -> None:
 
 
 def test_vm_sizes_count_every_container() -> None:
-    assert vm_shape("2", "2g", 2) == VmShape(2, 8)
-    assert vm_shape("2", "512m", 2) == VmShape(2, 4)
+    assert vm_shape(2, 2 * 1024**3, 2) == VmShape(2, 8)
+    assert vm_shape(2, 512 * 1024**2, 2) == VmShape(2, 4)
 
 
 def test_a_check_vm_reaches_only_the_providers_and_is_destroyed(

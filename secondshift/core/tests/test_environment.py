@@ -307,3 +307,28 @@ def test_a_namespace_runner_needs_a_token_and_no_gvisor(tmp_path: Path) -> None:
     assert ready.stdout.strip() == "namespace"
     assert unknown.returncode != 0
     assert "SECONDSHIFT_RUNNER_SANDBOX_BACKEND must be one of" in unknown.stderr
+
+
+def test_a_runner_lists_every_problem_and_checks_its_limits(tmp_path: Path) -> None:
+    both = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "both",
+        script=BACKEND,
+        SECONDSHIFT_RUNNER_SANDBOX_BACKEND="namespace",
+        **{**SANDBOX, "SECONDSHIFT_RUNNER_SERVICE_TOKEN": "short"},
+    )
+    memory = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path / "memory",
+        script=BACKEND,
+        SECONDSHIFT_RUNNER_MEMORY="2 gigs",
+        **SANDBOX,
+    )
+
+    assert both.returncode != 0
+    assert "Runner settings are incomplete" in both.stderr
+    assert "SECONDSHIFT_RUNNER_SERVICE_TOKEN must contain" in both.stderr
+    assert "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN must be set" in both.stderr
+    # On Docker too, a bad limit stops the runner, not its first sandbox.
+    assert memory.returncode != 0
+    assert "SECONDSHIFT_RUNNER_MEMORY must be a memory size" in memory.stderr

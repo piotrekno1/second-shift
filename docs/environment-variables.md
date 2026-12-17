@@ -112,7 +112,7 @@ Put these in `runner.env` unless the table names other services:
 | `SECONDSHIFT_RUNNER_SETUP_PROXY_ADDRESS` | Runner-only address of the setup proxy, which lets [setup commands](repository-configuration.md#setup-commands) reach package registries. Empty on a server turns setup off. On one machine the runner starts its own proxy. See [setup commands](runners.md#setup-commands). |
 | `SECONDSHIFT_RUNNER_SETUP_NETWORK` | Runner-only internal Docker network for setup containers. Default `secondshift-setup`. The runner refuses a network that isn't internal. On one machine it creates the network. |
 | `SECONDSHIFT_RUNNER_SETUP_TIMEOUT_SECONDS` | Runner-only time limit for each setup command. Default `600`, at most `900`. |
-| `SECONDSHIFT_RUNNER_MEMORY` | Runner only. Memory for each command sandbox, with no extra swap. Default `2g`. See [Sandbox and compute](sandbox.md). |
+| `SECONDSHIFT_RUNNER_MEMORY` | Runner only. Memory for each command sandbox, with no extra swap, in Docker's format, such as `2g` or `512m`. Default `2g`. See [Sandbox and compute](sandbox.md). |
 | `SECONDSHIFT_RUNNER_CPUS` | Runner only. CPUs for each command sandbox. Default `2`. On [Namespace](sandbox-namespace.md), this and the memory also size each VM. |
 | `SECONDSHIFT_RUNNER_PIDS_LIMIT` | Runner only. Processes for each command sandbox. Default `1024`. |
 | `SECONDSHIFT_RUNNER_COMMAND_TIMEOUT_SECONDS` | Runner only. Time limit for each command in a sandbox. Default `300`. The image needs a `timeout` command. |

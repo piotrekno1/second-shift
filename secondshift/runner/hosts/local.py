@@ -8,7 +8,11 @@ from django.conf import settings
 from secondshift.config.constants import SandboxRuntime
 from secondshift.docker import commands
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS
-from secondshift.runner.hosts.base import RunnerConfigurationError, SandboxHost
+from secondshift.runner.hosts.base import (
+    RunnerConfigurationError,
+    SameHost,
+    SandboxHost,
+)
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 
 
@@ -87,3 +91,10 @@ class LocalHost(SandboxHost):
             raise RunnerConfigurationError(
                 f"Docker runtime {settings.RUNNER_RUNTIME} is not registered."
             )
+
+
+class LocalHosts(SameHost):
+    """Every session on the runner's own Docker."""
+
+    def __init__(self) -> None:
+        super().__init__(LocalHost())
