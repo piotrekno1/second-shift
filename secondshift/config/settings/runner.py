@@ -155,12 +155,12 @@ refuse_problems(
     [
         (
             not RUNNER_SERVICE_TOKEN,
-            "SECONDSHIFT_RUNNER_SERVICE_TOKEN must be set. On a single host, start "
+            f"{AppEnv.RUNNER_SERVICE_TOKEN} must be set. On a single host, start "
             "SecondShift once to generate it in runner.env.",
         ),
         (
             docker_on_a_server and RUNNER_RUNTIME != SandboxRuntime.GVISOR,
-            "SECONDSHIFT_RUNNER_RUNTIME must be runsc (gVisor) on a server",
+            f"{AppEnv.RUNNER_RUNTIME} must be runsc (gVisor) on a server",
         ),
         (
             RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE

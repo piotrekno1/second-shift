@@ -47,15 +47,14 @@ def write_generated_env(data_dir: Path) -> None:
         token = secrets.token_urlsafe(48)
         files = {
             "runner.env": (
-                f"SECONDSHIFT_RUNNER_SERVICE_TOKEN={token}\n\n"
-                + default_runner_images()
+                f"{AppEnv.RUNNER_SERVICE_TOKEN}={token}\n\n" + default_runner_images()
             ),
             ".env": (
-                "# Generated on first start. Back it up: SECONDSHIFT_ENCRYPTION_KEY\n"
+                f"# Generated on first start. Back it up: {AppEnv.ENCRYPTION_KEY}\n"
                 "# decrypts stored connection credentials.\n"
                 f"{AppEnv.SECRET_KEY}={secrets.token_urlsafe(48)}\n"
                 f"{AppEnv.ENCRYPTION_KEY}={Fernet.generate_key().decode()}\n"
-                f"SECONDSHIFT_RUNNER_SERVICE_TOKEN={token}\n"
+                f"{AppEnv.RUNNER_SERVICE_TOKEN}={token}\n"
             ),
         }
         for name, content in files.items():  # .env last: it marks completion
