@@ -448,9 +448,9 @@ class NamespaceHosts(VmHosts):
             settings.RUNNER_NAMESPACE_TOKEN, settings.RUNNER_NAMESPACE_REGION
         )
 
-    def verify(self) -> None:
+    def verify(self, images: Sequence[str]) -> None:
         vm_shape(settings.RUNNER_CPUS, settings.RUNNER_MEMORY)
-        super().verify()
+        super().verify(images)
 
     def wait_ready(self, vm: str) -> None:
         self.api.wait_ready(vm)

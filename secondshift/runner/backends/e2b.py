@@ -11,7 +11,9 @@ sandbox gets none. Its firewall matches the names in TLS and HTTP requests, so
 the runner resolves the few names its proxies reach and pins them.
 """
 
+import hashlib
 import io
+import json
 import math
 import os
 import re
@@ -43,7 +45,11 @@ from e2b import (
 
 from secondshift.agent.image.egress import REGISTRY_HOSTS
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS, DockerError
-from secondshift.runner.backends.base import SandboxHost, session_lifetime_seconds
+from secondshift.runner.backends.base import (
+    RunnerConfigurationError,
+    SandboxHost,
+    session_lifetime_seconds,
+)
 from secondshift.runner.backends.vm import (
     CHECK_LABEL,
     CHECK_VM_SECONDS,
@@ -75,6 +81,8 @@ MAX_REASON_LENGTH = 200
 TEMPLATE_UBUNTU = "24.04"
 START_DOCKER = "sudo sh -c 'dockerd >/var/log/dockerd.log 2>&1 &'"
 DOCKER_READY = "sudo docker info >/dev/null 2>&1"
+# The tag sessions start from: the latest build, whatever it was built with.
+DEFAULT_TAG = "default"
 
 
 class E2BApi:
@@ -94,6 +102,16 @@ class E2BApi:
             Sandbox.list(limit=1, api_key=self.api_key).next_items()
         except Exception as error:
             raise self.failed("list sandboxes", error) from error
+
+    def build_tags(self) -> list[str]:
+        """The tags on the build sessions start from."""
+        try:
+            builds = Template.list_builds(
+                self.template, tags=[DEFAULT_TAG], api_key=self.api_key
+            ).next_items()
+        except Exception as error:
+            raise self.failed(f"read the template {self.template}", error) from error
+        return builds[0].tags if builds else []
 
     def create(self, spec: RunnerSessionSpec) -> str:
         return self.create_sandbox(
@@ -483,6 +501,13 @@ def template_size(sandbox_cpus: float, sandbox_memory_bytes: int) -> tuple[int, 
     return math.ceil(sandbox_cpus), memory_gib * 1024
 
 
+def template_tag(images: Sequence[str]) -> str:
+    """Names a build by what's in it, so the runner can tell it's out of date."""
+    cpus, memory_mb = template_size(settings.RUNNER_CPUS, settings.RUNNER_MEMORY)
+    content = json.dumps([TEMPLATE_UBUNTU, sorted(images), cpus, memory_mb])
+    return "fit-" + hashlib.sha256(content.encode()).hexdigest()[:16]
+
+
 def pull_script(images: Sequence[str]) -> str:
     """Start Docker for the build step, pull every image, and stop it again."""
     pulls = " && ".join(shlex.join(["docker", "pull", image]) for image in images)
@@ -513,6 +538,8 @@ def build_template(
     Template.build(
         template,
         name,
+        # Tags replace the default one, which sessions start from.
+        tags=[DEFAULT_TAG, template_tag(images)],
         cpu_count=cpus,
         memory_mb=memory_mb,
         on_build_logs=on_log,
@@ -534,6 +561,19 @@ class E2BHosts(VmHosts):
         self.api = api or E2BApi(
             settings.RUNNER_E2B_API_KEY, settings.RUNNER_E2B_TEMPLATE
         )
+
+    def verify(self, images: Sequence[str]) -> None:
+        super().verify(images)
+        try:
+            tags = self.api.build_tags()
+        except RunnerProtocolError as error:
+            raise RunnerConfigurationError(str(error)) from error
+        if template_tag(images) not in tags:
+            raise RunnerConfigurationError(
+                f"The E2B template {self.api.template} wasn't built with this "
+                "runner's images, CPUs and memory. Build it with e2b_template, "
+                "then start the runner again."
+            )
 
     def connect(self, vm: str) -> SandboxHost:
         return E2BHost(self.api.connect(vm))

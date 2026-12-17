@@ -224,7 +224,7 @@ def test_a_runner_whose_credentials_are_refused_does_not_start(
     api.refuse = True
 
     with pytest.raises(RunnerConfigurationError, match="refused the runner's key"):
-        hosts.verify()
+        hosts.verify([])
 
 
 def test_only_the_runners_own_folders_reach_a_vm(settings: Any, tmp_path: Path) -> None:

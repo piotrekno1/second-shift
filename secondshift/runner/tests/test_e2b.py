@@ -1,6 +1,7 @@
 """Sessions on E2B sandboxes: what the runner asks for, and what it accepts back."""
 
 import io
+import re
 import select
 import shlex
 import socket
@@ -26,6 +27,7 @@ from secondshift.runner.backends.e2b import (
     E2BHosts,
     pull_script,
     template_size,
+    template_tag,
 )
 from secondshift.runner.models import RunnerSession
 from secondshift.runner.tests.test_namespace import VmDocker, tar_with
@@ -42,6 +44,7 @@ SPEC = RunnerSessionSpec(
     time_limit_seconds=1800,
 )
 SESSION_ID = SPEC.session_id
+IMAGES = ["python:3.13-slim@sha256:ab", "proxy@sha256:ef"]
 
 
 @dataclass
@@ -50,8 +53,13 @@ class Listed:
 
 
 @dataclass
+class Build:
+    tags: list[str]
+
+
+@dataclass
 class Page:
-    items: list[Listed]
+    items: list[Any]
 
     def next_items(self) -> list[Listed]:
         return self.items
@@ -63,6 +71,7 @@ class FakeSandboxApi:
 
     calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     listed: list[Listed] = field(default_factory=list)
+    builds: list[Build] = field(default_factory=list)
     refuse: Exception | None = None
 
     def call(self, method: str, **arguments: Any) -> None:
@@ -77,6 +86,10 @@ class FakeSandboxApi:
     def list_sandboxes(self, **arguments: Any) -> Page:
         self.call("list", **arguments)
         return Page(self.listed)
+
+    def list_builds(self, template: str, **arguments: Any) -> Page:
+        self.call("list_builds", template=template, **arguments)
+        return Page(self.builds)
 
     def connect(self, sandbox_id: str, **arguments: Any) -> str:
         self.call("connect", sandbox_id=sandbox_id, **arguments)
@@ -96,6 +109,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeSandboxApi:
     monkeypatch.setattr(e2b.Sandbox, "list", api.list_sandboxes)
     monkeypatch.setattr(e2b.Sandbox, "connect", api.connect)
     monkeypatch.setattr(e2b.Sandbox, "kill", api.kill)
+    monkeypatch.setattr(e2b.Template, "list_builds", api.list_builds)
     monkeypatch.setattr(e2b, "E2BHost", lambda sandbox: sandbox)
     return api
 
@@ -171,7 +185,50 @@ def test_a_runner_whose_key_e2b_refuses_does_not_start(fake: FakeSandboxApi) -> 
     fake.refuse = SandboxException("401: invalid API key")
 
     with pytest.raises(RunnerConfigurationError, match="invalid API key"):
-        E2BHosts(E2BApi(API_KEY, "tpl")).verify()
+        E2BHosts(E2BApi(API_KEY, "tpl")).verify(IMAGES)
+
+
+def test_a_runner_starts_on_a_template_built_with_its_images_and_size(
+    fake: FakeSandboxApi,
+) -> None:
+    fake.builds = [Build([e2b.DEFAULT_TAG, template_tag(IMAGES)])]
+
+    E2BHosts(E2BApi(API_KEY, "tpl")).verify(IMAGES)
+
+    assert (
+        "list_builds",
+        {"template": "tpl", "tags": ["default"], "api_key": API_KEY},
+    ) in fake.calls
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"images": [*IMAGES, "node:24@sha256:cd"]},
+        {"RUNNER_MEMORY": 4 * 1024**3},
+        {"RUNNER_CPUS": 4},
+    ],
+)
+def test_a_runner_does_not_start_on_a_template_built_with_other_images_or_size(
+    fake: FakeSandboxApi, settings: Any, change: dict[str, Any]
+) -> None:
+    fake.builds = [Build([e2b.DEFAULT_TAG, template_tag(IMAGES)])]
+    images = change.pop("images", IMAGES)
+    for name, value in change.items():
+        setattr(settings, name, value)
+
+    with pytest.raises(RunnerConfigurationError, match="Build it with e2b_template"):
+        E2BHosts(E2BApi(API_KEY, "tpl")).verify(images)
+
+
+def test_a_runner_does_not_start_without_its_template(fake: FakeSandboxApi) -> None:
+    with pytest.raises(RunnerConfigurationError, match="Build it with e2b_template"):
+        E2BHosts(E2BApi(API_KEY, "tpl")).verify(IMAGES)
+
+
+def test_the_tag_names_the_images_whatever_their_order() -> None:
+    assert template_tag(IMAGES) == template_tag(IMAGES[::-1])
+    assert re.fullmatch(r"fit-[0-9a-f]{16}", template_tag(IMAGES))
 
 
 def test_a_sandbox_is_found_by_its_session_label(fake: FakeSandboxApi) -> None:
@@ -577,3 +634,16 @@ def test_every_image_is_pulled_into_the_template_or_the_build_fails() -> None:
         inner
     )
     assert inner.endswith("exit $status")
+
+
+def test_a_build_is_tagged_with_what_the_runner_checks_at_startup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: dict[str, Any] = {}
+    monkeypatch.setattr(
+        e2b.Template, "build", lambda template, name, **options: built.update(options)
+    )
+
+    e2b.build_template(API_KEY, "tpl", IMAGES, lambda line: None)
+
+    assert built["tags"] == ["default", template_tag(IMAGES)]

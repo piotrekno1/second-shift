@@ -101,7 +101,7 @@ def test_a_whole_session_runs_on_its_own_sandbox(
     api = E2BApi(key, TEMPLATE)
     hosts = E2BHosts(api)
     service = DockerRunnerService(hosts)
-    hosts.verify()
+    hosts.verify([IMAGE, PROXY_IMAGE])
     session_id = spec.session_id
     try:
         started = time.monotonic()

@@ -4,7 +4,7 @@ import djclick as click
 from django.conf import settings
 
 from secondshift.runner.backends.e2b import E2BHosts, build_template
-from secondshift.runner.services import enabled_images, support_images
+from secondshift.runner.services import runner_images
 
 
 @click.command()
@@ -16,7 +16,7 @@ def command() -> None:
     """
     if not settings.RUNNER_E2B_API_KEY:
         raise click.ClickException("Set SECONDSHIFT_RUNNER_E2B_API_KEY first.")
-    images = list(dict.fromkeys([*enabled_images(), *support_images(E2BHosts())]))
+    images = runner_images(E2BHosts())
     for image in images:
         click.echo(f"Adding {image}")
     build_template(

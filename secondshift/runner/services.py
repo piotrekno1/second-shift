@@ -94,6 +94,11 @@ def enabled_images() -> list[str]:
     return list(dict.fromkeys(settings.RUNNER_ENVIRONMENTS.images.values()))
 
 
+def runner_images(hosts: SandboxHosts) -> list[str]:
+    """Every image the runner pulls or bakes into its sandboxes' template."""
+    return list(dict.fromkeys([*enabled_images(), *support_images(hosts)]))
+
+
 def ignore_missing(
     function: Callable[..., object], path: str, error: BaseException
 ) -> None:
@@ -111,13 +116,13 @@ class DockerRunnerService:
     def verify_configuration(self) -> None:
         settings.RUNNER_WORK_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
         sweep_sources()
-        self.hosts.verify()
+        self.hosts.verify(runner_images(self.hosts))
         if self.hosts.shared is not None:
             self.ensure_image(self.hosts.shared)
 
     def ensure_image(self, host: SandboxHost) -> None:
         """Pull every image this runner uses at startup, so no run waits on it."""
-        for image in [*enabled_images(), *support_images(self.hosts)]:
+        for image in runner_images(self.hosts):
             self.pull_image(host, image)
 
     def pull_image(self, host: SandboxHost, image: str) -> None:

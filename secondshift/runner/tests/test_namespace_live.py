@@ -90,7 +90,7 @@ def test_a_whole_session_runs_on_its_own_vm(
     api = NamespaceApi(token, settings.RUNNER_NAMESPACE_REGION)
     hosts = NamespaceHosts(api)
     service = DockerRunnerService(hosts)
-    hosts.verify()
+    hosts.verify([])
     session_id = spec.session_id
     try:
         started = time.monotonic()

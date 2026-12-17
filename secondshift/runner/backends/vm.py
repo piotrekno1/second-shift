@@ -12,7 +12,7 @@ import math
 import tarfile
 import uuid
 from abc import abstractmethod
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import IO, Protocol
@@ -155,7 +155,7 @@ class VmHosts(SandboxHosts):
         """Remove what the runner kept to reach an ended VM."""
         return None
 
-    def verify(self) -> None:
+    def verify(self, images: Sequence[str]) -> None:
         try:
             self.api.check()
         except RunnerProtocolError as error:

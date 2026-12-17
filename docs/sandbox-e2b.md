@@ -21,7 +21,7 @@ need gVisor.
    With Compose:
 
    ```sh
-   dc exec runner python manage.py e2b_template \
+   dc run --rm --no-deps runner python manage.py e2b_template \
      --settings=secondshift.config.settings.runner
    ```
 
@@ -32,7 +32,9 @@ need gVisor.
    build takes a few minutes.
 4. Restart the runner.
 
-The runner checks the key when it starts, so a wrong one shows up right away.
+When the runner starts, it checks the key and the template. Each build is
+tagged with the images, CPUs and memory it was built for. A runner whose
+template was built with others refuses to start until you build it again.
 
 ## What happens during a run
 
