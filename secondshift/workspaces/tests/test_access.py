@@ -3,8 +3,6 @@ import re
 from pathlib import Path
 
 import pytest
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AbstractUser
 from django.http import HttpResponse
 from django.test import Client
 
@@ -19,10 +17,7 @@ from secondshift.workspaces.access import (
 )
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
-
-
-def user(name: str) -> AbstractUser:
-    return get_user_model().objects.create_user(username=name, email=f"{name}@x.dev")
+from secondshift.workspaces.tests.factories import make_user
 
 
 def post(client: Client, path: str, body: dict[str, object]) -> HttpResponse:
@@ -49,11 +44,11 @@ def job_in(workspace: Workspace) -> Job:
 
 @pytest.fixture
 def team(db: object) -> dict[str, object]:
-    owner = user("owner")
+    owner = make_user("owner")
     workspace = create_workspace("Team", "team", owner)
     people: dict[str, object] = {"workspace": workspace, "owner": owner}
     for role in (Role.ADMIN, Role.MEMBER):
-        person = user(role)
+        person = make_user(role)
         workspace.memberships.create(user=person, role=role)
         people[role] = person
     return people
@@ -102,9 +97,9 @@ def test_admins_run_the_work_but_cannot_touch_credentials(
 
 @pytest.mark.django_db
 def test_objects_in_another_workspace_are_not_found(client: Client) -> None:
-    person = user("person")
+    person = make_user("person")
     create_workspace("Mine", "mine", person)
-    theirs = job_in(create_workspace("Theirs", "theirs", user("stranger")))
+    theirs = job_in(create_workspace("Theirs", "theirs", make_user("stranger")))
     client.force_login(person)
 
     assert client.get(f"/api/jobs/{theirs.pk}").status_code == 404
@@ -125,7 +120,7 @@ def test_only_staff_are_offered_admin(client: Client, team: dict) -> None:
 
 @pytest.mark.django_db
 def test_a_person_without_a_workspace_can_do_nothing(client: Client) -> None:
-    client.force_login(user("newcomer"))
+    client.force_login(make_user("newcomer"))
 
     body = client.get("/api/me").json()
 
@@ -152,9 +147,9 @@ def test_members_cannot_start_runs(client: Client, team: dict[str, object]) -> N
 
 @pytest.mark.django_db
 def test_a_person_works_in_one_workspace_at_a_time(client: Client) -> None:
-    person = user("person")
+    person = make_user("person")
     first = create_workspace("First", "first", person)
-    second = create_workspace("Second", "second", user("other"))
+    second = create_workspace("Second", "second", make_user("other"))
     second.memberships.create(user=person, role=Role.MEMBER)
     job_in(first)
     job_in(second)
@@ -190,9 +185,9 @@ def test_a_person_works_in_one_workspace_at_a_time(client: Client) -> None:
 
 @pytest.mark.django_db
 def test_only_members_can_choose_a_workspace(client: Client) -> None:
-    person = user("person")
+    person = make_user("person")
     create_workspace("Mine", "mine", person)
-    theirs = create_workspace("Theirs", "theirs", user("stranger"))
+    theirs = create_workspace("Theirs", "theirs", make_user("stranger"))
     client.force_login(person)
 
     response = post(client, "/api/workspaces/current", {"workspace_id": theirs.pk})
@@ -203,9 +198,9 @@ def test_only_members_can_choose_a_workspace(client: Client) -> None:
 
 @pytest.mark.django_db
 def test_leaving_the_chosen_workspace_falls_back_to_the_first(client: Client) -> None:
-    person = user("person")
+    person = make_user("person")
     create_workspace("Mine", "mine", person)
-    other = create_workspace("Other", "other", user("other"))
+    other = create_workspace("Other", "other", make_user("other"))
     other.memberships.create(user=person, role=Role.ADMIN)
     client.force_login(person)
     post(client, "/api/workspaces/current", {"workspace_id": other.pk})

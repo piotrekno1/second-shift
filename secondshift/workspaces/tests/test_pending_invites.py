@@ -1,20 +1,16 @@
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.test import Client
 
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.invites import create_invite, invite_path, revoke_invite
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
-
-
-def user(name: str) -> AbstractUser:
-    return get_user_model().objects.create_user(username=name, email=f"{name}@x.dev")
+from secondshift.workspaces.tests.factories import make_user
 
 
 @pytest.fixture
 def workspace(db: object) -> Workspace:
-    return create_workspace("Acme", "acme", user("owner"))
+    return create_workspace("Acme", "acme", make_user("owner", email="owner@x.dev"))
 
 
 def open_link_then_sign_in(client: Client, token: str, person: AbstractUser) -> None:
@@ -26,7 +22,7 @@ def test_signing_in_after_a_link_asks_before_joining(
     client: Client, workspace: Workspace
 ) -> None:
     new = create_invite(workspace, "admin", workspace.memberships.get().user)
-    person = user("person")
+    person = make_user("person")
     create_workspace("Own", "own", person)
     open_link_then_sign_in(client, new.token, person)
 
@@ -52,7 +48,7 @@ def test_dismissing_forgets_the_invite_without_joining(
     client: Client, workspace: Workspace
 ) -> None:
     new = create_invite(workspace, "member", None)
-    person = user("person")
+    person = make_user("person")
     open_link_then_sign_in(client, new.token, person)
 
     assert client.post("/api/invites/pending/dismiss").status_code == 204
@@ -66,7 +62,7 @@ def test_a_revoked_invite_cannot_be_accepted_later(
     client: Client, workspace: Workspace
 ) -> None:
     new = create_invite(workspace, "member", None)
-    person = user("person")
+    person = make_user("person")
     open_link_then_sign_in(client, new.token, person)
     revoke_invite(new.invite)
 

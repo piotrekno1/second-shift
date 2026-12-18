@@ -1,17 +1,13 @@
 import json
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.http import HttpResponse
 from django.test import Client
 
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
-
-
-def user(name: str) -> AbstractUser:
-    return get_user_model().objects.create_user(username=name, email=f"{name}@x.dev")
+from secondshift.workspaces.tests.factories import make_user
 
 
 def membership(workspace: Workspace, person: AbstractUser) -> WorkspaceMembership:
@@ -28,7 +24,9 @@ def set_role(client: Client, item: WorkspaceMembership, role: str) -> HttpRespon
 
 @pytest.fixture
 def team(db: object) -> dict[str, object]:
-    owner, admin, member = user("owner"), user("admin"), user("member")
+    owner, admin, member = (
+        make_user(name, email=f"{name}@x.dev") for name in ("owner", "admin", "member")
+    )
     workspace = create_workspace("Acme", "acme", owner)
     workspace.memberships.create(user=admin, role="admin")
     workspace.memberships.create(user=member, role="member")
@@ -49,7 +47,7 @@ def test_everyone_sees_members_owners_first(client: Client, team: dict) -> None:
 
 @pytest.mark.django_db
 def test_an_owner_who_joined_later_still_comes_first(client: Client) -> None:
-    early, founder = user("early"), user("founder")
+    early, founder = make_user("early"), make_user("founder")
     workspace = create_workspace("Team", "team", early)
     workspace.memberships.filter(user=early).update(role="member")
     workspace.memberships.create(user=founder, role="owner")
@@ -104,7 +102,7 @@ def test_the_last_owner_stays(client: Client, team: dict) -> None:
 def test_members_of_other_workspaces_are_out_of_reach(
     client: Client, team: dict
 ) -> None:
-    stranger = user("stranger")
+    stranger = make_user("stranger")
     theirs = create_workspace("Other", "other", stranger)
     client.force_login(team["owner"])
 

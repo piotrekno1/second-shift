@@ -1,8 +1,6 @@
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
 
 from secondshift.workspaces.dao import create_workspace, pending_invites
@@ -19,15 +17,12 @@ from secondshift.workspaces.models import (
     WorkspaceInvite,
     WorkspaceMembership,
 )
-
-
-def user(name: str) -> AbstractUser:
-    return get_user_model().objects.create_user(username=name)
+from secondshift.workspaces.tests.factories import make_user
 
 
 @pytest.fixture
 def workspace(db: object) -> Workspace:
-    return create_workspace("Team", "team", user("owner"))
+    return create_workspace("Team", "team", make_user("owner"))
 
 
 def test_only_a_hash_of_the_token_is_stored(workspace: Workspace) -> None:
@@ -42,7 +37,7 @@ def test_only_a_hash_of_the_token_is_stored(workspace: Workspace) -> None:
 
 def test_accepting_adds_the_person_with_the_role_once(workspace: Workspace) -> None:
     new = create_invite(workspace, "admin", None)
-    person = user("person")
+    person = make_user("person")
 
     membership = accept_invite(new.token, person)
 
@@ -51,7 +46,7 @@ def test_accepting_adds_the_person_with_the_role_once(workspace: Workspace) -> N
     assert new.invite.accepted_by == person
     assert list(pending_invites(workspace)) == []
     with pytest.raises(InviteError, match="expired or was already used"):
-        accept_invite(new.token, user("second"))
+        accept_invite(new.token, make_user("second"))
 
 
 def test_members_keep_their_role_and_the_link_stays_unused(
@@ -77,7 +72,7 @@ def test_expired_and_revoked_invites_cannot_be_used(workspace: Workspace) -> Non
     for token in (expired.token, revoked.token):
         assert find_invite(token) is None
         with pytest.raises(InviteError):
-            accept_invite(token, user(f"late-{token[:4]}"))
+            accept_invite(token, make_user(f"late-{token[:4]}"))
     assert list(pending_invites(workspace)) == []
     assert WorkspaceMembership.objects.count() == 1
 
