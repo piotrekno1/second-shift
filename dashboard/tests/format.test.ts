@@ -434,7 +434,7 @@ test('runStats distinguishes CLI-reported usage, zero and unavailable usage', ()
   }
   assert.deepEqual(
     runStats(base).map((stat) => stat.text),
-    ['123 tok reported', 'Subscription'],
+    ['123 tok reported', 'No extra cost'],
   )
   assert.equal(runStats(base)[0].title, 'CLI-reported: 120 input · 3 output tokens')
   assert.equal(runStats({ ...base, model_tokens: 0 })[0].text, '0 tok reported')

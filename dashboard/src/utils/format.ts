@@ -387,8 +387,8 @@ export function runStats(run: RunStatSource, now = Date.now()): RunStat[] {
   if (agentUsage) {
     stats.push({
       key: 'cost',
-      text: 'Subscription',
-      title: "Uses the login's plan allowance, not dollars",
+      text: 'No extra cost',
+      title: "Used the subscription's plan allowance, so the spend limit does not apply",
     })
   } else if (run.model_cost_usd !== null) {
     const spent = formatCost(run.model_cost_usd, run.model_cost_partial)

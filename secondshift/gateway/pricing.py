@@ -98,6 +98,8 @@ class SpendCeiling:
     # Which limit stops the run first.
     limited_by: CeilingLimit | None = None
     rates: ModelRates | None = None
+    # The subscription login's name, for a subscription run.
+    login: str = ""
 
 
 def spend_ceiling(

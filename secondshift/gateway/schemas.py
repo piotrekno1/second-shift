@@ -14,3 +14,5 @@ class SpendCeilingSchema(Schema):
     limited_by: CeilingLimit | None
     input_usd_per_million: float | None
     output_usd_per_million: float | None
+    # The subscription login's name. Empty for a model provider.
+    login: str

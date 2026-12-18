@@ -6,7 +6,9 @@ from django.test import Client
 from django.utils import timezone
 from pydantic import ValidationError
 
-from secondshift.connections.models import Connection
+from secondshift.connections.execution import choose_execution
+from secondshift.connections.models import AgentConnection, Connection
+from secondshift.connections.tests.fixtures import offer_agents
 from secondshift.gateway.models import RunToken
 from secondshift.gateway.pricing import CeilingKind, spend_ceiling
 from secondshift.jobs.limits import effective_limits
@@ -336,6 +338,33 @@ def test_a_job_shows_the_most_its_next_run_can_spend(client: Client, job: Job) -
     assert by_tokens["max_usd"] == pytest.approx(
         capped["output_usd_per_million"] * 50_000 / 1_000_000
     )
+
+
+def test_a_subscription_job_names_its_login_and_spends_no_dollars(
+    client: Client, job: Job, settings: Any
+) -> None:
+    owner = workspace_owner(job.workspace)
+    client.force_login(owner)
+    settings.AGENT_IMAGE = "server-owned-agent"
+    offer_agents()
+    login = AgentConnection.objects.create(
+        workspace=job.workspace,
+        owner=owner,
+        backend="claude_code",
+        display_name="Team plan",
+        auth_data="never-in-the-response",
+    )
+    choose_execution(job.workspace, login=login)
+
+    response = client.get(f"/api/jobs/{job.pk}")
+    ceiling = response.json()["spend_ceiling"]
+
+    assert ceiling["kind"] == "subscription"
+    assert ceiling["login"] == "Team plan"
+    assert ceiling["max_usd"] is None
+    # The token limit still stops the run.
+    assert ceiling["token_budget"] == 2_000_000
+    assert "never-in-the-response" not in response.content.decode()
 
 
 @pytest.mark.django_db

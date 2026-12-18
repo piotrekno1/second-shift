@@ -39,7 +39,10 @@ def job_spend_ceiling(
         )
     if execution.connection is not None:
         return SpendCeiling(
-            CeilingKind.SUBSCRIPTION, execution.connection.default_model, budget
+            CeilingKind.SUBSCRIPTION,
+            execution.connection.default_model,
+            budget,
+            login=execution.connection.display_name,
         )
     return None
 

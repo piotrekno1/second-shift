@@ -19,6 +19,8 @@ const props = defineProps<{
   description?: string
   /** Where an empty field takes its value from, e.g. "the workspace". */
   inheritedFrom: string
+  /** A line under a limit, by its key, such as why it does not apply. */
+  notes?: Record<string, string>
   saving: boolean
   error: string | null
 }>()
@@ -102,6 +104,7 @@ function save(): void {
           >{{ source(item) }}{{ warning(item) }} Maximum
           {{ formatLimit(item.unit, item.maximum) }}.</small
         >
+        <small v-if="notes?.[item.key]" class="run-limit-note">{{ notes[item.key] }}</small>
         <small class="run-limit-help">{{ item.help }}</small>
       </div>
       <p v-if="error" class="need-notice run-limit-wide">{{ error }}</p>

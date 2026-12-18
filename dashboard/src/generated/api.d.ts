@@ -601,6 +601,8 @@ export interface components {
       input_usd_per_million: number | null
       /** Output Usd Per Million */
       output_usd_per_million: number | null
+      /** Login */
+      login: string
     }
     /**
      * CeilingKind
