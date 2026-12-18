@@ -1,7 +1,7 @@
 """Model gateway: the only way a run reaches a model provider.
 
 A run authenticates with a short-lived token bound to that run. The gateway
-checks the path, model and token budget, injects the workspace's API key and
+checks the path, model, token budget and spend cap, injects the workspace's API key and
 streams the provider's answer back, recording token usage. The run never sees
 the provider key.
 """
@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 ANTHROPIC_VERSION = "2023-06-01"
 # The gateway refuses a run past its token budget with this message.
 TOKEN_BUDGET_MESSAGE = "This run has used its token budget."
+# And past its spend cap with this one.
+SPEND_CAP_MESSAGE = "This run has reached its spend cap."
 STREAM_INTERRUPTED_MESSAGE = "The provider stream was interrupted."
 
 
@@ -223,7 +225,7 @@ async def read_payload(
 def check_request(
     run_token: RunToken, family: ModelFamily, path: str, payload: dict[str, Any]
 ) -> tuple[str, bool]:
-    """The model, and whether the call counts against the token budget."""
+    """The model, and whether the call counts against the run's budgets."""
     model = payload["model"]
     # The run's frozen plan decides, so editing the provider mid-run changes
     # nothing for runs already started.
@@ -241,8 +243,16 @@ def check_request(
             f"Model {model} is not allowed for this workspace.",
         )
     metered = path in ROUTES[family].metered
-    if metered and run_token.used_tokens >= run_token.budget_tokens:
-        refusal = GatewayRefusal(family, 429, "rate_limit_error", TOKEN_BUDGET_MESSAGE)
+    if not metered:
+        return model, metered
+    # A request in flight is priced when it ends, so the last one can go over.
+    message = ""
+    if run_token.used_tokens >= run_token.budget_tokens:
+        message = TOKEN_BUDGET_MESSAGE
+    elif run_token.spend_cap_reached:
+        message = SPEND_CAP_MESSAGE
+    if message:
+        refusal = GatewayRefusal(family, 429, "rate_limit_error", message)
         # Provider SDKs retry a 429 unless told not to. Waiting never helps here.
         refusal.response["x-should-retry"] = "false"
         raise refusal

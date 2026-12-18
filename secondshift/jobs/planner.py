@@ -278,6 +278,7 @@ def compile_execution_plan(
             max_tool_result_chars=settings.AGENT_MAX_TOOL_RESULT_CHARS,
             token_budget=limits[RunLimit.TOKEN_BUDGET],
             timeout_seconds=limits[RunLimit.TIMEOUT_SECONDS],
+            max_spend_cents=limits[RunLimit.MAX_SPEND],
         ),
         tools=tuple(tool.name for tool in plan_tools(ready, capabilities)),
         # Backends that cannot start sub-agents get none. Lowering the server

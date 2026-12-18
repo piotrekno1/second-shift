@@ -102,6 +102,7 @@ def test_plan_contains_only_effective_approved_tools(db) -> None:
             "max_tool_result_chars": 65536,
             "token_budget": 2_000_000,
             "timeout_seconds": 900,
+            "max_spend_cents": 200,
         },
         "subagents": 0,
         "tools": [

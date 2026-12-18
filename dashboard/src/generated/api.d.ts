@@ -689,12 +689,13 @@ export interface components {
      * RunLimit
      * @enum {string}
      */
-    RunLimit: 'max_turns' | 'max_tool_calls' | 'token_budget' | 'timeout_seconds'
+    RunLimit:
+      'max_turns' | 'max_tool_calls' | 'token_budget' | 'timeout_seconds' | 'max_spend_cents'
     /**
      * LimitUnit
      * @enum {string}
      */
-    LimitUnit: 'count' | 'tokens' | 'seconds'
+    LimitUnit: 'count' | 'tokens' | 'seconds' | 'usd_cents'
     /** TriggerChangeSchema */
     TriggerChangeSchema: {
       trigger: components['schemas']['TriggerSchema']
@@ -1414,6 +1415,8 @@ export interface components {
       token_budget?: number | null
       /** Timeout Seconds */
       timeout_seconds?: number | null
+      /** Max Spend Cents */
+      max_spend_cents?: number | null
     }
     /** MemberSchema */
     MemberSchema: {

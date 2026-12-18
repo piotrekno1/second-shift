@@ -48,7 +48,7 @@ other model. Leave it empty to allow any model the provider offers.
 
 Runs on an API key show their cost on the job page and in **Runs**, next to
 their tokens, and the Overview totals the week by job. Each run stops at its
-[token budget](spend.md#run-limits).
+[token and spend limits](spend.md#run-limits), $2.00 by default.
 SecondShift has no monthly budget, so set a spending limit with the provider
 too.
 

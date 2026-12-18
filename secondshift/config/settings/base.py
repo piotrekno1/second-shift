@@ -497,6 +497,11 @@ TRIGGER_MAX_RUNS_PER_HOUR_CEILING = env.int(
 MODEL_RUN_TOKEN_BUDGET, MODEL_RUN_TOKEN_BUDGET_CEILING = run_limit(
     "MODEL_RUN_TOKEN_BUDGET", default=2_000_000, ceiling=20_000_000, minimum=1
 )
+# Per-run dollar cap, in US cents at list price. Models without a known price
+# are bounded by the token budget alone.
+RUN_MAX_SPEND_CENTS, RUN_MAX_SPEND_CENTS_CEILING = run_limit(
+    "RUN_MAX_SPEND_CENTS", default=200, ceiling=5_000, minimum=1
+)
 GATEWAY_MAX_BODY_BYTES = 32 * 1024 * 1024
 GATEWAY_READ_TIMEOUT_SECONDS = 600
 

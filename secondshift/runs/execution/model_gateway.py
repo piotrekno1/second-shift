@@ -26,13 +26,14 @@ class ModelGatewayConfigurationError(RuntimeError):
 
 
 def issue_run_token(run: Run, connection: Connection) -> str:
-    """A gateway token that ends with the run's time limit and token budget."""
+    """A gateway token that ends with the run's time limit, tokens and spend."""
     return issue_token(
         run.pk,
         run.workspace_id,
         connection,
         expires_at=run_deadline(run),
         budget_tokens=run.plan.limit(RunLimit.TOKEN_BUDGET),
+        budget_cents=run.plan.agent.limits.max_spend_cents,
     )
 
 

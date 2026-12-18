@@ -1,4 +1,4 @@
-"""Run budgets: model requests, tool calls and tokens.
+"""Run budgets: model requests, tool calls, tokens and spend.
 
 The agent sees when it has to finish. On its last allowed model request, or
 once its tool calls are used up, its tools are hidden and it is told to write
@@ -20,7 +20,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCall
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage
 
-from secondshift.gateway.proxy import TOKEN_BUDGET_MESSAGE
+from secondshift.gateway.proxy import SPEND_CAP_MESSAGE, TOKEN_BUDGET_MESSAGE
 from secondshift.jobs.execution_plan import ExecutionPlan
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runs.models import RunFailure
@@ -42,6 +42,7 @@ class Budget(StrEnum):
     REQUESTS = "requests"
     TOOL_CALLS = "tool_calls"
     TOKENS = "tokens"
+    SPEND = "spend"
 
 
 @dataclass(frozen=True)
@@ -49,11 +50,23 @@ class BudgetLimit:
     label: str
     limit: RunLimit
 
+    def amount(self, value: int) -> str:
+        """The limit in words, e.g. "2,000,000 tokens" or "$2.00 of model spend"."""
+        if self.limit == RunLimit.MAX_SPEND:
+            return f"${value / 100:,.2f} of {self.label}"
+        return f"{value:,} {self.label}"
+
 
 BUDGET_LIMITS = {
     Budget.REQUESTS: BudgetLimit("model requests", RunLimit.MAX_TURNS),
     Budget.TOOL_CALLS: BudgetLimit("tool calls", RunLimit.MAX_TOOL_CALLS),
     Budget.TOKENS: BudgetLimit("tokens", RunLimit.TOKEN_BUDGET),
+    Budget.SPEND: BudgetLimit("model spend", RunLimit.MAX_SPEND),
+}
+# The gateway's refusal for each budget it enforces.
+REFUSALS = {
+    TOKEN_BUDGET_MESSAGE: Budget.TOKENS,
+    SPEND_CAP_MESSAGE: Budget.SPEND,
 }
 
 
@@ -106,16 +119,20 @@ def exhausted_budget(messages: Sequence[ModelMessage], max_turns: int) -> Budget
     return Budget.REQUESTS if responses >= max_turns else Budget.TOOL_CALLS
 
 
-def is_token_budget_refusal(error: BaseException) -> bool:
+def gateway_refusal(error: BaseException) -> Budget | None:
+    """The budget the gateway refused a model request for, if it did."""
     if not isinstance(error, ModelHTTPError) or error.status_code != 429:
-        return False
-    return TOKEN_BUDGET_MESSAGE in str(error.body)
+        return None
+    body = str(error.body)
+    return next(
+        (budget for message, budget in REFUSALS.items() if message in body), None
+    )
 
 
 def budget_reason(budget: Budget, limit: int) -> str:
     spec = BUDGET_LIMITS[budget]
     return (
-        f"Stopped at {limit:,} {spec.label}, the run's limit. "
+        f"Stopped at {spec.amount(limit)}, the run's limit. "
         f"{raise_hint(spec.limit, limit)}"
     )
 

@@ -13,6 +13,8 @@ class RunLimitOverrides(models.Model):
     max_tool_calls = models.PositiveIntegerField(null=True, blank=True)
     token_budget = models.PositiveBigIntegerField(null=True, blank=True)
     timeout_seconds = models.PositiveIntegerField(null=True, blank=True)
+    # US cents.
+    max_spend_cents = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         abstract = True

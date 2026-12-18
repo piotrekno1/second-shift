@@ -25,7 +25,7 @@ from secondshift.runs.execution.budgets import (
     Budget,
     budget_failure,
     exhausted_budget,
-    is_token_budget_refusal,
+    gateway_refusal,
     limits_note,
     partial_report,
     reached_budget,
@@ -370,14 +370,10 @@ def execute_agent_run(run: Run, session_id: str) -> AgentResult:
                     partial_report(messages),
                     {"timed_out": True},
                 )
-            if not is_token_budget_refusal(root_error(error)):
+            refused = gateway_refusal(root_error(error))
+            if refused is None:
                 raise
-            return budget_result(
-                run,
-                Budget.TOKENS,
-                plan.limit(RunLimit.TOKEN_BUDGET),
-                messages,
-            )
+            return budget_result(run, refused, refused_limit(plan, refused), messages)
     report = str(result.output).strip()
     if not report:
         raise RuntimeError("The agent returned an empty report.")
@@ -385,6 +381,13 @@ def execute_agent_run(run: Run, session_id: str) -> AgentResult:
     if reached := reached_budget(result.usage, limits.max_turns, limits.max_tool_calls):
         details["budget_reached"] = str(reached)
     return AgentResult.success(run, report, details)
+
+
+def refused_limit(plan: ExecutionPlan, budget: Budget) -> int:
+    """The limit the gateway enforced. Only new plans have a spend cap."""
+    if budget == Budget.SPEND:
+        return plan.agent.limits.max_spend_cents or 0
+    return plan.limit(RunLimit.TOKEN_BUDGET)
 
 
 def budget_result(

@@ -272,6 +272,63 @@ def test_gateway_enforces_auth_paths_models_and_budget(
 
 
 @pytest.mark.django_db
+def test_gateway_stops_a_run_at_its_spend_cap(
+    client: Client, monkeypatch: pytest.MonkeyPatch, workspace: Workspace
+) -> None:
+    run = make_run(workspace)
+    token = issue_run_token(run, provider(workspace))
+    # 20 cents a request at Opus prices, over a 10 cent cap.
+    RunToken.objects.update(budget_cents=10)
+    body = {"usage": {"input_tokens": 20_000, "output_tokens": 4_000}}
+    calls = capture_post(monkeypatch, fake_upstream(body=json.dumps(body).encode()))
+    message = {"model": "claude-opus-5-5", "max_tokens": 10, "messages": []}
+
+    first = post(
+        client, "/gateway/anthropic/v1/messages", message, **{"x-api-key": token}
+    )
+    second = post(
+        client, "/gateway/anthropic/v1/messages", message, **{"x-api-key": token}
+    )
+
+    assert first.status_code == 200
+    stored = RunToken.objects.get(run=run)
+    assert stored.spent_usd == ModelUsage.objects.get(run=run).cost_usd
+    assert stored.spend_cap_reached
+    assert second.status_code == 429
+    assert second.json()["error"]["message"] == "This run has reached its spend cap."
+    assert second["x-should-retry"] == "false"
+    assert len(calls) == 1
+
+
+@pytest.mark.django_db
+def test_an_unpriced_model_is_bounded_by_tokens_alone(workspace: Workspace) -> None:
+    local = Connection.objects.create(
+        workspace=workspace,
+        provider=Connection.Provider.OPENAI_COMPATIBLE,
+        kind=Connection.Kind.MODEL,
+        display_name="Local",
+        endpoint_url="http://localhost:11434/v1",
+    )
+    token = RunToken.objects.create(
+        run=make_run(workspace),
+        connection=local,
+        token_hash="local",
+        expires_at=timezone.now(),
+        budget_tokens=1_000_000,
+        budget_cents=10,
+    )
+
+    async_to_sync(record_usage)(
+        token, "openai", "llama-local", 200, Usage(input_tokens=500_000)
+    )
+
+    token.refresh_from_db()
+    assert token.used_tokens == 500_000
+    assert token.spent_usd == 0
+    assert not token.spend_cap_reached
+
+
+@pytest.mark.django_db
 def test_gateway_refuses_a_run_planned_without_a_model(
     client: Client, monkeypatch: pytest.MonkeyPatch, workspace: Workspace
 ) -> None:

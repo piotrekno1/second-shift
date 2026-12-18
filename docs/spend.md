@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Control](control.md) · [Models](models.md) · [Configure](server-configuration.md)
 
-Every run has limits on model calls, tool calls, tokens and time. Triggers,
+Every run has limits on model calls, tool calls, tokens, spend and time. Triggers,
 subscription logins and the worker also cap how many runs start.
 
 ## See what you spend
@@ -29,6 +29,7 @@ total that leaves some runs out is marked as partial.
 | Tool calls | File reads, searches, commands and calls to connected services | 150 | 500 |
 | Tokens | Input and output tokens. Cached input counts as a tenth. | 2,000,000 | 20,000,000 |
 | Time | From when the run starts. Time in the queue doesn't count. | 15 minutes | 2 hours |
+| Spend | Model cost at list price, for runs on an API key | $2.00 | $50.00 |
 
 Owners and admins set limits for the whole workspace on **Settings**. Leave a
 field empty to use the server default.
@@ -41,6 +42,13 @@ above the server maximum. `.secondshift.yaml` cannot set limits.
 
 ![A job's Run limits: model and tool calls inherited from the workspace, tokens raised to 4M and time to 30 minutes](screenshots/control/job-run-limits.png)
 
+The spend limit stops the run once its model requests have cost that much.
+The request that crosses it still finishes, so a run can go a little over.
+SecondShift prices each request from a bundled price list. A model that isn't
+on it, such as a local model, has no price, so only the token limit applies to
+it. Runs on a subscription login spend the login's allowance, not dollars, so
+the spend limit doesn't apply to them.
+
 A run's limits are frozen when it is created. Changing one affects the next
 run, not one that is queued or running. Each run's prompt states its limits, so
 the agent can size its work.
@@ -50,7 +58,7 @@ the agent can size its work.
 When the agent is down to its last model call or out of tool calls, its tools
 are taken away and it writes the report with what it has. That run succeeds,
 and its timeline notes that the budget ran out. A run that still goes past a
-limit, or uses its whole token budget, fails as **Budget used up**. A run past
+limit, or reaches its token or spend limit, fails as **Budget used up**. A run past
 its time limit fails as **Timed out**. Both keep what the agent wrote so far as
 a partial report.
 
@@ -88,7 +96,7 @@ Schedules can't pile up: a tick is skipped while the job still has a run going.
 ## What is not capped
 
 Limits apply to each run. SecondShift has no workspace-wide token or dollar
-budget per day or month. Total spend is bounded by each run's limits, each
+budget per day or month yet. Total spend is bounded by each run's limits, each
 trigger's runs per hour, the job schedules, each subscription login's daily
 cap, and how many runs the server runs at once.
 
@@ -106,6 +114,8 @@ variables. Owners choose values up to the maximum.
 - **Tool calls**: `SECONDSHIFT_AGENT_MAX_TOOL_CALLS`, default 150, maximum 500.
 - **Tokens**: `SECONDSHIFT_MODEL_RUN_TOKEN_BUDGET`, default 2,000,000, maximum
   20,000,000.
+- **Spend**: `SECONDSHIFT_RUN_MAX_SPEND_CENTS`, in US cents. Default 200
+  ($2.00), maximum 5,000 ($50.00).
 - **Webhook runs per hour**: `SECONDSHIFT_TRIGGER_MAX_RUNS_PER_HOUR`, default
   10, maximum 60.
 

@@ -27,6 +27,7 @@ def issue_token(
     connection: Connection,
     expires_at: datetime,
     budget_tokens: int,
+    budget_cents: int | None,
 ) -> str:
     """Create a gateway token for one run. The plaintext is returned once."""
     if (
@@ -35,7 +36,9 @@ def issue_token(
     ):
         raise GatewayUnavailable("The model provider belongs to another workspace.")
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
-    create_run_token(run_id, connection, token_digest(token), expires_at, budget_tokens)
+    create_run_token(
+        run_id, connection, token_digest(token), expires_at, budget_tokens, budget_cents
+    )
     return token
 
 
