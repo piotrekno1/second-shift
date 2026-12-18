@@ -66,6 +66,8 @@ class PlanLimits(Frozen):
     max_tool_result_chars: int
     token_budget: int
     timeout_seconds: int
+    # US cents. Plans stored before the spend limit have none.
+    max_spend_cents: int | None = None
 
     def value(self, limit: RunLimit) -> int:
         return int(getattr(self, limit))

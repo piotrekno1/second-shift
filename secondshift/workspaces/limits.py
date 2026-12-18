@@ -24,12 +24,15 @@ class RunLimit(StrEnum):
     MAX_TOOL_CALLS = "max_tool_calls"
     TOKEN_BUDGET = "token_budget"
     TIMEOUT_SECONDS = "timeout_seconds"
+    MAX_SPEND = "max_spend_cents"
 
 
 class LimitUnit(StrEnum):
     COUNT = "count"
     TOKENS = "tokens"
     SECONDS = "seconds"
+    # US cents at list price, shown in dollars.
+    USD_CENTS = "usd_cents"
 
 
 @dataclass(frozen=True)
@@ -84,6 +87,14 @@ LIMIT_SPECS = {
         LimitUnit.SECONDS,
         "RUN_TIMEOUT_SECONDS",
         minimum=60,
+    ),
+    RunLimit.MAX_SPEND: LimitSpec(
+        "Spend",
+        "Model cost at list price. Model calls past this are refused. A model "
+        "without a known price is bounded by the token limit alone.",
+        LimitUnit.USD_CENTS,
+        "RUN_MAX_SPEND_CENTS",
+        minimum=10,
     ),
 }
 

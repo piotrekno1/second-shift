@@ -37,6 +37,7 @@ def test_owners_can_raise_a_long_jobs_limits_without_a_server_change() -> None:
         RunLimit.MAX_TOOL_CALLS: (150, 500),
         RunLimit.TOKEN_BUDGET: (2_000_000, 20_000_000),
         RunLimit.TIMEOUT_SECONDS: (900, 7200),
+        RunLimit.MAX_SPEND: (200, 5_000),
     }
 
 
@@ -50,6 +51,8 @@ def ceilings(settings: Any) -> Any:
     settings.MODEL_RUN_TOKEN_BUDGET_CEILING = 10_000_000
     settings.RUN_TIMEOUT_SECONDS = 900
     settings.RUN_TIMEOUT_SECONDS_CEILING = 3600
+    settings.RUN_MAX_SPEND_CENTS = 200
+    settings.RUN_MAX_SPEND_CENTS_CEILING = 2_000
     return settings
 
 
@@ -72,6 +75,7 @@ def test_a_job_without_choices_gets_the_server_defaults(job: Job) -> None:
         "max_tool_calls": 64,
         "token_budget": 2_000_000,
         "timeout_seconds": 900,
+        "max_spend_cents": 200,
     }
 
 
@@ -103,12 +107,14 @@ def test_a_lowered_maximum_caps_earlier_choices(job: Job, ceilings: Any) -> None
 def test_the_plan_freezes_every_limit(job: Job) -> None:
     job.token_budget = 3_000_000
     job.timeout_seconds = 1800
+    job.max_spend_cents = 500
     job.save()
 
     limits = build_execution_plan(job).stored()["agent"]["limits"]
 
     assert limits["token_budget"] == 3_000_000
     assert limits["timeout_seconds"] == 1800
+    assert limits["max_spend_cents"] == 500
     assert limits["max_turns"] == 24
 
 
@@ -122,6 +128,8 @@ def test_owner_input_must_stay_within_the_server_bounds(ceilings: Any) -> None:
     assert refused.value.ceiling_env == "SECONDSHIFT_AGENT_MAX_TURNS_CEILING"
     with pytest.raises(LimitError, match="between 60"):
         validate_overrides({"timeout_seconds": 30})
+    with pytest.raises(LimitError, match="between 10 and 2,000"):
+        validate_overrides({"max_spend_cents": 2_001})
     with pytest.raises(LimitError, match="Unknown limit"):
         validate_overrides({"max_tool_result_chars": 10})
 
@@ -133,6 +141,8 @@ def test_repository_config_cannot_set_limits() -> None:
         {"max_turns": 500},
         {"token_budget": 10**9},
         {"timeout_seconds": 86_400},
+        {"max_spend_cents": 10**6},
+        {"limits": {"max_spend_cents": 10**6}},
     ):
         with pytest.raises(ValidationError, match="Extra inputs"):
             RepositoryManifest.model_validate({"jobs": {"review": {**job, **extra}}})
@@ -161,6 +171,12 @@ def test_the_owner_changes_workspace_limits(client: Client, job: Job) -> None:
     job.workspace.refresh_from_db()
     assert job.workspace.max_turns is None
     assert job.workspace.token_budget == 4_000_000
+
+    spend = post(client, f"/api/jobs/{job.pk}/limits", {"max_spend_cents": 375})
+    limits = {item["key"]: item for item in spend.json()["limits"]}
+    assert limits["max_spend_cents"]["value"] == 375
+    assert limits["max_spend_cents"]["unit"] == "usd_cents"
+    assert limits["max_spend_cents"]["inherited"] == 200
 
 
 @pytest.mark.django_db
@@ -232,6 +248,7 @@ def test_a_created_run_keeps_its_limits(
 @pytest.mark.django_db
 def test_the_gateway_token_uses_the_frozen_budget(job: Job) -> None:
     job.token_budget = 7_000_000
+    job.max_spend_cents = 900
     job.save()
     run = Run.objects.create(
         task=create_task(repository=job.repository),
@@ -243,12 +260,21 @@ def test_the_gateway_token_uses_the_frozen_budget(job: Job) -> None:
         execution_plan=build_execution_plan(job).stored(),
     )
     job.token_budget = None
+    job.max_spend_cents = None
     job.save()
     connection = Connection.objects.get(workspace=job.workspace, kind="model")
 
     issue_run_token(run, connection)
 
-    assert RunToken.objects.get(run=run).budget_tokens == 7_000_000
+    token = RunToken.objects.get(run=run)
+    assert (token.budget_tokens, token.budget_cents) == (7_000_000, 900)
+
+
+def test_a_spend_stop_names_the_amount_in_dollars(ceilings: Any) -> None:
+    assert budget_reason(Budget.SPEND, 250) == (
+        "Stopped at $2.50 of model spend, the run's limit. "
+        "Raise it in the job's limits."
+    )
 
 
 @pytest.mark.django_db

@@ -479,9 +479,10 @@ export function formatSeconds(total: number): string {
   return `${rounded}s`
 }
 
-/** A run limit for reading, e.g. "24", "2m tokens" or "15 minutes". */
+/** A run limit for reading, e.g. "24", "2m tokens", "15 minutes" or "$2.00". */
 export function formatLimit(unit: RunLimitItem['unit'], value: number): string {
   if (unit === 'tokens') return `${formatTokens(value)} tokens`
+  if (unit === 'usd_cents') return `$${(value / 100).toFixed(2)}`
   if (unit === 'seconds') {
     if (value % 3600 === 0) return countLabel(value / 3600, 'hour')
     if (value % 60 === 0) return countLabel(value / 60, 'minute')

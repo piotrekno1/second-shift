@@ -12,7 +12,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCall
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.toolsets import FunctionToolset
 
-from secondshift.gateway.proxy import TOKEN_BUDGET_MESSAGE
+from secondshift.gateway.proxy import SPEND_CAP_MESSAGE, TOKEN_BUDGET_MESSAGE
 from secondshift.jobs.tests.plans import stored_plan
 from secondshift.jobs.tool_policy import LOCAL_TOOLS
 from secondshift.runner_protocol.sessions import CommandResult
@@ -59,7 +59,10 @@ def budget_run(
     )
 
     def make(
-        max_turns: int = 10, max_tool_calls: int = 10, token_budget: int = 2_000_000
+        max_turns: int = 10,
+        max_tool_calls: int = 10,
+        token_budget: int = 2_000_000,
+        max_spend_cents: int | None = None,
     ) -> Run:
         run = execution_run(db)
         run.started_at = timezone.now()
@@ -72,6 +75,7 @@ def budget_run(
                     "max_tool_calls": max_tool_calls,
                     "max_tool_result_chars": 1_000,
                     "token_budget": token_budget,
+                    "max_spend_cents": max_spend_cents,
                 },
             },
         )
@@ -203,6 +207,25 @@ def test_the_gateway_token_budget_ends_the_run_with_its_work(
     assert result.summary.startswith("Budget used up: Stopped at 50,000 tokens")
     # At the server maximum only the server can allow more.
     assert "That is the server maximum." in result.summary
+    assert "Started on the README." in stored_report(result)
+
+
+@pytest.mark.django_db
+def test_the_gateway_spend_cap_ends_the_run_with_its_work(
+    budget_run: Callable[..., Run],
+) -> None:
+    def model(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if len(messages) > 1:
+            raise ModelHTTPError(
+                429, "test", body={"error": {"message": SPEND_CAP_MESSAGE}}
+            )
+        return ModelResponse(parts=[TextPart("Started on the README."), read_readme()])
+
+    result = run_with(model, budget_run(max_spend_cents=150))
+
+    assert result.succeeded is False
+    assert result.summary.startswith("Budget used up: Stopped at $1.50 of model spend")
+    assert result.details["budget_exhausted"] == "spend"
     assert "Started on the README." in stored_report(result)
 
 

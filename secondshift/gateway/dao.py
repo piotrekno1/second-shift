@@ -20,6 +20,7 @@ def create_run_token(
     token_hash: str,
     expires_at: datetime,
     budget_tokens: int,
+    budget_cents: int | None,
 ) -> RunToken:
     """Store a run's gateway token by its hash."""
     return RunToken.objects.create(
@@ -28,6 +29,7 @@ def create_run_token(
         token_hash=token_hash,
         expires_at=expires_at,
         budget_tokens=budget_tokens,
+        budget_cents=budget_cents,
     )
 
 
@@ -71,10 +73,10 @@ def record_model_usage(
     cost_usd: Decimal | None,
     budget_tokens: int,
 ) -> ModelUsage:
-    """Record one model request and count it against the token's budget.
+    """Record one model request and count it against the token's budgets.
 
-    Both writes commit together, so a failure between them cannot leave a
-    usage row the budget never counted. `tokens` holds input_tokens,
+    The writes commit together, so a failure between them cannot leave a
+    usage row the budgets never counted. `tokens` holds input_tokens,
     output_tokens, cache_read_tokens and cache_write_tokens.
     """
     with transaction.atomic():
@@ -87,10 +89,13 @@ def record_model_usage(
             cost_usd=cost_usd,
             **tokens,
         )
+        counted: dict[str, Any] = {}
         if budget_tokens:
-            RunToken.objects.filter(pk=run_token.pk).update(
-                used_tokens=F("used_tokens") + budget_tokens
-            )
+            counted["used_tokens"] = F("used_tokens") + budget_tokens
+        if cost_usd:
+            counted["spent_usd"] = F("spent_usd") + cost_usd
+        if counted:
+            RunToken.objects.filter(pk=run_token.pk).update(**counted)
     return usage
 
 

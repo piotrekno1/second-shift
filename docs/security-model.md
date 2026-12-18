@@ -56,7 +56,7 @@ A run can use three things. Nothing else is reachable from it.
 2. **The model.** The built-in agent reaches the model provider only through
    the gateway. A run authenticates with its own token, which only works while
    that run is active. The gateway forwards only a fixed list of provider paths
-   and cuts the run off once its token budget is used. Claude Code and Codex
+   and cuts the run off once it reaches its token or spend limit. Claude Code and Codex
    run in an agent container on the runner instead. It reaches the provider
    with a person's login, through an egress proxy that allows only the
    provider's hosts. See [Agent subscriptions](agent-subscriptions.md).

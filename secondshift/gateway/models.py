@@ -17,6 +17,10 @@ class RunToken(models.Model):
     revoked_at = models.DateTimeField(null=True, blank=True)
     budget_tokens = models.PositiveBigIntegerField()
     used_tokens = models.PositiveBigIntegerField(default=0)
+    # The run's spend cap in US cents, or None for no cap.
+    budget_cents = models.PositiveIntegerField(null=True, blank=True)
+    # What priced requests have cost so far, in USD at list price.
+    spent_usd = models.DecimalField(max_digits=14, decimal_places=8, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -24,6 +28,12 @@ class RunToken(models.Model):
 
     def __str__(self) -> str:
         return f"Run {self.run_id} gateway token"
+
+    @property
+    def spend_cap_reached(self) -> bool:
+        return (
+            self.budget_cents is not None and self.spent_usd * 100 >= self.budget_cents
+        )
 
 
 class ModelUsage(models.Model):

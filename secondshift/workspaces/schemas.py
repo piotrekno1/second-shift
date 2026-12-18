@@ -28,6 +28,7 @@ class RunLimitsUpdateSchema(Schema):
     max_tool_calls: int | None = None
     token_budget: int | None = None
     timeout_seconds: int | None = None
+    max_spend_cents: int | None = None
 
 
 class SettingValueSchema(Schema):
