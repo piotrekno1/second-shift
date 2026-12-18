@@ -38,5 +38,7 @@ Then approve the job's notification access. See
 
 ## Make it yours
 
-The skill is plain Markdown. Edit `SKILL.md` to change what it checks or how the
-report reads, then commit and resync. Every run records the commit it used.
+The skill is plain Markdown and one script. Edit `SKILL.md` to change what it
+checks or how the report reads. `scripts/docs_inventory.py` does the mechanical
+checks first, so the model spends its calls on the candidates it lists. Commit
+and resync after a change. Every run records the commit it used.
