@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPinia, setActivePinia } from 'pinia'
+import { freshPinia } from './pinia'
 import { useGitHubRepositoriesStore } from '../src/stores/githubRepositories'
 import { newTokenUrl } from '../src/services/githubRepositories'
 
@@ -12,7 +12,7 @@ const source = {
 }
 
 test('changing repository ignores an earlier branch response', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useGitHubRepositoriesStore()
   const originalFetch = globalThis.fetch
   const responses: ((response: Response) => void)[] = []
@@ -35,7 +35,7 @@ test('changing repository ignores an earlier branch response', async () => {
 })
 
 test('branch loading failures can be retried and clearing selection cancels a pending response', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useGitHubRepositoriesStore()
   const originalFetch = globalThis.fetch
   try {
@@ -65,7 +65,7 @@ test('branch loading failures can be retried and clearing selection cancels a pe
 })
 
 test("a refused token shows GitHub's reason and is not kept", async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useGitHubRepositoriesStore()
   const originalFetch = globalThis.fetch
   const originalDocument = globalThis.document
@@ -109,7 +109,7 @@ test('the new-token link fills in read-only permissions unless drafts need write
 })
 
 test('replacing a token names the connection it replaces', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useGitHubRepositoriesStore()
   const originalFetch = globalThis.fetch
   const originalDocument = globalThis.document

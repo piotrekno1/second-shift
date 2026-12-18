@@ -5,20 +5,10 @@ import type {
   Connection,
   ConnectionTest,
   Job,
-  MCPProviderInfo,
   MCPServerInfo,
   ModelProvider,
   WebhookSample,
 } from '../types'
-
-export function fetchConnections(): Promise<Connection[]> {
-  return apiGet<Connection[]>('/connections')
-}
-
-/** What the workspace's jobs ask for, by binding. */
-export function fetchCapabilityNeeds(): Promise<CapabilityNeed[]> {
-  return apiGet<CapabilityNeed[]>('/capability-needs')
-}
 
 export interface WebhookInput {
   binding_key: string
@@ -131,10 +121,6 @@ export interface MCPSignInInput {
 export async function startMCPSignIn(input: MCPSignInInput): Promise<string> {
   const result = await apiPost<{ authorize_url: string }>('/connections/mcp/oauth/start', input)
   return result.authorize_url
-}
-
-export function fetchMCPProviders(): Promise<MCPProviderInfo[]> {
-  return apiGet<MCPProviderInfo[]>('/connections/mcp-providers')
 }
 
 export function createMCPConnection(input: {

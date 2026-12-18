@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPinia, setActivePinia } from 'pinia'
+import { freshPinia } from './pinia'
 import { useLocalDirectoriesStore } from '../src/stores/localDirectories'
 
 const listing = { path: '/projects', parent: '/', directories: [] }
 
 test('closing the picker ignores an outstanding directory response', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useLocalDirectoriesStore()
   const originalFetch = globalThis.fetch
   let finish!: (response: Response) => void
@@ -29,7 +29,7 @@ test('closing the picker ignores an outstanding directory response', async () =>
 })
 
 test('a newer navigation wins when responses arrive out of order', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useLocalDirectoriesStore()
   const originalFetch = globalThis.fetch
   const responses: ((response: Response) => void)[] = []
@@ -52,7 +52,7 @@ test('a newer navigation wins when responses arrive out of order', async () => {
 })
 
 test('failed navigation preserves the last folder and allows recovery', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useLocalDirectoriesStore()
   const originalFetch = globalThis.fetch
   try {

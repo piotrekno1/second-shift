@@ -1,10 +1,6 @@
 import { apiDelete, apiGet, apiPost } from './api'
 import type { Repository, RepositoryDetail } from '../types'
 
-export function fetchRepositories(): Promise<Repository[]> {
-  return apiGet<Repository[]>('/repositories')
-}
-
 export function fetchRepository(repositoryId: number): Promise<RepositoryDetail> {
   return apiGet<RepositoryDetail>(`/repositories/${repositoryId}`)
 }
