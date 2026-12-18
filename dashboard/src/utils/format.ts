@@ -334,7 +334,11 @@ type RunStatSource = Pick<
   Partial<
     Pick<
       Run,
-      'token_budget' | 'model_usage_source' | 'model_cache_read_tokens' | 'model_budget_tokens'
+      | 'token_budget'
+      | 'model_usage_source'
+      | 'model_cache_read_tokens'
+      | 'model_budget_tokens'
+      | 'max_spend_cents'
     >
   >
 
@@ -379,11 +383,29 @@ export function runStats(run: RunStatSource, now = Date.now()): RunStat[] {
       title: 'The CLI did not report token usage',
     })
   }
-  if (run.model_cost_usd !== null) {
+  const cap = run.max_spend_cents ?? null
+  if (agentUsage) {
     stats.push({
       key: 'cost',
-      text: formatCost(run.model_cost_usd, run.model_cost_partial),
-      title: run.model_cost_partial ? 'Some model calls have no known price' : 'Model cost',
+      text: 'Subscription',
+      title: "Uses the login's plan allowance, not dollars",
+    })
+  } else if (run.model_cost_usd !== null) {
+    const spent = formatCost(run.model_cost_usd, run.model_cost_partial)
+    const partial = run.model_cost_partial ? '. Some model calls have no known price' : ''
+    stats.push({
+      key: 'cost',
+      text: cap ? `${spent} / ${formatCost(cap / 100)}` : spent,
+      title: cap
+        ? `${spent} of the ${formatCost(cap / 100)} spend limit${partial}`
+        : `Model cost${partial}`,
+      warn: Boolean(cap && run.model_cost_usd * 100 >= cap * 0.8),
+    })
+  } else if (run.model_cost_partial) {
+    stats.push({
+      key: 'cost',
+      text: 'No known price',
+      title: 'The model has no known price, so only the token limit applies',
     })
   }
   if (run.model_requests || run.max_turns) {

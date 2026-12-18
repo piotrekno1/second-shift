@@ -12,6 +12,7 @@ import { useAppStore } from '../stores/app'
 import type { Job } from '../types'
 import { Action } from '../utils/permissions'
 import { REMOVED_JOB, runBlocker } from '../utils/readiness'
+import { ceilingSentence } from '../utils/spend'
 import {
   accessLabel,
   accessNeedsAction,
@@ -229,7 +230,7 @@ async function runNow(jobId: number): Promise<void> {
               :aria-description="runBlockedBy(job) || undefined"
               :title="
                 runBlockedBy(job) ||
-                (job.enabled || !job.cron ? 'Run now' : 'Run once. The schedule stays paused')
+                `${job.enabled || !job.cron ? 'Run now.' : 'Run once. The schedule stays paused.'} ${ceilingSentence(job.spend_ceiling)}`.trim()
               "
               :aria-busy="action === `run-${job.id}`"
               :disabled="action === `run-${job.id}` || Boolean(runBlockedBy(job))"

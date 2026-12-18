@@ -290,6 +290,7 @@ function run(
     models: [],
     max_turns: 24,
     token_budget: null,
+    max_spend_cents: null,
     model_requests: 1,
     model_input_tokens: 0,
     model_output_tokens: 0,
@@ -433,11 +434,38 @@ test('runStats distinguishes CLI-reported usage, zero and unavailable usage', ()
   }
   assert.deepEqual(
     runStats(base).map((stat) => stat.text),
-    ['123 tok reported'],
+    ['123 tok reported', 'Subscription'],
   )
   assert.equal(runStats(base)[0].title, 'CLI-reported: 120 input · 3 output tokens')
   assert.equal(runStats({ ...base, model_tokens: 0 })[0].text, '0 tok reported')
   assert.equal(runStats({ ...base, model_tokens: null })[0].text, 'Usage unavailable')
+})
+
+test('runStats shows cost against the spend limit, and an unpriced run by name', () => {
+  const base: Parameters<typeof runStats>[0] = {
+    started_at: null,
+    finished_at: null,
+    model_tokens: 0,
+    model_input_tokens: 0,
+    model_output_tokens: 0,
+    model_cost_usd: 0.42,
+    model_cost_partial: false,
+    model_requests: 0,
+    max_turns: null,
+    model_usage_source: 'api',
+    max_spend_cents: 200,
+  }
+  const cost = (run: Parameters<typeof runStats>[0]) =>
+    runStats(run).find((stat) => stat.key === 'cost')
+  assert.equal(cost(base)?.text, '$0.42 / $2.00')
+  assert.equal(cost(base)?.title, '$0.42 of the $2.00 spend limit')
+  assert.equal(cost(base)?.warn, false)
+  assert.equal(cost({ ...base, model_cost_usd: 1.7 })?.warn, true)
+  assert.equal(cost({ ...base, max_spend_cents: null })?.text, '$0.42')
+  assert.equal(
+    cost({ ...base, model_cost_usd: null, model_cost_partial: true })?.text,
+    'No known price',
+  )
 })
 
 test('tokens warn two weeks before they expire', () => {
