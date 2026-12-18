@@ -1,17 +1,68 @@
 # Agent subscriptions
 
-SecondShift can run a workspace's jobs through Claude Code or Codex, using a
-person's own subscription instead of a model API key. There is nothing to
-build: the runner runs each CLI in Docker's own image of it.
+**We recommend using a personal Claude Code or Codex subscription only in
+a private workspace that you alone use.** For shared workspaces or production
+jobs, use an organization-managed API key or a [local model](models.md).
+
+Only you can select your login, but once selected, **every job in the
+workspace uses your allowance**. That includes runs started by another admin,
+a schedule or a webhook. Hosting SecondShift on your own server doesn't change
+who can trigger a run.
+
+Before inviting anyone, switch to a shared model connection in **Models**
+and check for queued runs. [Queued runs keep their original model](#what-runs-jobs).
 
 ![Models with an API key that runs jobs, Dana's Claude Code login capped at 20 runs in 24 hours, and Lee's Codex login](screenshots/use/subscription-run-limit.png)
 
 ## Plan terms
 
-SecondShift runs the official Claude Code or Codex CLI, signed in with the
-login you add. Each provider's terms decide what a plan allows. Check them
-before you run team jobs on a personal plan. For shared or production jobs,
-use an API key.
+SecondShift runs the official Claude Code or Codex CLI with the login you
+add. The private-workspace recommendation is SecondShift guidance. SecondShift
+doesn't enforce it. Check your provider's terms before connecting a personal
+plan, even for your own use.
+
+### Claude Code automation
+
+<strong class="subscription-warning">Use your personal Claude Code subscription only in a private workspace you use alone. Do not use it to run jobs for your team.</strong>
+
+SecondShift passes the token you generate with `claude setup-token` to the
+official Claude Code CLI through `CLAUDE_CODE_OAUTH_TOKEN`. Anthropic
+[documents this method](https://code.claude.com/docs/en/authentication)
+for CI pipelines, scripts and other environments without interactive browser
+sign-in. It also documents [subscription authentication in GitHub Actions](https://code.claude.com/docs/en/github-actions).
+
+Those examples cover unattended runs. They do not establish that Anthropic
+approves SecondShift’s handling of subscription tokens. Review
+[Anthropic’s credential rules](https://code.claude.com/docs/en/legal-and-compliance)
+before connecting your account.
+
+### Codex automation
+
+<strong class="subscription-warning">Use your personal Codex login only in a private workspace you use alone. Do not use it to run jobs for your team.</strong>
+
+SecondShift runs `codex exec` with the login you import from
+`~/.codex/auth.json`. Treat that file like a password. Only connect it to
+a SecondShift installation and runner you trust.
+
+OpenAI recommends API keys for automation. Its [guide to maintaining Codex
+account authentication in CI/CD](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
+describes keeping a copy of `auth.json` on a trusted runner and saving refreshed
+credentials between jobs. For that workflow, OpenAI says:
+
+> Do not use this workflow for public or open-source repositories.
+
+SecondShift also retains refreshed credentials between runs. The control plane
+[stores the login encrypted](#credentials) and seals it to the runner’s public
+key for transfer. The runner mounts only that login’s credential directory in
+the Codex container. Repository commands run in a [separate offline sandbox](#isolation)
+with no access to the login. Codex requests tools through a broker that checks
+each call against the job’s approved permissions.
+
+The CI/CD guide does not address SecondShift specifically. If you’re unsure
+whether your use fits that guidance, use an API key.
+
+See [Codex authentication](https://developers.openai.com/codex/auth/) and
+[OpenAI’s account sharing policy](https://help.openai.com/en/articles/10471989-openai-account-sharing-policy).
 
 ## The agent images
 
@@ -73,8 +124,10 @@ You don't need to set anything. To use another gateway address, set
 
 Owners add logins on **Models**.
 
-- **Claude Code:** run `claude setup-token` and paste the token.
-- **Codex:** run `codex login` with file credential storage and paste the
+- **Claude Code:** read the [private workspace guidance](#claude-code-automation)
+  before running `claude setup-token` and pasting the token.
+- **Codex:** read the [Codex automation guidance](#codex-automation) before
+  connecting your login. Run `codex login` with file credential storage and paste the
   contents of `~/.codex/auth.json`. A login kept only in the OS keychain must be
   switched to file storage first. Only the token fields are kept. Settings,
   endpoints, API keys and MCP servers in the file are dropped.
@@ -234,9 +287,6 @@ refused before they started don't count. There is no limit by default.
   It never shows a file's contents or a tool's output.
 - Raw CLI output and errors are discarded. A failed run keeps only a reason,
   such as an expired login or exhausted usage.
-
-Check each provider's terms before using subscriptions on a shared hosted
-service.
 
 ## Status
 

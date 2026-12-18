@@ -54,8 +54,11 @@ too.
 
 ## Subscriptions
 
-Choose **Add subscription** to run jobs through Claude Code or Codex, signed in
-with a person's own plan.
+We recommend **Add subscription** only for a private workspace you use alone.
+Every job can use your plan’s allowance, including runs another admin starts.
+For shared workspaces or production jobs, use an organization-managed API key
+or a local model.
+
 Each login can cap how many runs use it a day. See
 [Agent subscriptions](agent-subscriptions.md) for setup, plan terms and how
 these runs are isolated.

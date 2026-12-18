@@ -14,7 +14,8 @@ acting on its recommendations or relying on changes to connected services.
 ## Before you start
 
 - Add and enable the repository in **Repositories**.
-- Choose a model provider or subscription connection in **Models**.
+- Choose a model provider in **Models**. Reserve personal subscriptions for
+  a private workspace you use alone.
 - Sign in as a workspace owner or admin to submit or stop tasks. Members can
   read runs and reports.
 - Keep the SecondShift installation and its worker running while you want tasks

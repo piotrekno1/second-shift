@@ -17,8 +17,9 @@ SecondShift runs on your own server and needs no hosted service of ours.
   `.secondshift.yaml` and a `SKILL.md` of plain Markdown instructions. Both
   stay in Git if you stop using SecondShift, and any other agent can read them.
 - **Any model.** Use an Anthropic, OpenAI or OpenRouter key, any
-  [OpenAI-compatible endpoint](models.md) including a local one, or a team
-  member's [Claude Code or Codex subscription](agent-subscriptions.md).
+  [OpenAI-compatible endpoint](models.md) or a local model. We recommend
+  [personal subscriptions](agent-subscriptions.md) only for private workspaces
+  you use alone.
   Switching providers doesn't touch the jobs.
 - **Standard integrations.** Services connect over MCP or an OpenAPI 3 HTTP
   API, so there are no SecondShift plugins to write.
@@ -98,7 +99,7 @@ request. See [roles](access.md#roles).
 ## Try it
 
 1. [Run it locally](../README.md#quick-start) with `secondshift up`. It needs
-   Docker and a model API key or subscription.
+   Docker and a model API key or a local model.
 2. Try a skill from [Explore](explore.md) on one of your repositories.
 3. Read its run timeline and usage, then follow
    [Before you schedule a job](control.md#before-you-schedule-a-job).

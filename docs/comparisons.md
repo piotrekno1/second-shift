@@ -12,9 +12,9 @@ SecondShift is built on a few ideas:
 - **The agent holds no keys.** A [broker](architecture.md#the-security-boundary)
   calls tools for it, and an owner approves each job's access, down to
   [arguments](security-model.md#tool-restrictions).
-- **Your models, your machines.** Use any API key, a
-  [Claude Code or Codex subscription](agent-subscriptions.md), or a local
-  model, on a server you host.
+- **Your models, your machines.** Use an API key or a local model on a
+  server you host. We recommend [personal subscriptions](agent-subscriptions.md)
+  only for private workspaces you use alone.
 - **Work goes where your team is.** GitHub, Slack, Linear, Sentry or any MCP
   server.
 
@@ -25,7 +25,7 @@ SecondShift is built on a few ideas:
 | | SecondShift | GitHub Agentic Workflows | GitLab Duo Agent Platform | Harness Agents |
 | --- | --- | --- | --- | --- |
 | Runs on | <ul><li>AWS, GCP, Azure or on premises</li><li>Sandboxes there, or on Namespace or E2B</li></ul> | GitHub Actions runners | GitLab runners, hosted or your own | Harness Cloud, or your own Kubernetes |
-| Models | <ul><li><strong>Any API key or local model</strong></li><li>Claude Code or Codex subscription</li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>GitLab's models</li><li>Self-hosted models</li><li>Claude Code or Codex, through GitLab</li></ul> | <ul><li>Harness's managed models</li><li>Your Anthropic, OpenAI or Copilot key</li></ul> |
+| Models | <ul><li><strong>Any API key or local model</strong></li><li>Claude Code or Codex subscription (private use recommended)</li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>GitLab's models</li><li>Self-hosted models</li><li>Claude Code or Codex, through GitLab</li></ul> | <ul><li>Harness's managed models</li><li>Your Anthropic, OpenAI or Copilot key</li></ul> |
 | Other services | <ul><li>MCP servers</li><li>HTTP APIs</li></ul> | MCP servers | Approved MCP servers from GitLab's catalog | MCP servers |
 | Agent holds credentials | No. A broker calls tools for it | No, by design | A GitLab token limited to the lower of the user's and the agent's roles | Yes, a token limited to the pipeline's grants and the user's roles |
 | Who approves access | **An owner, per job, down to arguments** | Whoever merges the workflow | A Maintainer who turns on the flow | Whoever edits the pipeline, within admin policies |
