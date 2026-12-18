@@ -21,13 +21,17 @@
   <a href="https://second-shift.app/docs/overview/">Docs</a>
 </p>
 
-Run reviews, alert triage, CI fixes and briefings as skills in your
-repository. Try a skill, then run it **on demand**, **on a cron schedule**, or
-**from a webhook**. Jobs live in `.secondshift.yaml`.
+**SecondShift turns personal agent skills into jobs your organization can approve, run and monitor.**
 
-The agent runs in a **sandbox without direct network access**. A broker
-enforces which tools it can call, and service credentials stay outside the sandbox.
-A job lists the tools it needs, and **an owner approves** them.
+SecondShift is open source and self-hosted. Point `.secondshift.yaml` at your
+`SKILL.md` in Git and run the job on demand, on a schedule or from a webhook.
+
+Suppose Grafana wakes your team at 3 a.m. An alert starts your triage skill.
+A workspace owner has approved access to the queue’s metrics. When the agent
+asks for another team’s logs, SecondShift blocks that call. The investigation
+continues, and the team gets a likely cause in Slack. In the morning, you can
+[ask your coding agent for the saved report](docs/mcp.md) without repeating
+the investigation.
 
 [![Play the demo: a lock screen at 07:02 with five notifications from the night's jobs](https://raw.githubusercontent.com/piotrekno1/second-shift/main/docs/src/assets/demo-video.jpg)](https://github.com/user-attachments/assets/70105ec6-a9dd-4e13-8cf2-153f9d16a53d)
 
@@ -36,7 +40,7 @@ A job lists the tools it needs, and **an owner approves** them.
 ## Quick start
 
 Start Docker and install [uv](https://docs.astral.sh/uv/getting-started/installation/).
-You'll need a model API key or a [Claude Code or Codex subscription](docs/agent-subscriptions.md).
+Connect a model with an API key or [use a local model](docs/models.md).
 
 ```bash
 uv tool install secondshift
@@ -51,6 +55,18 @@ secondshift up
 To try another skill, open **Explore**. The catalog shows what each skill
 produces, what it can access, and what it can change. For your own skill or
 one from GitHub, see [one-off tasks](docs/tasks.md).
+
+## Why use SecondShift alongside CI?
+
+CI can already run a skill on a schedule. The harder question is who decides
+what the agent can do once it starts.
+
+In SecondShift, **the repository requests access and a workspace owner approves
+it separately**. Merging a change to the job cannot grant it new tools.
+SecondShift checks each call against the approved tools and argument limits,
+keeps service credentials outside the sandbox and records tool calls and
+token use. You can [set limits per run](docs/spend.md) and
+[compare alternatives](docs/comparisons.md).
 
 ## A job in Git
 

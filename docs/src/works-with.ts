@@ -1,4 +1,4 @@
-// The skills, models, tools, delivery targets and agent subscriptions
+// The skills, models, tools, delivery targets and coding agents
 // SecondShift works with, as the landing pages list them.
 import githubIcon from './assets/brands/github.svg';
 import sentryIcon from './assets/brands/sentry.svg';
@@ -47,8 +47,8 @@ export const stackRows = [
     { name: 'Discord', icon: discordIcon.src, color: '#5865f2' },
     { name: 'Teams', icon: teamsIcon.src, color: '#7b83eb' },
   ] },
-  { label: 'Agents', href: '/docs/agent-subscriptions/', brands: [
-    { name: 'Claude Code subscription', icon: anthropicIcon.src, color: '#ededed' },
-    { name: 'Codex subscription', icon: openAiIcon.src, color: '#ededed' },
+  { label: 'Agents', href: '/docs/mcp/', brands: [
+    { name: 'Claude Code', icon: anthropicIcon.src, color: '#ededed' },
+    { name: 'Codex', icon: openAiIcon.src, color: '#ededed' },
   ] },
 ];

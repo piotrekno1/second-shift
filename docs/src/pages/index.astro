@@ -2,6 +2,7 @@
 // The landing page follows the night shift: scrolling moves the
 // sky from 18:00 to 08:00, night to dawn, and each section
 // is something a job did at that time, shown as the thing it left behind.
+import { description, shareImageAlt } from '../positioning.js';
 import { Image } from 'astro:assets';
 import Brand from '../components/Brand.astro';
 import ShiftLettering from '../components/ShiftLettering.astro';
@@ -21,7 +22,6 @@ import shareImageAsset from '../assets/og.png';
 const site = 'https://second-shift.app/';
 const shareImage = new URL(shareImageAsset.src, site).href;
 const title = 'SecondShift | Give your skills a second shift.';
-const description = 'Unattended agent jobs for your team, defined in Git. The agent never holds your service credentials and calls only the tools an owner approved. Open source and self-hosted.';
 const demoVideo = 'https://github.com/user-attachments/assets/70105ec6-a9dd-4e13-8cf2-153f9d16a53d';
 const demoLabel = 'See it in action · 1:10';
 const quickstart = '/docs/quickstart/';
@@ -79,11 +79,12 @@ const footerColumns = [
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Give your skills a second shift. A crescent moon in headphones types at a computer." />
+    <meta property="og:image:alt" content={shareImageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={shareImage} />
+    <meta name="twitter:image:alt" content={shareImageAlt} />
     <meta name="twitter:label1" content="License" />
     <meta name="twitter:data1" content="Apache 2.0, open source" />
     <meta name="twitter:label2" content="Runs on" />
@@ -434,7 +435,7 @@ const footerColumns = [
         <section class="hero" data-at="0">
           <div class="hero-copy">
             <h1><ShiftLettering lines={['Give your skills', 'a second shift.']} /></h1>
-            <p class="lead">Run your team’s agent skills on your own server. Schedule a code review or trigger an investigation when an alert fires. You decide which tools each job can use.</p>
+            <p class="lead">{description}</p>
             <div class="actions">
               <a class="button" href={quickstart} data-hero-cta>Try it locally →</a>
               <button class="secondary watch" type="button" data-play>
@@ -466,7 +467,8 @@ const footerColumns = [
               <h2 id="t-night"><ShiftLettering lines={['What ran', 'last night']} stretch={1.68} /></h2>
               <Image src={alarm} alt="" width={300} />
             </div>
-            <p class="lead">At 7:02, the briefing lands in #eng: two security issues to review, a draft fix for a flaky test and an explanation for the 3 a.m. alert.</p>
+            <p class="lead">At 3:14 a.m., Grafana triggered your team’s alert triage skill. It could read the queue metrics, but another team’s logs were off limits. Three minutes later, it posted a likely cause in Slack.</p>
+            <div class="links"><a href="#access">See the request SecondShift blocked →</a></div>
           </div>
           <div class="phone" role="group" aria-label="A phone's lock screen at 07:02 with five notifications from the night: a security issue at 01:06, a Grafana alert at 03:14, the triage at 03:17, a draft fix at 05:35 and the team briefing at 07:02.">
             <div class="phone-screen">
@@ -489,8 +491,8 @@ const footerColumns = [
           <section class="beat" data-at="30" aria-labelledby="t-roster">
             <div class="beat-copy">
               <time>18:30</time>
-              <h2 id="t-roster">Set the schedule in Git.</h2>
-              <p>Try a skill in <a href="/docs/explore/">Explore</a> or use your own <code>SKILL.md</code>. Here, the team schedules a security review for 1 a.m. and sends findings to GitHub Issues.</p>
+              <h2 id="t-roster">From skill to team job.</h2>
+              <p>Already run a security review in your coding agent? Point a job at the same <code>SKILL.md</code> in Git. Here, the team schedules it for 1 a.m. and asks for permission to open GitHub issues.</p>
               <div class="links"><a href="/docs/skill-catalog/">Skill catalog →</a><a href="/docs/skills/">Bring your own →</a><a href="/docs/repository-configuration/">How jobs work →</a></div>
             </div>
             <div class="obj file">
@@ -539,12 +541,12 @@ const footerColumns = [
             </div>
           </section>
 
-          <section class="beat" data-at="555" aria-labelledby="t-refused">
+          <section class="beat" id="access" data-at="555" aria-labelledby="t-refused">
             <div class="beat-copy">
               <time>03:15</time>
-              <h2 id="t-refused">Your agent doesn’t get the keys.</h2>
-              <p>You choose which tools each job can use, which arguments it can pass and how much it can spend. Service credentials stay outside the sandbox.</p>
-              <p>At 03:15, the agent asks for another team’s logs. SecondShift blocks the request. The agent keeps investigating with the metrics and logs you approved.</p>
+              <h2 id="t-refused">That request was blocked.</h2>
+              <p>The workspace owner approved Grafana access for the queue service. When the agent asks for another team’s logs, SecondShift blocks the call and the investigation continues.</p>
+              <p>SecondShift checks the tool and its arguments before making each request. The Grafana credentials stay outside the agent’s sandbox.</p>
               <div class="links"><a href="/docs/services/#restrict-arguments">How permissions work →</a></div>
             </div>
             <div class="obj run">
@@ -573,7 +575,7 @@ const footerColumns = [
             <div class="beat-copy">
               <time>03:17</time>
               <h2 id="t-alert">Why are 4,812 messages stuck?</h2>
-              <p>Three minutes after the alert, SecondShift posts its findings in #incidents. A worker ran out of memory while holding a lock. The queue has been growing ever since.</p>
+              <p>SecondShift posts a likely cause in #incidents. In the morning, ask your coding agent for the <a href="/docs/mcp/">saved report via MCP</a>. The team can share one investigation without running it again.</p>
             </div>
             <div class="obj slack">
               <div class="slack-bar"># incidents<span>Acme</span></div>
@@ -599,6 +601,8 @@ const footerColumns = [
               <Image class="spot" src={repair} alt="" width={320} />
               <h2 id="t-ci">A draft fix for that flaky test.</h2>
               <p>The CSV test failed 9 times in 40 runs. SecondShift traced the failures to a shared file, opened a draft PR and ran the test another 50 times. Every run passed.</p>
+              <p><strong>Why not just use CI?</strong> CI can schedule the same skill. With SecondShift, merging a workflow change can’t grant the agent new tools. A workspace owner approves access separately.</p>
+              <div class="links"><a href="/docs/comparisons/">Compare alternatives →</a></div>
             </div>
             <div class="obj gh">
               <div class="gh-bar"><b>acme / platform</b> · Pull requests</div>
@@ -616,7 +620,7 @@ const footerColumns = [
             <div class="beat-copy">
               <time>08:00</time>
               <h2 id="t-bill">70¢ for last night.</h2>
-              <p>The security review accounted for nearly half the bill. You can set token limits and timeouts for each job.</p>
+              <p>At 7 a.m., SecondShift ran the team’s briefing skill. Two minutes later, a summary of GitHub activity landed in #eng for 8¢. You can set token limits and timeouts for each job.</p>
               <div class="links"><a href="/docs/spend/#run-limits">Set run limits →</a></div>
             </div>
             <div class="printer" data-printer>
@@ -637,7 +641,7 @@ const footerColumns = [
         <section class="stack" aria-labelledby="t-stack">
           <div>
             <h2 id="t-stack"><ShiftLettering lines={['Your tools']} /></h2>
-            <p>Bring your API key, <a href="/docs/models/">run a local model</a> or use your <a href="/docs/agent-subscriptions/">Claude Code or Codex subscription</a>.</p>
+            <p>Bring a model API key or <a href="/docs/models/">run a local model</a>. Connect your coding agent over <a href="/docs/mcp/">MCP</a> to start approved jobs and read reports.</p>
           </div>
           <ul>
             {stackRows.map((row) => (
@@ -701,7 +705,7 @@ const footerColumns = [
         <div class="shell footer-inner">
           <div class="footer-brand">
             <Brand />
-            <p>Scheduled agent skills on your own server. Open source under <a href={`${github}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">Apache 2.0</a>.</p>
+            <p>A self-hosted job runner for AI agent skills. Open source under <a href={`${github}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">Apache 2.0</a>.</p>
           </div>
           {footerColumns.map((column) => (
             <div class="footer-column">
