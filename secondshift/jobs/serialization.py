@@ -5,10 +5,11 @@ from secondshift.connections.execution import (
 )
 from secondshift.connections.external import external_access
 from secondshift.connections.models import Connection
+from secondshift.gateway.serialization import serialize_ceiling
 from secondshift.github.urls import blob_url
 from secondshift.jobs.dao import active_jobs_with_grants
 from secondshift.jobs.environments import EnvironmentOffer, environment_offer
-from secondshift.jobs.limits import job_limit_views
+from secondshift.jobs.limits import job_limit_views, job_spend_ceiling
 from secondshift.jobs.models import Job
 from secondshift.jobs.readiness import environment_problem
 from secondshift.jobs.schemas import (
@@ -63,8 +64,9 @@ def serialize_job(
     connections: dict[str, Connection] | None = None,
     execution: ExecutionSelection | None = None,
     offer: EnvironmentOffer | None = None,
+    workspace: Workspace | None = None,
 ) -> JobSchema:
-    """`connections`, `execution` and `offer` are shared by every job in a list."""
+    """`connections`, `execution`, `offer` and `workspace` are shared by a list."""
     requests = list(job.capability_requests.all())
     if connections is None and requests:
         connections = connections_by_binding(job.workspace_id)
@@ -107,7 +109,9 @@ def serialize_job(
                 ),
             )
         )
-    execution = execution or workspace_execution(job.workspace)
+    workspace = workspace or job.workspace
+    execution = execution or workspace_execution(workspace)
+    ceiling = job_spend_ceiling(job, workspace, execution)
     return JobSchema(
         id=job.id,
         execution_backend=execution.backend,
@@ -129,6 +133,7 @@ def serialize_job(
         capabilities=capabilities,
         last_run=last_run(job),
         triggers=job.triggers,
+        spend_ceiling=serialize_ceiling(ceiling) if ceiling else None,
     )
 
 
@@ -187,7 +192,10 @@ def serialize_workspace_jobs(workspace: Workspace) -> list[JobSchema]:
     # Every job runs on the workspace default, so resolve it once.
     execution = workspace_execution(workspace)
     offer = environment_offer()
-    return [serialize_job(item, connections, execution, offer) for item in queryset]
+    return [
+        serialize_job(item, connections, execution, offer, workspace)
+        for item in queryset
+    ]
 
 
 def serialize_inspection(inspection: SkillInspection) -> SkillInspectionSchema:

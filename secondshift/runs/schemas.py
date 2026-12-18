@@ -45,6 +45,8 @@ class RunSchema(Schema):
     models: list[str]
     max_turns: int | None
     token_budget: int | None
+    # US cents. None for subscription runs and runs planned before the cap.
+    max_spend_cents: int | None
     model_requests: int
     model_input_tokens: int
     model_output_tokens: int

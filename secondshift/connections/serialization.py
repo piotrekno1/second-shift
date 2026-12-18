@@ -11,7 +11,11 @@ from secondshift.connections.schemas import (
 from secondshift.connections.services import (
     connection_target,
 )
+from secondshift.gateway.pricing import spend_ceiling
+from secondshift.gateway.schemas import SpendCeilingSchema
+from secondshift.gateway.serialization import serialize_ceiling
 from secondshift.runs.reporting.connection_usage import ConnectionUsage
+from secondshift.workspaces.limits import RunLimit, workspace_value
 
 
 def connection_settings_view(connection: Connection) -> dict[str, str]:
@@ -42,6 +46,21 @@ def connection_auth(connection: Connection) -> str:
     if connection.auth_strategy == Connection.AuthStrategy.MANAGED:
         return SOURCE_AUTH
     return "token"
+
+
+def run_ceiling(connection: Connection) -> SpendCeilingSchema | None:
+    """The most a run on the model's default can spend at workspace limits."""
+    if connection.kind != Connection.Kind.MODEL or not connection.default_model:
+        return None
+    workspace = connection.workspace
+    return serialize_ceiling(
+        spend_ceiling(
+            connection,
+            connection.default_model,
+            workspace_value(workspace, RunLimit.MAX_SPEND),
+            workspace_value(workspace, RunLimit.TOKEN_BUDGET),
+        )
+    )
 
 
 def serialize_connection(
@@ -86,6 +105,7 @@ def serialize_connection(
         ],
         require_approval=connection.require_approval,
         attribution=is_github_source(connection) and shows_attribution(connection),
+        run_ceiling=run_ceiling(connection),
         usage=None
         if usage is None
         else ConnectionUsageSchema(

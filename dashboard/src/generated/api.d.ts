@@ -41,6 +41,8 @@ export interface components {
       max_turns: number | null
       /** Token Budget */
       token_budget: number | null
+      /** Max Spend Cents */
+      max_spend_cents: number | null
       /** Model Requests */
       model_requests: number
       /** Model Input Tokens */
@@ -150,6 +152,8 @@ export interface components {
       max_turns: number | null
       /** Token Budget */
       token_budget: number | null
+      /** Max Spend Cents */
+      max_spend_cents: number | null
       /** Model Requests */
       model_requests: number
       /** Model Input Tokens */
@@ -462,6 +466,7 @@ export interface components {
       last_run: components['schemas']['LastRunSchema'] | null
       /** Triggers */
       triggers: components['schemas']['TriggerKind'][]
+      spend_ceiling: components['schemas']['SpendCeilingSchema'] | null
     }
     /** CapabilitySchema */
     CapabilitySchema: {
@@ -579,6 +584,34 @@ export interface components {
      * @enum {string}
      */
     TriggerKind: 'webhook'
+    /**
+     * SpendCeilingSchema
+     * @description The most one run can spend, known before it starts.
+     */
+    SpendCeilingSchema: {
+      kind: components['schemas']['CeilingKind']
+      /** Model */
+      model: string
+      /** Token Budget */
+      token_budget: number
+      /** Max Usd */
+      max_usd: number | null
+      limited_by: components['schemas']['CeilingLimit'] | null
+      /** Input Usd Per Million */
+      input_usd_per_million: number | null
+      /** Output Usd Per Million */
+      output_usd_per_million: number | null
+    }
+    /**
+     * CeilingKind
+     * @enum {string}
+     */
+    CeilingKind: 'priced' | 'unpriced' | 'subscription'
+    /**
+     * CeilingLimit
+     * @enum {string}
+     */
+    CeilingLimit: 'spend' | 'tokens'
     /** JobDetailSchema */
     JobDetailSchema: {
       /** Id */
@@ -619,6 +652,7 @@ export interface components {
       last_run: components['schemas']['LastRunSchema'] | null
       /** Triggers */
       triggers: components['schemas']['TriggerKind'][]
+      spend_ceiling: components['schemas']['SpendCeilingSchema'] | null
       /** Key */
       key: string
       /** Config Hash */
@@ -981,6 +1015,7 @@ export interface components {
       available_models: string[]
       last_check: components['schemas']['ConnectionCheckSchema'] | null
       usage: components['schemas']['ConnectionUsageSchema'] | null
+      run_ceiling?: components['schemas']['SpendCeilingSchema'] | null
       /** Settings */
       settings: {
         [key: string]: string

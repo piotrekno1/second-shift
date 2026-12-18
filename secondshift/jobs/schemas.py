@@ -5,6 +5,7 @@ from ninja import Schema
 from pydantic import ConfigDict, Field, WithJsonSchema
 
 from secondshift.connections.schemas import ConnectionSchema
+from secondshift.gateway.schemas import SpendCeilingSchema
 from secondshift.jobs.capability_needs import NeedStatus
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import CapabilityRequest, JobGrant
@@ -139,6 +140,8 @@ class JobSchema(Schema):
     last_run: LastRunSchema | None
     # Trigger kinds the configuration names, such as "webhook".
     triggers: list[TriggerKind]
+    # The most the next run can spend. None with nothing to run it.
+    spend_ceiling: SpendCeilingSchema | None
 
 
 class JobEnabledSchema(Schema):

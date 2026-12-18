@@ -1,7 +1,9 @@
 """Request cost from genai-prices' bundled price tables (no network lookups)."""
 
 import logging
+from dataclasses import dataclass
 from decimal import Decimal
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 import genai_prices
@@ -13,6 +15,24 @@ if TYPE_CHECKING:
     from secondshift.gateway.metering import Usage
 
 logger = logging.getLogger(__name__)
+
+# Rates are read from this many tokens, below the long-context price tiers.
+RATE_SAMPLE_TOKENS = 100_000
+
+
+def list_price(
+    connection: Connection, model: str, usage: genai_prices.Usage
+) -> Decimal | None:
+    """The price of this usage in USD, or None when the model has no known price."""
+    if model_provider(connection.provider).router:
+        lookup: dict[str, str] = {"provider_api_url": base_url(connection)}
+    else:
+        lookup = {"provider_id": connection.provider}
+    try:
+        return genai_prices.calc_price(usage, model, **lookup).total_price
+    except (LookupError, ValueError):
+        logger.info("no price for model %s on connection %s", model, connection.pk)
+        return None
 
 
 def request_cost(connection: Connection, model: str, usage: "Usage") -> Decimal | None:
@@ -28,12 +48,77 @@ def request_cost(connection: Connection, model: str, usage: "Usage") -> Decimal 
         cache_read_tokens=usage.cache_read_tokens,
         cache_write_tokens=usage.cache_write_tokens,
     )
-    if model_provider(connection.provider).router:
-        lookup: dict[str, str] = {"provider_api_url": base_url(connection)}
-    else:
-        lookup = {"provider_id": connection.provider}
-    try:
-        return genai_prices.calc_price(priced, model, **lookup).total_price
-    except (LookupError, ValueError):
-        logger.info("no price for model %s on connection %s", model, connection.pk)
+    return list_price(connection, model, priced)
+
+
+@dataclass(frozen=True)
+class ModelRates:
+    """List prices in USD per million tokens."""
+
+    input_usd: Decimal
+    output_usd: Decimal
+
+
+def model_rates(connection: Connection, model: str) -> ModelRates | None:
+    """The model's input and output prices, or None when it has no known price."""
+    scale = Decimal(1_000_000 // RATE_SAMPLE_TOKENS)
+    inputs = list_price(
+        connection, model, genai_prices.Usage(input_tokens=RATE_SAMPLE_TOKENS)
+    )
+    outputs = list_price(
+        connection, model, genai_prices.Usage(output_tokens=RATE_SAMPLE_TOKENS)
+    )
+    if inputs is None or outputs is None:
         return None
+    return ModelRates(input_usd=inputs * scale, output_usd=outputs * scale)
+
+
+class CeilingKind(StrEnum):
+    # The model has a price, so a run has a most it can spend.
+    PRICED = "priced"
+    # No known price: only the token budget bounds a run.
+    UNPRICED = "unpriced"
+    # A subscription login spends its allowance, not dollars.
+    SUBSCRIPTION = "subscription"
+
+
+class CeilingLimit(StrEnum):
+    SPEND = "spend"
+    TOKENS = "tokens"
+
+
+@dataclass(frozen=True)
+class SpendCeiling:
+    """The most one run can spend, known before it starts."""
+
+    kind: CeilingKind
+    model: str
+    token_budget: int
+    max_usd: Decimal | None = None
+    # Which limit stops the run first.
+    limited_by: CeilingLimit | None = None
+    rates: ModelRates | None = None
+
+
+def spend_ceiling(
+    connection: Connection, model: str, cap_cents: int, token_budget: int
+) -> SpendCeiling:
+    """The lower of the spend cap and the token budget at the dearest rate.
+
+    No token costs more than its share of the budget at that rate: cached
+    input counts a tenth and costs about a tenth. So the run cannot spend more
+    than this, apart from the request that crosses a limit.
+    """
+    rates = model_rates(connection, model) if model else None
+    if rates is None:
+        return SpendCeiling(CeilingKind.UNPRICED, model, token_budget)
+    cap = Decimal(cap_cents) / 100
+    dearest = max(rates.input_usd, rates.output_usd)
+    tokens = dearest * token_budget / 1_000_000
+    if tokens < cap:
+        return SpendCeiling(
+            CeilingKind.PRICED, model, token_budget, tokens, CeilingLimit.TOKENS, rates
+        )
+    return SpendCeiling(
+        CeilingKind.PRICED, model, token_budget, cap, CeilingLimit.SPEND, rates
+    )
