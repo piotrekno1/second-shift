@@ -5,7 +5,7 @@ import { freshPinia } from './pinia'
 
 import { useAppStore } from '../src/stores/app'
 import { useTasksStore } from '../src/stores/tasks'
-import type { TaskSubmission } from '../src/services/tasks'
+import type { TaskSubmission } from '../src/stores/tasks'
 import type { User } from '../src/types'
 
 /** Tasks are submitted in a workspace, where the shared lists load. */

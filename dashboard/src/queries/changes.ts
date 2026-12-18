@@ -54,3 +54,15 @@ export const connectionsChanged = (cache: QueryCache) =>
 /** A login or the chosen agent decides what runs jobs, so run warnings change too. */
 export const agentsChanged = (cache: QueryCache) =>
   refetch(cache, Root.agents, Root.settings, Root.connections, Root.needs, Root.jobs, Root.overview)
+
+/** Every list the app store shares, for a page that shows them all and polls. */
+export const sharedListsChanged = (cache: QueryCache) =>
+  refetch(
+    cache,
+    Root.overview,
+    Root.repositories,
+    Root.jobs,
+    Root.runs,
+    Root.connections,
+    Root.needs,
+  )

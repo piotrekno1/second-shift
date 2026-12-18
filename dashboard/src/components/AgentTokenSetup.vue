@@ -105,7 +105,9 @@ async function create(): Promise<void> {
       }),
     )
     name.value = ''
+    // A token takes the agent offer off Overview.
     void cache.invalidateQueries({ key: [Root.apiTokens] })
+    void cache.invalidateQueries({ key: [Root.overview] })
   } catch (failure) {
     error.value = errorMessage(failure)
   } finally {

@@ -1,8 +1,8 @@
-import { defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
+import { defineQueryOptions, useMutation, useQueryCache, type QueryCache } from '@pinia/colada'
 
 import { api, data } from '../services/api'
 import { startJobRun } from '../services/runs'
-import type { RunFileName, RunPage, RunQuery } from '../types'
+import type { Run, RunFileName, RunPage, RunQuery } from '../types'
 import { Root, runsChanged } from './changes'
 
 export const RECENT_RUNS = 6
@@ -19,6 +19,13 @@ export function runParams(query: RunQuery) {
     page: query.page && query.page > 1 ? query.page : undefined,
     page_size: query.page_size || undefined,
   }
+}
+
+/** Show a run Overview has not fetched yet at the top of its recent runs. */
+export function showNewRun(cache: QueryCache, run: Run): void {
+  cache.setQueryData(recentRunsQuery.key, (items: Run[] | undefined) =>
+    [run, ...(items ?? []).filter((item) => item.id !== run.id)].slice(0, RECENT_RUNS),
+  )
 }
 
 /** One page of runs. The last page stays shown while the next one loads. */

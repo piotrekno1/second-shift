@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { api, apiGet, AuthenticationRequired, data } from '../src/services/api'
+import { api, AuthenticationRequired, data } from '../src/services/api'
+
+const getSettings = () => data(api.GET('/api/settings'))
 
 function mockResponse(status: number, body: unknown): void {
   globalThis.fetch = async () =>
@@ -11,11 +13,11 @@ function mockResponse(status: number, body: unknown): void {
     })
 }
 
-test('apiGet surfaces API error details', async () => {
+test('a refused request surfaces API error details', async () => {
   const originalFetch = globalThis.fetch
   mockResponse(422, { detail: 'The path is not a directory.' })
   try {
-    await assert.rejects(apiGet('/repositories/local/directories'), {
+    await assert.rejects(getSettings(), {
       message: 'The path is not a directory.',
     })
   } finally {
@@ -23,12 +25,12 @@ test('apiGet surfaces API error details', async () => {
   }
 })
 
-test('apiGet keeps authorization details on a forbidden response', async () => {
+test('a refused request keeps authorization details on a forbidden response', async () => {
   const originalFetch = globalThis.fetch
   mockResponse(403, { detail: 'You do not have permission to add local repositories.' })
   try {
     await assert.rejects(
-      apiGet('/repositories/local/directories'),
+      getSettings(),
       (error) =>
         error instanceof Error &&
         !(error instanceof AuthenticationRequired) &&
@@ -39,7 +41,7 @@ test('apiGet keeps authorization details on a forbidden response', async () => {
   }
 })
 
-test('apiGet turns field validation errors into sentences', async () => {
+test('a refused request turns field validation errors into sentences', async () => {
   const originalFetch = globalThis.fetch
   mockResponse(422, {
     detail: [
@@ -52,7 +54,7 @@ test('apiGet turns field validation errors into sentences', async () => {
     ],
   })
   try {
-    await assert.rejects(apiGet('/settings'), {
+    await assert.rejects(getSettings(), {
       message:
         'Display name should have at most 200 characters. Max runs should be greater than 0. The search should have at most 200 characters.',
     })
@@ -61,11 +63,11 @@ test('apiGet turns field validation errors into sentences', async () => {
   }
 })
 
-test('apiGet explains a missing item instead of echoing Not Found', async () => {
+test('a refused request explains a missing item instead of echoing Not Found', async () => {
   const originalFetch = globalThis.fetch
   mockResponse(404, { detail: 'Not Found: No Job matches the given query.' })
   try {
-    await assert.rejects(apiGet('/jobs/999999'), {
+    await assert.rejects(getSettings(), {
       message: 'This was not found. It may have been removed, or the link is wrong.',
     })
   } finally {

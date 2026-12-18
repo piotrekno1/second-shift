@@ -20,36 +20,6 @@ export function errorMessage(error: unknown, fallback = 'Something went wrong'):
   return error instanceof Error ? error.message : fallback
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  })
-  // 403 means signed in but not allowed, so it stays an ordinary error.
-  if (response.status === 401) {
-    throw new AuthenticationRequired('Sign in required')
-  }
-  if (!response.ok) {
-    throw await responseError(response)
-  }
-  return response.json() as Promise<T>
-}
-
-export async function apiText(path: string): Promise<string> {
-  const response = await fetch(`/api${path}`, {
-    credentials: 'include',
-    headers: { Accept: 'text/plain' },
-  })
-  // 403 means signed in but not allowed, so it stays an ordinary error.
-  if (response.status === 401) {
-    throw new AuthenticationRequired('Sign in required')
-  }
-  if (!response.ok) {
-    throw await responseError(response)
-  }
-  return response.text()
-}
-
 function csrfToken(): string {
   return (
     document.cookie
@@ -145,38 +115,6 @@ export type PostBody<P extends keyof paths> = paths[P] extends {
 /** The response body of a call. Refused calls have already thrown. */
 export async function data<T>(call: Promise<{ data?: T }>): Promise<T> {
   return (await call).data as T
-}
-
-export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      'X-CSRFToken': csrfToken(),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (!response.ok) {
-    throw await responseError(response)
-  }
-  if (response.status === 204) return undefined as T
-  return response.json() as Promise<T>
-}
-
-export async function apiDelete(path: string): Promise<void> {
-  const response = await fetch(`/api${path}`, {
-    method: 'DELETE',
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      'X-CSRFToken': csrfToken(),
-    },
-  })
-  if (!response.ok) {
-    throw await responseError(response)
-  }
 }
 
 export async function signOut(): Promise<void> {

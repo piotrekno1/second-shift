@@ -1,4 +1,4 @@
-import { useQuery, useQueryCache } from '@pinia/colada'
+import { useQuery } from '@pinia/colada'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
@@ -11,9 +11,8 @@ import { connectionsQuery, mcpProvidersQuery, needsQuery } from '../queries/conn
 import { jobsQuery } from '../queries/jobs'
 import { overviewQuery } from '../queries/overview'
 import { repositoriesQuery } from '../queries/repositories'
-import { runsChanged } from '../queries/changes'
-import { RECENT_RUNS, recentRunsQuery } from '../queries/runs'
-import type { MCPProviderInfo, PendingInvite, Run, User } from '../types'
+import { recentRunsQuery } from '../queries/runs'
+import type { MCPProviderInfo, PendingInvite, User } from '../types'
 
 /**
  * The session and the workspace data most views share. The lists are cached
@@ -27,7 +26,6 @@ export const useAppStore = defineStore('app', () => {
   /** An invite link this browser opened, until the person joins or dismisses it. */
   const pendingInvite = ref<PendingInvite | null>(null)
 
-  const cache = useQueryCache()
   // Without a workspace there is nothing to load but an invite to join one.
   const inWorkspace = (): boolean => Boolean(user.value?.workspace_slug)
   const queries = {
@@ -114,12 +112,6 @@ export const useAppStore = defineStore('app', () => {
       (key: string | undefined): MCPProviderInfo | undefined =>
         mcpProviders.value.find((provider) => provider.key === key),
   )
-  function includeRecentRun(run: Run): void {
-    cache.setQueryData(recentRunsQuery.key, (items: Run[] | undefined) =>
-      [run, ...(items ?? []).filter((item) => item.id !== run.id)].slice(0, RECENT_RUNS),
-    )
-  }
-
   async function loadPendingInvite(): Promise<void> {
     pendingInvite.value = await data(api.GET('/api/invites/pending'))
   }
@@ -145,16 +137,6 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  /** Refetch every shared list. Prefer refetching only what a change affects. */
-  async function refresh(): Promise<void> {
-    await Promise.all(Object.values(queries).map((query) => query.refetch(true)))
-  }
-
-  /** Refetch the overview and the newest runs. */
-  function refreshRuns(): Promise<unknown> {
-    return runsChanged(cache)
-  }
-
   return {
     initializing,
     authenticated,
@@ -175,10 +157,7 @@ export const useAppStore = defineStore('app', () => {
     bindingsToSetUp,
     setupChecklist,
     mcpProvider,
-    includeRecentRun,
     initialize,
-    refresh,
-    refreshRuns,
     loadPendingInvite,
   }
 })

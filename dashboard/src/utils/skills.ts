@@ -1,5 +1,5 @@
 import type { SkillReference } from '../services/skills'
-import type { TaskCapability } from '../services/tasks'
+import type { TaskCapability } from '../stores/tasks'
 import type { SkillInspection } from '../types'
 
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
