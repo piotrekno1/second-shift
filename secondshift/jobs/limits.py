@@ -1,8 +1,10 @@
 """The run limits of one job. See secondshift.workspaces.limits."""
 
 from secondshift.connections.execution import ExecutionSelection
+from secondshift.gateway.estimate import SpendEstimate, spend_estimate
 from secondshift.gateway.pricing import CeilingKind, SpendCeiling, spend_ceiling
 from secondshift.jobs.models import Job
+from secondshift.runs.models import Run
 from secondshift.workspaces.limits import (
     LimitView,
     RunLimit,
@@ -45,6 +47,21 @@ def job_spend_ceiling(
             login=execution.connection.display_name,
         )
     return None
+
+
+def job_spend_estimate(job: Job, execution: ExecutionSelection) -> SpendEstimate | None:
+    """What the job's next run is likely to cost, from its recent finished runs.
+
+    None without a model provider. A subscription spends no dollars, and its
+    runs leave no request records to price.
+    """
+    if execution.model is None:
+        return None
+    # A canceled run stopped early, so it would make runs look cheaper.
+    finished = (Run.Status.SUCCEEDED, Run.Status.FAILED)
+    return spend_estimate(
+        job.pk, execution.model, execution.model.default_model, finished
+    )
 
 
 def job_limit_views(job: Job) -> list[LimitView]:

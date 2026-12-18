@@ -5,11 +5,15 @@ from secondshift.connections.execution import (
 )
 from secondshift.connections.external import external_access
 from secondshift.connections.models import Connection
-from secondshift.gateway.serialization import serialize_ceiling
+from secondshift.gateway.serialization import serialize_ceiling, serialize_estimate
 from secondshift.github.urls import blob_url
 from secondshift.jobs.dao import active_jobs_with_grants
 from secondshift.jobs.environments import EnvironmentOffer, environment_offer
-from secondshift.jobs.limits import job_limit_views, job_spend_ceiling
+from secondshift.jobs.limits import (
+    job_limit_views,
+    job_spend_ceiling,
+    job_spend_estimate,
+)
 from secondshift.jobs.models import Job
 from secondshift.jobs.readiness import environment_problem
 from secondshift.jobs.schemas import (
@@ -154,12 +158,15 @@ def skill_url(job: Job) -> str:
 
 
 def serialize_job_detail(job: Job, can_edit_limits: bool) -> JobDetailSchema:
-    summary = serialize_job(job)
+    execution = workspace_execution(job.workspace)
+    summary = serialize_job(job, execution=execution)
     is_github = job.repository.is_github
     # Aggregation drops Meta.ordering, so order explicitly: newest first.
     recent_runs = with_model_usage(newest_job_runs(job))[:20]
+    estimate = job_spend_estimate(job, execution)
     return JobDetailSchema(
         **summary.model_dump(),
+        spend_estimate=serialize_estimate(estimate) if estimate else None,
         key=job.key,
         config_hash=job.config_hash,
         history=job.history,

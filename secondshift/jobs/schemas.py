@@ -5,7 +5,7 @@ from ninja import Schema
 from pydantic import ConfigDict, Field, WithJsonSchema
 
 from secondshift.connections.schemas import ConnectionSchema
-from secondshift.gateway.schemas import SpendCeilingSchema
+from secondshift.gateway.schemas import SpendCeilingSchema, SpendEstimateSchema
 from secondshift.jobs.capability_needs import NeedStatus
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import CapabilityRequest, JobGrant
@@ -162,6 +162,8 @@ class OpenIssuesSchema(Schema):
 
 
 class JobDetailSchema(JobSchema):
+    # What the next run is likely to cost, from recent runs. None without them.
+    spend_estimate: SpendEstimateSchema | None
     key: str
     config_hash: str
     history: int

@@ -655,6 +655,7 @@ export interface components {
       /** Triggers */
       triggers: components['schemas']['TriggerKind'][]
       spend_ceiling: components['schemas']['SpendCeilingSchema'] | null
+      spend_estimate: components['schemas']['SpendEstimateSchema'] | null
       /** Key */
       key: string
       /** Config Hash */
@@ -694,6 +695,24 @@ export interface components {
       limits: components['schemas']['LimitSchema'][]
       /** Can Edit Limits */
       can_edit_limits: boolean
+    }
+    /**
+     * SpendEstimateSchema
+     * @description The typical and the highest of a job's recent runs, priced now.
+     */
+    SpendEstimateSchema: {
+      /** Runs */
+      runs: number
+      /** Model */
+      model: string
+      /** Typical Tokens */
+      typical_tokens: number
+      /** Highest Tokens */
+      highest_tokens: number
+      /** Typical Usd */
+      typical_usd: number | null
+      /** Highest Usd */
+      highest_usd: number | null
     }
     /** OpenIssuesSchema */
     OpenIssuesSchema: {
