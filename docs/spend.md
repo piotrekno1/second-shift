@@ -14,7 +14,14 @@ the month at the current pace and today's prices. It is rounded to whole
 dollars once it reaches $10. The Overview's **Model spend** shows the last
 seven days against the seven days before, and opens **Spend**.
 
-![The Spend page: spent this month, the forecast for the month, then each repository's jobs with their spend and forecast for the month, and spend by model](screenshots/control/spend-page.png)
+**Day by day** adds up this month's spend one day at a time, with last
+month's faint behind it. A dashed line runs from today to the forecast. Early
+in a month the forecast rests on few runs, and last month gives it scale. A
+line that turns up steeply after today means the coming runs will cost more
+than the ones so far, as when a schedule now runs more often. Hover a day to
+compare it with the same day last month.
+
+![The Spend page: spent this month and the forecast, this month's spend day by day beside last month's with a dashed line to the forecast, then each repository's jobs with their spend and forecast for the month, and spend by model](screenshots/control/spend-page.png)
 
 Each job shows what it spent this month and its forecast for the month. The
 forecast adds the runs it should make by the end of the month: the runs its
