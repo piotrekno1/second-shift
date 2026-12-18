@@ -349,16 +349,24 @@ def run_counts(workspace_id: int, start: datetime, previous_start: datetime) -> 
 
 
 def run_counts_per_job(
-    workspace_id: int, month_start: datetime, window_start: datetime
+    workspace_id: int,
+    month_start: datetime,
+    window_start: datetime,
+    repository_id: int | None = None,
+    job_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Per job, with None for ad hoc tasks: runs this month, the subscription
     runs among them, and runs started other than by the schedule since
-    `window_start`."""
+    `window_start`. For one repository or job when given."""
     month = Q(created_at__gte=month_start)
     logins = [backend for backend in AgentBackend if not backend.uses_model_api]
+    runs = workspace_runs(workspace_id)
+    if repository_id is not None:
+        runs = runs.filter(task__repository_id=repository_id)
+    if job_id is not None:
+        runs = runs.filter(job_id=job_id)
     return list(
-        workspace_runs(workspace_id)
-        .filter(created_at__gte=min(month_start, window_start))
+        runs.filter(created_at__gte=min(month_start, window_start))
         .values("job_id")
         .annotate(
             runs=Count("pk", filter=month),

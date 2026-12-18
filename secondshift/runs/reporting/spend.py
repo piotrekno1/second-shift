@@ -43,6 +43,14 @@ class ForecastBasis(StrEnum):
 
 
 @dataclass(frozen=True)
+class SpendScope:
+    """The whole workspace, or one of its repositories or jobs."""
+
+    repository_id: int | None = None
+    job_id: int | None = None
+
+
+@dataclass(frozen=True)
 class JobForecast:
     job_id: int
     job: str
@@ -187,17 +195,26 @@ def forecast_job(
     )
 
 
-def spend_report(workspace: Workspace, now: datetime | None = None) -> SpendReport:
+def spend_report(
+    workspace: Workspace,
+    now: datetime | None = None,
+    scope: SpendScope | None = None,
+) -> SpendReport:
     now = now or timezone.now()
+    scope = scope or SpendScope()
+    within = {"repository_id": scope.repository_id, "job_id": scope.job_id}
     month_start, month_end = month_bounds(now)
     spent = {
-        row["run__job_id"]: row for row in spend_per_run_job(workspace.pk, month_start)
+        row["run__job_id"]: row
+        for row in spend_per_run_job(workspace.pk, month_start, **within)
     }
     counts = {
         row["job_id"]: row
-        for row in run_counts_per_job(workspace.pk, month_start, now - PACE_WINDOW)
+        for row in run_counts_per_job(
+            workspace.pk, month_start, now - PACE_WINDOW, **within
+        )
     }
-    jobs = {job.pk: job for job in current_jobs(workspace.pk)}
+    jobs = {job.pk: job for job in current_jobs(workspace.pk, **within)}
     # Jobs removed since still spent this month.
     gone = [job_id for job_id in spent if job_id is not None and job_id not in jobs]
     jobs.update(jobs_by_id(gone))
@@ -234,7 +251,7 @@ def spend_report(workspace: Workspace, now: datetime | None = None) -> SpendRepo
         ad_hoc_spend_usd=money(ad_hoc.get("spend")),
         ad_hoc_runs=counts.get(None, {}).get("runs", 0),
         repositories=by_repository(forecasts),
-        models=by_model(workspace, month_start),
+        models=by_model(workspace, month_start, scope),
     )
 
 
@@ -260,7 +277,9 @@ def by_repository(forecasts: list[JobForecast]) -> list[RepositorySpend]:
     return sorted(repositories, key=weight, reverse=True)
 
 
-def by_model(workspace: Workspace, since: datetime) -> list[ModelSpend]:
+def by_model(
+    workspace: Workspace, since: datetime, scope: SpendScope
+) -> list[ModelSpend]:
     rows = [
         ModelSpend(
             connection_id=row["connection_id"],
@@ -271,6 +290,8 @@ def by_model(workspace: Workspace, since: datetime) -> list[ModelSpend]:
             requests=row["requests"],
             unpriced_requests=row["unpriced"],
         )
-        for row in spend_per_model(workspace.pk, since)
+        for row in spend_per_model(
+            workspace.pk, since, scope.repository_id, scope.job_id
+        )
     ]
     return sorted(rows, key=lambda row: (row.spend_usd, row.requests), reverse=True)

@@ -15,7 +15,9 @@ from secondshift.core.schemas import (
     UserSchema,
 )
 from secondshift.github.app import configured as github_app_configured
+from secondshift.jobs.access import job_for_request
 from secondshift.jobs.dao import enabled_job_count
+from secondshift.repositories.access import repository_for_request
 from secondshift.repositories.dao import active_repositories
 from secondshift.repositories.models import Repository
 from secondshift.runs.dao import onboarding_run, run_counts_today
@@ -24,7 +26,7 @@ from secondshift.runs.reporting.health import (
     runs_by_day,
     week_summary,
 )
-from secondshift.runs.reporting.spend import spend_report
+from secondshift.runs.reporting.spend import SpendScope, spend_report
 from secondshift.workspaces.access import (
     current_membership,
     current_workspace,
@@ -110,9 +112,21 @@ def overview(request: HttpRequest) -> OverviewSchema:
 
 
 @router.get("/spend", response=SpendReportSchema | None, auth=django_auth)
-def spend(request: HttpRequest) -> SpendReportSchema | None:
-    """Model spend this month, by repository, job and model, with a forecast."""
+def spend(
+    request: HttpRequest,
+    repository_id: int | None = None,
+    job_id: int | None = None,
+) -> SpendReportSchema | None:
+    """Model spend this month, by repository, job and model, with a forecast.
+
+    For one repository or job when given.
+    """
     workspace = current_workspace(request)
     if not workspace:
         return None
-    return SpendReportSchema.model_validate(spend_report(workspace))
+    if repository_id is not None:
+        repository_for_request(request, repository_id)
+    if job_id is not None:
+        job_for_request(request, job_id)
+    scope = SpendScope(repository_id=repository_id, job_id=job_id)
+    return SpendReportSchema.model_validate(spend_report(workspace, scope=scope))
