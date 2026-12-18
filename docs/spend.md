@@ -30,6 +30,12 @@ hoc runs add up to the forecast at the top.
 - Runs on a subscription login and runs on a model without a known price have
   no dollar cost. **Not in the totals** counts them when there are any.
 - **By model** shows each model provider and model's spend, runs and requests.
+- When a sync changed a job's schedule in the last 14 days, its row says what
+  a month cost on the schedule before.
+
+A schedule change that raises a job's cost also gets a warning on the job's
+page, for example "It now costs about $36 a month, up from $4.80". Pause the
+schedule there, or lower its spend limit, until the change is what you want.
 
 **Most expensive runs** opens **Runs** for the last 30 days, sorted by cost,
 where you can see whether the costly runs came close to their limits.
@@ -90,6 +96,9 @@ the workspace's, and the workspace's over the server default. Nothing can go
 above the server maximum. `.secondshift.yaml` cannot set limits.
 
 ![A job's Run limits: model and tool calls inherited from the workspace, tokens raised to 4M and time to 30 minutes](screenshots/control/job-run-limits.png)
+
+Under a job's spend limit, a note says what a month costs at the job's recent
+pace, and the most it could cost if every run reached the limit.
 
 The spend limit stops the run once its model requests have cost that much.
 The request that crosses it still finishes, so a run can go a little over.
