@@ -105,11 +105,21 @@ test('the totals say which runs they leave out', () => {
   assert.equal(atLimitsNote(report), '')
   assert.equal(
     atLimitsNote({ ...report, at_limits_jobs: 2, at_limits_usd: 42 }),
-    '2 jobs have no priced runs yet, so the forecast leaves them out. At the spend limit, they could add up to $42 more this month.',
+    '2 jobs have no priced runs yet. They could add up to $42.',
   )
-  assert.match(
-    atLimitsNote({ ...report, at_limits_jobs: 1, at_limits_usd: 18 }),
-    /leaves it out\. At the spend limit, it could add up to \$18/,
+  const limited = { ...job, job: 'Release readiness', basis: 'limit' as const }
+  const repositories = [
+    {
+      repository_id: 1,
+      repository: 'acme/web',
+      spend_usd: 0,
+      forecast_usd: 0,
+      jobs: [job, limited],
+    },
+  ]
+  assert.equal(
+    atLimitsNote({ ...report, at_limits_jobs: 1, at_limits_usd: 18, repositories }),
+    'Release readiness has no priced runs yet. It could add up to $18.',
   )
   assert.equal(spentText({ ...job, unpriced_runs: 1 }).text, '≥$1.80')
 })

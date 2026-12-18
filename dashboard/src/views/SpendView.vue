@@ -92,10 +92,7 @@ onMounted(async () => {
         <div class="panel-heading">
           <div>
             <h2>By repository and job</h2>
-            <p>
-              A job's forecast is what it spent, plus the runs it should make by the end of the
-              month at what its recent runs cost today. The forecasts add up to the total.
-            </p>
+            <p>Spent so far, plus the rest of the month at the recent pace.</p>
           </div>
         </div>
         <div v-if="!hasJobs" class="empty-state compact">

@@ -96,9 +96,12 @@ export function leftOut(report: SpendReport): string {
 export function atLimitsNote(report: SpendReport): string {
   if (!report.at_limits_jobs) return ''
   const most = roughCost(report.at_limits_usd)
-  if (report.at_limits_jobs === 1)
-    return `1 job has no priced runs yet, so the forecast leaves it out. At the spend limit, it could add up to ${most} more this month.`
-  return `${report.at_limits_jobs} jobs have no priced runs yet, so the forecast leaves them out. At the spend limit, they could add up to ${most} more this month.`
+  const [only] = report.repositories.flatMap((repository) =>
+    repository.jobs.filter((job) => job.basis === 'limit'),
+  )
+  if (report.at_limits_jobs === 1 && only)
+    return `${only.job} has no priced runs yet. It could add up to ${most}.`
+  return `${countLabel(report.at_limits_jobs, 'job')} have no priced runs yet. They could add up to ${most}.`
 }
 
 /** A model's runs and requests, with any it could not price. */
