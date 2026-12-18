@@ -15,7 +15,7 @@ report. On 21 November, this check found:
 </figure>
 
 You'll run the same check on the same commit, then on today's code, and see
-which findings got fixed. Your own code stays out of it until the last step,
+what got fixed in between. Your own code stays out of it until the last step,
 and nothing runs on a schedule unless you turn it on.
 
 ## Before you start
@@ -27,9 +27,11 @@ and nothing runs on a schedule unless you turn it on.
   subscription
 
 <Aside type="caution" title="What a run costs">
-With an API key, your provider bills each run. The November run used about
-1.7 million tokens, most of the default budget of 2 million. Every run stops at
-its [run limits](/docs/spend/#run-limits). A subscription uses your plan's
+With an API key, your provider bills each run. A run reads most of the
+repository, about a million tokens: around $0.10 on DeepSeek v4.1 Flash, a few
+dollars on Claude Sonnet. Keep some credit spare, because some providers set
+aside more than a request ends up using. Every run stops at its
+[run limits](/docs/spend/#run-limits). A subscription uses your plan's
 allowance instead.
 </Aside>
 
@@ -75,15 +77,21 @@ git reset --hard 153371df
 
 <Steps>
 
-1. In the dashboard, open **Repositories** and choose **Add repository**.
-2. Choose **Local folder** if asked, and enter the path of the `second-shift`
-   folder. Browse finds it too.
+1. In the dashboard, open **Repositories**. Before you add your first
+   repository, it shows the **Local folder** form straight away. After that,
+   choose **Add repository** first.
+2. Enter the path of the `second-shift` folder, or browse to it, and choose
+   **Add repository**.
 
 </Steps>
 
 SecondShift reads the jobs in the repository's `.secondshift.yaml` and lists
 them on **Jobs**. Their schedules start paused, so nothing runs until you
 choose **Run now** or resume a schedule.
+
+The repository page may ask you to **Finish setup** and approve access for
+some jobs. Those jobs use GitHub or other services. Documentation drift needs
+nothing, so you can skip it.
 
 ## Connect your model
 
@@ -105,13 +113,20 @@ The model marked **Runs jobs** handles every run. If none is marked, choose
 
 ## Run the review
 
-Open **Jobs**, then **Documentation drift**, and choose **Run now**. Open the
-run from **Recent runs**.
+<Steps>
+
+1. Open **Jobs**, then **Documentation drift**.
+2. Scroll to **Run limits**, set **Model calls** to `80`, and choose
+   **Save limits**. Checking a repository this size takes 50 to 65 model calls,
+   and the default of 24 stops the run before it writes a report.
+3. Choose **Run now**. The run's page opens.
+
+</Steps>
 
 SecondShift starts a fresh sandbox with a copy of the repository and no
 network access. The agent reads the docs, compares them with the code, and
 writes a report. **Timeline** shows each file it read and command it ran while
-it works. The November run took three and a half minutes.
+it works. A run takes three to six minutes.
 
 ## What did it find?
 
@@ -121,11 +136,13 @@ When the run finishes, its page shows:
   match the code, each with its file and line and the likely fix. If nothing is
   wrong, it says so.
 - **Timeline**: what the agent did to reach those findings.
-- **Tokens** at the top of the page. **Runs** lists each run's cost when it ran
-  on an API key.
+- **At the top of the page**: the model calls, tokens and, on an API key, the
+  cost of the run.
 
-The agent is a model, so its wording and its list will differ from the
-November run. Expect the menu step above, or something like it.
+The agent is a model, so different models and different runs find different
+things. In our own test on this commit, DeepSeek missed the menu step but found
+two others: a module path in `docs/backend-architecture.md` that no longer
+exists, and a page that said SecondShift wasn't on PyPI yet.
 
 ## See what got fixed
 
@@ -140,9 +157,10 @@ SecondShift notices that the branch moved and syncs it. To apply it right
 away, open the repository and choose **Resync**. Then choose **Run now** on
 **Documentation drift** again.
 
-The new report marks each finding as new or still open, and lists what got
-fixed since the last run. The menu step from November should be on that list. That comparison is what a recurring
-job gives you that a one-off prompt to an agent doesn't.
+The new report starts with a tally, such as *1 still open, 1 fixed, 2 new*.
+It marks each finding as new or still open, and lists what got fixed since the
+last run. That comparison is what a recurring job gives you that a one-off
+prompt to an agent doesn't.
 
 ## Try it on your own repository
 
@@ -165,7 +183,8 @@ job gives you that a one-off prompt to an agent doesn't.
    ```
 
 2. Commit, then add your repository on **Repositories** as you did ours.
-3. Open the job and choose **Run now**.
+3. Open the job and choose **Run now**. On a large repository, raise
+   **Model calls** first, as you did for ours.
 4. To get a report every Monday, choose **Resume schedule**. The job page shows
    the next run.
 
