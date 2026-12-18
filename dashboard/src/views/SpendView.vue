@@ -2,14 +2,17 @@
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
+import SpendChart from '../components/SpendChart.vue'
 import StatCard from '../components/StatCard.vue'
 import { errorMessage } from '../services/api'
 import { fetchSpend } from '../services/spend'
 import type { SpendReport } from '../types'
 import { countLabel, formatCost } from '../utils/format'
+import { monthCurves } from '../utils/spendChart'
 import {
   atLimitsNote,
   forecastText,
+  lastMonthName,
   leftOut,
   modelDetail,
   monthName,
@@ -23,6 +26,16 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 
 const month = computed(() => (report.value ? monthName(report.value) : ''))
+const lastMonth = computed(() => (report.value ? lastMonthName(report.value) : ''))
+// Nothing to draw on a workspace that has never spent.
+const hasSpend = computed(() =>
+  Boolean(report.value?.forecast_usd || report.value?.days.some((day) => day.spend_usd)),
+)
+const chartNote = computed(() => {
+  const beside =
+    report.value && monthCurves(report.value).lastMonth.length ? `, beside ${lastMonth.value}` : ''
+  return `Spend added up${beside}. The dashed line runs to the forecast.`
+})
 const hasJobs = computed(() =>
   Boolean(report.value?.repositories.some((repository) => repository.jobs.length)),
 )
@@ -88,6 +101,16 @@ onMounted(async () => {
       <p v-if="atLimitsNote(report)" class="page-warning">
         <AppIcon name="alert-outline" /><span>{{ atLimitsNote(report) }}</span>
       </p>
+
+      <section v-if="hasSpend" class="panel spend-section">
+        <div class="panel-heading">
+          <div>
+            <h2>Day by day</h2>
+            <p>{{ chartNote }}</p>
+          </div>
+        </div>
+        <SpendChart :report="report" :month="month" :last-month="lastMonth" />
+      </section>
 
       <section class="panel spend-section">
         <div class="panel-heading">

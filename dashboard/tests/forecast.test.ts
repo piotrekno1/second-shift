@@ -42,6 +42,7 @@ const job: JobForecast = {
 const report: SpendReport = {
   month_start: '2026-12-01T00:00:00Z',
   month_end: '2027-01-01T00:00:00Z',
+  previous_month_start: '2026-11-01T00:00:00Z',
   spend_usd: 1.8,
   forecast_usd: 13.35,
   at_limits_usd: 0,
@@ -52,6 +53,7 @@ const report: SpendReport = {
   ad_hoc_runs: 0,
   repositories: [],
   models: [],
+  days: [],
 }
 
 test('a priced job forecasts its month from the runs it should make', () => {

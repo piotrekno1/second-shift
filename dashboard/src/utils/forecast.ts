@@ -10,12 +10,21 @@ export interface ForecastText {
   warn?: boolean
 }
 
-/** The calendar month the report covers, e.g. "December". */
-export function monthName(report: SpendReport): string {
+function nameOfMonth(start: string): string {
   return new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(
     // The middle of the month, so no time zone moves it into another one.
-    new Date(new Date(report.month_start).getTime() + 15 * 86_400_000),
+    new Date(new Date(start).getTime() + 15 * 86_400_000),
   )
+}
+
+/** The calendar month the report covers, e.g. "December". */
+export function monthName(report: SpendReport): string {
+  return nameOfMonth(report.month_start)
+}
+
+/** The month before it, e.g. "November". */
+export function lastMonthName(report: SpendReport): string {
+  return nameOfMonth(report.previous_month_start)
 }
 
 /** The runs a job should make in 30 days, in words. */

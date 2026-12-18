@@ -86,11 +86,17 @@ class ModelSpendSchema(Schema):
     unpriced_requests: int
 
 
+class DaySpendSchema(Schema):
+    day: date
+    spend_usd: float
+
+
 class SpendReportSchema(Schema):
     """Model spend this calendar month and the forecast for the whole month."""
 
     month_start: datetime
     month_end: datetime
+    previous_month_start: datetime
     spend_usd: float
     forecast_usd: float
     # Jobs without priced runs, at the most each run can spend, for the rest
@@ -103,6 +109,8 @@ class SpendReportSchema(Schema):
     ad_hoc_runs: int
     repositories: list[RepositorySpendSchema]
     models: list[ModelSpendSchema]
+    # Each local day from the start of last month to today.
+    days: list[DaySpendSchema]
 
 
 class RunDaySchema(Schema):

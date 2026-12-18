@@ -310,3 +310,38 @@ def test_a_changed_schedule_is_priced_against_the_one_before(job: Job) -> None:
     job.save()
     # After two weeks the change is old news.
     assert only_job(spend_report(job.workspace, NOW)).schedule_changed_at is None
+
+
+@pytest.mark.django_db
+def test_the_report_has_spend_per_day_since_last_month(job: Job) -> None:
+    add_run(job, datetime(2026, 11, 3, 9, tzinfo=UTC), "0.60")
+    add_run(job, datetime(2026, 12, 2, 9, tzinfo=UTC), "0.40")
+    add_run(job, datetime(2026, 12, 2, 15, tzinfo=UTC), "0.50")
+    # Before last month, so not in the days.
+    add_run(job, datetime(2026, 10, 31, 9, tzinfo=UTC), "9.00")
+
+    report = spend_report(job.workspace, NOW)
+
+    assert report.previous_month_start == datetime(2026, 11, 1, tzinfo=UTC)
+    # 1 November to 10 December, with no gaps.
+    assert len(report.days) == 40
+    assert report.days[0].day.isoformat() == "2026-11-01"
+    assert report.days[-1].day.isoformat() == "2026-12-10"
+    spent = {day.day.isoformat(): day.spend_usd for day in report.days}
+    assert spent["2026-11-03"] == Decimal("0.60")
+    assert spent["2026-12-02"] == Decimal("0.90")
+    assert spent["2026-12-01"] == 0
+    assert sum(spent.values()) == Decimal("1.50")
+
+
+@pytest.mark.django_db
+def test_spend_per_day_follows_the_local_day(job: Job, settings: Any) -> None:
+    settings.TIME_ZONE = "Europe/Warsaw"
+    # 23:30 UTC on 1 December is 00:30 on 2 December in Warsaw.
+    add_run(job, datetime(2026, 12, 1, 23, 30, tzinfo=UTC), "0.40")
+
+    report = spend_report(job.workspace, NOW)
+
+    spent = {day.day.isoformat(): day.spend_usd for day in report.days}
+    assert spent["2026-12-01"] == 0
+    assert spent["2026-12-02"] == Decimal("0.40")

@@ -8,7 +8,7 @@ counted from the last 30 days and assumed to keep their pace.
 
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any
@@ -16,7 +16,7 @@ from typing import Any
 from django.utils import timezone
 
 from secondshift.connections.execution import ExecutionSelection, workspace_execution
-from secondshift.gateway.dao import spend_per_model, spend_per_run_job
+from secondshift.gateway.dao import spend_per_day, spend_per_model, spend_per_run_job
 from secondshift.gateway.pricing import CeilingKind
 from secondshift.jobs.dao import current_jobs, jobs_by_id
 from secondshift.jobs.limits import job_spend_ceiling, job_spend_estimates
@@ -109,9 +109,16 @@ class ModelSpend:
 
 
 @dataclass(frozen=True)
+class DaySpend:
+    day: date
+    spend_usd: Decimal
+
+
+@dataclass(frozen=True)
 class SpendReport:
     month_start: datetime
     month_end: datetime
+    previous_month_start: datetime
     spend_usd: Decimal
     # This month's spend plus the rest of the month at the current pace.
     forecast_usd: Decimal
@@ -125,6 +132,9 @@ class SpendReport:
     ad_hoc_runs: int
     repositories: list[RepositorySpend]
     models: list[ModelSpend]
+    # Each local day from the start of last month to today, zero without
+    # spend.
+    days: list[DaySpend] = field(default_factory=list)
 
 
 def month_bounds(now: datetime) -> tuple[datetime, datetime]:
@@ -134,6 +144,24 @@ def month_bounds(now: datetime) -> tuple[datetime, datetime]:
     )
     following = (start + timedelta(days=32)).replace(day=1)
     return start, following
+
+
+def previous_month_start(month_start: datetime) -> datetime:
+    return (month_start - timedelta(days=1)).replace(day=1)
+
+
+def spend_by_day(
+    workspace: Workspace, since: datetime, now: datetime, scope: SpendScope
+) -> list[DaySpend]:
+    """Spend per local day from since to today, oldest first."""
+    spent = {
+        row["day"]: money(row["spend"])
+        for row in spend_per_day(workspace.pk, since, scope.repository_id, scope.job_id)
+    }
+    first = timezone.localdate(since)
+    count = (timezone.localdate(now) - first).days + 1
+    days = (first + timedelta(days=offset) for offset in range(count))
+    return [DaySpend(day=day, spend_usd=spent.get(day, Decimal(0))) for day in days]
 
 
 def runs_soon(job: Job, now: datetime, end: datetime) -> float:
@@ -239,6 +267,7 @@ def spend_report(
     scope = scope or SpendScope()
     within = {"repository_id": scope.repository_id, "job_id": scope.job_id}
     month_start, month_end = month_bounds(now)
+    last_month_start = previous_month_start(month_start)
     spent = {
         row["run__job_id"]: row
         for row in spend_per_run_job(workspace.pk, month_start, **within)
@@ -275,6 +304,7 @@ def spend_report(
     return SpendReport(
         month_start=month_start,
         month_end=month_end,
+        previous_month_start=last_month_start,
         spend_usd=spend,
         forecast_usd=spend + rest,
         at_limits_usd=sum(
@@ -287,6 +317,7 @@ def spend_report(
         ad_hoc_runs=counts.get(None, {}).get("runs", 0),
         repositories=by_repository(forecasts),
         models=by_model(workspace, month_start, scope),
+        days=spend_by_day(workspace, last_month_start, now, scope),
     )
 
 

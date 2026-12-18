@@ -1781,6 +1781,11 @@ export interface components {
        * Format: date-time
        */
       month_end: string
+      /**
+       * Previous Month Start
+       * Format: date-time
+       */
+      previous_month_start: string
       /** Spend Usd */
       spend_usd: number
       /** Forecast Usd */
@@ -1801,6 +1806,8 @@ export interface components {
       repositories: components['schemas']['RepositorySpendSchema'][]
       /** Models */
       models: components['schemas']['ModelSpendSchema'][]
+      /** Days */
+      days: components['schemas']['DaySpendSchema'][]
     }
     /** RepositorySpendSchema */
     RepositorySpendSchema: {
@@ -1880,6 +1887,16 @@ export interface components {
       requests: number
       /** Unpriced Requests */
       unpriced_requests: number
+    }
+    /** DaySpendSchema */
+    DaySpendSchema: {
+      /**
+       * Day
+       * Format: date
+       */
+      day: string
+      /** Spend Usd */
+      spend_usd: number
     }
     /** CapabilityNeedSchema */
     CapabilityNeedSchema: {
