@@ -11,8 +11,10 @@ import { fetchPendingInvite } from '../services/invites'
 import { fetchUser } from '../services/overview'
 import { connectionsQuery, mcpProvidersQuery, needsQuery } from '../queries/connections'
 import { jobsQuery } from '../queries/jobs'
-import { overviewQuery, repositoriesQuery } from '../queries/overview'
-import { RECENT_RUNS, recentRunsQuery, runsChanged } from '../queries/runs'
+import { overviewQuery } from '../queries/overview'
+import { repositoriesQuery } from '../queries/repositories'
+import { runsChanged } from '../queries/changes'
+import { RECENT_RUNS, recentRunsQuery } from '../queries/runs'
 import type { MCPProviderInfo, PendingInvite, Run, User } from '../types'
 
 /**

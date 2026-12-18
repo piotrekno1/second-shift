@@ -1,13 +1,9 @@
 import { defineQueryOptions } from '@pinia/colada'
 
 import { api, data } from '../services/api'
+import { Root } from './changes'
 
 export const overviewQuery = defineQueryOptions({
-  key: ['overview'],
+  key: [Root.overview],
   query: () => data(api.GET('/api/overview')),
-})
-
-export const repositoriesQuery = defineQueryOptions({
-  key: ['repositories'],
-  query: () => data(api.GET('/api/repositories')),
 })

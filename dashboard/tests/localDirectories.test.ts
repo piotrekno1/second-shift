@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { settled } from './fetch'
 import { freshPinia } from './pinia'
 import { useLocalDirectoriesStore } from '../src/stores/localDirectories'
 
@@ -17,6 +18,7 @@ test('closing the picker ignores an outstanding directory response', async () =>
   try {
     const pending = store.load('/projects')
     assert.equal(store.loading, true)
+    await settled()
     store.reset()
     finish(Response.json(listing))
     await pending
@@ -40,6 +42,7 @@ test('a newer navigation wins when responses arrive out of order', async () => {
   try {
     const first = store.load('/old')
     const second = store.load('/projects')
+    await settled()
     responses[1]!(Response.json(listing))
     await second
     responses[0]!(Response.json({ ...listing, path: '/old' }))

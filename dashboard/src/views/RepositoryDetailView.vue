@@ -1,42 +1,40 @@
 <script setup lang="ts">
 import AppIcon from '../components/AppIcon.vue'
 import TaskSubmissionForm from '../components/TaskSubmissionForm.vue'
-import { computed, onMounted, ref } from 'vue'
+import { useQuery, useQueryCache } from '@pinia/colada'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import PageHeader from '../components/PageHeader.vue'
 import StatusPill from '../components/StatusPill.vue'
 import { errorMessage } from '../services/api'
 import { connectionSetupQuery, environmentProblems, waitingCapabilities } from '../utils/readiness'
-import { setJobEnabled } from '../services/jobs'
+import { setJobEnabled } from '../queries/jobs'
+import { repositoriesChanged } from '../queries/changes'
+import { repositoryQuery, useRepositoryActions } from '../queries/repositories'
 import JobList from '../components/JobList.vue'
-import {
-  deleteRepository,
-  fetchRepository,
-  saveIssueSettings,
-  savePullRequestSettings,
-  setRepositoryAutoSync,
-  setRepositoryEnabled,
-  syncRepository,
-} from '../services/repositories'
 import { useAppStore } from '../stores/app'
+import { useAction } from '../composables/useAction'
 import { useLiveRefresh } from '../composables/useLiveRefresh'
 import { syncFinished } from '../utils/repositorySync'
-import type { RepositoryDetail } from '../types'
 import { Action } from '../utils/permissions'
 import { countLabel, formatDate, formatRelative, jobState, utcTitle } from '../utils/format'
 
 const route = useRoute()
 const router = useRouter()
 const app = useAppStore()
-const repository = ref<RepositoryDetail | null>(null)
-const loading = ref(true)
-const action = ref<string | null>(null)
-const error = ref<string | null>(null)
+const repositoryId = Number(route.params.id)
+const cache = useQueryCache()
+const {
+  data: repository,
+  error: loadError,
+  isPending: loading,
+  refetch,
+} = useQuery(repositoryQuery(repositoryId))
+const actions = useRepositoryActions(repositoryId)
 const copied = ref(false)
 const confirmRemove = ref(false)
 const showTaskForm = ref(false)
-const repositoryId = Number(route.params.id)
 const justAdded = computed(() => route.query.added === '1')
 const detailedJobs = computed(() => {
   const jobIds = new Set(repository.value?.jobs.map((job) => job.id) ?? [])
@@ -94,107 +92,51 @@ const repositorySubtitle = computed(() => {
   return `${source} · ${item.default_branch} · ${countLabel(item.jobs.length, 'job')}`
 })
 
+const { running: action, error: actionError, run } = useAction()
+const error = computed(
+  () => actionError.value ?? (loadError.value ? errorMessage(loadError.value) : null),
+)
+
 async function enableReadyJobs(): Promise<void> {
   if (!readyDisabledJobs.value.length) return
-  action.value = 'enable-jobs'
-  error.value = null
-  try {
+  await run('enable-jobs', async () => {
     await Promise.all(readyDisabledJobs.value.map((job) => setJobEnabled(job.id, true)))
-    await Promise.all([app.refresh(), loadRepository()])
-  } catch (enableError) {
-    error.value = errorMessage(enableError, 'Unable to enable jobs')
-  } finally {
-    action.value = null
-  }
-}
-
-async function loadRepository(): Promise<void> {
-  try {
-    repository.value = await fetchRepository(repositoryId)
-    error.value = null
-  } catch (loadError) {
-    error.value = errorMessage(loadError, 'Unable to load repository')
-  } finally {
-    loading.value = false
-  }
+    await Promise.all([repositoriesChanged(cache), refetch()])
+  })
 }
 
 // The worker syncs. The page refreshes quickly until it is done.
 const syncing = computed(() => repository.value?.syncing ?? false)
 
 async function refreshRepository(): Promise<void> {
-  const before = repository.value
-  await loadRepository()
+  const before = repository.value ?? null
+  await refetch(true)
   // The sync may have added, changed or removed jobs.
-  if (repository.value && syncFinished(before, repository.value)) await app.refresh()
+  if (repository.value && syncFinished(before, repository.value)) await repositoriesChanged(cache)
 }
 
 const { reschedule } = useLiveRefresh(refreshRepository, () => syncing.value)
 
 async function resyncRepository(): Promise<void> {
-  action.value = 'resync'
-  error.value = null
-  try {
-    repository.value = await syncRepository(repositoryId)
-    reschedule()
-  } catch (syncError) {
-    error.value = errorMessage(syncError, 'Unable to start a sync')
-  } finally {
-    action.value = null
-  }
+  if (await run('resync', actions.resync)) reschedule()
 }
 
-async function toggleRepository(): Promise<void> {
-  if (!repository.value) return
-  action.value = 'toggle'
-  error.value = null
-  try {
-    repository.value = await setRepositoryEnabled(repositoryId, !repository.value.enabled)
-    await app.refresh()
-  } catch (toggleError) {
-    error.value = errorMessage(toggleError, 'Unable to change repository state')
-  } finally {
-    action.value = null
-  }
+function toggleRepository(): void {
+  const enabled = repository.value?.enabled
+  if (enabled !== undefined) void run('toggle', () => actions.setEnabled(!enabled))
 }
 
-async function toggleAutoSync(): Promise<void> {
-  if (!repository.value) return
-  action.value = 'auto-sync'
-  error.value = null
-  try {
-    repository.value = await setRepositoryAutoSync(repositoryId, !repository.value.auto_sync)
-  } catch (toggleError) {
-    error.value = errorMessage(toggleError, 'Unable to change auto-sync')
-  } finally {
-    action.value = null
-  }
+function toggleAutoSync(): void {
+  const autoSync = repository.value?.auto_sync
+  if (autoSync !== undefined) void run('auto-sync', () => actions.setAutoSync(!autoSync))
 }
 
-async function setPullRequests(allow: boolean, runCi: boolean): Promise<void> {
-  if (!repository.value) return
-  action.value = 'pull-requests'
-  error.value = null
-  try {
-    repository.value = await savePullRequestSettings(repositoryId, allow, runCi)
-  } catch (changeError) {
-    error.value = errorMessage(changeError, 'Unable to change pull request settings')
-  } finally {
-    action.value = null
-  }
+function setPullRequests(allow: boolean, runCi: boolean): void {
+  void run('pull-requests', () => actions.setPullRequests(allow, runCi))
 }
 
-async function setIssues(allow: boolean): Promise<void> {
-  if (!repository.value) return
-  action.value = 'issues'
-  error.value = null
-  try {
-    repository.value = await saveIssueSettings(repositoryId, allow)
-  } catch (changeError) {
-    error.value = errorMessage(changeError, 'Unable to change issue settings')
-  } finally {
-    action.value = null
-  }
+function setIssues(allow: boolean): void {
+  void run('issues', () => actions.setIssues(allow))
 }
 
 const autoSyncLabel = computed(() => {
@@ -216,17 +158,7 @@ async function removeRepository(): Promise<void> {
     return
   }
   confirmRemove.value = false
-  action.value = 'remove'
-  error.value = null
-  try {
-    await deleteRepository(repositoryId)
-    await app.refresh()
-    await router.push('/repositories')
-  } catch (removeError) {
-    error.value = errorMessage(removeError, 'Unable to remove repository')
-  } finally {
-    action.value = null
-  }
+  if (await run('remove', actions.remove)) await router.push('/repositories')
 }
 
 async function copyPath(): Promise<void> {
@@ -238,11 +170,8 @@ async function copyPath(): Promise<void> {
   }, 1600)
 }
 
-onMounted(async () => {
-  await loadRepository()
-  // The refresh was scheduled before the repository loaded.
-  reschedule()
-})
+// The refresh was scheduled before the repository loaded.
+watch(() => repository.value?.id, reschedule)
 </script>
 
 <template>

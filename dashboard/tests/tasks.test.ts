@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { requestPath } from './fetch'
 import { freshPinia } from './pinia'
 
 import { useAppStore } from '../src/stores/app'
 import { useTasksStore } from '../src/stores/tasks'
 import type { TaskSubmission } from '../src/services/tasks'
 import type { User } from '../src/types'
-
-/** The typed client sends a Request, the older helpers a path. */
-function requestPath(input: RequestInfo | URL): string {
-  return input instanceof Request ? new URL(input.url).pathname : String(input)
-}
 
 /** Tasks are submitted in a workspace, where the shared lists load. */
 function signIn(): void {
