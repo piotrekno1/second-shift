@@ -2,7 +2,6 @@ import json
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.test import Client
 
@@ -13,8 +12,10 @@ from secondshift.jobs.manifest import parse_manifest
 from secondshift.jobs.manifest_sync import sync_jobs
 from secondshift.jobs.models import CapabilityRequest, JobGrant
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 COMMIT = "a" * 40
 
@@ -34,7 +35,7 @@ jobs:
 
 @pytest.fixture
 def owner(db: object) -> AbstractUser:
-    return get_user_model().objects.create_user(username="owner")
+    return make_user()
 
 
 @pytest.fixture
@@ -44,9 +45,7 @@ def workspace(owner: AbstractUser) -> Workspace:
 
 @pytest.fixture
 def repository(workspace: Workspace) -> Repository:
-    return Repository.objects.create(
-        workspace=workspace, full_name="example/project", config_sha=COMMIT
-    )
+    return make_repository(workspace, config_sha=COMMIT)
 
 
 def api_connection(workspace: Workspace, **fields: Any) -> Connection:
@@ -238,7 +237,7 @@ def test_only_owners_can_change_the_setting(
         display_name="Alerts",
         require_approval=True,
     )
-    admin = get_user_model().objects.create_user(username="admin")
+    admin = make_user("admin")
     workspace.memberships.create(user=admin, role=WorkspaceMembership.Role.ADMIN)
     client.force_login(admin)
 

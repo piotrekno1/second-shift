@@ -2,7 +2,6 @@ import json
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
@@ -23,9 +22,11 @@ from secondshift.connections.tests.fixtures import TOKEN
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.serialization import serialize_workspace_jobs
+from secondshift.jobs.tests.factories import make_job
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runs.models import Run, Runner
 from secondshift.workspaces.models import WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 CODEX_AUTH = {
     "tokens": {
@@ -164,13 +165,8 @@ def test_all_jobs_use_workspace_default_and_job_override_api_is_absent(
 ) -> None:
     run, owner = agent_run
     job = run.job
-    other = Job.objects.create(
-        workspace=job.workspace,
-        repository=job.repository,
-        key="another",
-        name="Another",
-        skill_path="SKILL.md",
-        config_hash="test",
+    other = make_job(
+        job.repository, "another", skill_path="SKILL.md", config_hash="test"
     )
     assert (
         workspace_execution(job.workspace).connection
@@ -214,7 +210,7 @@ def test_choices_are_the_model_providers_and_your_own_logins(
             "problem": "",
         },
     ]
-    other = get_user_model().objects.create_user(username="other")
+    other = make_user("other")
     WorkspaceMembership.objects.create(workspace=workspace, user=other, role="owner")
     # Another owner sees the chosen login but cannot pick it.
     assert execution_configuration(workspace, other)["choices"][1:] == [
@@ -243,7 +239,7 @@ def test_workspace_default_api_validates_ownership_and_permissions(
     shown = client.get("/api/settings/agent")
     assert shown.status_code == 200
     assert shown.json()["selected"] == f"agent:{connection.pk}"
-    other = get_user_model().objects.create_user(username="other")
+    other = make_user("other")
     membership = WorkspaceMembership.objects.create(
         workspace=run.job.workspace, user=other, role="owner"
     )
@@ -278,10 +274,9 @@ def test_job_list_resolves_the_workspace_default_once(
 
     one = list_queries()
     for index in range(3):
-        Job.objects.create(
-            workspace=workspace,
-            repository=job.repository,
-            key=f"extra-{index}",
+        make_job(
+            job.repository,
+            f"extra-{index}",
             name=f"Extra {index}",
             skill_path="SKILL.md",
             config_hash="test",

@@ -3,13 +3,12 @@ from django.contrib.auth.models import User
 from django.utils import timezone
 
 from secondshift.connections.models import AgentConnection
-from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
-from secondshift.repositories.models import Repository
+from secondshift.jobs.tests.factories import make_job
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runner_protocol.environments import RunnerEnvironments
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run, Runner
+from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.models import Workspace
 
 
@@ -37,23 +36,11 @@ def agent_run(
     workspace, login, owner = agent_login
     workspace.default_agent_connection = login
     workspace.save(update_fields=["default_agent_connection"])
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/agents", config_sha="a" * 40
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path="SKILL.md",
-        config_hash="abc",
-    )
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    repository = make_repository(workspace, "example/agents", config_sha="a" * 40)
+    job = make_job(repository, skill_path="SKILL.md", config_hash="abc")
+    run = make_run(
+        job,
         commit_sha="a" * 40,
-        scheduled_for=timezone.now(),
         started_at=timezone.now(),
         status=Run.Status.RUNNING,
         execution_plan=build_execution_plan(job).stored(),

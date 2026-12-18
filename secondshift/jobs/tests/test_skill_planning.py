@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from secondshift.connections.execution import choose_execution
 from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import connect_model
 from secondshift.jobs.automatic_grants import approves_automatically
 from secondshift.jobs.capabilities import RequestedCapability
 from secondshift.jobs.manifest import (
@@ -25,30 +26,21 @@ from secondshift.jobs.readiness import execution_problems
 from secondshift.jobs.serialization import serialize_job_detail
 from secondshift.jobs.tests.fixtures import offer_environments
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runner.tests.fakes import sandboxes
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runs.models import Run, Task
 from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_workspace
 
 COMMIT = "a" * 40
 
 
 @pytest.fixture
 def repository(db: object) -> Repository:
-    owner = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=owner)
-    model = Connection.objects.create(
-        workspace=workspace,
-        provider=Connection.Provider.ANTHROPIC,
-        kind=Connection.Kind.MODEL,
-        display_name="Anthropic",
-        default_model="claude-opus-5-5",
-        allowed_models=["claude-opus-5-5"],
-    )
-    choose_execution(workspace, model=model)
-    return Repository.objects.create(
-        workspace=workspace, full_name="example/project", config_sha="b" * 40
-    )
+    workspace = make_workspace()
+    connect_model(workspace)
+    return make_repository(workspace, config_sha="b" * 40)
 
 
 def definition(**fields: Any) -> JobManifest:
