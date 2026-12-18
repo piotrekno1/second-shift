@@ -1,0 +1,23 @@
+---
+const { reading = false } = Astro.props;
+---
+<svg class="bug" viewBox="0 0 94 78" fill="none" stroke="#24151d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <g transform="rotate(-12 44 43)">
+    <path d="M22 46 8 42l-4 5m21 6L12 57l-2 7m23-6-9 10 2 6m20-18-1 12 6 3m2-18 8 9 7-2" stroke="#ffb13e" />
+    <ellipse cx="36" cy="41" rx="25" ry="20" fill="#ff9b0a" />
+    <path d="M14 48Q24 29 49 27m-30 7 6-5" stroke="#ffe096" />
+    <path d="M15 54Q26 34 54 32" />
+    <circle cx="56" cy="35" r="15" fill="#ec7206" />
+    <path d="M49 22Q43 8 32 9m26 12Q58 8 68 6" stroke="#ffb13e" />
+    <g fill="#ffb13e"><circle cx="32" cy="9" r="4"/><circle cx="68" cy="6" r="4"/></g>
+    <g fill="#fff1d2"><ellipse cx="56" cy="32" rx="7" ry="10"/><ellipse cx="68" cy="33" rx="6" ry="9"/></g>
+    <path d="M59 33v3m11-2v3" stroke-width="4"/>
+  </g>
+  {reading && <g fill="#fff1d2" transform="rotate(8 65 54)">
+    <path d="M33 39 61 44 90 35 87 68 62 76 37 71Z"/>
+    <path d="M61 44 62 76M41 48l14 3m-13 5 13 3m-12 5 12 2m13-16 15-5m-15 12 15-5m-15 12 13-4"/>
+  </g>}
+</svg>
+<style>
+  .bug { display: block; width: 100%; overflow: visible; }
+</style>

@@ -7,8 +7,8 @@ import { Image } from 'astro:assets';
 import Brand from '../components/Brand.astro';
 import ShiftLettering from '../components/ShiftLettering.astro';
 import alarm from '../assets/alarm.webp';
-import review from '../assets/review.webp';
-import repair from '../assets/repair.webp';
+import MoonScene from '../components/MoonScene.astro';
+import ShiftBug from '../components/ShiftBug.astro';
 import bedtime from '../assets/bedtime.webp';
 import nightShift from '../assets/night-shift.webp';
 import '../styles/type.css';
@@ -156,7 +156,7 @@ const footerColumns = [
       .walkthrough { display: grid; grid-template-columns: minmax(0, 1fr) 42%; align-items: center; padding: 56px 0; border-top: 1px solid rgb(255 255 255 / .12); }
       .night-title { position: relative; max-width: 600px; margin-bottom: 36px; }
       .night-title h2 { width: 72%; transform: rotate(-3deg) skewX(-5deg); }
-      .night-title img { position: absolute; width: 28%; height: auto; right: -6%; top: -18%; transform: rotate(12deg); }
+      .night-title img { position: absolute; width: 28%; height: auto; right: 0; top: -18%; transform: rotate(12deg); }
       .watch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
       h1 { margin: 0 0 2.4rem; color: #fff1d2; transform: rotate(-3deg) skewX(-5deg); }
       .lead { max-width: min(94%, 47ch); margin: 24px 0 0; color: #e6dfd3; font-size: clamp(1.125rem, 1.55vw, 1.375rem); line-height: 1.45; text-wrap: pretty; }
@@ -165,6 +165,7 @@ const footerColumns = [
       .install pre { margin: 0; padding: 16px 52px 16px 18px; overflow-x: auto; font: 13px/1.85 var(--font-mono); }
       .install pre span { color: var(--amber); user-select: none; }
       .install-copy { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: none; color: #8f8f8f; cursor: pointer; transition: color .15s, background-color .15s; }
+      .install-copy[data-copied]::after { content: 'CLOCKED IN'; position: absolute; right: 0; bottom: calc(100% + 6px); padding: 3px 6px; border: 2px solid currentColor; background: #17151b; font: 600 .8rem var(--font-mono); color: var(--amber); transform: rotate(6deg); white-space: nowrap; }
       .install-copy:hover { background: rgb(255 255 255 / .06); color: #ededed; }
       .install-copy:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
       .install-copy svg { grid-area: 1 / 1; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: opacity .15s, transform .15s; }
@@ -196,15 +197,14 @@ const footerColumns = [
       .note p { margin: 0; overflow: hidden; color: #d7d8e3; text-overflow: ellipsis; white-space: nowrap; }
 
       /* The overnight jobs and their output. */
+      #access { scroll-margin-top: 76px; }
       .beat { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; gap: 7%; padding: clamp(56px, 7vw, 108px) 0; border-top: 1px solid rgb(255 241 210 / .16); }
       @media (min-width: 961px) {
         .beat:nth-child(even) { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
         .beat:nth-child(even) .beat-copy { grid-area: 1 / 2; }
       }
       .beat-copy { position: relative; min-width: 0; }
-      .beat-copy time, .dawn time { display: block; width: fit-content; margin-bottom: 20px; font: 500 1.125rem var(--font-mono); color: #17151b; background: #ffb13e; padding: 3px 10px; transform: rotate(-4deg); }
-      .beat:nth-child(even) .beat-copy > time { background: #dbb8fa; transform: rotate(3deg); }
-      .spot { display: block; width: clamp(105px, 11vw, 154px); height: auto; margin: -62px 4% 12px auto; }
+      .dawn time { display: block; width: fit-content; margin-bottom: 20px; font: 500 1.125rem var(--font-mono); color: #17151b; background: #ffb13e; padding: 3px 10px; transform: rotate(-4deg); }
       h2 { margin: 0; font-size: clamp(2.125rem, 3.9vw, 3.625rem); font-weight: 750; color: #fff1d2; line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; }
       .beat-copy p { max-width: 45ch; margin: 18px 0 0; color: #e6dfd3; font-size: 1.125rem; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
       .links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 18px; }
@@ -267,6 +267,19 @@ const footerColumns = [
       .run-step { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 12px; padding: 10px 18px; color: #c4c4c4; font-size: 13px; }
       .run-step time { color: #aaa; font: 12px var(--font-mono); }
       .run-step small { display: block; color: #8a8a8a; font-size: 12px; }
+      .checkpoint { position: relative; min-width: 0; }
+      .stowaway { position: absolute; top: -48px; right: 0; width: 56px; transform: scaleX(-1); }
+      @media (prefers-reduced-motion: no-preference) {
+        .checkpoint[data-playing] .stowaway { animation: refused 2s ease-in-out; }
+        .checkpoint[data-playing] .blocked { animation: deny .45s 1s ease-out; }
+        @keyframes refused {
+          from { right: 88%; transform: scaleX(1); }
+          45% { right: 42%; transform: scaleX(1); }
+          55% { right: 42%; transform: translateY(-12px) scaleX(-1); }
+          75% { right: 34%; }
+        }
+        @keyframes deny { from { background: #fff1d2; } }
+      }
       .run-step.blocked { margin-block: 8px; padding-block: 18px; background: #ffb13e; color: #211929; font-size: 1rem; }
       .blocked time { color: inherit; line-height: 1.5rem; }
       .blocked strong { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; line-height: 1.2; letter-spacing: -.02em; }
@@ -323,6 +336,8 @@ const footerColumns = [
       .dawn { position: relative; display: grid; grid-template-columns: 40% minmax(0, 1fr); align-items: center; gap: 8%; padding: 100px 0; }
       .dawn::before { position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: radial-gradient(ellipse 70% 75% at 50% 118%, rgb(255 180 84 / .55), rgb(255 130 110 / .16) 50%, transparent 80%); content: ''; }
       .stack p { margin: 28px 0 0; color: #e6dfd3; line-height: 1.55; text-wrap: pretty; }
+      .sleeper { position: relative; display: block; width: 100%; padding: 0; border: 0; background: transparent; color: #fff1d2; cursor: pointer; font: 750 1.15rem/1.1 var(--font-sans); }
+      .sleeper span { position: absolute; top: 0; right: 0; max-width: 11ch; transform: rotate(9deg); text-shadow: 0 2px 4px #17151b; }
       .bedtime { display: block; width: 76%; height: auto; margin: auto; }
       .finding { margin: 0; padding: 20px; background: #17151b; border-left: 3px solid #dbb8fa; border-radius: 0 12px 12px 0; line-height: 1.5; }
       .finding figcaption, .finding small { font: 500 .8125rem/1.5 var(--font-mono); color: #c9c1d5; }
@@ -339,6 +354,7 @@ const footerColumns = [
       dialog form { position: absolute; top: 8px; right: 8px; }
       dialog button { width: 36px; height: 36px; border: 0; border-radius: 18px; background: rgb(0 0 0 / .6); color: #fff; font-size: 18px; cursor: pointer; }
 
+      .reader { display: grid; grid-template-columns: 78px 1fr; gap: 12px; align-items: center; color: #fff1d2; font-weight: 700; max-width: 235px; transform: rotate(-4deg); margin-bottom: 22px; }
       .site-footer { border-top: 1px solid rgb(255 255 255 / .08); background: #121220; }
       .footer-inner { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 32px; padding: 56px 0 64px; }
       .footer-brand p { max-width: 280px; margin: 14px 0 0; color: #8f8f8f; font-size: 13px; line-height: 1.6; }
@@ -354,13 +370,13 @@ const footerColumns = [
         .install-copy { right: 4px; }
         .stack { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 56px 0; }
         .stack h2 { max-width: 270px; }
-        .spot { width: 96px; }
         .beat-copy p { max-width: 58ch; }
         .beat { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 64px 0; }
         .stack-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 4px; }
         .stack-kind { grid-column: 1; }
         .stack-arrow { grid-column: 2; grid-row: 1; }
         .stack-brands { grid-column: 1 / -1; gap: 10px 16px; }
+        .checkpoint { margin-top: 48px; }
         .beat-copy h2 { max-width: 22ch; }
         .footer-inner { grid-template-columns: 1fr 1fr; }
       }
@@ -395,7 +411,6 @@ const footerColumns = [
         .footer-brand { grid-column: 1 / -1; }
         .beat { padding: 44px 0; }
         .beat-copy p { font-size: 1.0625rem; }
-        .spot { width: 80px; }
         .finding { padding: 16px 12px; }
         .finding figcaption, .finding small { font-size: .75rem; }
       }
@@ -490,7 +505,7 @@ const footerColumns = [
         <div class="night">
           <section class="beat" data-at="30" aria-labelledby="t-roster">
             <div class="beat-copy">
-              <time>18:30</time>
+              <MoonScene time="18:30" role="watch" line="Did you hear that?" />
               <h2 id="t-roster">From skill to team job.</h2>
               <p>Already run a security review in your coding agent? Point a job at the same <code>SKILL.md</code> in Git. Here, the team schedules it for 1 a.m. and asks for permission to open GitHub issues.</p>
               <div class="links"><a href="/docs/skill-catalog/">Skill catalog →</a><a href="/docs/skills/">Bring your own →</a><a href="/docs/repository-configuration/">How jobs work →</a></div>
@@ -523,8 +538,7 @@ const footerColumns = [
 
           <section class="beat" data-at="426" aria-labelledby="t-security">
             <div class="beat-copy">
-              <time>01:06</time>
-              <Image class="spot" src={review} alt="" width={320} />
+              <MoonScene time="01:06" role="detective" line="Well, well, well." />
               <h2 id="t-security">Who can download that export?</h2>
               <p>The nightly review finds that any signed-in user can download another tenant’s export. It also spots a token in the debug logs and files both issues on GitHub.</p>
             </div>
@@ -543,37 +557,40 @@ const footerColumns = [
 
           <section class="beat" id="access" data-at="555" aria-labelledby="t-refused">
             <div class="beat-copy">
-              <time>03:15</time>
+              <MoonScene time="03:15" role="bouncer" line="You’re not on the list." />
               <h2 id="t-refused">That request was blocked.</h2>
               <p>The workspace owner approved Grafana access for the queue service. When the agent asks for another team’s logs, SecondShift blocks the call and the investigation continues.</p>
               <p>SecondShift checks the tool and its arguments before making each request. The Grafana credentials stay outside the agent’s sandbox.</p>
               <div class="links"><a href="/docs/services/#restrict-arguments">How permissions work →</a></div>
             </div>
-            <div class="obj run">
-              <div class="run-bar"><span><b>acme/platform</b> · Alert triage · Run #5</span><span>Running</span></div>
-              <div class="run-step"><time>03:14:18</time><span>Running .agents/skills/alert-triage/SKILL.md</span></div>
-              <div class="run-step"><time>03:14:24</time><span>8 tool calls<small>mcp.grafana.query_prometheus ×3, alerting_rules_read, list_datasources…</small></span></div>
-              <div class="run-step blocked">
-                <time>03:15:34</time>
-                <div>
-                  <strong>
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                      <circle cx="10" cy="10" r="8.5" />
-                      <path d="M4 4l12 12" />
-                    </svg>
-                    Log request blocked
-                  </strong>
-                  <p>This job can’t read from the requested Grafana data source.</p>
-                  <code>mcp.grafana.query_loki_logs</code>
+            <div class="checkpoint">
+              <div class="stowaway"><ShiftBug /></div>
+              <div class="obj run">
+                <div class="run-bar"><span><b>acme/platform</b> · Alert triage · Run #5</span><span>Running</span></div>
+                <div class="run-step"><time>03:14:18</time><span>Running .agents/skills/alert-triage/SKILL.md</span></div>
+                <div class="run-step"><time>03:14:24</time><span>8 tool calls<small>mcp.grafana.query_prometheus ×3, alerting_rules_read, list_datasources…</small></span></div>
+                <div class="run-step blocked">
+                  <time>03:15:34</time>
+                  <div>
+                    <strong>
+                      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <circle cx="10" cy="10" r="8.5" />
+                        <path d="M4 4l12 12" />
+                      </svg>
+                      Log request blocked
+                    </strong>
+                    <p>This job can’t read from the requested Grafana data source.</p>
+                    <code>mcp.grafana.query_loki_logs</code>
+                  </div>
                 </div>
+                <div class="run-step continued"><time>03:15:46</time><span><strong>Investigation continued</strong><br />5 more tool calls using approved data sources</span></div>
               </div>
-              <div class="run-step continued"><time>03:15:46</time><span><strong>Investigation continued</strong><br />5 more tool calls using approved data sources</span></div>
             </div>
           </section>
 
           <section class="beat" data-at="557" aria-labelledby="t-alert">
             <div class="beat-copy">
-              <time>03:17</time>
+              <MoonScene time="03:17" role="jailer" line="He says he needs sudo." />
               <h2 id="t-alert">Why are 4,812 messages stuck?</h2>
               <p>SecondShift posts a likely cause in #incidents. In the morning, ask your coding agent for the <a href="/docs/mcp/">saved report via MCP</a>. The team can share one investigation without running it again.</p>
             </div>
@@ -597,8 +614,7 @@ const footerColumns = [
 
           <section class="beat" data-at="695" aria-labelledby="t-ci">
             <div class="beat-copy">
-              <time>05:35</time>
-              <Image class="spot" src={repair} alt="" width={320} />
+              <MoonScene time="05:35" role="mechanic" line="They needed some space." />
               <h2 id="t-ci">A draft fix for that flaky test.</h2>
               <p>The CSV test failed 9 times in 40 runs. SecondShift traced the failures to a shared file, opened a draft PR and ran the test another 50 times. Every run passed.</p>
               <p><strong>Why not just use CI?</strong> CI can schedule the same skill. With SecondShift, merging a workflow change can’t grant the agent new tools. A workspace owner approves access separately.</p>
@@ -616,20 +632,42 @@ const footerColumns = [
             </div>
           </section>
 
+          <section class="beat" data-at="782" aria-labelledby="t-news">
+            <div class="beat-copy">
+              <MoonScene time="07:02" role="messenger" line="Extra! Extra!" />
+              <h2 id="t-news">The morning edition.</h2>
+              <p>At 7 a.m., the team’s briefing skill checked GitHub. Two minutes later, the highlights landed in Slack.</p>
+            </div>
+            <div class="obj slack">
+              <div class="slack-bar"># eng<span>Acme</span></div>
+              <div class="slack-msg">
+                <div class="avatar"><img src="/secondshift-mark.svg" alt="" /></div>
+                <div>
+                  <div class="who">SecondShift<small>APP</small><time>07:02</time></div>
+                  <p><b>Engineering briefing · acme/platform</b></p>
+                  <p>14 PRs shipped. #405 is still waiting for review.</p>
+                  <p><b>Overnight</b> · #418 flagged a missing tenant check. Draft #421 fixes the flaky CSV test and passed 50 reruns.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <section class="beat" data-at="840" aria-labelledby="t-bill">
             <div class="beat-copy">
-              <time>08:00</time>
+              <MoonScene time="08:00" role="accountant" line="I counted twice." />
               <h2 id="t-bill">70¢ for last night.</h2>
-              <p>At 7 a.m., SecondShift ran the team’s briefing skill. Two minutes later, a summary of GitHub activity landed in #eng for 8¢. You can set token limits and timeouts for each job.</p>
+              <p>The briefing cost 8¢. The other three jobs used 62¢ in model tokens. You can set token limits and timeouts for each job.</p>
               <div class="links"><a href="/docs/spend/#run-limits">Set run limits →</a></div>
             </div>
             <div class="printer" data-printer>
-              <div class="receipt" role="img" aria-label="Receipt for the night: security regression $0.31, alert triage $0.19, CI failures $0.12, engineering briefing $0.08. Hours of sleep lost 0. Total $0.70 in model tokens, paid to your provider.">
+              <div class="receipt" role="img" aria-label="Receipt for the night: security regression $0.31, alert triage $0.19, CI failures $0.12, engineering briefing $0.08. Coffee and overtime $0. Hours of sleep lost 0. Total $0.70 in model tokens, paid to your provider.">
                 <p class="receipt-head">SECONDSHIFT</p>
                 <p class="receipt-sub">acme/platform · last night</p>
                 <dl>
                   {bill.map(({ time, job, cost }) => <div><dt><span>{time}</span>{job}</dt><dd>{cost}</dd></div>)}
-                  <div class="rule"><dt>Hours of sleep lost</dt><dd>0</dd></div>
+                  <div class="rule"><dt>Coffee</dt><dd>$0.00</dd></div>
+                  <div><dt>Overtime</dt><dd>$0.00</dd></div>
+                  <div><dt>Hours of sleep lost</dt><dd>0</dd></div>
                   <div class="total"><dt>TOTAL</dt><dd>$0.70</dd></div>
                 </dl>
                 <p class="receipt-foot">Model tokens, paid to your provider</p>
@@ -640,6 +678,7 @@ const footerColumns = [
 
         <section class="stack" aria-labelledby="t-stack">
           <div>
+            <MoonScene role="vault" line="Nice try." />
             <h2 id="t-stack"><ShiftLettering lines={['Your tools']} /></h2>
             <p>Bring a model API key or <a href="/docs/models/">run a local model</a>. Connect your coding agent over <a href="/docs/mcp/">MCP</a> to start approved jobs and read reports.</p>
           </div>
@@ -669,7 +708,10 @@ const footerColumns = [
         </section>
         <section class="dawn" data-at="870" aria-labelledby="t-start">
           <div class="report">
-            <Image class="bedtime" src={bedtime} alt="The night shift moon curls up with a pillow." width={580} />
+            <button type="button" class="sleeper" aria-label="Wake the sleeping moon">
+              <Image class="bedtime" src={bedtime} alt="" width={580} />
+              <span aria-live="polite">Zzz…</span>
+            </button>
             <figure class="finding">
               <figcaption>Documentation drift · 21 Nov 2026</figcaption>
               <p><a href={`${github}/blob/${reviewedCommit}/README.md#L47`}>README.md:47</a> and <a href={`${github}/blob/${reviewedCommit}/docs/mcp.md`}>docs/mcp.md</a> sent readers to “Connect your agent” in the account menu.</p>
@@ -704,6 +746,7 @@ const footerColumns = [
       <footer class="site-footer">
         <div class="shell footer-inner">
           <div class="footer-brand">
+            <div class="reader"><ShiftBug reading /> <span>“14 PRs and I made the paper.”</span></div>
             <Brand />
             <p>A self-hosted job runner for AI agent skills. Open source under <a href={`${github}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">Apache 2.0</a>.</p>
           </div>
@@ -765,6 +808,14 @@ const footerColumns = [
             manualCopy.select();
           }
         });
+      });
+
+      const sleeper = document.querySelector('.sleeper');
+      sleeper?.addEventListener('click', () => {
+        const words = sleeper.querySelector('span')!;
+        const awake = words.textContent === 'Zzz…';
+        words.textContent = awake ? 'Is production down?' : 'Zzz…';
+        sleeper.setAttribute('aria-label', awake ? 'Let the moon sleep' : 'Wake the sleeping moon');
       });
 
       const menu = document.getElementById('site-links');
@@ -884,6 +935,14 @@ const footerColumns = [
             notes.forEach((note, j) => { note.hidden = j < notes.length - arrived; });
           }, 400 + i * 900));
         }).observe(time);
+      }
+      const checkpoint = document.querySelector('.checkpoint');
+      if (checkpoint && !calm && 'IntersectionObserver' in window) {
+        new IntersectionObserver(([entry], observer) => {
+          if (!entry.isIntersecting) return;
+          checkpoint.setAttribute('data-playing', '');
+          observer.disconnect();
+        }, { threshold: .35 }).observe(checkpoint);
       }
       const dialog = document.querySelector<HTMLDialogElement>('[data-video]');
       document.querySelectorAll('[data-play]').forEach((button) => button.addEventListener('click', () => {
