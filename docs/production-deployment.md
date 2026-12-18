@@ -92,9 +92,7 @@ relay, so nothing on the agents network reaches the control plane. Set
 `AGENT_SUBNET` and `AGENT_PROXY_ADDRESS` together if the default
 `172.30.0.0/24` and `172.30.0.3` overlap an existing host route. The address
 must be inside the subnet. An `AGENT_GATEWAY_ADDRESS` from an earlier release
-is no longer used. Image architecture must match
-the runner host. The main
-application release workflow does not publish this separate image.
+is no longer used.
 
 Compose supplies the image to every role and the broker URL to the runner,
 including existing installations whose private env files are retained. It
