@@ -16,3 +16,15 @@ class SpendCeilingSchema(Schema):
     output_usd_per_million: float | None
     # The subscription login's name. Empty for a model provider.
     login: str
+
+
+class SpendEstimateSchema(Schema):
+    """The typical and the highest of a job's recent runs, priced now."""
+
+    runs: int
+    model: str
+    typical_tokens: int
+    highest_tokens: int
+    # None when the model has no known price.
+    typical_usd: float | None
+    highest_usd: float | None

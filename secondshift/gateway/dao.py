@@ -1,8 +1,9 @@
 """Queries and writes on gateway tokens and model usage."""
 
+from collections.abc import Collection
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, NamedTuple
 
 from asgiref.sync import sync_to_async
 from django.db import connection as database
@@ -12,6 +13,13 @@ from django.utils import timezone
 
 from secondshift.connections.models import Connection
 from secondshift.gateway.models import ModelUsage, RunToken
+
+
+class RequestTokens(NamedTuple):
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
 
 
 def create_run_token(
@@ -159,3 +167,28 @@ def release_connection() -> None:
 
 
 arelease_connection = sync_to_async(release_connection)
+
+
+def recent_request_usage(
+    job_id: int, statuses: Collection[str], runs: int
+) -> dict[int, list[RequestTokens]]:
+    """The tokens of each request in the job's newest runs that used the
+    gateway and ended in one of these statuses, by run, newest first."""
+    run_ids = list(
+        ModelUsage.objects.filter(run__job_id=job_id, run__status__in=statuses)
+        .values("run_id")
+        .annotate(requests=Count("pk"))
+        .order_by("-run_id")
+        .values_list("run_id", flat=True)[:runs]
+    )
+    usage: dict[int, list[RequestTokens]] = {run_id: [] for run_id in run_ids}
+    rows = ModelUsage.objects.filter(run_id__in=run_ids).values_list(
+        "run_id",
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+    )
+    for run_id, *tokens in rows.order_by():
+        usage[run_id].append(RequestTokens(*tokens))
+    return usage

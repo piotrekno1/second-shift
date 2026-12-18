@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -6,12 +7,14 @@ from django.test import Client
 from django.utils import timezone
 from pydantic import ValidationError
 
-from secondshift.connections.execution import choose_execution
+from secondshift.connections.execution import choose_execution, workspace_execution
 from secondshift.connections.models import AgentConnection, Connection
 from secondshift.connections.tests.fixtures import offer_agents
-from secondshift.gateway.models import RunToken
-from secondshift.gateway.pricing import CeilingKind, spend_ceiling
-from secondshift.jobs.limits import effective_limits
+from secondshift.gateway.estimate import SpendEstimate
+from secondshift.gateway.metering import Usage
+from secondshift.gateway.models import ModelUsage, RunToken
+from secondshift.gateway.pricing import CeilingKind, request_cost, spend_ceiling
+from secondshift.jobs.limits import effective_limits, job_spend_estimate
 from secondshift.jobs.manifest import RepositoryManifest
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
@@ -418,3 +421,136 @@ def test_a_run_shows_its_spend_cap(client: Client, job: Job) -> None:
     client.force_login(workspace_owner(job.workspace))
 
     assert client.get(f"/api/runs/{run.pk}").json()["max_spend_cents"] == 350
+
+
+def finished_run(job: Job, status: str, *requests: tuple[int, int, int]) -> Run:
+    """A run of the job with these (input, output, cache read) requests."""
+    run = Run.objects.create(
+        task=create_task(repository=job.repository),
+        started_by=RunStart.SCHEDULE,
+        job=job,
+        commit_sha="abc",
+        scheduled_for=timezone.now(),
+        status=status,
+        execution_plan=build_execution_plan(job).stored(),
+    )
+    for fresh, output, cached in requests:
+        # The old model's price, which the estimate must not reuse.
+        ModelUsage.objects.create(
+            run=run,
+            provider="anthropic",
+            model="an-old-model",
+            status_code=200,
+            input_tokens=fresh,
+            output_tokens=output,
+            cache_read_tokens=cached,
+            cost_usd=Decimal("99"),
+        )
+    return run
+
+
+def estimate_of(job: Job) -> SpendEstimate | None:
+    # Read afresh, so a changed model connection is not cached on the job.
+    job = Job.objects.select_related("workspace").get(pk=job.pk)
+    return job_spend_estimate(job, workspace_execution(job.workspace))
+
+
+def model_connection(job: Job) -> Connection:
+    return Connection.objects.get(workspace=job.workspace, kind="model")
+
+
+def priced(connection: Connection, *requests: tuple[int, int, int]) -> float:
+    return float(
+        sum(
+            request_cost(connection, connection.default_model, Usage(i, o, c))
+            or Decimal(0)
+            for i, o, c in requests
+        )
+    )
+
+
+@pytest.mark.django_db
+def test_a_job_estimates_its_next_run_from_recent_runs_at_todays_model(
+    client: Client, job: Job
+) -> None:
+    connection = model_connection(job)
+    cheap, typical, dear = (10_000, 1_000, 0), (40_000, 2_000, 0), (90_000, 8_000, 0)
+    for request in (cheap, typical, dear):
+        finished_run(job, Run.Status.SUCCEEDED, request)
+    # A canceled run stopped early. A queued one has not finished.
+    finished_run(job, Run.Status.CANCELED, (1, 1, 0))
+    finished_run(job, Run.Status.QUEUED, (1, 1, 0))
+    client.force_login(workspace_owner(job.workspace))
+
+    estimate = client.get(f"/api/jobs/{job.pk}").json()["spend_estimate"]
+
+    assert estimate["runs"] == 3
+    assert estimate["model"] == connection.default_model
+    assert estimate["typical_usd"] == pytest.approx(priced(connection, typical))
+    assert estimate["highest_usd"] == pytest.approx(priced(connection, dear))
+    assert (estimate["typical_tokens"], estimate["highest_tokens"]) == (42_000, 98_000)
+
+
+@pytest.mark.django_db
+def test_a_failed_run_counts_and_cache_reads_count_a_tenth(job: Job) -> None:
+    finished_run(job, Run.Status.FAILED, (1_000, 500, 100_000))
+
+    estimate = estimate_of(job)
+
+    assert estimate is not None
+    assert estimate.runs == 1
+    assert estimate.highest_tokens == 1_000 + 500 + 10_000
+
+
+@pytest.mark.django_db
+def test_each_request_is_priced_on_its_own_tier(job: Job) -> None:
+    """Long-context prices depend on one request's size, not the run's total."""
+    connection = model_connection(job)
+    connection.default_model = "claude-sonnet-4-5"
+    connection.save()
+    request = (150_000, 1_000, 0)
+    finished_run(job, Run.Status.SUCCEEDED, request, request)
+    whole = request_cost(connection, "claude-sonnet-4-5", Usage(300_000, 2_000))
+
+    estimate = estimate_of(job)
+
+    assert estimate is not None and estimate.highest_usd is not None
+    assert float(estimate.highest_usd) == pytest.approx(priced(connection, request) * 2)
+    assert whole is not None and estimate.highest_usd < whole
+
+
+@pytest.mark.django_db
+def test_the_estimate_reads_only_the_newest_runs(job: Job, monkeypatch: Any) -> None:
+    monkeypatch.setattr("secondshift.gateway.estimate.ESTIMATE_RUNS", 2)
+    finished_run(job, Run.Status.SUCCEEDED, (900_000, 0, 0))
+    finished_run(job, Run.Status.SUCCEEDED, (1_000, 0, 0))
+    finished_run(job, Run.Status.SUCCEEDED, (3_000, 0, 0))
+
+    estimate = estimate_of(job)
+
+    assert estimate is not None
+    assert (estimate.runs, estimate.highest_tokens) == (2, 3_000)
+
+
+@pytest.mark.django_db
+def test_an_unpriced_model_estimates_tokens_only(job: Job) -> None:
+    connection = model_connection(job)
+    connection.provider = Connection.Provider.OPENAI_COMPATIBLE
+    connection.endpoint_url = "http://localhost:11434/v1"
+    connection.default_model = "llama-local"
+    connection.save()
+    finished_run(job, Run.Status.SUCCEEDED, (20_000, 1_000, 0))
+
+    estimate = estimate_of(job)
+
+    assert estimate is not None
+    assert estimate.highest_tokens == 21_000
+    assert (estimate.typical_usd, estimate.highest_usd) == (None, None)
+
+
+@pytest.mark.django_db
+def test_a_job_without_finished_runs_has_no_estimate(client: Client, job: Job) -> None:
+    finished_run(job, Run.Status.SUCCEEDED)
+    client.force_login(workspace_owner(job.workspace))
+
+    assert client.get(f"/api/jobs/{job.pk}").json()["spend_estimate"] is None

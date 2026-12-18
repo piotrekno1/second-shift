@@ -22,7 +22,13 @@ import type { JobDetail, RunLimitUpdate } from '../types'
 import { DocsPage } from '../utils/docs'
 import { Action } from '../utils/permissions'
 import { REMOVED_JOB, enableBlocker, runBlocker } from '../utils/readiness'
-import { ceilingSentence, ceilingText, spendLimitNote } from '../utils/spend'
+import {
+  ceilingSentence,
+  ceilingText,
+  estimateSentence,
+  estimateText,
+  spendLimitNote,
+} from '../utils/spend'
 import { renderMarkdown } from '../utils/markdown'
 import { splitFrontmatter } from '../utils/frontmatter'
 import {
@@ -48,6 +54,21 @@ const job = ref<JobDetail | null>(null)
 const ceiling = computed(() =>
   job.value?.spend_ceiling ? ceilingText(job.value.spend_ceiling) : null,
 )
+const estimate = computed(() =>
+  job.value?.spend_estimate
+    ? estimateText(job.value.spend_estimate, job.value.spend_ceiling)
+    : null,
+)
+
+function runNowTitle(item: JobDetail): string {
+  return [
+    'Start a run and open it.',
+    estimateSentence(item.spend_estimate),
+    ceilingSentence(item.spend_ceiling),
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 const loading = ref(true)
 const action = ref<string | null>(null)
 const error = ref<string | null>(null)
@@ -191,7 +212,7 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
         "
         :title="
           runBlocker(job, job.repository_enabled, app.overview?.execution, app.connections) ||
-          `Start a run and open it. ${ceilingSentence(job.spend_ceiling)}`.trim()
+          runNowTitle(job)
         "
         :loading="action === 'run'"
         @click="runNow"
@@ -244,6 +265,11 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
                 ? 'Resume the schedule for automatic runs.'
                 : 'Run now still works. Resume the schedule for automatic runs.'
           }}</strong>
+        </div>
+        <div v-if="estimate && !job.removed_at" class="job-status-item">
+          <span>Recent runs</span>
+          <strong :title="estimate.detail">{{ estimate.text }}</strong>
+          <small :class="{ warn: estimate.reachesLimit }">{{ estimate.range }}</small>
         </div>
         <div v-if="ceiling && !job.removed_at" class="job-status-item">
           <span>Most a run can spend</span>
