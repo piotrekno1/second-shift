@@ -288,3 +288,25 @@ def test_the_spend_api_takes_a_job_or_repository_in_the_workspace(
     assert client.get("/api/spend", {"job_id": job.pk + 1000}).status_code == 404
     missing = {"repository_id": job.repository_id + 1000}
     assert client.get("/api/spend", missing).status_code == 404
+
+
+@pytest.mark.django_db
+def test_a_changed_schedule_is_priced_against_the_one_before(job: Job) -> None:
+    for day in (2, 3, 4):
+        add_run(job, datetime(2026, 12, day, tzinfo=UTC), "0.50")
+    job.previous_cron = "0 9 * * 1"
+    job.previous_timezone = "UTC"
+    job.schedule_changed_at = NOW - timedelta(days=1)
+    job.save()
+
+    forecast = only_job(spend_report(job.workspace, NOW))
+
+    # Daily now, weekly before: 30 runs against 4 or 5.
+    assert forecast.monthly_usd == Decimal("15.00")
+    assert forecast.previous_monthly_usd in (Decimal("2.00"), Decimal("2.50"))
+    assert forecast.previous_cron == "0 9 * * 1"
+
+    job.schedule_changed_at = NOW - timedelta(days=15)
+    job.save()
+    # After two weeks the change is old news.
+    assert only_job(spend_report(job.workspace, NOW)).schedule_changed_at is None

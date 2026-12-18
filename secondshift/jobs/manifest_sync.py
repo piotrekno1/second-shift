@@ -108,6 +108,20 @@ def job_fields(
     }
 
 
+def remember_schedule(job: Job, cron: str, zone: str) -> list[str]:
+    """Keep the schedule a sync replaces, when it really changes."""
+    if job.pk is None or (job.cron, job.timezone) == (cron, zone):
+        return []
+    return assign(
+        job,
+        {
+            "previous_cron": cron,
+            "previous_timezone": zone,
+            "schedule_changed_at": timezone.now(),
+        },
+    )
+
+
 def schedule(job: Job, changed: list[str]) -> list[str]:
     """`changed` names the fields this sync changed on the job."""
     if not job.cron:
@@ -128,9 +142,11 @@ def sync_job_rows(
     for key, item in manifest.jobs.items():
         job = existing.get(key) or Job(key=key)
         job.repository = repository
+        before = (job.cron, job.timezone)
         changed = assign(
             job, job_fields(repository, item, skills.get(skill_key(item), ""))
         )
+        changed += remember_schedule(job, *before)
         changed += schedule(job, changed)
         if job.pk is None:
             created.append(job)

@@ -132,6 +132,15 @@ jobs:
     job.refresh_from_db()
     assert job.next_run_at == next_occurrence(job)
     assert job.next_run_at != before
+    # The schedule it replaced stays, so the dashboard can compare their cost.
+    assert (job.previous_cron, job.previous_timezone) == ("0 9 * * 1", "UTC")
+    assert job.schedule_changed_at is not None
+
+    changed_at = job.schedule_changed_at
+    sync_manifest(repository, path)
+    job.refresh_from_db()
+    # A sync that leaves the schedule alone keeps the last change.
+    assert job.schedule_changed_at == changed_at
 
 
 def test_a_job_dropped_from_the_manifest_is_marked_removed_until_named_again(
