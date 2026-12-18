@@ -66,12 +66,6 @@ def fake_upstream(
     return handler
 
 
-@pytest.fixture
-def workspace(db: object) -> Workspace:
-    user = make_user()
-    return create_workspace(name="Test", slug="test", owner=user)
-
-
 def make_run(
     workspace: Workspace,
     status: str = Run.Status.RUNNING,

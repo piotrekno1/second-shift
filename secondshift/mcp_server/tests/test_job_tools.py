@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from secondshift.connections.tests.factories import connect_model
 from secondshift.jobs.models import CapabilityRequest, Job
+from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.models import Repository
 from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.artifacts import store_run_text
@@ -21,19 +22,6 @@ from secondshift.workspaces.tests.factories import make_user
 from secondshift.workspaces.tokens import create_api_token
 
 LOCAL_PATH = "/tmp/secret-project"
-
-
-def make_job(workspace: Workspace, key: str, repository: Repository) -> Job:
-    return Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key=key,
-        name=key.title(),
-        skill_path=f".agents/skills/{key}/SKILL.md",
-        cron="0 9 * * 1",
-        timezone="UTC",
-        config_hash="config-hash",
-    )
 
 
 @pytest.fixture
@@ -62,7 +50,7 @@ def repository(workspace: Workspace) -> Repository:
 @pytest.fixture
 def job(workspace: Workspace, repository: Repository) -> Job:
     connect_model(workspace)
-    return make_job(workspace, "review", repository)
+    return make_job(repository, cron="0 9 * * 1")
 
 
 @pytest.fixture
@@ -107,7 +95,7 @@ def error_text(result: dict[str, Any]) -> str:
 def test_list_jobs_says_which_jobs_are_ready_and_why_not(
     owner: AbstractUser, job: Job, repository: Repository
 ) -> None:
-    blocked = make_job(job.workspace, "triage", repository)
+    blocked = make_job(repository, "triage", cron="0 9 * * 1")
     blocked.enabled = True
     blocked.save()
     CapabilityRequest.objects.create(
@@ -133,7 +121,7 @@ def list_jobs_queries(secret: str) -> int:
 
 def add_blocked_jobs(workspace: Workspace, repository: Repository, keys: str) -> None:
     for key in keys.split():
-        blocked = make_job(workspace, key, repository)
+        blocked = make_job(repository, key, cron="0 9 * * 1")
         CapabilityRequest.objects.create(
             job=blocked, binding="github", kind=CapabilityRequest.Kind.MCP
         )
@@ -159,7 +147,7 @@ def test_get_job_reads_only_the_token_s_workspace(
     other_repository = make_repository(
         other, "other/repo", enabled=True, config_sha="def"
     )
-    theirs = make_job(other, "secret", other_repository)
+    theirs = make_job(other_repository, "secret", cron="0 9 * * 1")
     secret = token(owner, "read")
 
     mine = call(secret, "get_job", job_id=job.pk)["structuredContent"]

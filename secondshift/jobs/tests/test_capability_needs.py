@@ -14,6 +14,7 @@ from secondshift.jobs import capability_needs as capability_needs_module
 from secondshift.jobs.capability_needs import capability_needs
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.jobs.planner import build_execution_plan
+from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.models import Repository
 from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.models import Run, RunEvent
@@ -38,18 +39,6 @@ def setup(db: object) -> tuple[AbstractUser, Workspace, Repository]:
         config_sha="abc123",
     )
     return user, workspace, repository
-
-
-def make_job(repository: Repository, key: str) -> Job:
-    return Job.objects.create(
-        workspace=repository.workspace,
-        repository=repository,
-        key=key,
-        name=key.title(),
-        skill_path=f".agents/skills/{key}/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-    )
 
 
 def notify_request(job: Job, required: bool = True) -> CapabilityRequest:

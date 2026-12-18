@@ -19,9 +19,7 @@ from secondshift.connections.models import Connection
 from secondshift.connections.repository_ref import RepositoryRef
 from secondshift.connections.serialization import serialize_connection
 from secondshift.github import app, credentials
-from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
-from secondshift.workspaces.tests.factories import make_user
 
 PAT = "github_pat_" + "a" * 40
 TOOLS = {
@@ -34,12 +32,6 @@ TOOLS = {
     }
     for name in ("list_commits", "get_commit")
 }
-
-
-@pytest.fixture
-def workspace(db: object) -> Workspace:
-    user = make_user()
-    return create_workspace(name="Test", slug="test", owner=user)
 
 
 @pytest.fixture

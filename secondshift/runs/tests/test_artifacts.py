@@ -20,6 +20,7 @@ from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run
 from secondshift.runs.retention import prune_runs
+from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.tests.factories import make_workspace
 
 
@@ -41,17 +42,6 @@ def job(db) -> Job:
     workspace = make_workspace()
     repository = make_repository(workspace)
     return make_job(repository, cron="0 9 * * 1", config_hash="abc")
-
-
-def make_run(job: Job, **fields) -> Run:
-    return Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
-        scheduled_for=timezone.now(),
-        execution_plan=stored_plan(),
-        **fields,
-    )
 
 
 def test_stored_report_keeps_head_and_tail_when_too_large(
