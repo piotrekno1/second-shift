@@ -91,9 +91,8 @@ mounts into Docker's image of each CLI, pinned in `runner/agent_images.py`.
 It uses only the standard library, so the images need nothing else. Each CLI has its own package, `image/claude` and `image/codex`, with
 its command, its event reader and its config files. Config files are real
 files. `outcomes.fill_template` puts each run value in as a JSON literal and
-parses the result, so a value can never add a setting. The runner starts the image, and the control plane reads the
-outcomes and usage it reports. `agent/build.py` builds the image on this
-machine for `secondshift up` and development.
+parses the result, so a value can never add a setting. The runner pulls and starts the image, and the control plane reads the
+outcomes and usage it reports.
 
 Each HTTP app uses `api.py` for endpoints, or an `api/` package with one module
 per area, like `connections/api/`. `schemas.py` holds its contracts and
@@ -265,7 +264,7 @@ The runs app has three internal packages:
   periodic worker tasks.
 - `reporting`: failure summaries, health, connection usage and report payloads.
 
-`runner.client` is the public client for sandbox operations and subscription
+`runner_protocol.client` is the public client for sandbox operations and subscription
 agent runs. Runtime flags, images, mounts and isolation stay with the runner
 service. `sandbox_flags()` gives every sandbox container the same hardening and
 user.

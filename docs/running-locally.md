@@ -1,10 +1,10 @@
 # Run locally
 
-[README](../README.md) · [Quickstart](quickstart.md) · [Deploy](production-deployment.md)
+[README](../README.md) · [Quickstart](https://second-shift.app/docs/quickstart/) · [Deploy](production-deployment.md)
 
 `secondshift up` runs SecondShift on one machine for one person. This page
 covers the commands, logs and upgrades for that setup. To try it for the first
-time, start with the [quickstart](quickstart.md).
+time, start with the [quickstart](https://second-shift.app/docs/quickstart/).
 
 ## Start and sign in
 
