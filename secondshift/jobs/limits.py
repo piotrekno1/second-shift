@@ -1,7 +1,9 @@
 """The run limits of one job. See secondshift.workspaces.limits."""
 
+from collections.abc import Collection
+
 from secondshift.connections.execution import ExecutionSelection
-from secondshift.gateway.estimate import SpendEstimate, spend_estimate
+from secondshift.gateway.estimate import SpendEstimate, spend_estimates
 from secondshift.gateway.pricing import CeilingKind, SpendCeiling, spend_ceiling
 from secondshift.jobs.models import Job
 from secondshift.runs.models import Run
@@ -49,19 +51,27 @@ def job_spend_ceiling(
     return None
 
 
-def job_spend_estimate(job: Job, execution: ExecutionSelection) -> SpendEstimate | None:
-    """What the job's next run is likely to cost, from its recent finished runs.
+# A canceled run stopped early, so it would make runs look cheaper.
+ESTIMATED_STATUSES = (Run.Status.SUCCEEDED, Run.Status.FAILED)
 
-    None without a model provider. A subscription spends no dollars, and its
-    runs leave no request records to price.
+
+def job_spend_estimates(
+    job_ids: Collection[int], execution: ExecutionSelection
+) -> dict[int, SpendEstimate]:
+    """What each job's next run is likely to cost, from its recent finished runs.
+
+    Empty without a model provider. A subscription spends no dollars, and its
+    runs leave no request records to price. Jobs with no history are left out.
     """
     if execution.model is None:
-        return None
-    # A canceled run stopped early, so it would make runs look cheaper.
-    finished = (Run.Status.SUCCEEDED, Run.Status.FAILED)
-    return spend_estimate(
-        job.pk, execution.model, execution.model.default_model, finished
+        return {}
+    return spend_estimates(
+        job_ids, execution.model, execution.model.default_model, ESTIMATED_STATUSES
     )
+
+
+def job_spend_estimate(job: Job, execution: ExecutionSelection) -> SpendEstimate | None:
+    return job_spend_estimates([job.pk], execution).get(job.pk)
 
 
 def job_limit_views(job: Job) -> list[LimitView]:

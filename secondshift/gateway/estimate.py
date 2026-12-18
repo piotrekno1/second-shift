@@ -6,7 +6,7 @@ from decimal import Decimal
 from statistics import median
 
 from secondshift.connections.models import Connection
-from secondshift.gateway.dao import RequestTokens, recent_request_usage
+from secondshift.gateway.dao import RecordedRequest, recent_requests
 from secondshift.gateway.metering import Usage
 from secondshift.gateway.pricing import request_cost
 
@@ -35,26 +35,32 @@ class SpendEstimate:
 
 
 def run_cost(
-    connection: Connection, model: str, requests: list[RequestTokens]
+    connection: Connection, model: str, requests: list[RecordedRequest]
 ) -> Decimal | None:
+    """The run's requests at this model's prices, or None with no known price.
+
+    A request that already ran on this connection and model keeps the cost
+    it recorded. The price list is the same, and it saves a lookup.
+    """
     total = Decimal(0)
-    for tokens in requests:
-        cost = request_cost(connection, model, Usage(*tokens))
+    for request in requests:
+        same = request.connection_id == connection.pk and request.model == model
+        cost = (
+            request.cost_usd
+            if same and request.cost_usd is not None
+            else request_cost(connection, model, Usage(*request.tokens))
+        )
         if cost is None:
             return None
         total += cost
     return total
 
 
-def spend_estimate(
-    job_id: int, connection: Connection, model: str, statuses: Collection[str]
-) -> SpendEstimate | None:
-    """The estimate from the job's newest finished runs, or None with no history."""
-    history = recent_request_usage(job_id, statuses, ESTIMATE_RUNS)
-    if not history:
-        return None
+def estimate(
+    history: dict[int, list[RecordedRequest]], connection: Connection, model: str
+) -> SpendEstimate:
     tokens = [
-        sum(Usage(*request).budget_tokens for request in requests)
+        sum(Usage(*request.tokens).budget_tokens for request in requests)
         for requests in history.values()
     ]
     costs = [run_cost(connection, model, requests) for requests in history.values()]
@@ -68,3 +74,24 @@ def spend_estimate(
         typical_usd=median(priced) if known else None,
         highest_usd=max(priced) if known else None,
     )
+
+
+def spend_estimates(
+    job_ids: Collection[int],
+    connection: Connection,
+    model: str,
+    statuses: Collection[str],
+) -> dict[int, SpendEstimate]:
+    """Each job's estimate from its newest finished runs. Jobs with none are
+    left out."""
+    history = recent_requests(job_ids, statuses, ESTIMATE_RUNS)
+    return {
+        job_id: estimate(runs, connection, model) for job_id, runs in history.items()
+    }
+
+
+def spend_estimate(
+    job_id: int, connection: Connection, model: str, statuses: Collection[str]
+) -> SpendEstimate | None:
+    """The estimate from the job's newest finished runs, or None with no history."""
+    return spend_estimates([job_id], connection, model, statuses).get(job_id)
