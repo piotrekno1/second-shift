@@ -33,8 +33,10 @@ you hover over them.
 output tokens, and the most a run can spend at the workspace's limits.
 
 A model without a known price shows **No known price**: only its token limit
-applies. A subscription login shows **Subscription**, because its runs use the
-plan's allowance, not dollars.
+applies. A job on a subscription login shows **No extra cost** and the login's
+name, because its runs use the plan's allowance, not dollars. The token, time
+and tool limits still stop those runs, but the spend limit does not, and
+**Run limits** says so under **Spend**.
 
 While a run is going, its cost shows against its spend limit, for example
 `$0.42 / $2.00`, and turns amber at 80%.
