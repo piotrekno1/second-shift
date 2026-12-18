@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useQuery, useQueryCache } from '@pinia/colada'
+import { agentsChanged } from '../queries/changes'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -12,8 +14,8 @@ import PageHeader from '../components/PageHeader.vue'
 import ProviderIcon from '../components/ProviderIcon.vue'
 import StatusPill from '../components/StatusPill.vue'
 import SubscriptionForm from '../components/SubscriptionForm.vue'
-import { deleteConnection, revokeConnection, testConnection } from '../services/connections'
-import { useAgentsStore } from '../stores/agents'
+import { deleteConnection, revokeConnection, testConnection } from '../queries/connections'
+import { agentConfigurationQuery, agentLoginsQuery, useAgentActions } from '../queries/agents'
 import { useAppStore } from '../stores/app'
 import type { Notice } from '../types'
 import { parseRunCap } from '../utils/agents'
@@ -34,12 +36,20 @@ import { errorMessage } from '../services/api'
 type OpenForm = { mode: 'add-key' } | { mode: 'add-login' } | { mode: 'edit'; key: string }
 
 const app = useAppStore()
-const agents = useAgentsStore()
+const cache = useQueryCache()
+const agents = useAgentActions()
+const { data: configurationData, error: configurationError } = useQuery(agentConfigurationQuery)
+const { data: loginsData, error: loginsError } = useQuery(agentLoginsQuery)
+const logins = computed(() => loginsData.value ?? [])
+const agentsEnabled = computed(() => Boolean(configurationData.value?.enabled))
 const route = useRoute()
 const canEdit = computed(() => app.can(Action.AddConnections) && app.can(Action.EditConnections))
 const canChoose = computed(() => app.can(Action.ReviewCapabilities))
-const loaded = ref(false)
-const loadError = ref('')
+const loaded = computed(() => Boolean(configurationData.value && loginsData.value))
+const loadError = computed(() => {
+  const error = configurationError.value ?? loginsError.value
+  return error ? errorMessage(error) : ''
+})
 const openForm = ref<OpenForm | null>(null)
 const busy = ref<string | null>(null)
 const notices = reactive<Record<string, Notice>>({})
@@ -54,8 +64,8 @@ const modelChoice = ref('')
 const modelDraft = ref('')
 const modelProblem = ref('')
 
-const configuration = computed(() => agents.configuration)
-const rows = computed(() => modelRows(app.connections, agents.connections, configuration.value))
+const configuration = computed(() => configurationData.value ?? null)
+const rows = computed(() => modelRows(app.connections, logins.value, configuration.value))
 const chosen = computed(() => rows.value.find((row) => row.chosen) ?? null)
 const subtitle = computed(() => {
   if (!loaded.value) return 'Loading…'
@@ -80,8 +90,8 @@ function toggle(form: OpenForm): void {
   modelKey.value = null
 }
 
-async function refresh(): Promise<void> {
-  await Promise.all([app.refresh(), agents.refresh()])
+function refresh(): Promise<unknown> {
+  return agentsChanged(cache)
 }
 
 async function act(key: string, action: () => Promise<string>, fallback: string): Promise<void> {
@@ -113,7 +123,6 @@ function choose(row: ModelRow): Promise<void> {
     row.key,
     async () => {
       await agents.select(row.key)
-      await app.refresh()
       return 'Now runs every job. Queued and past runs keep what they started with.'
     },
     'Unable to choose it',
@@ -158,7 +167,7 @@ async function confirm(row: ModelRow): Promise<void> {
       if (row.login) {
         const id = row.login.id
         await agents.disconnect(id)
-        return agents.connections.find((login) => login.id === id)?.runner_cleanup_pending
+        return logins.value.find((login) => login.id === id)?.runner_cleanup_pending
           ? 'Disconnected. A runner with a cached copy did not answer. SecondShift removes it once that runner answers.'
           : 'Disconnected.'
       }
@@ -239,7 +248,7 @@ function fixLabel(row: ModelRow): string | null {
     row.login &&
     (!row.login.connected || row.login.last_check?.reason === SIGN_IN_REFUSED) &&
     row.login.can_manage &&
-    agents.enabled
+    agentsEnabled.value
   )
     return 'Reconnect'
   return null
@@ -288,7 +297,7 @@ function menuItems(row: ModelRow): MenuItem[] {
       items.push({ label: 'Model', appIcon: 'creation-outline', command: () => openModel(row) })
       items.push({ label: 'Run limit', appIcon: 'timer-sand', command: () => openLimit(row) })
     }
-    if (agents.enabled)
+    if (agentsEnabled.value)
       items.push({
         label: 'Reconnect',
         appIcon: 'pencil-outline',
@@ -319,21 +328,23 @@ function confirmText(row: ModelRow): string {
     : `Disconnecting discards the stored key.${blocks}`
 }
 
-onMounted(async () => {
-  try {
-    await agents.refresh()
-  } catch (error) {
-    loadError.value = errorMessage(error, 'Unable to load what runs jobs.')
-  }
-  loaded.value = true
-  // Warnings link here with ?connection=<id>, or ?login=<id> for a subscription,
-  // so the broken one opens ready to fix.
-  const requested = requestedRow(route.query)
-  if (!requested || !rows.value.some((row) => row.key === requested)) return
-  if (canEdit.value) openForm.value = { mode: 'edit', key: requested }
-  await nextTick()
-  document.getElementById(requested)?.scrollIntoView({ block: 'start' })
-})
+// Open the requested row once, when the page has what it needs.
+let opened = false
+watch(
+  loaded,
+  async (ready) => {
+    if (!ready || opened) return
+    opened = true
+    // Warnings link here with ?connection=<id>, or ?login=<id> for a subscription,
+    // so the broken one opens ready to fix.
+    const requested = requestedRow(route.query)
+    if (!requested || !rows.value.some((row) => row.key === requested)) return
+    if (canEdit.value) openForm.value = { mode: 'edit', key: requested }
+    await nextTick()
+    document.getElementById(requested)?.scrollIntoView({ block: 'start' })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -343,8 +354,8 @@ onMounted(async () => {
         <Button
           label="Add subscription"
           severity="secondary"
-          :disabled="!agents.enabled"
-          :title="agents.enabled ? undefined : 'Subscriptions are not set up on this server.'"
+          :disabled="!agentsEnabled"
+          :title="agentsEnabled ? undefined : 'Subscriptions are not set up on this server.'"
           @click="toggle({ mode: 'add-login' })"
         >
           <template #icon><AppIcon name="account-key-outline" /></template>
@@ -390,13 +401,13 @@ onMounted(async () => {
         </button>
         <button
           type="button"
-          :disabled="!canEdit || !agents.enabled"
+          :disabled="!canEdit || !agentsEnabled"
           @click="toggle({ mode: 'add-login' })"
         >
           <AppIcon name="account-key-outline" />
           <strong>Claude Code or Codex subscription</strong>
           <span>{{
-            agents.enabled
+            agentsEnabled
               ? 'Uses your plan’s allowance instead of a paid API.'
               : 'Not set up on this server.'
           }}</span>
@@ -613,7 +624,7 @@ onMounted(async () => {
           </div>
         </article>
       </div>
-      <details v-if="agents.connections.length" class="model-note">
+      <details v-if="logins.length" class="model-note">
         <summary>How subscriptions apply run limits</summary>
         <p>
           Token limits are checked when the agent reports usage. Codex uses time and tool limits

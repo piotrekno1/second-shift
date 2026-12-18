@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useQueryCache } from '@pinia/colada'
+import { connectionsChanged } from '../queries/changes'
 import DocsLink from './DocsLink.vue'
 import { DocsPage } from '../utils/docs'
 import { needsReconnect, providerLabel } from '../utils/format'
@@ -12,8 +14,7 @@ import {
   discoverModels,
   testConnection,
   updateModelProvider,
-} from '../services/connections'
-import { useAppStore } from '../stores/app'
+} from '../queries/connections'
 import type { Connection, ModelProvider, Notice } from '../types'
 import { errorMessage } from '../services/api'
 
@@ -30,7 +31,7 @@ const providerOptions: { id: ModelProvider; help: string }[] = [
   },
 ]
 
-const app = useAppStore()
+const cache = useQueryCache()
 const editing = computed(() => Boolean(props.connection))
 const reconnecting = computed(() => needsReconnect(props.connection))
 const provider = ref<ModelProvider>(
@@ -161,10 +162,12 @@ async function submit(): Promise<void> {
     }
   } catch (submitError) {
     error.value = errorMessage(submitError, 'Unable to save the model provider')
+    // A step after the save may have failed, so show what did change.
+    await connectionsChanged(cache)
   } finally {
-    await app.refresh()
     saving.value = false
   }
+  // The parent refetches. A refetch here could remove this form's row before it says so.
   if (notice) emit('done', notice, '')
 }
 </script>

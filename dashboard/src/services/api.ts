@@ -135,6 +135,13 @@ api.use({
   },
 })
 
+/** The JSON body a POST to this path takes. */
+export type PostBody<P extends keyof paths> = paths[P] extends {
+  post: { requestBody?: { content: { 'application/json': infer B } } }
+}
+  ? B
+  : never
+
 /** The response body of a call. Refused calls have already thrown. */
 export async function data<T>(call: Promise<{ data?: T }>): Promise<T> {
   return (await call).data as T

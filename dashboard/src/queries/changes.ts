@@ -46,3 +46,7 @@ export const repositoriesChanged = (cache: QueryCache) =>
 /** A connection decides what jobs can use, so their grants and Overview change too. */
 export const connectionsChanged = (cache: QueryCache) =>
   refetch(cache, Root.connections, Root.needs, Root.jobs, Root.overview)
+
+/** A login or the chosen agent decides what runs jobs, so run warnings change too. */
+export const agentsChanged = (cache: QueryCache) =>
+  refetch(cache, Root.agents, Root.settings, Root.connections, Root.needs, Root.jobs, Root.overview)

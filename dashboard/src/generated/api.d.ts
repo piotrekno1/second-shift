@@ -2444,23 +2444,14 @@ export interface components {
       name: string
       /** Schedule */
       schedule?: string | null
-      /**
-       * Timezone
-       * @default UTC
-       */
-      timezone: string
+      /** Timezone */
+      timezone?: string
       /** Notify */
       notify?: string[]
-      /**
-       * Open Pull Request
-       * @default false
-       */
-      open_pull_request: boolean
-      /**
-       * Open Issues
-       * @default false
-       */
-      open_issues: boolean
+      /** Open Pull Request */
+      open_pull_request?: boolean
+      /** Open Issues */
+      open_issues?: boolean
     }
     /** RunDeliverySchema */
     RunDeliverySchema: {
@@ -2836,21 +2827,15 @@ export interface components {
       binding: string
       /** Tools */
       tools: string[]
-      /**
-       * Required
-       * @default true
-       */
-      required: boolean
+      /** Required */
+      required?: boolean
     }
     /** NotificationManifest */
     NotificationManifest: {
       /** Binding */
       binding: string
-      /**
-       * Required
-       * @default true
-       */
-      required: boolean
+      /** Required */
+      required?: boolean
     }
     /**
      * OpenIssuesManifest
@@ -2859,11 +2844,8 @@ export interface components {
     OpenIssuesManifest: {
       /** Labels */
       labels?: string[]
-      /**
-       * Max
-       * @default 10
-       */
-      max: number
+      /** Max */
+      max?: number
     }
     /** RequirementsManifest */
     RequirementsManifest: {
@@ -2892,19 +2874,15 @@ export interface components {
       definition: components['schemas']['TaskManifest']
       /** Revision */
       revision?: string | null
-      /**
-       * Input
-       * @default
-       */
-      input: string
+      /** Input */
+      input?: string
       /** Not Before */
       not_before?: string | null
       /**
        * Pull Request
        * @description Open a draft pull request with the agent's changes. The repository owner must allow pull requests first.
-       * @default false
        */
-      pull_request: boolean
+      pull_request?: boolean
       /** Idempotency Key */
       idempotency_key: string
     }
@@ -2920,21 +2898,12 @@ export interface components {
       skill_source?: components['schemas']['SkillSourceManifest'] | null
       /** Schedule */
       schedule?: string | null
-      /**
-       * Timezone
-       * @default UTC
-       */
-      timezone: string
-      /**
-       * History
-       * @default 0
-       */
-      history: number
-      /**
-       * Subagents
-       * @default 0
-       */
-      subagents: number
+      /** Timezone */
+      timezone?: string
+      /** History */
+      history?: number
+      /** Subagents */
+      subagents?: number
       /** Environment */
       environment?: string | null
       /** Setup */
@@ -2945,11 +2914,8 @@ export interface components {
       /** Triggers */
       triggers?: components['schemas']['TriggerKind'][]
       webhook?: components['schemas']['WebhookManifest'] | null
-      /**
-       * Open Pull Request
-       * @default false
-       */
-      open_pull_request: boolean
+      /** Open Pull Request */
+      open_pull_request?: boolean
       open_issues?: components['schemas']['OpenIssuesManifest'] | null
       approved_issues?: components['schemas']['ApprovedIssuesManifest'] | null
     }
@@ -3213,15 +3179,11 @@ export interface components {
     InviteCreateSchema: {
       /**
        * Role
-       * @default member
        * @enum {string}
        */
-      role: 'owner' | 'admin' | 'member'
-      /**
-       * Note
-       * @default
-       */
-      note: string
+      role?: 'owner' | 'admin' | 'member'
+      /** Note */
+      note?: string
     }
     /** MemberSchema */
     MemberSchema: {
@@ -3345,10 +3307,9 @@ export interface components {
       name: string
       /**
        * Scope
-       * @default read
        * @enum {string}
        */
-      scope: 'read' | 'run'
+      scope?: 'read' | 'run'
       /** Expires In Days */
       expires_in_days: number
     }
@@ -3430,11 +3391,8 @@ export interface components {
       connection_id: number
       /** Repository Id */
       repository_id: number
-      /**
-       * Branch
-       * @default
-       */
-      branch: string
+      /** Branch */
+      branch?: string
     }
     /** RepositoryDetailSchema */
     RepositoryDetailSchema: {
@@ -3524,11 +3482,8 @@ export interface components {
     RepositoryPullRequestsSchema: {
       /** Allow */
       allow: boolean
-      /**
-       * Run Ci
-       * @default false
-       */
-      run_ci: boolean
+      /** Run Ci */
+      run_ci?: boolean
     }
     /** RepositoryIssuesSchema */
     RepositoryIssuesSchema: {
@@ -3595,30 +3550,18 @@ export interface components {
       provider: string
       /** Binding Key */
       binding_key: string
-      /**
-       * Display Name
-       * @default
-       */
-      display_name: string
-      /**
-       * Token
-       * @default
-       */
-      token: string
-      /**
-       * Auth
-       * @default token
-       */
-      auth: string
+      /** Display Name */
+      display_name?: string
+      /** Token */
+      token?: string
+      /** Auth */
+      auth?: string
       /** Settings */
       settings?: {
         [key: string]: string
       }
-      /**
-       * Require Approval
-       * @default false
-       */
-      require_approval: boolean
+      /** Require Approval */
+      require_approval?: boolean
     }
     /** MCPConnectionUpdateSchema */
     MCPConnectionUpdateSchema: {
@@ -3660,27 +3603,18 @@ export interface components {
     MCPSignInSchema: {
       /** Provider */
       provider: string
-      /**
-       * Binding Key
-       * @default
-       */
-      binding_key: string
-      /**
-       * Display Name
-       * @default
-       */
-      display_name: string
+      /** Binding Key */
+      binding_key?: string
+      /** Display Name */
+      display_name?: string
       /** Settings */
       settings?: {
         [key: string]: string
       }
       /** Scopes */
       scopes?: string[]
-      /**
-       * Require Approval
-       * @default false
-       */
-      require_approval: boolean
+      /** Require Approval */
+      require_approval?: boolean
       /** Connection Id */
       connection_id?: number | null
     }
@@ -3697,55 +3631,31 @@ export interface components {
     }
     /** APISpecSchema */
     APISpecSchema: {
-      /**
-       * Spec Url
-       * @default
-       */
-      spec_url: string
-      /**
-       * Spec Text
-       * @default
-       */
-      spec_text: string
+      /** Spec Url */
+      spec_url?: string
+      /** Spec Text */
+      spec_text?: string
     }
     /** APIConnectionCreateSchema */
     APIConnectionCreateSchema: {
-      /**
-       * Spec Url
-       * @default
-       */
-      spec_url: string
-      /**
-       * Spec Text
-       * @default
-       */
-      spec_text: string
+      /** Spec Url */
+      spec_url?: string
+      /** Spec Text */
+      spec_text?: string
       /** Binding Key */
       binding_key: string
-      /**
-       * Display Name
-       * @default
-       */
-      display_name: string
+      /** Display Name */
+      display_name?: string
       /** Base Url */
       base_url: string
-      /**
-       * Auth
-       * @default bearer
-       */
-      auth: string
-      /**
-       * Header
-       * @default
-       */
-      header: string
+      /** Auth */
+      auth?: string
+      /** Header */
+      header?: string
       /** Token */
       token: string
-      /**
-       * Require Approval
-       * @default false
-       */
-      require_approval: boolean
+      /** Require Approval */
+      require_approval?: boolean
     }
     /** APIConnectionUpdateSchema */
     APIConnectionUpdateSchema: {
@@ -3764,18 +3674,12 @@ export interface components {
     WebhookConnectionCreateSchema: {
       /** Binding Key */
       binding_key: string
-      /**
-       * Display Name
-       * @default
-       */
-      display_name: string
+      /** Display Name */
+      display_name?: string
       /** Url */
       url: string
-      /**
-       * Require Approval
-       * @default false
-       */
-      require_approval: boolean
+      /** Require Approval */
+      require_approval?: boolean
     }
     /** WebhookConnectionUpdateSchema */
     WebhookConnectionUpdateSchema: {
@@ -3802,28 +3706,16 @@ export interface components {
        * @enum {string}
        */
       provider: 'anthropic' | 'openai' | 'openrouter' | 'openai_compatible'
-      /**
-       * Display Name
-       * @default
-       */
-      display_name: string
-      /**
-       * Api Key
-       * @default
-       */
-      api_key: string
-      /**
-       * Base Url
-       * @default
-       */
-      base_url: string
+      /** Display Name */
+      display_name?: string
+      /** Api Key */
+      api_key?: string
+      /** Base Url */
+      base_url?: string
       /** Allowed Models */
       allowed_models?: string[]
-      /**
-       * Default Model
-       * @default
-       */
-      default_model: string
+      /** Default Model */
+      default_model?: string
       /** Is Default */
       is_default?: boolean | null
     }
@@ -3916,11 +3808,8 @@ export interface components {
     AgentConnectionInput: {
       /** Backend */
       backend: string
-      /**
-       * Display Name
-       * @default
-       */
-      display_name: string
+      /** Display Name */
+      display_name?: string
       /**
        * Auth
        * Format: password
@@ -3934,11 +3823,8 @@ export interface components {
     }
     /** AgentModelInput */
     AgentModelInput: {
-      /**
-       * Model
-       * @default
-       */
-      model: string
+      /** Model */
+      model?: string
     }
     /** ExecutionChoiceSchema */
     ExecutionChoiceSchema: {
