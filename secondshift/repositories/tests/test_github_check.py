@@ -14,6 +14,7 @@ from secondshift.github.tokens import TokenOwner
 from secondshift.repositories.github import check as github_check
 from secondshift.repositories.github.access import GitHubAccess
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.workspaces.models import Workspace
 
 TOKEN = "github_pat_" + "a" * 40
@@ -55,10 +56,10 @@ def token_source(workspace: Workspace) -> Connection:
 
 
 def add_repository(connection: Connection, name: str, external_id: str) -> Repository:
-    return Repository.objects.create(
-        workspace=connection.workspace,
+    return make_repository(
+        connection.workspace,
+        name,
         github_connection=connection,
-        full_name=name,
         external_id=external_id,
     )
 

@@ -1,22 +1,19 @@
 from pathlib import Path
 
-from django.contrib.auth import get_user_model
 from django.test import Client, override_settings
 
 from secondshift.jobs.repository_sync import attach_local_repository
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.repositories.tests.test_local import create_local_repository
 from secondshift.workspaces.dao import workspace_owner
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 
 def github_repository(workspace: Workspace) -> Repository:
-    return Repository.objects.create(
-        workspace=workspace,
-        full_name="acme/web",
-        external_id="42",
-        enabled=True,
-        config_sha="a" * 40,
+    return make_repository(
+        workspace, "acme/web", external_id="42", enabled=True, config_sha="a" * 40
     )
 
 
@@ -32,7 +29,7 @@ def test_only_owners_let_tasks_open_pull_requests(
     client: Client, workspace: Workspace
 ) -> None:
     repository = github_repository(workspace)
-    admin = get_user_model().objects.create_user(username="admin")
+    admin = make_user("admin")
     workspace.memberships.create(user=admin, role="admin")
 
     client.force_login(admin)
@@ -88,7 +85,7 @@ def post_issues(client: Client, repository: Repository, allow: bool) -> object:
 
 def test_only_owners_let_jobs_open_issues(client: Client, workspace: Workspace) -> None:
     repository = github_repository(workspace)
-    admin = get_user_model().objects.create_user(username="admin")
+    admin = make_user("admin")
     workspace.memberships.create(user=admin, role="admin")
 
     client.force_login(admin)

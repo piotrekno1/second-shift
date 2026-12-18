@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import NoReturn
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.db import DatabaseError
 from django.test import override_settings
 from django.utils import timezone
@@ -25,6 +24,7 @@ from secondshift.repositories.serialization import validate_repository
 from secondshift.repositories.tests.fixtures import run_git
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user, make_workspace
 
 
 def create_local_repository(path: Path) -> Path:
@@ -215,7 +215,7 @@ def test_git_errors_never_name_folders_on_this_machine(
     damaged.chmod(0o644)
     damaged.write_bytes(b"damaged")
     attach_local_repository(workspace, str(worktree), "work")
-    member = get_user_model().objects.create_user(username="member")
+    member = make_user("member")
     WorkspaceMembership.objects.create(workspace=workspace, user=member)
     client.force_login(member)
 
@@ -229,7 +229,7 @@ def test_git_errors_never_name_folders_on_this_machine(
 @pytest.mark.django_db
 @override_settings(LOCAL_REPOSITORIES_ENABLED=False)
 def test_local_repository_api_is_hidden_when_disabled(client) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     client.force_login(user)
 
@@ -245,7 +245,7 @@ def test_local_repository_api_is_hidden_when_disabled(client) -> None:
 @pytest.mark.django_db
 @override_settings(LOCAL_REPOSITORIES_ENABLED=True)
 def test_a_path_too_long_to_open_is_a_clear_error(client, tmp_path: Path) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     client.force_login(user)
 
@@ -265,7 +265,7 @@ def test_workspace_owner_can_attach_local_repository_through_api(
     client,
     tmp_path: Path,
 ) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     root = tmp_path / "project"
     create_local_repository(root)
@@ -299,7 +299,7 @@ def test_an_invalid_manifest_still_adds_the_repository(
     client,
     tmp_path: Path,
 ) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     root = tmp_path / "project"
     create_local_repository(root)
@@ -436,7 +436,7 @@ def test_local_directories_reports_null_parent_at_root() -> None:
 @pytest.mark.django_db
 @override_settings(LOCAL_REPOSITORIES_ENABLED=True)
 def test_directories_api_lists_only_directories(client, tmp_path: Path) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     client.force_login(user)
     root = tmp_path / "project"
@@ -461,7 +461,7 @@ def test_directories_api_defaults_to_home(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     client.force_login(user)
     monkeypatch.setenv("HOME", str(tmp_path))
@@ -477,7 +477,7 @@ def test_directories_api_defaults_to_home(
 def test_directories_api_returns_controlled_error_for_overlong_component(
     client,
 ) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     client.force_login(user)
 
@@ -497,7 +497,7 @@ def test_directories_api_accepts_navigable_paths_over_one_thousand_characters(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     client.force_login(user)
     root = tmp_path / ("a" * 1001)
@@ -525,9 +525,8 @@ def test_directories_api_accepts_navigable_paths_over_one_thousand_characters(
 def test_directories_api_hides_non_owner(
     client, role: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    owner = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=owner)
-    member = get_user_model().objects.create_user(username="member")
+    workspace = make_workspace()
+    member = make_user("member")
     WorkspaceMembership.objects.create(workspace=workspace, user=member, role=role)
 
     def unexpected_access(raw_path: str) -> NoReturn:
@@ -546,7 +545,7 @@ def test_directories_api_hides_non_owner(
 @pytest.mark.django_db
 @override_settings(LOCAL_REPOSITORIES_ENABLED=False)
 def test_directories_api_is_hidden_when_disabled(client) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     client.force_login(user)
 
@@ -561,7 +560,7 @@ def test_directories_api_returns_validation_error_for_missing_path(
     client,
     tmp_path: Path,
 ) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     client.force_login(user)
 
@@ -576,7 +575,7 @@ def test_directories_api_returns_validation_error_for_missing_path(
 @pytest.mark.django_db
 @override_settings(LOCAL_REPOSITORIES_ENABLED=True)
 def test_resync_and_soft_remove_local_repository(client, tmp_path: Path) -> None:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     create_workspace(name="Test", slug="test", owner=user)
     root = tmp_path / "project"
     create_local_repository(root)

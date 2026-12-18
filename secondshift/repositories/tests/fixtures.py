@@ -3,10 +3,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 REPOSITORY = "vendor/skills"
 PATH = "skills/triage/SKILL.md"
@@ -23,7 +23,7 @@ def run_git(path: Path, *arguments: str) -> None:
 
 @pytest.fixture
 def workspace(db: object) -> Workspace:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     return create_workspace(name="Test", slug="test", owner=user)
 
 

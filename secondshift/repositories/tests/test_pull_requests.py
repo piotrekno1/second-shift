@@ -6,7 +6,6 @@ from typing import Any
 
 import httpx
 import pytest
-from django.contrib.auth import get_user_model
 
 from secondshift.connections.models import Connection
 from secondshift.github import app, repos, rest
@@ -23,9 +22,11 @@ from secondshift.repositories.pull_requests import (
     publish_file_change,
     publish_pull_request,
 )
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.repositories.tests.github_fakes import fake_github
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 DRAFT = DraftPullRequest(
     branch="secondshift/run-7",
@@ -181,7 +182,7 @@ def test_github_reasons_are_shown_without_the_token(
 @pytest.fixture
 def repository(db: object, settings: Any, tmp_path: Path) -> Repository:
     settings.SOURCE_CACHE_ROOT = tmp_path / "cache"
-    owner = get_user_model().objects.create_user(username="owner")
+    owner = make_user()
     workspace: Workspace = create_workspace(name="Test", slug="test", owner=owner)
     connection = Connection.objects.create(
         workspace=workspace,
@@ -191,9 +192,9 @@ def repository(db: object, settings: Any, tmp_path: Path) -> Repository:
         display_name="GitHub",
         external_account_id="99",
     )
-    return Repository.objects.create(
-        workspace=workspace,
-        full_name="acme/web",
+    return make_repository(
+        workspace,
+        "acme/web",
         external_id="42",
         github_connection=connection,
         allow_pull_requests=True,

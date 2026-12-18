@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 
 from secondshift.connections.dao import save_github_source
 from secondshift.connections.models import Connection
@@ -21,6 +20,7 @@ from secondshift.repositories.external_skills import (
 from secondshift.repositories.tests.fixtures import PATH, REPOSITORY, run_git
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 pytestmark = pytest.mark.django_db
 
@@ -49,7 +49,7 @@ def connect(workspace: Workspace, token: str = TOKEN) -> Connection:
 
 
 def other_workspace() -> Workspace:
-    user = get_user_model().objects.create_user(username="other")
+    user = make_user("other")
     return create_workspace(name="Other", slug="other", owner=user)
 
 
