@@ -2,13 +2,11 @@ import { useQuery, useQueryCache } from '@pinia/colada'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { AuthenticationRequired, errorMessage } from '../services/api'
+import { api, AuthenticationRequired, data, errorMessage } from '../services/api'
 import { signInUrl } from '../utils/signIn'
 import { awaitsApproval } from '../utils/format'
 import { setupSteps, type SetupStep } from '../utils/readiness'
 import { Action, allows } from '../utils/permissions'
-import { fetchPendingInvite } from '../services/invites'
-import { fetchUser } from '../services/overview'
 import { connectionsQuery, mcpProvidersQuery, needsQuery } from '../queries/connections'
 import { jobsQuery } from '../queries/jobs'
 import { overviewQuery } from '../queries/overview'
@@ -123,12 +121,12 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function loadPendingInvite(): Promise<void> {
-    pendingInvite.value = await fetchPendingInvite()
+    pendingInvite.value = await data(api.GET('/api/invites/pending'))
   }
 
   async function initialize(): Promise<void> {
     try {
-      user.value = await fetchUser()
+      user.value = await data(api.GET('/api/me'))
       authenticated.value = true
       await Promise.all([
         loadPendingInvite(),

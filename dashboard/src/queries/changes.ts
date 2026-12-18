@@ -16,6 +16,10 @@ export const Root = {
   agents: 'agent-connections',
   settings: 'settings',
   spend: 'spend',
+  members: 'members',
+  invites: 'invites',
+  apiTokens: 'api-tokens',
+  workspaces: 'workspaces',
 } as const
 
 type RootName = (typeof Root)[keyof typeof Root]

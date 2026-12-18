@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { useQuery } from '@pinia/colada'
+import { computed, ref } from 'vue'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
-import { changeMemberRole, fetchMembers, removeMember } from '../services/members'
+import { membersQuery } from '../queries/workspace'
 import type { Member } from '../types'
 import { statusLabel } from '../utils/format'
-import { errorMessage } from '../services/api'
+import { api, errorMessage } from '../services/api'
 
 const props = defineProps<{ canManage: boolean }>()
 
@@ -13,45 +14,41 @@ const roleOptions = ['owner', 'admin', 'member'].map((value) => ({
   label: statusLabel(value),
   value,
 }))
-const members = ref<Member[]>([])
+const { data, error: loadError, refetch } = useQuery(membersQuery)
+const members = computed(() => data.value ?? [])
 const confirming = ref<number | null>(null)
-const error = ref<string | null>(null)
+const actionError = ref<string | null>(null)
+const error = computed(
+  () => actionError.value ?? (loadError.value ? errorMessage(loadError.value) : null),
+)
+const at = (member: Member) => ({ params: { path: { membership_id: member.id } } })
+const load = () => refetch()
 
-async function load(): Promise<void> {
+async function setRole(member: Member, role: Member['role']): Promise<void> {
+  actionError.value = null
   try {
-    members.value = await fetchMembers()
-  } catch (failure) {
-    error.value = errorMessage(failure)
-  }
-}
-
-async function setRole(member: Member, role: string): Promise<void> {
-  error.value = null
-  try {
-    await changeMemberRole(member.id, role)
+    await api.POST('/api/members/{membership_id}/role', { ...at(member), body: { role } })
     // Your own role decides what this page shows, so reload it all.
     if (member.you) window.location.reload()
     else await load()
   } catch (failure) {
-    error.value = errorMessage(failure)
+    actionError.value = errorMessage(failure)
     await load()
   }
 }
 
 async function remove(member: Member): Promise<void> {
-  error.value = null
+  actionError.value = null
   try {
-    await removeMember(member.id)
+    await api.DELETE('/api/members/{membership_id}', at(member))
     confirming.value = null
     if (member.you) window.location.assign('/')
     else await load()
   } catch (failure) {
     confirming.value = null
-    error.value = errorMessage(failure)
+    actionError.value = errorMessage(failure)
   }
 }
-
-onMounted(load)
 </script>
 
 <template>
