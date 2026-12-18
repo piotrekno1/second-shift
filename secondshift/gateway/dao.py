@@ -9,6 +9,7 @@ from asgiref.sync import sync_to_async
 from django.db import connection as database
 from django.db import transaction
 from django.db.models import Count, F, Max, Q, QuerySet, Sum
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 
 from secondshift.connections.models import Connection
@@ -205,6 +206,23 @@ def spend_per_model(
             requests=Count("pk"),
             unpriced=Count("pk", filter=Q(cost_usd__isnull=True)),
         )
+        .order_by()
+    )
+
+
+def spend_per_day(
+    workspace_id: int,
+    since: datetime,
+    repository_id: int | None = None,
+    job_id: int | None = None,
+) -> list[dict[str, Any]]:
+    """Spend per local day since then, as rows of day and spend. Days with
+    no requests have no row."""
+    return list(
+        workspace_usage(workspace_id, since, repository_id, job_id)
+        .annotate(day=TruncDate("created_at"))
+        .values("day")
+        .annotate(spend=Sum("cost_usd"))
         .order_by()
     )
 
