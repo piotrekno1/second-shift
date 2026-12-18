@@ -19,7 +19,7 @@ cause, a flaky test fixed in a draft PR, and the team briefing in Slack.
 
 <div class="doc-paths">
   <a href="/docs/evaluating/"><span class="path-number">01</span><span><strong>Evaluate it</strong><small>Lock-in, what data leaves your network, what an agent can touch, and what it can spend.</small></span><span class="path-arrow" aria-hidden="true">↗</span></a>
-  <a href="/docs/quickstart/"><span class="path-number">02</span><span><strong>Try it on your laptop</strong><small>Run a skill on a repository and read its report in a few minutes. Needs Docker, uv, and a model API key or a Claude Code or Codex subscription.</small></span><span class="path-arrow" aria-hidden="true">↗</span></a>
+  <a href="/docs/quickstart/"><span class="path-number">02</span><span><strong>Try it on your laptop</strong><small>Run a skill on a repository and read its report in a few minutes. Needs Docker, uv, and a model connection.</small></span><span class="path-arrow" aria-hidden="true">↗</span></a>
   <a href="/docs/production-deployment/"><span class="path-number">03</span><span><strong>Deploy for your team</strong><small>Run the shared service on your own server with Docker Compose and gVisor.</small></span><span class="path-arrow" aria-hidden="true">↗</span></a>
 </div>
 
@@ -50,8 +50,9 @@ Already running it?
 - A **connection** gives jobs tools from a service, such as Sentry or an MCP
   server. A job asks for it by a name, its **binding**. A workspace owner
   decides which tools each job gets. The agent never holds the credential.
-- A **model** is an API key or a subscription that every job in the workspace
-  runs on. See [models](/docs/models/).
+- Every job in the workspace uses the same [model connection](/docs/models/).
+  We recommend [personal subscriptions](/docs/agent-subscriptions/) only for
+  private workspaces you use alone.
 - A **workspace** is one team's setup: its repositories, jobs, connections,
   approvals and run history. Owners connect services and approve access,
   admins run jobs, members can view.

@@ -49,6 +49,15 @@
   --sl-color-hairline-shade: #dedbd5;
 }
 
+.sl-markdown-content strong.subscription-warning {
+  color: #ff8585;
+  font-weight: 700;
+}
+
+:root[data-theme='light'] .sl-markdown-content strong.subscription-warning {
+  color: #b31b1b;
+}
+
 /* On wide screens, keep the header, sidebar, and content together in a centered frame. */
 @media (min-width: 50rem) {
   :root { --frame-gutter: max(0px, (100vw - 100rem) / 2); }

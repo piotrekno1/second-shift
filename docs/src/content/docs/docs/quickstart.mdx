@@ -23,8 +23,8 @@ and nothing runs on a schedule unless you turn it on.
 - [Docker](https://docs.docker.com/get-started/get-docker/), running
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git
 - A model: an API key from Anthropic, OpenAI, OpenRouter or any
-  [OpenAI-compatible provider](/docs/models/), or a Claude Code or Codex
-  subscription
+  [OpenAI-compatible provider](/docs/models/), or for private use only,
+  your own Claude Code or Codex subscription
 
 <Aside type="caution" title="What a run costs">
 With an API key, your provider bills each run. A run reads most of the
@@ -101,8 +101,16 @@ nothing, so you can skip it.
     and choose a model that supports tool calling.
   </TabItem>
   <TabItem label="Claude Code or Codex">
-    Open **Models**, choose **Add subscription**, and sign in with Claude Code
-    or Codex.
+    We recommend a [personal subscription](/docs/agent-subscriptions/) only
+    in a private workspace you use alone. Every job uses your allowance while
+    your login is selected. For shared workspaces or production jobs, use an
+    organization-managed API key or a local model.
+
+    This walkthrough uses a public repository. If you choose Codex, review
+    [OpenAI’s CI/CD guidance and how SecondShift isolates your login](/docs/agent-subscriptions/#codex-automation).
+
+    Open **Models**, choose **Add subscription**, and follow the instructions
+    for Claude Code or Codex.
   </TabItem>
 </Tabs>
 

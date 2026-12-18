@@ -79,6 +79,10 @@ for upgrades.
 
 ## Optional subscription agents
 
+For shared workspaces and production jobs, use an organization-managed API key
+or a [local model](models.md). We recommend [personal subscriptions](agent-subscriptions.md)
+only for private workspaces used by the subscriber alone.
+
 Claude Code and Codex subscriptions work with nothing to build. The runner
 runs each CLI in Docker's own image of it, which each release pins by digest,
 and pulls both when it starts. They take about 7 GB. See
@@ -153,8 +157,8 @@ dc run --rm --no-deps runner python -c \
 Without them, the runner refuses to start and says to set
 `SECONDSHIFT_SANDBOX_DEFAULT`.
 
-After changing `compose.env` or `gateway.env`, run `dc up -d`, then add a
-subscription on **Models**. Verify its login check and a run that reads a
+After changing `compose.env` or `gateway.env`, run `dc up -d`, then open
+**Models** in a private test workspace and add your own subscription. Verify its login check and a run that reads a
 repository file, including a webhook-triggered run that calls
 `trigger_payload`. Real provider logins under gVisor require operator
 validation; the automated deployment probe uses a deterministic test agent.
