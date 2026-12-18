@@ -8,7 +8,7 @@ import { formatLimit } from '../utils/format'
 import {
   limitChanges,
   limitDraft,
-  limitScale,
+  limitInput,
   limitUnitLabel,
   parseLimitDraft,
 } from '../utils/limits'
@@ -66,7 +66,7 @@ function warning(item: RunLimitItem): string {
 }
 
 function placeholder(item: RunLimitItem): string {
-  return String(Math.floor(item.inherited / limitScale(item)))
+  return limitInput(item, item.inherited)
 }
 
 function save(): void {
@@ -89,7 +89,7 @@ function save(): void {
           <InputText
             :id="`limit-${item.key}`"
             v-model="drafts[item.key]"
-            inputmode="numeric"
+            :inputmode="item.unit === 'usd_cents' ? 'decimal' : 'numeric'"
             autocomplete="off"
             :placeholder="placeholder(item)"
             :invalid="Boolean(problems[item.key])"

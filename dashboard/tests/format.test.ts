@@ -174,6 +174,7 @@ test('formatLimit reads each kind of limit', () => {
   assert.equal(formatLimit('seconds', 900), '15 minutes')
   assert.equal(formatLimit('seconds', 3600), '1 hour')
   assert.equal(formatLimit('seconds', 90), '90 seconds')
+  assert.equal(formatLimit('usd_cents', 250), '$2.50')
 })
 
 test('describeCron reads common schedules and leaves the rest alone', () => {

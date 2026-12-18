@@ -45,6 +45,16 @@ test('only whole numbers within the bounds are accepted', () => {
   assert.deepEqual(parseLimitDraft(turns, '50'), { value: 50, problem: null })
 })
 
+test('spend is edited in dollars and stored in cents', () => {
+  const spend = item('max_spend_cents', 'usd_cents', 250, 10, 5000)
+  assert.equal(limitDraft(spend), '2.50')
+  assert.equal(limitDraft({ ...spend, override: 500 }), '5')
+  assert.deepEqual(parseLimitDraft(spend, '3.75'), { value: 375, problem: null })
+  assert.deepEqual(parseLimitDraft(spend, '$4'), { value: 400, problem: null })
+  assert.equal(parseLimitDraft(spend, '0.05').problem, 'Between $0.10 and $50.00.')
+  assert.equal(parseLimitDraft(spend, '1.255').problem, 'Enter an amount in dollars, such as 2.50.')
+})
+
 test('limitChanges sends only what changed', () => {
   assert.deepEqual(limitChanges([turns, time], { max_turns: '', timeout_seconds: '30' }), {})
   assert.deepEqual(limitChanges([turns, time], { max_turns: '40', timeout_seconds: '' }), {
