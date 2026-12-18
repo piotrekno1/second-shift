@@ -5,6 +5,9 @@ import {
   atLimitsNote,
   expectedRuns,
   forecastText,
+  limitsNote,
+  scheduleChange,
+  scheduleInSentence,
   leftOut,
   modelDetail,
   monthName,
@@ -30,6 +33,10 @@ const job: JobForecast = {
   monthly_usd: 16.5,
   rest_of_month_usd: 11.55,
   forecast_usd: 13.35,
+  schedule_changed_at: null,
+  previous_cron: '',
+  previous_timezone: '',
+  previous_monthly_usd: null,
 }
 
 const report: SpendReport = {
@@ -139,4 +146,37 @@ test('a model row counts runs and requests', () => {
     modelDetail({ ...row, unpriced_requests: 3 }),
     '2 runs · 40 requests · 3 with no known price',
   )
+})
+
+test('a schedule change says what it does to the month', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z')
+  assert.equal(scheduleChange(job, now), null)
+  const changed = {
+    ...job,
+    schedule_changed_at: '2026-12-08T12:00:00Z',
+    previous_cron: '0 9 * * 1',
+    previous_timezone: 'UTC',
+    previous_monthly_usd: 2.2,
+  }
+  assert.deepEqual(scheduleChange(changed, now), {
+    when: '2 days ago',
+    after: 'about $17',
+    before: '$2.20',
+    raised: true,
+  })
+  assert.equal(scheduleChange({ ...changed, previous_monthly_usd: 40 }, now)?.raised, false)
+  assert.equal(scheduleInSentence('Daily at 07:00'), 'daily at 07:00')
+  assert.equal(scheduleInSentence('Mondays at 09:00'), 'Mondays at 09:00')
+  assert.equal(scheduleInSentence(''), 'no schedule')
+})
+
+test('Run limits shows the month at this pace and at the limit', () => {
+  assert.equal(limitsNote(job, 2), 'About $17 a month at this pace, at most $60 at this limit.')
+  assert.equal(limitsNote(job, null), 'About $17 a month at this pace.')
+  assert.equal(
+    limitsNote({ ...job, basis: 'limit', monthly_usd: 60 }, 2),
+    'No priced runs yet. At most $60 a month at this limit.',
+  )
+  assert.equal(limitsNote({ ...job, scheduled_runs: 0 }, 2), '')
+  assert.equal(limitsNote({ ...job, basis: 'subscription' }, null), '')
 })

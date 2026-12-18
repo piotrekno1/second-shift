@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import AppIcon from '../components/AppIcon.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useMonthSpend } from '../composables/useMonthSpend'
+import { limitsNote, scheduleChange, scheduleInSentence } from '../utils/forecast'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import DocsLink from '../components/DocsLink.vue'
@@ -73,6 +75,21 @@ const loading = ref(true)
 const action = ref<string | null>(null)
 const error = ref<string | null>(null)
 const jobId = Number(route.params.id)
+// This job's month, for Run limits and a schedule change that raised it.
+const monthSpend = useMonthSpend({ job_id: jobId })
+const forecast = computed(() => monthSpend.value?.repositories[0]?.jobs[0] ?? null)
+const raisedSchedule = computed(() => {
+  const change = forecast.value ? scheduleChange(forecast.value) : null
+  return change?.raised ? change : null
+})
+const spendNote = computed(() =>
+  [
+    spendLimitNote(job.value?.spend_ceiling),
+    forecast.value ? limitsNote(forecast.value, job.value?.spend_ceiling?.max_usd ?? null) : '',
+  ]
+    .filter(Boolean)
+    .join(' '),
+)
 const savingLimits = ref(false)
 const limitsError = ref<string | null>(null)
 
@@ -233,6 +250,16 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
       <p v-if="job.environment_problem && !job.removed_at" class="page-warning">
         <AppIcon name="alert-outline" />
         <span>{{ job.environment_problem }}</span>
+      </p>
+
+      <p v-if="raisedSchedule && forecast && !job.removed_at" class="page-warning">
+        <AppIcon name="alert-outline" />
+        <span
+          >The repository changed this job's schedule {{ raisedSchedule.when }}, from
+          {{ scheduleInSentence(describeCron(forecast.previous_cron)) }} to
+          {{ scheduleInSentence(describeCron(job.cron)) }}. It now costs
+          {{ raisedSchedule.after }} a month, up from {{ raisedSchedule.before }}.</span
+        >
       </p>
 
       <section class="panel job-status-strip" :class="{ disabled: !job.enabled }">
@@ -472,7 +499,7 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
             :can-edit="job.can_edit_limits"
             description="Runs of this job use these. The next run picks up a change."
             inherited-from="the workspace limit"
-            :notes="{ max_spend_cents: spendLimitNote(job.spend_ceiling) }"
+            :notes="{ max_spend_cents: spendNote }"
             :saving="savingLimits"
             :error="limitsError"
             @save="saveLimits"

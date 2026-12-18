@@ -16,7 +16,12 @@ from secondshift.jobs.tests.test_planner import create_job
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run
-from secondshift.runs.reporting.spend import ForecastBasis, JobForecast, spend_report
+from secondshift.runs.reporting.spend import (
+    ForecastBasis,
+    JobForecast,
+    SpendScope,
+    spend_report,
+)
 from secondshift.workspaces.dao import workspace_owner
 
 # Thursday 10 December, so 21 days and 12 hours of the month are left.
@@ -240,3 +245,68 @@ def test_members_see_the_spend_report(client: Client, job: Job) -> None:
     assert body["spend_usd"] == 0.25
     assert body["repositories"][0]["jobs"][0]["job"] == "Review"
     assert body["models"][0]["spend_usd"] == 0.25
+
+
+def copy_job(job: Job, key: str) -> Job:
+    other = Job.objects.get(pk=job.pk)
+    other.pk = None
+    other.key = key
+    other.save()
+    return other
+
+
+@pytest.mark.django_db
+def test_the_report_covers_one_job_or_one_repository(job: Job) -> None:
+    other = copy_job(job, "other")
+    add_run(job, datetime(2026, 12, 2, tzinfo=UTC), "0.30")
+    add_run(other, datetime(2026, 12, 3, tzinfo=UTC), "0.70")
+
+    one_job = spend_report(job.workspace, NOW, SpendScope(job_id=job.pk))
+    repository = spend_report(
+        job.workspace, NOW, SpendScope(repository_id=job.repository_id)
+    )
+
+    assert only_job(one_job).job_id == job.pk
+    assert one_job.spend_usd == Decimal("0.30")
+    assert one_job.models[0].spend_usd == Decimal("0.30")
+    assert repository.spend_usd == Decimal("1.00")
+    assert len(repository.repositories[0].jobs) == 2
+
+
+@pytest.mark.django_db
+def test_the_spend_api_takes_a_job_or_repository_in_the_workspace(
+    client: Client, job: Job
+) -> None:
+    add_run(job, datetime.now(UTC) - timedelta(minutes=5), "0.25")
+    client.force_login(workspace_owner(job.workspace))
+
+    by_job = client.get("/api/spend", {"job_id": job.pk}).json()
+    by_repository = client.get("/api/spend", {"repository_id": job.repository_id})
+
+    assert by_job["repositories"][0]["jobs"][0]["job_id"] == job.pk
+    assert by_repository.json()["spend_usd"] == 0.25
+    assert client.get("/api/spend", {"job_id": job.pk + 1000}).status_code == 404
+    missing = {"repository_id": job.repository_id + 1000}
+    assert client.get("/api/spend", missing).status_code == 404
+
+
+@pytest.mark.django_db
+def test_a_changed_schedule_is_priced_against_the_one_before(job: Job) -> None:
+    for day in (2, 3, 4):
+        add_run(job, datetime(2026, 12, day, tzinfo=UTC), "0.50")
+    job.previous_cron = "0 9 * * 1"
+    job.previous_timezone = "UTC"
+    job.schedule_changed_at = NOW - timedelta(days=1)
+    job.save()
+
+    forecast = only_job(spend_report(job.workspace, NOW))
+
+    # Daily now, weekly before: 30 runs against 4 or 5.
+    assert forecast.monthly_usd == Decimal("15.00")
+    assert forecast.previous_monthly_usd in (Decimal("2.00"), Decimal("2.50"))
+    assert forecast.previous_cron == "0 9 * * 1"
+
+    job.schedule_changed_at = NOW - timedelta(days=15)
+    job.save()
+    # After two weeks the change is old news.
+    assert only_job(spend_report(job.workspace, NOW)).schedule_changed_at is None

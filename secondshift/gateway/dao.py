@@ -149,13 +149,33 @@ def spend_totals(runs: Q, start: datetime, previous_start: datetime) -> dict[str
     )
 
 
-def spend_per_run_job(workspace_id: int, since: datetime) -> list[dict[str, Any]]:
+def workspace_usage(
+    workspace_id: int,
+    since: datetime,
+    repository_id: int | None = None,
+    job_id: int | None = None,
+) -> QuerySet[ModelUsage]:
+    """The workspace's model requests since then, for one repository or job."""
+    usage = ModelUsage.objects.filter(
+        run__task__repository__workspace_id=workspace_id, created_at__gte=since
+    )
+    if repository_id is not None:
+        usage = usage.filter(run__task__repository_id=repository_id)
+    if job_id is not None:
+        usage = usage.filter(run__job_id=job_id)
+    return usage
+
+
+def spend_per_run_job(
+    workspace_id: int,
+    since: datetime,
+    repository_id: int | None = None,
+    job_id: int | None = None,
+) -> list[dict[str, Any]]:
     """Per job, with None for ad hoc tasks: spend, runs on the gateway, and
     runs with requests that had no known price, since then."""
     return list(
-        ModelUsage.objects.filter(
-            run__task__repository__workspace_id=workspace_id, created_at__gte=since
-        )
+        workspace_usage(workspace_id, since, repository_id, job_id)
         .values("run__job_id")
         .annotate(
             spend=Sum("cost_usd"),
@@ -168,13 +188,16 @@ def spend_per_run_job(workspace_id: int, since: datetime) -> list[dict[str, Any]
     )
 
 
-def spend_per_model(workspace_id: int, since: datetime) -> list[dict[str, Any]]:
+def spend_per_model(
+    workspace_id: int,
+    since: datetime,
+    repository_id: int | None = None,
+    job_id: int | None = None,
+) -> list[dict[str, Any]]:
     """Per connection and model since then: spend, runs, requests and
     requests with no known price. A removed connection's id is None."""
     return list(
-        ModelUsage.objects.filter(
-            run__task__repository__workspace_id=workspace_id, created_at__gte=since
-        )
+        workspace_usage(workspace_id, since, repository_id, job_id)
         .values("connection_id", "connection__display_name", "model")
         .annotate(
             spend=Sum("cost_usd"),

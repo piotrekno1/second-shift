@@ -47,9 +47,12 @@ def active_jobs(
     return jobs
 
 
-def current_jobs(workspace_id: int) -> QuerySet[Job]:
+def current_jobs(
+    workspace_id: int, repository_id: int | None = None, job_id: int | None = None
+) -> QuerySet[Job]:
     """active_jobs without the jobs their repository's configuration removed."""
-    return active_jobs(workspace_id).filter(removed_at__isnull=True)
+    jobs = active_jobs(workspace_id, repository_id).filter(removed_at__isnull=True)
+    return jobs if job_id is None else jobs.filter(pk=job_id)
 
 
 def active_jobs_with_grants(

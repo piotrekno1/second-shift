@@ -38,6 +38,11 @@ class Job(RunLimitOverrides):
     # Empty for a job that runs only when started manually.
     cron = models.CharField(max_length=100, blank=True, default="")
     timezone = models.CharField(max_length=64, default="UTC")
+    # The schedule before a sync last changed it, and when, so the dashboard
+    # can say what the change does to the month's spend.
+    previous_cron = models.CharField(max_length=100, blank=True, default="")
+    previous_timezone = models.CharField(max_length=64, blank=True, default="")
+    schedule_changed_at = models.DateTimeField(null=True, blank=True)
     # How many of its own earlier reports each run starts with.
     history = models.PositiveSmallIntegerField(default=0)
     # How many sub-agents one run may start.

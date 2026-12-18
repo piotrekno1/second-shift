@@ -58,6 +58,12 @@ class JobForecastSchema(Schema):
     rest_of_month_usd: float | None
     # This month's spend, plus the rest of the month for "recent".
     forecast_usd: float
+    # Set for 14 days after a sync changes the schedule: the schedule before,
+    # and 30 days of it at the same price per run.
+    schedule_changed_at: datetime | None
+    previous_cron: str
+    previous_timezone: str
+    previous_monthly_usd: float | None
 
 
 class RepositorySpendSchema(Schema):

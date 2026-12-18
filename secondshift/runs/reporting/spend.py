@@ -27,6 +27,8 @@ from secondshift.workspaces.models import Workspace
 
 # Runs started other than by the schedule are counted over this window.
 PACE_WINDOW = timedelta(days=30)
+# How long the dashboard compares a changed schedule with the one before.
+SCHEDULE_CHANGE_SHOWN = timedelta(days=14)
 
 
 class ForecastBasis(StrEnum):
@@ -40,6 +42,14 @@ class ForecastBasis(StrEnum):
     SUBSCRIPTION = "subscription"
     # Nothing will run it: removed, paused, or no runs expected.
     NONE = "none"
+
+
+@dataclass(frozen=True)
+class SpendScope:
+    """The whole workspace, or one of its repositories or jobs."""
+
+    repository_id: int | None = None
+    job_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -70,6 +80,12 @@ class JobForecast:
     # This month's spend, plus the rest of the month for RECENT. The jobs'
     # forecasts and ad hoc spend add up to the report's forecast.
     forecast_usd: Decimal
+    # A sync changed the schedule lately: when, the schedule before, and 30
+    # days of it at the same price per run as monthly_usd.
+    schedule_changed_at: datetime | None = None
+    previous_cron: str = ""
+    previous_timezone: str = ""
+    previous_monthly_usd: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -131,6 +147,28 @@ def money(value: Any) -> Decimal:
     return value if isinstance(value, Decimal) else Decimal(value or 0)
 
 
+def previous_schedule(
+    job: Job, now: datetime, triggered: float, per_run: Decimal | None
+) -> dict[str, Any]:
+    """The schedule a recent sync replaced, priced like the current one."""
+    changed = job.schedule_changed_at
+    if not changed or now - changed > SCHEDULE_CHANGE_SHOWN or job.removed_at:
+        return {}
+    before = Job(
+        cron=job.previous_cron,
+        timezone=job.previous_timezone or job.timezone,
+        enabled=job.enabled,
+        repository=job.repository,
+    )
+    runs = Decimal(runs_soon(before, now, now + PACE_WINDOW) + triggered)
+    return {
+        "schedule_changed_at": changed,
+        "previous_cron": job.previous_cron,
+        "previous_timezone": before.timezone,
+        "previous_monthly_usd": None if per_run is None else per_run * runs,
+    }
+
+
 def forecast_job(
     job: Job,
     workspace: Workspace,
@@ -150,6 +188,10 @@ def forecast_job(
     left = Decimal(rest)
     ceiling = job_spend_ceiling(job, workspace, execution)
     monthly = rest_of_month = None
+    # What one run costs, for pricing a schedule. None on a subscription.
+    per_run = None
+    if ceiling is not None and ceiling.kind != CeilingKind.SUBSCRIPTION:
+        per_run = typical if typical is not None else ceiling.max_usd
     if job.removed_at or not expected or ceiling is None:
         basis = ForecastBasis.NONE
     elif ceiling.kind == CeilingKind.SUBSCRIPTION:
@@ -184,20 +226,30 @@ def forecast_job(
         monthly_usd=monthly,
         rest_of_month_usd=rest_of_month,
         forecast_usd=spend + (still_to_come or Decimal(0)),
+        **previous_schedule(job, now, triggered, per_run),
     )
 
 
-def spend_report(workspace: Workspace, now: datetime | None = None) -> SpendReport:
+def spend_report(
+    workspace: Workspace,
+    now: datetime | None = None,
+    scope: SpendScope | None = None,
+) -> SpendReport:
     now = now or timezone.now()
+    scope = scope or SpendScope()
+    within = {"repository_id": scope.repository_id, "job_id": scope.job_id}
     month_start, month_end = month_bounds(now)
     spent = {
-        row["run__job_id"]: row for row in spend_per_run_job(workspace.pk, month_start)
+        row["run__job_id"]: row
+        for row in spend_per_run_job(workspace.pk, month_start, **within)
     }
     counts = {
         row["job_id"]: row
-        for row in run_counts_per_job(workspace.pk, month_start, now - PACE_WINDOW)
+        for row in run_counts_per_job(
+            workspace.pk, month_start, now - PACE_WINDOW, **within
+        )
     }
-    jobs = {job.pk: job for job in current_jobs(workspace.pk)}
+    jobs = {job.pk: job for job in current_jobs(workspace.pk, **within)}
     # Jobs removed since still spent this month.
     gone = [job_id for job_id in spent if job_id is not None and job_id not in jobs]
     jobs.update(jobs_by_id(gone))
@@ -234,7 +286,7 @@ def spend_report(workspace: Workspace, now: datetime | None = None) -> SpendRepo
         ad_hoc_spend_usd=money(ad_hoc.get("spend")),
         ad_hoc_runs=counts.get(None, {}).get("runs", 0),
         repositories=by_repository(forecasts),
-        models=by_model(workspace, month_start),
+        models=by_model(workspace, month_start, scope),
     )
 
 
@@ -260,7 +312,9 @@ def by_repository(forecasts: list[JobForecast]) -> list[RepositorySpend]:
     return sorted(repositories, key=weight, reverse=True)
 
 
-def by_model(workspace: Workspace, since: datetime) -> list[ModelSpend]:
+def by_model(
+    workspace: Workspace, since: datetime, scope: SpendScope
+) -> list[ModelSpend]:
     rows = [
         ModelSpend(
             connection_id=row["connection_id"],
@@ -271,6 +325,8 @@ def by_model(workspace: Workspace, since: datetime) -> list[ModelSpend]:
             requests=row["requests"],
             unpriced_requests=row["unpriced"],
         )
-        for row in spend_per_model(workspace.pk, since)
+        for row in spend_per_model(
+            workspace.pk, since, scope.repository_id, scope.job_id
+        )
     ]
     return sorted(rows, key=lambda row: (row.spend_usd, row.requests), reverse=True)

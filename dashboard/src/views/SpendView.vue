@@ -14,6 +14,7 @@ import {
   modelDetail,
   monthName,
   roughCost,
+  scheduleChange,
   spentText,
 } from '../utils/forecast'
 
@@ -129,6 +130,10 @@ onMounted(async () => {
               <small :class="{ warn: forecastText(job).warn }">{{
                 forecastText(job).detail
               }}</small>
+              <small v-if="scheduleChange(job)" :class="{ warn: scheduleChange(job)?.raised }"
+                >Schedule changed {{ scheduleChange(job)?.when }}. It was
+                {{ scheduleChange(job)?.before }} a month</small
+              >
             </span>
             <AppIcon name="chevron-right" class="row-chevron" />
           </RouterLink>
