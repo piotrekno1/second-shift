@@ -22,6 +22,14 @@ class RequestTokens(NamedTuple):
     cache_write_tokens: int
 
 
+class RecordedRequest(NamedTuple):
+    connection_id: int | None
+    model: str
+    # What it cost when it ran. None with no known price.
+    cost_usd: Decimal | None
+    tokens: RequestTokens
+
+
 def create_run_token(
     run_id: int,
     connection: Connection,
@@ -141,16 +149,37 @@ def spend_totals(runs: Q, start: datetime, previous_start: datetime) -> dict[str
     )
 
 
-def spend_per_job(workspace_id: int, since: datetime) -> list[dict[str, Any]]:
-    """Per job: spend, runs and unpriced requests since then."""
+def spend_per_run_job(workspace_id: int, since: datetime) -> list[dict[str, Any]]:
+    """Per job, with None for ad hoc tasks: spend, runs on the gateway, and
+    runs with requests that had no known price, since then."""
     return list(
         ModelUsage.objects.filter(
-            run__job__workspace_id=workspace_id, created_at__gte=since
+            run__task__repository__workspace_id=workspace_id, created_at__gte=since
         )
         .values("run__job_id")
         .annotate(
             spend=Sum("cost_usd"),
             runs=Count("run_id", distinct=True),
+            unpriced_runs=Count(
+                "run_id", distinct=True, filter=Q(cost_usd__isnull=True)
+            ),
+        )
+        .order_by()
+    )
+
+
+def spend_per_model(workspace_id: int, since: datetime) -> list[dict[str, Any]]:
+    """Per connection and model since then: spend, runs, requests and
+    requests with no known price. A removed connection's id is None."""
+    return list(
+        ModelUsage.objects.filter(
+            run__task__repository__workspace_id=workspace_id, created_at__gte=since
+        )
+        .values("connection_id", "connection__display_name", "model")
+        .annotate(
+            spend=Sum("cost_usd"),
+            runs=Count("run_id", distinct=True),
+            requests=Count("pk"),
             unpriced=Count("pk", filter=Q(cost_usd__isnull=True)),
         )
         .order_by()
@@ -169,26 +198,40 @@ def release_connection() -> None:
 arelease_connection = sync_to_async(release_connection)
 
 
-def recent_request_usage(
-    job_id: int, statuses: Collection[str], runs: int
-) -> dict[int, list[RequestTokens]]:
-    """The tokens of each request in the job's newest runs that used the
-    gateway and ended in one of these statuses, by run, newest first."""
-    run_ids = list(
-        ModelUsage.objects.filter(run__job_id=job_id, run__status__in=statuses)
-        .values("run_id")
-        .annotate(requests=Count("pk"))
+def recent_requests(
+    job_ids: Collection[int], statuses: Collection[str], runs: int
+) -> dict[int, dict[int, list[RecordedRequest]]]:
+    """Each request in each job's newest runs that used the gateway and ended
+    in one of these statuses: by job, then by run, newest run first."""
+    newest: dict[int, list[int]] = {}
+    pairs = (
+        ModelUsage.objects.filter(run__job_id__in=job_ids, run__status__in=statuses)
+        .values_list("run__job_id", "run_id")
+        .distinct()
         .order_by("-run_id")
-        .values_list("run_id", flat=True)[:runs]
     )
-    usage: dict[int, list[RequestTokens]] = {run_id: [] for run_id in run_ids}
-    rows = ModelUsage.objects.filter(run_id__in=run_ids).values_list(
+    for job_id, run_id in pairs:
+        chosen = newest.setdefault(job_id, [])
+        if len(chosen) < runs:
+            chosen.append(run_id)
+    usage: dict[int, dict[int, list[RecordedRequest]]] = {
+        job_id: {run_id: [] for run_id in run_ids} for job_id, run_ids in newest.items()
+    }
+    rows = ModelUsage.objects.filter(
+        run_id__in=[run_id for run_ids in newest.values() for run_id in run_ids]
+    ).values_list(
+        "run__job_id",
         "run_id",
+        "connection_id",
+        "model",
+        "cost_usd",
         "input_tokens",
         "output_tokens",
         "cache_read_tokens",
         "cache_write_tokens",
     )
-    for run_id, *tokens in rows.order_by():
-        usage[run_id].append(RequestTokens(*tokens))
+    for job_id, run_id, connection_id, model, cost, *tokens in rows.order_by():
+        usage[job_id][run_id].append(
+            RecordedRequest(connection_id, model, cost, RequestTokens(*tokens))
+        )
     return usage

@@ -29,7 +29,12 @@ from secondshift.jobs.dao import active_jobs
 from secondshift.jobs.execution_plan import ExecutionPlan
 from secondshift.jobs.models import Job
 from secondshift.runner_protocol.agents import AgentBackend
-from secondshift.runs.constants import AGENT_PROGRESS, COMMAND_CALL, EVENT_OUTPUT_TAIL
+from secondshift.runs.constants import (
+    AGENT_PROGRESS,
+    COMMAND_CALL,
+    EVENT_OUTPUT_TAIL,
+    RunStart,
+)
 from secondshift.runs.models import (
     AgentLease,
     LoginHome,
@@ -340,6 +345,33 @@ def run_counts(workspace_id: int, start: datetime, previous_start: datetime) -> 
         ),
         finished=Count("pk", filter=recent & Q(status__in=Run.FINISHED_STATUSES)),
         succeeded=Count("pk", filter=recent & Q(status=Run.Status.SUCCEEDED)),
+    )
+
+
+def run_counts_per_job(
+    workspace_id: int, month_start: datetime, window_start: datetime
+) -> list[dict[str, Any]]:
+    """Per job, with None for ad hoc tasks: runs this month, the subscription
+    runs among them, and runs started other than by the schedule since
+    `window_start`."""
+    month = Q(created_at__gte=month_start)
+    logins = [backend for backend in AgentBackend if not backend.uses_model_api]
+    return list(
+        workspace_runs(workspace_id)
+        .filter(created_at__gte=min(month_start, window_start))
+        .values("job_id")
+        .annotate(
+            runs=Count("pk", filter=month),
+            subscription_runs=Count(
+                "pk", filter=month & Q(execution_plan__execution__backend__in=logins)
+            ),
+            triggered=Count(
+                "pk",
+                filter=Q(created_at__gte=window_start)
+                & ~Q(started_by=RunStart.SCHEDULE),
+            ),
+        )
+        .order_by()
     )
 
 

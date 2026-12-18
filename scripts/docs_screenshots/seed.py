@@ -388,7 +388,10 @@ def run(
         job=job,
         task=Task.objects.create(repository=job.repository),
         execution_plan=plan,
-        started_by=fields.pop("started_by", RunStart.SCHEDULE),
+        # A job without a schedule runs when its webhook starts it.
+        started_by=fields.pop(
+            "started_by", RunStart.SCHEDULE if job.cron else RunStart.WEBHOOK
+        ),
         status=status,
         commit_sha=COMMIT,
         summary=summary,
@@ -403,9 +406,11 @@ def run(
 
 def usage(target: Run, calls: int, tokens: tuple[int, int, int], cost: str) -> None:
     inp, out, cached = tokens
+    model = Connection.objects.get(workspace=target.job.workspace, kind="model")
     for _ in range(calls):
         call = ModelUsage.objects.create(
             run=target,
+            connection=model,
             provider="anthropic",
             model=MODEL,
             status_code=200,

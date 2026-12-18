@@ -7,14 +7,32 @@ subscription logins and the worker also cap how many runs start.
 
 ## See what you spend
 
-The Overview shows the last seven days of model spend against the seven days
-before, and which jobs it went to.
+**Spend** shows what models cost this calendar month and a forecast for the
+whole month. Costs are estimated from list prices, so your provider's invoice
+is the final figure. The forecast is what you spent so far, plus the rest of
+the month at the current pace and today's prices. It is rounded to whole
+dollars once it reaches $10. The Overview's **Model spend** shows the last
+seven days against the seven days before, and opens **Spend**.
 
-![The Overview: $13.09 of model spend this week, up 14%, with Alert triage at 57% of it, then Flaky test triage, Dependency review and Production error review](screenshots/control/spend-overview.png)
+![The Spend page: spent this month, the forecast for the month, then each repository's jobs with their spend and forecast for the month, and spend by model](screenshots/control/spend-page.png)
 
-Each job links to its most expensive runs. **Most expensive runs** opens
-**Runs** for the last seven days, sorted by cost, where you can see whether
-the costly runs came close to their limits.
+Each job shows what it spent this month and its forecast for the month. The
+forecast adds the runs it should make by the end of the month: the runs its
+schedule makes, plus runs started by a webhook, **Run now** or MCP at their
+pace over the last 30 days. Each costs what the job's recent runs typically
+cost (see [Before a run starts](#before-a-run-starts)). Below it, the job
+shows what a full month at this pace would cost. The jobs' forecasts and ad
+hoc runs add up to the forecast at the top.
+
+- A job with no priced runs yet shows the most it could cost at its spend
+  limit, in amber. The forecast leaves it out, and a note says how much such
+  jobs could add.
+- Runs on a subscription login and runs on a model without a known price have
+  no dollar cost. **Not in the totals** counts them when there are any.
+- **By model** shows each model provider and model's spend, runs and requests.
+
+**Most expensive runs** opens **Runs** for the last 30 days, sorted by cost,
+where you can see whether the costly runs came close to their limits.
 
 ![Runs for the last 7 days sorted by cost: a run that used up its 2M token budget at $5.04, a timed-out run, then Flaky test triage runs](screenshots/control/runs-by-cost.png)
 
@@ -131,7 +149,7 @@ budget per day or month yet. Total spend is bounded by each run's limits, each
 trigger's runs per hour, the job schedules, each subscription login's daily
 cap, and how many runs the server runs at once.
 
-The Overview reports spend but doesn't stop it, so set a spending limit with
+**Spend** reports spend but doesn't stop it, so set a spending limit with
 your model provider as well.
 
 ## Server limits

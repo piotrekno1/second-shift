@@ -4,6 +4,7 @@ from ninja import Schema
 
 from secondshift.connections.schemas import ExecutionStatusSchema
 from secondshift.runs.models import Run
+from secondshift.runs.reporting.spend import ForecastBasis
 from secondshift.workspaces.schemas import RoleName
 
 
@@ -35,13 +36,67 @@ class FailingJobSchema(Schema):
     paused: bool = False
 
 
-class JobSpendSchema(Schema):
+class JobForecastSchema(Schema):
     job_id: int
     job: str
+    repository_id: int
     repository: str
-    runs: int
+    paused: bool
+    removed: bool
     spend_usd: float
-    partial: bool
+    priced_runs: int
+    unpriced_runs: int
+    subscription_runs: int
+    basis: ForecastBasis
+    # Runs expected in 30 days: from the schedule, and at the recent pace of
+    # webhook, Run now and MCP runs.
+    scheduled_runs: float
+    triggered_runs: float
+    typical_usd: float | None
+    # 30 days at this pace. For "limit", at the most each run can spend.
+    monthly_usd: float | None
+    rest_of_month_usd: float | None
+    # This month's spend, plus the rest of the month for "recent".
+    forecast_usd: float
+
+
+class RepositorySpendSchema(Schema):
+    repository_id: int
+    repository: str
+    spend_usd: float
+    # Its jobs' forecasts for this month.
+    forecast_usd: float
+    jobs: list[JobForecastSchema]
+
+
+class ModelSpendSchema(Schema):
+    # None once the connection was removed.
+    connection_id: int | None
+    connection: str
+    model: str
+    spend_usd: float
+    runs: int
+    requests: int
+    unpriced_requests: int
+
+
+class SpendReportSchema(Schema):
+    """Model spend this calendar month and the forecast for the whole month."""
+
+    month_start: datetime
+    month_end: datetime
+    spend_usd: float
+    forecast_usd: float
+    # Jobs without priced runs, at the most each run can spend, for the rest
+    # of the month. Not part of the forecast.
+    at_limits_usd: float
+    at_limits_jobs: int
+    unpriced_runs: int
+    subscription_runs: int
+    ad_hoc_spend_usd: float
+    ad_hoc_runs: int
+    repositories: list[RepositorySpendSchema]
+    models: list[ModelSpendSchema]
 
 
 class RunDaySchema(Schema):
@@ -72,7 +127,6 @@ class OverviewSchema(Schema):
     spend_7d_usd: float = 0
     spend_previous_7d_usd: float = 0
     spend_partial: bool = False
-    spend_by_job: list[JobSpendSchema] = []
     run_days: list[RunDaySchema] = []
     execution: ExecutionStatusSchema | None
     # Whether this person has a usable MCP token in this workspace.

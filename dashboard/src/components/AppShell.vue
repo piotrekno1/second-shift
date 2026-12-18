@@ -68,6 +68,7 @@ const groups = computed<{ label: string; items: NavItem[] }[]>(() => [
         tone: notes.value.jobs?.tone,
       },
       { label: 'Runs', to: '/runs', icon: 'play-circle-outline', note: '' },
+      { label: 'Spend', to: '/spend', icon: 'currency-usd', note: '' },
     ],
   },
   {
