@@ -68,6 +68,7 @@ for (const name of [
   'NewApiTokenSchema',
   'ApiTokenCreateSchema',
   'OverviewSchema',
+  'SpendReportSchema',
   'CapabilityNeedSchema',
   'TaskSubmissionSchema',
   'ModelConnectionCreateSchema',

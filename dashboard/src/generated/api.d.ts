@@ -1713,11 +1713,6 @@ export interface components {
        */
       spend_partial: boolean
       /**
-       * Spend By Job
-       * @default []
-       */
-      spend_by_job: components['schemas']['JobSpendSchema'][]
-      /**
        * Run Days
        * @default []
        */
@@ -1757,21 +1752,6 @@ export interface components {
        */
       paused: boolean
     }
-    /** JobSpendSchema */
-    JobSpendSchema: {
-      /** Job Id */
-      job_id: number
-      /** Job */
-      job: string
-      /** Repository */
-      repository: string
-      /** Runs */
-      runs: number
-      /** Spend Usd */
-      spend_usd: number
-      /** Partial */
-      partial: boolean
-    }
     /** RunDaySchema */
     RunDaySchema: {
       /**
@@ -1785,6 +1765,111 @@ export interface components {
       failed: number
       /** Canceled */
       canceled: number
+    }
+    /**
+     * SpendReportSchema
+     * @description Model spend this calendar month and the forecast for the whole month.
+     */
+    SpendReportSchema: {
+      /**
+       * Month Start
+       * Format: date-time
+       */
+      month_start: string
+      /**
+       * Month End
+       * Format: date-time
+       */
+      month_end: string
+      /** Spend Usd */
+      spend_usd: number
+      /** Forecast Usd */
+      forecast_usd: number
+      /** At Limits Usd */
+      at_limits_usd: number
+      /** At Limits Jobs */
+      at_limits_jobs: number
+      /** Unpriced Runs */
+      unpriced_runs: number
+      /** Subscription Runs */
+      subscription_runs: number
+      /** Ad Hoc Spend Usd */
+      ad_hoc_spend_usd: number
+      /** Ad Hoc Runs */
+      ad_hoc_runs: number
+      /** Repositories */
+      repositories: components['schemas']['RepositorySpendSchema'][]
+      /** Models */
+      models: components['schemas']['ModelSpendSchema'][]
+    }
+    /** RepositorySpendSchema */
+    RepositorySpendSchema: {
+      /** Repository Id */
+      repository_id: number
+      /** Repository */
+      repository: string
+      /** Spend Usd */
+      spend_usd: number
+      /** Monthly Usd */
+      monthly_usd: number
+      /** Jobs */
+      jobs: components['schemas']['JobForecastSchema'][]
+    }
+    /** JobForecastSchema */
+    JobForecastSchema: {
+      /** Job Id */
+      job_id: number
+      /** Job */
+      job: string
+      /** Repository Id */
+      repository_id: number
+      /** Repository */
+      repository: string
+      /** Paused */
+      paused: boolean
+      /** Removed */
+      removed: boolean
+      /** Spend Usd */
+      spend_usd: number
+      /** Priced Runs */
+      priced_runs: number
+      /** Unpriced Runs */
+      unpriced_runs: number
+      /** Subscription Runs */
+      subscription_runs: number
+      basis: components['schemas']['ForecastBasis']
+      /** Scheduled Runs */
+      scheduled_runs: number
+      /** Triggered Runs */
+      triggered_runs: number
+      /** Typical Usd */
+      typical_usd: number | null
+      /** Monthly Usd */
+      monthly_usd: number | null
+      /** Rest Of Month Usd */
+      rest_of_month_usd: number | null
+    }
+    /**
+     * ForecastBasis
+     * @enum {string}
+     */
+    ForecastBasis: 'recent' | 'limit' | 'unpriced' | 'subscription' | 'none'
+    /** ModelSpendSchema */
+    ModelSpendSchema: {
+      /** Connection Id */
+      connection_id: number | null
+      /** Connection */
+      connection: string
+      /** Model */
+      model: string
+      /** Spend Usd */
+      spend_usd: number
+      /** Runs */
+      runs: number
+      /** Requests */
+      requests: number
+      /** Unpriced Requests */
+      unpriced_requests: number
     }
     /** CapabilityNeedSchema */
     CapabilityNeedSchema: {

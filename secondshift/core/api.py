@@ -8,10 +8,10 @@ from secondshift.connections.dao import connected_count
 from secondshift.connections.execution import execution_status
 from secondshift.core.schemas import (
     FailingJobSchema,
-    JobSpendSchema,
     OnboardingRunSchema,
     OverviewSchema,
     RunDaySchema,
+    SpendReportSchema,
     UserSchema,
 )
 from secondshift.github.app import configured as github_app_configured
@@ -22,9 +22,9 @@ from secondshift.runs.dao import onboarding_run, run_counts_today
 from secondshift.runs.reporting.health import (
     failing_jobs,
     runs_by_day,
-    spend_by_job,
     week_summary,
 )
+from secondshift.runs.reporting.spend import spend_report
 from secondshift.workspaces.access import (
     current_membership,
     current_workspace,
@@ -103,11 +103,16 @@ def overview(request: HttpRequest) -> OverviewSchema:
         spend_7d_usd=float(week.spend_usd),
         spend_previous_7d_usd=float(week.previous_spend_usd),
         spend_partial=week.spend_partial,
-        spend_by_job=[
-            JobSpendSchema(**{**vars(row), "spend_usd": float(row.spend_usd)})
-            for row in spend_by_job(workspace)
-        ],
         run_days=[RunDaySchema(**vars(day)) for day in runs_by_day(workspace)],
         execution=execution_status(workspace),
         has_agent_token=has_own_token(request.user, workspace),
     )
+
+
+@router.get("/spend", response=SpendReportSchema | None, auth=django_auth)
+def spend(request: HttpRequest) -> SpendReportSchema | None:
+    """Model spend this month, by repository, job and model, with a forecast."""
+    workspace = current_workspace(request)
+    if not workspace:
+        return None
+    return SpendReportSchema.model_validate(spend_report(workspace))

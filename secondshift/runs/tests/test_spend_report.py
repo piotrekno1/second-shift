@@ -1,0 +1,227 @@
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from django.test import Client
+
+from secondshift.connections.execution import choose_execution
+from secondshift.connections.models import AgentConnection, Connection
+from secondshift.connections.tests.fixtures import offer_agents
+from secondshift.gateway.models import ModelUsage
+from secondshift.jobs.models import Job
+from secondshift.jobs.planner import build_execution_plan
+from secondshift.jobs.scheduling import occurrences
+from secondshift.jobs.tests.test_planner import create_job
+from secondshift.runs.constants import RunStart
+from secondshift.runs.dao import create_task
+from secondshift.runs.models import Run
+from secondshift.runs.reporting.spend import ForecastBasis, JobForecast, spend_report
+from secondshift.workspaces.dao import workspace_owner
+
+# Thursday 10 December, so 21 days and 12 hours of the month are left.
+NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def job(db: object, settings: Any) -> Job:
+    settings.TIME_ZONE = "UTC"
+    job = create_job(db)
+    job.repository.enabled = True
+    job.repository.save(update_fields=["enabled"])
+    job.cron = "0 9 * * *"
+    job.timezone = "UTC"
+    job.enabled = True
+    job.save()
+    return job
+
+
+def add_run(
+    job: Job,
+    at: datetime,
+    cost: str | None = "0.50",
+    started_by: RunStart = RunStart.SCHEDULE,
+    status: str = Run.Status.SUCCEEDED,
+) -> Run:
+    """A finished run of the job with one request on its model connection."""
+    run = Run.objects.create(
+        task=create_task(repository=job.repository),
+        started_by=started_by,
+        job=job,
+        commit_sha="abc",
+        scheduled_for=at,
+        status=status,
+        execution_plan=build_execution_plan(job).stored(),
+    )
+    Run.objects.filter(pk=run.pk).update(created_at=at)
+    connection = Connection.objects.get(workspace=job.workspace, kind="model")
+    usage = ModelUsage.objects.create(
+        run=run,
+        connection=connection,
+        provider="anthropic",
+        model=connection.default_model,
+        status_code=200,
+        input_tokens=1_000,
+        output_tokens=100,
+        cost_usd=None if cost is None else Decimal(cost),
+    )
+    ModelUsage.objects.filter(pk=usage.pk).update(created_at=at)
+    return run
+
+
+def only_job(report: Any) -> JobForecast:
+    [repository] = report.repositories
+    [forecast] = repository.jobs
+    return forecast
+
+
+@pytest.mark.django_db
+def test_a_daily_job_forecasts_the_month_from_its_recent_runs(job: Job) -> None:
+    for day, cost in ((2, "0.40"), (3, "0.50"), (4, "0.90")):
+        add_run(job, datetime(2026, 12, day, 9, tzinfo=UTC), cost)
+    # Last month's run is in the estimate, not in this month's spend.
+    add_run(job, datetime(2026, 11, 30, 9, tzinfo=UTC), "0.60")
+
+    report = spend_report(job.workspace, NOW)
+    forecast = only_job(report)
+
+    assert report.month_start == datetime(2026, 12, 1, tzinfo=UTC)
+    assert report.spend_usd == Decimal("1.80")
+    assert forecast.basis == ForecastBasis.RECENT
+    # The middle of 0.40, 0.50, 0.60 and 0.90.
+    assert forecast.typical_usd == Decimal("0.55")
+    assert forecast.scheduled_runs == 30
+    assert forecast.monthly_usd == Decimal("16.50")
+    # 9:00 on the 11th to the 31st: 21 more runs.
+    assert forecast.rest_of_month_usd == Decimal("0.55") * 21
+    assert report.forecast_usd == Decimal("1.80") + Decimal("0.55") * 21
+    assert report.repositories[0].monthly_usd == Decimal("16.50")
+
+
+@pytest.mark.django_db
+def test_runs_started_by_hand_or_webhook_keep_their_recent_pace(job: Job) -> None:
+    job.cron = ""
+    job.save()
+    for day in (12, 20, 28):
+        add_run(job, datetime(2026, 11, day, tzinfo=UTC), "1.00", RunStart.WEBHOOK)
+    add_run(job, datetime(2026, 12, 5, tzinfo=UTC), "1.00", RunStart.MANUAL)
+    # Older than 30 days, so it no longer sets the pace.
+    add_run(job, datetime(2026, 11, 1, tzinfo=UTC), "1.00", RunStart.WEBHOOK)
+
+    forecast = only_job(spend_report(job.workspace, NOW))
+
+    assert (forecast.scheduled_runs, forecast.triggered_runs) == (0, 4)
+    assert forecast.monthly_usd == Decimal("4.00")
+    assert float(forecast.rest_of_month_usd or 0) == pytest.approx(4 * 21.5 / 30)
+
+
+@pytest.mark.django_db
+def test_a_job_without_priced_runs_is_shown_at_its_spend_limit(job: Job) -> None:
+    report = spend_report(job.workspace, NOW)
+    forecast = only_job(report)
+
+    assert forecast.basis == ForecastBasis.LIMIT
+    # $2.00 a run, 30 runs.
+    assert forecast.monthly_usd == Decimal("60.00")
+    assert report.at_limits_jobs == 1
+    assert report.at_limits_usd == Decimal("2.00") * 21
+    # The worst case is not a forecast.
+    assert report.forecast_usd == 0
+    assert report.repositories[0].monthly_usd == 0
+
+
+@pytest.mark.django_db
+def test_paused_jobs_and_unpriced_runs(job: Job) -> None:
+    add_run(job, datetime(2026, 12, 2, tzinfo=UTC), cost=None)
+    add_run(job, datetime(2026, 12, 3, tzinfo=UTC), cost=None, status="failed")
+    job.enabled = False
+    job.save()
+
+    report = spend_report(job.workspace, NOW)
+    forecast = only_job(report)
+
+    assert forecast.basis == ForecastBasis.NONE
+    assert (forecast.paused, forecast.removed) == (True, False)
+    assert forecast.monthly_usd is None
+    assert report.unpriced_runs == forecast.unpriced_runs == 2
+
+
+@pytest.mark.django_db
+def test_a_subscription_workspace_counts_runs_not_dollars(
+    job: Job, settings: Any
+) -> None:
+    settings.AGENT_IMAGE = "secondshift-agent:test"
+    offer_agents()
+    login = AgentConnection.objects.create(
+        workspace=job.workspace,
+        owner=workspace_owner(job.workspace),
+        backend="claude_code",
+        display_name="Team plan",
+        auth_data="never-in-the-response",
+    )
+    choose_execution(job.workspace, login=login)
+    run = Run.objects.create(
+        task=create_task(repository=job.repository),
+        started_by=RunStart.SCHEDULE,
+        job=job,
+        commit_sha="abc",
+        scheduled_for=NOW,
+        status=Run.Status.SUCCEEDED,
+        execution_plan=build_execution_plan(job).stored(),
+    )
+    Run.objects.filter(pk=run.pk).update(created_at=datetime(2026, 12, 2, tzinfo=UTC))
+
+    report = spend_report(job.workspace, NOW)
+
+    assert report.subscription_runs == 1
+    assert only_job(report).basis == ForecastBasis.SUBSCRIPTION
+    assert report.forecast_usd == 0
+
+
+@pytest.mark.django_db
+def test_spend_by_model(job: Job) -> None:
+    add_run(job, datetime(2026, 12, 2, tzinfo=UTC), "0.30")
+    add_run(job, datetime(2026, 12, 3, tzinfo=UTC), "0.20")
+
+    [model] = spend_report(job.workspace, NOW).models
+
+    assert (model.connection, model.model) == ("Anthropic", "claude-opus-5-5")
+    assert (model.spend_usd, model.runs, model.requests) == (Decimal("0.50"), 2, 2)
+
+
+@pytest.mark.django_db
+def test_the_report_queries_do_not_grow_with_jobs(
+    job: Job, django_assert_max_num_queries: Any
+) -> None:
+    add_run(job, datetime(2026, 12, 2, tzinfo=UTC))
+    for index in range(5):
+        other = Job.objects.get(pk=job.pk)
+        other.pk = None
+        other.key = f"copy-{index}"
+        other.save()
+        add_run(other, datetime(2026, 12, 3, tzinfo=UTC))
+
+    with django_assert_max_num_queries(12):
+        report = spend_report(job.workspace, NOW)
+
+    assert len(report.repositories[0].jobs) == 6
+
+
+def test_an_every_minute_schedule_is_counted_quickly() -> None:
+    job = Job(cron="* * * * *", timezone="UTC")
+
+    count = occurrences(job, NOW, NOW + timedelta(days=30))
+
+    assert count == pytest.approx(30 * 24 * 60, rel=0.001)
+
+
+@pytest.mark.django_db
+def test_members_see_the_spend_report(client: Client, job: Job) -> None:
+    add_run(job, datetime.now(UTC) - timedelta(minutes=5), "0.25")
+    client.force_login(workspace_owner(job.workspace))
+
+    body = client.get("/api/spend").json()
+
+    assert body["spend_usd"] == 0.25
+    assert body["repositories"][0]["jobs"][0]["job"] == "Review"
+    assert body["models"][0]["spend_usd"] == 0.25

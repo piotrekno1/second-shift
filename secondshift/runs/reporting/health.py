@@ -7,8 +7,7 @@ from decimal import Decimal
 from django.db.models import Q
 from django.utils import timezone
 
-from secondshift.gateway.dao import spend_per_job, spend_totals
-from secondshift.jobs.dao import jobs_by_id
+from secondshift.gateway.dao import spend_totals
 from secondshift.runs.dao import (
     finished_runs_per_day,
     jobs_whose_last_run_failed,
@@ -57,17 +56,6 @@ class RunDay:
     succeeded: int
     failed: int
     canceled: int
-
-
-@dataclass(frozen=True)
-class JobSpend:
-    job_id: int
-    job: str
-    repository: str
-    runs: int
-    spend_usd: Decimal
-    # Some of this job's model calls had no known price.
-    partial: bool
 
 
 def failing_jobs(workspace: Workspace) -> list[FailingJob]:
@@ -133,26 +121,4 @@ def runs_by_day(
             canceled=counts.get((day, Run.Status.CANCELED), 0),
         )
         for day in (first + timedelta(days=offset) for offset in range(days))
-    ]
-
-
-def spend_by_job(
-    workspace: Workspace, now: datetime | None = None, limit: int = 5
-) -> list[JobSpend]:
-    """The jobs that spent the most on models in the last seven days."""
-    start = (now or timezone.now()) - WINDOW
-    rows = spend_per_job(workspace.pk, start)
-    ranked = sorted(rows, key=lambda row: row["spend"] or Decimal(0), reverse=True)
-    ranked = ranked[:limit]
-    jobs = jobs_by_id(row["run__job_id"] for row in ranked)
-    return [
-        JobSpend(
-            job_id=row["run__job_id"],
-            job=jobs[row["run__job_id"]].name,
-            repository=jobs[row["run__job_id"]].repository.display_name,
-            runs=row["runs"],
-            spend_usd=row["spend"] or Decimal(0),
-            partial=row["unpriced"] > 0,
-        )
-        for row in ranked
     ]

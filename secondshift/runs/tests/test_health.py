@@ -13,7 +13,6 @@ from secondshift.runs.models import Run, RunFailure
 from secondshift.runs.reporting.health import (
     failing_jobs,
     runs_by_day,
-    spend_by_job,
     week_summary,
 )
 from secondshift.runs.tests.test_run_queries import make_job, make_workspace
@@ -202,27 +201,3 @@ def test_runs_by_day_counts_finished_runs_per_day_and_fills_empty_days() -> None
     assert (days[-1].succeeded, days[-1].failed, days[-1].canceled) == (1, 1, 0)
     assert days[-4].canceled == 1
     assert sum(day.succeeded + day.failed + day.canceled for day in days) == 3
-
-
-@pytest.mark.django_db
-def test_spend_by_job_ranks_this_weeks_spend() -> None:
-    workspace = make_workspace("team")
-    cheap = make_job(workspace, "acme/api", "cheap")
-    costly = make_job(workspace, "acme/web", "costly")
-    quiet = make_job(workspace, "acme/web", "quiet")
-    first, second = (
-        add_run(costly, Run.Status.SUCCEEDED, 60),
-        add_run(costly, Run.Status.FAILED, 30),
-    )
-    add_usage(first, "0.0300", days_ago=0.1)
-    add_usage(second, "0.0200", days_ago=0.1)
-    add_usage(second, None, days_ago=0.1)
-    add_usage(add_run(cheap, Run.Status.SUCCEEDED, 60), "0.0010", days_ago=0.1)
-    add_usage(add_run(quiet, Run.Status.SUCCEEDED, 60), "9.0000", days_ago=9)
-
-    rows = spend_by_job(workspace, now=NOW)
-
-    assert [(row.job_id, row.runs, row.spend_usd, row.partial) for row in rows] == [
-        (costly.pk, 2, Decimal("0.0500"), True),
-        (cheap.pk, 1, Decimal("0.0010"), False),
-    ]

@@ -109,12 +109,6 @@ const spend = computed(() => {
     ...spendTrend(overview.spend_7d_usd, overview.spend_previous_7d_usd),
   }
 })
-const spendRows = computed(() => app.overview?.spend_by_job ?? [])
-const topSpend = computed(() => Math.max(...spendRows.value.map((row) => row.spend_usd), 0))
-function spendShare(value: number): string {
-  const total = app.overview?.spend_7d_usd ?? 0
-  return total > 0 ? `${Math.round((value / total) * 100)}% of the week` : ''
-}
 const runs = computed(() =>
   runsTrend(app.overview?.runs_7d ?? 0, app.overview?.runs_previous_7d ?? 0),
 )
@@ -197,7 +191,7 @@ const attentionDetail = computed(() => {
           :delta="spend.delta"
           :good="spend.good"
           :detail="spend.detail"
-          :to="spendRows.length ? { hash: '#spend' } : undefined"
+          :to="'/spend'"
         />
         <StatCard
           label="Enabled jobs"
@@ -300,45 +294,6 @@ const attentionDetail = computed(() => {
             ><span>Enable a job to put it on the schedule.</span>
           </div>
         </article>
-      </section>
-
-      <section v-if="spendRows.length" id="spend" class="panel spend-panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Model spend by job</h2>
-            <p>Model spend, highest first. Open a job's most expensive runs.</p>
-          </div>
-          <RouterLink :to="{ path: '/runs', query: { period: '7d', sort: 'cost' } }"
-            >Most expensive runs</RouterLink
-          >
-        </div>
-        <div class="spend-list">
-          <RouterLink
-            v-for="row in spendRows"
-            :key="row.job_id"
-            :to="{ path: '/runs', query: { job: row.job_id, period: '7d', sort: 'cost' } }"
-            class="spend-row"
-            :class="{ single: spendRows.length === 1 }"
-            :title="`${row.job} · ${formatCost(row.spend_usd, row.partial)} over ${countLabel(row.runs, 'run')}`"
-          >
-            <div class="activity-main">
-              <strong>{{ row.job }}</strong><span
-                >{{ row.repository }} · {{ countLabel(row.runs, 'run') }}</span
-              >
-            </div>
-            <span v-if="spendRows.length > 1" class="spend-bar" aria-hidden="true"
-              ><span
-                :style="{
-                  width: `${topSpend > 0 ? Math.max(2, (row.spend_usd / topSpend) * 100) : 0}%`,
-                }"
-            /></span>
-            <span v-if="spendRows.length > 1" class="spend-share">{{
-              spendShare(row.spend_usd)
-            }}</span>
-            <strong class="spend-value">{{ formatCost(row.spend_usd, row.partial) }}</strong>
-            <AppIcon name="chevron-right" class="row-chevron" />
-          </RouterLink>
-        </div>
       </section>
     </template>
   </div>

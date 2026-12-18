@@ -14,6 +14,7 @@ import RunDetailView from './views/RunDetailView.vue'
 import RunFileView from './views/RunFileView.vue'
 import RunsView from './views/RunsView.vue'
 import SettingsView from './views/SettingsView.vue'
+import SpendView from './views/SpendView.vue'
 import TryView from './views/TryView.vue'
 import ExploreView from './views/ExploreView.vue'
 
@@ -31,6 +32,7 @@ export default createRouter({
     { path: '/runs', component: RunsView },
     { path: '/runs/:id(\\d+)', component: RunDetailView },
     { path: '/runs/:id(\\d+)/files/:name(input|output)', component: RunFileView },
+    { path: '/spend', component: SpendView },
     { path: '/models', component: ModelsView },
     { path: '/connections', component: ConnectionsView },
     { path: '/settings', component: SettingsView },

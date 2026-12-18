@@ -24,3 +24,22 @@ def restart_schedules(jobs: list[Job]) -> None:
     for job in jobs:
         job.next_run_at = next_occurrence(job) if job.cron else None
     save_next_runs(jobs)
+
+
+# Past this many, count a sample and scale it, so an every-minute cron stays quick.
+COUNTED_OCCURRENCES = 2_000
+
+
+def occurrences(job: Job, start: datetime, end: datetime) -> float:
+    """How many times the job's schedule fires from start to end."""
+    if not job.cron or end <= start:
+        return 0
+    zone = ZoneInfo(job.timezone)
+    times = croniter(job.cron, start.astimezone(zone))
+    count = 0
+    while count < COUNTED_OCCURRENCES:
+        if times.get_next(datetime) > end:
+            return count
+        count += 1
+    reached = times.get_current(datetime)
+    return count * (end - start) / (reached - start)
