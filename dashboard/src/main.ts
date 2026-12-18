@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { PiniaColada } from '@pinia/colada'
 import PrimeVue from 'primevue/config'
 import Aura from '@primeuix/themes/aura'
 import { definePreset } from '@primeuix/themes'
@@ -57,6 +58,8 @@ const Neutral = definePreset(Aura, {
 
 createApp(App)
   .use(createPinia())
+  // useLiveRefresh already refreshes a view when its tab is shown again.
+  .use(PiniaColada, { queryOptions: { refetchOnWindowFocus: false } })
   .use(router)
   .use(PrimeVue, {
     theme: {

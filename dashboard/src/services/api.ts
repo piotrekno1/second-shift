@@ -1,3 +1,7 @@
+import createClient from 'openapi-fetch'
+
+import type { paths } from '../generated/api'
+
 export class AuthenticationRequired extends Error {}
 
 /** A refused request. Keeps the status and body for callers that need more than the message. */
@@ -102,6 +106,38 @@ async function responseError(response: Response): Promise<ApiError> {
   if (STATUS_MESSAGES[response.status]) return fail(STATUS_MESSAGES[response.status])
   if (response.status >= 500) return fail('The server had a problem. Try again in a moment.')
   return fail(`Request failed with status ${response.status}`)
+}
+
+/**
+ * The typed API client. Paths, parameters, bodies and responses come from the
+ * server's OpenAPI schema, so a call that no longer matches fails the typecheck.
+ * A refused request throws: AuthenticationRequired on 401, otherwise an ApiError
+ * with words to show.
+ */
+export const api = createClient<paths>({
+  // Relative paths need a base outside a browser, as in the tests.
+  baseUrl: globalThis.location?.origin ?? 'http://localhost',
+  credentials: 'include',
+  headers: { Accept: 'application/json' },
+  // Looked up on each call, so a stubbed fetch applies.
+  fetch: (request) => globalThis.fetch(request),
+})
+
+api.use({
+  onRequest({ request }) {
+    if (request.method !== 'GET') request.headers.set('X-CSRFToken', csrfToken())
+    return request
+  },
+  async onResponse({ response }) {
+    if (response.status === 401) throw new AuthenticationRequired('Sign in required')
+    if (!response.ok) throw await responseError(response)
+    return response
+  },
+})
+
+/** The response body of a call. Refused calls have already thrown. */
+export async function data<T>(call: Promise<{ data?: T }>): Promise<T> {
+  return (await call).data as T
 }
 
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {

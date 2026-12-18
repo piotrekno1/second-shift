@@ -17,10 +17,12 @@
   },
   "dependencies": {
     "@mdi/js": "^7.4.47",
+    "@pinia/colada": "^2.0.3",
     "@primeuix/themes": "^2.0.2",
     "dompurify": "^3.5.0",
     "lucide": "1.54.0",
     "marked": "^16.4.2",
+    "openapi-fetch": "^0.17.0",
     "pinia": "^3.0.4",
     "primevue": "^4.5.2",
     "simple-icons": "16.34.0",
