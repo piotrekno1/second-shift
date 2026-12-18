@@ -2,15 +2,16 @@ import json
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.test import Client
 
 from secondshift.connections.models import Connection
-from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
-from secondshift.repositories.models import Repository
+from secondshift.jobs.models import CapabilityRequest, JobGrant
+from secondshift.jobs.tests.factories import make_job
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 from secondshift.workspaces.tokens import create_api_token
 
 SERVER_URL = "https://mcp.internal.example.com/mcp"
@@ -39,7 +40,7 @@ jobs:
 
 @pytest.fixture
 def owner(db: object) -> AbstractUser:
-    return get_user_model().objects.create_user(username="owner", email="o@x.dev")
+    return make_user(email="o@x.dev")
 
 
 @pytest.fixture
@@ -184,17 +185,8 @@ def test_check_manifest_reports_each_binding_s_status(
 def test_check_manifest_counts_approvals_the_synced_job_already_has(
     owner: AbstractUser, workspace: Workspace
 ) -> None:
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="acme/app", enabled=True, config_sha="abc"
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Weekly review",
-        skill_path=".agents/skills/review/SKILL.md",
-        config_hash="hash",
-    )
+    repository = make_repository(workspace, "acme/app", enabled=True, config_sha="abc")
+    job = make_job(repository, name="Weekly review")
     request = CapabilityRequest.objects.create(
         job=job,
         binding="observability",
@@ -246,17 +238,8 @@ def test_check_manifest_returns_the_error_a_sync_would_show(
 def test_list_capability_needs_has_no_connection_details(
     owner: AbstractUser, workspace: Workspace
 ) -> None:
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="acme/app", enabled=True, config_sha="abc"
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Weekly review",
-        skill_path=".agents/skills/review/SKILL.md",
-        config_hash="hash",
-    )
+    repository = make_repository(workspace, "acme/app", enabled=True, config_sha="abc")
+    job = make_job(repository, name="Weekly review")
     CapabilityRequest.objects.create(
         job=job,
         binding="observability",
