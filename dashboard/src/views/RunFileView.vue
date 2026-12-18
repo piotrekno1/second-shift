@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import AppIcon from '../components/AppIcon.vue'
-import { computed, ref, watch } from 'vue'
+import { useQuery } from '@pinia/colada'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import PageHeader from '../components/PageHeader.vue'
-import { fetchRunFile, runFileUrl } from '../services/runs'
+import { runFileQuery } from '../queries/runs'
+import { runFileUrl } from '../services/runs'
 import type { RunFileName } from '../types'
 import { renderMarkdown } from '../utils/markdown'
 import { splitRunInput } from '../utils/runInput'
@@ -17,13 +19,17 @@ const DESCRIPTIONS: Record<RunFileName, string> = {
 }
 
 const route = useRoute()
-const content = ref<string | null>(null)
-const loading = ref(true)
-const error = ref<string | null>(null)
 const view = ref<'rendered' | 'raw'>('rendered')
 
 const runId = computed(() => Number(route.params.id))
 const name = computed<RunFileName>(() => (route.params.name === 'input' ? 'input' : 'output'))
+const {
+  data,
+  error: loadError,
+  isLoading: loading,
+} = useQuery(() => runFileQuery({ runId: runId.value, name: name.value }))
+const content = computed(() => data.value ?? null)
+const error = computed(() => (loadError.value ? errorMessage(loadError.value) : null))
 // Only the report's links point at files this run saved.
 const rendered = computed(() => {
   if (content.value === null) return ''
@@ -36,21 +42,6 @@ const rendered = computed(() => {
 const inputSections = computed(() =>
   name.value === 'input' && content.value !== null ? splitRunInput(content.value) : null,
 )
-
-async function load(): Promise<void> {
-  loading.value = true
-  error.value = null
-  content.value = null
-  try {
-    content.value = await fetchRunFile(runId.value, name.value)
-  } catch (loadError) {
-    error.value = errorMessage(loadError, 'Unable to load file')
-  } finally {
-    loading.value = false
-  }
-}
-
-watch([runId, name], load, { immediate: true })
 </script>
 
 <template>

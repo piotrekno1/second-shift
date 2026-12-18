@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '../components/AppIcon.vue'
-import { computed, watch } from 'vue'
+import { useQuery } from '@pinia/colada'
+import { computed } from 'vue'
 import Button from 'primevue/button'
 import Paginator from 'primevue/paginator'
 import Select from 'primevue/select'
@@ -11,7 +12,8 @@ import SearchInput from '../components/SearchInput.vue'
 import { useListQuery } from '../composables/useListQuery'
 import { useLiveRefresh } from '../composables/useLiveRefresh'
 import { useAppStore } from '../stores/app'
-import { useRunsStore } from '../stores/runs'
+import { runsQuery } from '../queries/runs'
+import { errorMessage } from '../services/api'
 import type { Run, RunPeriod, RunQuery, RunSort } from '../types'
 import { countLabel } from '../utils/format'
 
@@ -35,7 +37,6 @@ const SORTS: { value: RunSort; label: string }[] = [
 ]
 
 const app = useAppStore()
-const runs = useRunsStore()
 const list = useListQuery()
 
 const query = computed<RunQuery>(() => ({
@@ -57,7 +58,14 @@ const filtered = computed(() =>
     query.value.period,
   ),
 )
-const counts = computed(() => runs.page?.status_counts ?? {})
+const {
+  data: page,
+  error: loadError,
+  isLoading: loading,
+  refetch,
+} = useQuery(() => runsQuery(query.value))
+const error = computed(() => (loadError.value ? errorMessage(loadError.value) : null))
+const counts = computed(() => page.value?.status_counts ?? {})
 const total = computed(() =>
   Object.values(counts.value).reduce((sum, value) => sum + (value ?? 0), 0),
 )
@@ -75,12 +83,12 @@ const repositoryOptions = computed(() =>
   app.repositories.map((repository) => ({ value: repository.id, label: repository.display_name })),
 )
 const runsSubtitle = computed(() => {
-  if (!runs.page) return runs.error ? 'Runs could not be loaded' : 'Loading runs…'
-  if (!filtered.value && runs.page.count === 0) return 'No runs recorded yet.'
+  if (!page.value) return error.value ? 'Runs could not be loaded' : 'Loading runs…'
+  if (!filtered.value && page.value.count === 0) return 'No runs recorded yet.'
   const summary = [
     filtered.value
-      ? `${countLabel(runs.page.count, 'matching run')}`
-      : countLabel(runs.page.count, 'run'),
+      ? `${countLabel(page.value.count, 'matching run')}`
+      : countLabel(page.value.count, 'run'),
   ]
   const active = (counts.value.running ?? 0) + (counts.value.queued ?? 0)
   if (active > 0) summary.push(`${active} active`)
@@ -88,17 +96,15 @@ const runsSubtitle = computed(() => {
   return summary.join(' · ')
 })
 
-function load(): Promise<void> {
-  return runs.load(query.value)
-}
-
 function clearFilters(): void {
   list.update({ q: null, status: null, job: null, repository: null, period: null })
 }
 
-watch(query, () => void load(), { immediate: true, deep: true })
-// Active runs update in place. The store drops responses that arrive out of order.
-useLiveRefresh(load, () => Boolean(counts.value.queued || counts.value.running))
+// Active runs update in place.
+useLiveRefresh(
+  () => refetch(),
+  () => Boolean(counts.value.queued || counts.value.running),
+)
 </script>
 
 <template>
@@ -146,8 +152,8 @@ useLiveRefresh(load, () => Boolean(counts.value.queued || counts.value.running))
         @update:model-value="list.update({ period: $event })"
       />
     </div>
-    <p v-if="runs.error" class="page-error">{{ runs.error }}</p>
-    <section class="panel table-panel" :aria-busy="runs.loading">
+    <p v-if="error" class="page-error">{{ error }}</p>
+    <section class="panel table-panel" :aria-busy="loading">
       <div v-if="filtered || total > 0" class="list-head">
         <FilterChips
           :model-value="query.status ?? ''"
@@ -165,10 +171,10 @@ useLiveRefresh(load, () => Boolean(counts.value.queued || counts.value.running))
           @update:model-value="list.update({ sort: $event === 'newest' ? null : $event })"
         />
       </div>
-      <div v-if="runs.page?.items.length" class="data-list">
-        <RunRow v-for="run in runs.page.items" :key="run.id" :run="run" />
+      <div v-if="page?.items.length" class="data-list">
+        <RunRow v-for="run in page.items" :key="run.id" :run="run" />
       </div>
-      <div v-else-if="runs.page && filtered" class="empty-state wide">
+      <div v-else-if="page && filtered" class="empty-state wide">
         <AppIcon name="filter-remove-outline" /><strong>No runs match these filters</strong>
         <Button
           label="Clear filters"
@@ -178,15 +184,15 @@ useLiveRefresh(load, () => Boolean(counts.value.queued || counts.value.running))
           @click="clearFilters"
         />
       </div>
-      <div v-else-if="runs.page" class="empty-state wide">
+      <div v-else-if="page" class="empty-state wide">
         <AppIcon name="text-box-search-outline" /><strong>No audit history yet</strong
         ><span>Run output and decisions will be recorded here.</span>
       </div>
       <Paginator
-        v-if="runs.page && runs.page.count > runs.page.page_size"
-        :first="(runs.page.page - 1) * runs.page.page_size"
-        :rows="runs.page.page_size"
-        :total-records="runs.page.count"
+        v-if="page && page.count > page.page_size"
+        :first="(page.page - 1) * page.page_size"
+        :rows="page.page_size"
+        :total-records="page.count"
         template="PrevPageLink PageLinks NextPageLink CurrentPageReport"
         current-page-report-template="{first}–{last} of {totalRecords}"
         class="list-paginator"
