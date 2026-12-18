@@ -1,3 +1,4 @@
+import { description, shareImageAlt } from './src/positioning.js';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLlmsTxt from 'starlight-llms-txt';
@@ -14,7 +15,7 @@ export default defineConfig({
   },
   integrations: [starlight({
     title: 'SecondShift',
-    description: 'Run agent skills on demand, on a schedule or from a webhook, on your own server. The agent holds no credentials and calls only the tools an owner approved.',
+    description,
     // Agents read the guides first. The changelog sits at the end of the full
     // file and is left out of the small one.
     plugins: [starlightLlmsTxt({
@@ -30,6 +31,8 @@ export default defineConfig({
       { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
       { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
       { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://second-shift.app/og.png' } },
+      { tag: 'meta', attrs: { property: 'og:image:alt', content: shareImageAlt } },
+      { tag: 'meta', attrs: { name: 'twitter:image:alt', content: shareImageAlt } },
       { tag: 'meta', attrs: { property: 'og:image:type', content: 'image/png' } },
       { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
     ],

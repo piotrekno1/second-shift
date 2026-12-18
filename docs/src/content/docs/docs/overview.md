@@ -1,14 +1,14 @@
 ---
 title: Documentation
-description: What SecondShift is, the ideas behind it, and where to start.
 tableOfContents: false
 ---
 
-SecondShift runs AI agents on your repositories: on demand, on a schedule, or
-when an alert fires. You describe the work as a skill in Git. SecondShift runs
-it on your own server, in a sandbox without network access, and the agent can
-call only the tools a workspace owner approved. It is open source under
-Apache 2.0.
+SecondShift turns personal agent skills into jobs your organization can approve, run and monitor.
+
+Define a job in Git and run it on your own server on demand, on a schedule or
+when an alert fires. A workspace owner approves the tools the job can use.
+SecondShift checks each call and records the results in the run history.
+It’s open source under Apache 2.0.
 
 <video src="https://github.com/user-attachments/assets/70105ec6-a9dd-4e13-8cf2-153f9d16a53d" poster="/media/demo-video.jpg" controls playsinline preload="metadata" width="100%"></video>
 
