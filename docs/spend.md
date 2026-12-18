@@ -8,22 +8,27 @@ subscription logins and the worker also cap how many runs start.
 ## See what you spend
 
 **Spend** shows what models cost this calendar month and a forecast for the
-whole month. The forecast is what you spent so far, plus the rest of the
-month at the current pace and today's prices. The Overview's **Model spend**
-shows the last seven days against the seven days before, and opens **Spend**.
+whole month. Costs are estimated from list prices, so your provider's invoice
+is the final figure. The forecast is what you spent so far, plus the rest of
+the month at the current pace and today's prices. It is rounded to whole
+dollars once it reaches $10. The Overview's **Model spend** shows the last
+seven days against the seven days before, and opens **Spend**.
 
-![The Spend page: spent this month, the forecast for the month, then each repository's jobs with their spend and what the next 30 days should cost, and spend by model](screenshots/control/spend-page.png)
+![The Spend page: spent this month, the forecast for the month, then each repository's jobs with their spend and forecast for the month, and spend by model](screenshots/control/spend-page.png)
 
-Each job shows what it spent this month and what its next 30 days should
-cost: the runs its schedule makes in that time, plus runs started by a
-webhook, **Run now** or MCP at their pace over the last 30 days, each at the
-typical cost of its recent runs (see [Before a run starts](#before-a-run-starts)).
+Each job shows what it spent this month and its forecast for the month. The
+forecast adds the runs it should make by the end of the month: the runs its
+schedule makes, plus runs started by a webhook, **Run now** or MCP at their
+pace over the last 30 days. Each costs what the job's recent runs typically
+cost (see [Before a run starts](#before-a-run-starts)). Below it, the job
+shows what a full month at this pace would cost. The jobs' forecasts and ad
+hoc runs add up to the forecast at the top.
 
 - A job with no priced runs yet shows the most it could cost at its spend
   limit, in amber. The forecast leaves it out, and a note says how much such
   jobs could add.
 - Runs on a subscription login and runs on a model without a known price have
-  no dollar cost. **Not in the totals** counts them.
+  no dollar cost. **Not in the totals** counts them when there are any.
 - **By model** shows each model provider and model's spend, runs and requests.
 
 **Most expensive runs** opens **Runs** for the last 30 days, sorted by cost,
