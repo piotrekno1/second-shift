@@ -1810,8 +1810,8 @@ export interface components {
       repository: string
       /** Spend Usd */
       spend_usd: number
-      /** Monthly Usd */
-      monthly_usd: number
+      /** Forecast Usd */
+      forecast_usd: number
       /** Jobs */
       jobs: components['schemas']['JobForecastSchema'][]
     }
@@ -1848,6 +1848,8 @@ export interface components {
       monthly_usd: number | null
       /** Rest Of Month Usd */
       rest_of_month_usd: number | null
+      /** Forecast Usd */
+      forecast_usd: number
     }
     /**
      * ForecastBasis

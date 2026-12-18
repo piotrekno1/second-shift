@@ -56,14 +56,16 @@ class JobForecastSchema(Schema):
     # 30 days at this pace. For "limit", at the most each run can spend.
     monthly_usd: float | None
     rest_of_month_usd: float | None
+    # This month's spend, plus the rest of the month for "recent".
+    forecast_usd: float
 
 
 class RepositorySpendSchema(Schema):
     repository_id: int
     repository: str
     spend_usd: float
-    # Jobs priced from recent runs only.
-    monthly_usd: float
+    # Its jobs' forecasts for this month.
+    forecast_usd: float
     jobs: list[JobForecastSchema]
 
 

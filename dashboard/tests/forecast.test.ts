@@ -8,6 +8,7 @@ import {
   leftOut,
   modelDetail,
   monthName,
+  roughCost,
   spentText,
 } from '../src/utils/forecast'
 
@@ -28,6 +29,7 @@ const job: JobForecast = {
   typical_usd: 0.55,
   monthly_usd: 16.5,
   rest_of_month_usd: 11.55,
+  forecast_usd: 13.35,
 }
 
 const report: SpendReport = {
@@ -47,11 +49,17 @@ const report: SpendReport = {
 
 test('a priced job forecasts its month from the runs it should make', () => {
   assert.deepEqual(forecastText(job), {
-    text: '$16.50 a month',
-    detail: '30 scheduled runs, about $0.55 each',
+    text: 'About $13',
+    detail: 'About $17 a month: 30 scheduled runs, $0.55 each',
   })
   assert.deepEqual(spentText(job), { text: '$1.80', detail: '3 runs this month' })
   assert.equal(monthName(report), 'December')
+})
+
+test('forecasts round to dollars once cents stop mattering', () => {
+  assert.equal(roughCost(51.67), '$52')
+  assert.equal(roughCost(1234.5), '$1,235')
+  assert.equal(roughCost(2.14), '$2.14')
 })
 
 test('runs started by hand or a webhook keep their pace', () => {
@@ -63,17 +71,29 @@ test('runs started by hand or a webhook keep their pace', () => {
 })
 
 test('a job without priced runs shows its worst case and needs a look', () => {
-  const limit = forecastText({ ...job, basis: 'limit', typical_usd: null, monthly_usd: 60 })
-  assert.equal(limit.text, 'Up to $60.00 a month')
+  const limit = forecastText({
+    ...job,
+    basis: 'limit',
+    spend_usd: 0,
+    typical_usd: null,
+    monthly_usd: 60,
+    rest_of_month_usd: 42,
+    forecast_usd: 0,
+  })
+  assert.equal(limit.text, 'Up to $42')
   assert.equal(limit.warn, true)
   assert.match(limit.detail, /No priced runs yet/)
   assert.equal(forecastText({ ...job, basis: 'subscription' }).text, 'No extra cost')
   assert.equal(forecastText({ ...job, basis: 'unpriced' }).text, 'No known price')
-  const idle = { ...job, basis: 'none' as const }
+  const idle = { ...job, basis: 'none' as const, spend_usd: 0 }
   assert.equal(forecastText(idle).text, 'No runs expected')
   assert.equal(forecastText(idle).detail, 'No schedule, and no other runs in 30 days')
   assert.equal(forecastText({ ...idle, paused: true }).detail, 'Paused')
   assert.match(forecastText({ ...idle, removed: true }).detail, /^Removed/)
+  assert.deepEqual(forecastText({ ...idle, paused: true, spend_usd: 2.24 }), {
+    text: '$2.24',
+    detail: 'Paused, so no more runs',
+  })
 })
 
 test('the totals say which runs they leave out', () => {
@@ -85,11 +105,11 @@ test('the totals say which runs they leave out', () => {
   assert.equal(atLimitsNote(report), '')
   assert.equal(
     atLimitsNote({ ...report, at_limits_jobs: 2, at_limits_usd: 42 }),
-    '2 jobs have no priced runs yet, so the forecast leaves them out. At the spend limit, they could add up to $42.00 more this month.',
+    '2 jobs have no priced runs yet, so the forecast leaves them out. At the spend limit, they could add up to $42 more this month.',
   )
   assert.match(
     atLimitsNote({ ...report, at_limits_jobs: 1, at_limits_usd: 18 }),
-    /leaves it out\. At the spend limit, it could add up to \$18\.00/,
+    /leaves it out\. At the spend limit, it could add up to \$18/,
   )
   assert.equal(spentText({ ...job, unpriced_runs: 1 }).text, '≥$1.80')
 })

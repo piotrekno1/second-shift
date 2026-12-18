@@ -95,7 +95,9 @@ def test_a_daily_job_forecasts_the_month_from_its_recent_runs(job: Job) -> None:
     # 9:00 on the 11th to the 31st: 21 more runs.
     assert forecast.rest_of_month_usd == Decimal("0.55") * 21
     assert report.forecast_usd == Decimal("1.80") + Decimal("0.55") * 21
-    assert report.repositories[0].monthly_usd == Decimal("16.50")
+    # The job's month adds up to the report's, and never falls below its spend.
+    assert forecast.forecast_usd == report.forecast_usd
+    assert report.repositories[0].forecast_usd == report.forecast_usd
 
 
 @pytest.mark.django_db
@@ -127,7 +129,20 @@ def test_a_job_without_priced_runs_is_shown_at_its_spend_limit(job: Job) -> None
     assert report.at_limits_usd == Decimal("2.00") * 21
     # The worst case is not a forecast.
     assert report.forecast_usd == 0
-    assert report.repositories[0].monthly_usd == 0
+    assert forecast.forecast_usd == 0
+    assert report.repositories[0].forecast_usd == 0
+
+
+@pytest.mark.django_db
+def test_a_paused_job_forecasts_what_it_already_spent(job: Job) -> None:
+    add_run(job, datetime(2026, 12, 2, tzinfo=UTC), "0.70")
+    job.enabled = False
+    job.save()
+
+    forecast = only_job(spend_report(job.workspace, NOW))
+
+    assert forecast.basis == ForecastBasis.NONE
+    assert forecast.forecast_usd == forecast.spend_usd == Decimal("0.70")
 
 
 @pytest.mark.django_db

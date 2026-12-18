@@ -67,6 +67,9 @@ class JobForecast:
     monthly_usd: Decimal | None
     # The rest of this calendar month, at the same pace.
     rest_of_month_usd: Decimal | None
+    # This month's spend, plus the rest of the month for RECENT. The jobs'
+    # forecasts and ad hoc spend add up to the report's forecast.
+    forecast_usd: Decimal
 
 
 @dataclass(frozen=True)
@@ -74,7 +77,7 @@ class RepositorySpend:
     repository_id: int
     repository: str
     spend_usd: Decimal
-    monthly_usd: Decimal
+    forecast_usd: Decimal
     jobs: list[JobForecast] = field(default_factory=list)
 
 
@@ -160,6 +163,9 @@ def forecast_job(
         rest_of_month = ceiling.max_usd * left
     else:
         basis = ForecastBasis.UNPRICED
+    spend = money(spent.get("spend"))
+    # Jobs at their limits stay out of the forecast: see at_limits_usd.
+    still_to_come = rest_of_month if basis == ForecastBasis.RECENT else None
     return JobForecast(
         job_id=job.pk,
         job=job.name,
@@ -167,7 +173,7 @@ def forecast_job(
         repository=job.repository.display_name,
         paused=not job.removed_at and not (job.enabled and job.repository.enabled),
         removed=bool(job.removed_at),
-        spend_usd=money(spent.get("spend")),
+        spend_usd=spend,
         priced_runs=spent.get("runs", 0),
         unpriced_runs=spent.get("unpriced_runs", 0),
         subscription_runs=counts.get("subscription_runs", 0),
@@ -177,6 +183,7 @@ def forecast_job(
         typical_usd=typical,
         monthly_usd=monthly,
         rest_of_month_usd=rest_of_month,
+        forecast_usd=spend + (still_to_come or Decimal(0)),
     )
 
 
@@ -212,19 +219,12 @@ def spend_report(workspace: Workspace, now: datetime | None = None) -> SpendRepo
     ad_hoc = spent.get(None, {})
     spend = sum((money(row.get("spend")) for row in spent.values()), Decimal(0))
     at_limits = [item for item in forecasts if item.basis == ForecastBasis.LIMIT]
+    rest = sum((item.forecast_usd - item.spend_usd for item in forecasts), Decimal(0))
     return SpendReport(
         month_start=month_start,
         month_end=month_end,
         spend_usd=spend,
-        forecast_usd=spend
-        + sum(
-            (
-                item.rest_of_month_usd or Decimal(0)
-                for item in forecasts
-                if item.basis == ForecastBasis.RECENT
-            ),
-            Decimal(0),
-        ),
+        forecast_usd=spend + rest,
         at_limits_usd=sum(
             (item.rest_of_month_usd or Decimal(0) for item in at_limits), Decimal(0)
         ),
@@ -239,27 +239,20 @@ def spend_report(workspace: Workspace, now: datetime | None = None) -> SpendRepo
 
 
 def by_repository(forecasts: list[JobForecast]) -> list[RepositorySpend]:
-    """Repositories, then their jobs, by spend this month and then forecast."""
+    """Repositories, then their jobs, by this month's forecast and then spend."""
     grouped: dict[int, list[JobForecast]] = defaultdict(list)
     for item in forecasts:
         grouped[item.repository_id].append(item)
 
     def weight(item: JobForecast | RepositorySpend) -> tuple[Decimal, Decimal]:
-        return item.spend_usd, item.monthly_usd or Decimal(0)
+        return item.forecast_usd, item.spend_usd
 
     repositories = [
         RepositorySpend(
             repository_id=repository_id,
             repository=items[0].repository,
             spend_usd=sum((item.spend_usd for item in items), Decimal(0)),
-            monthly_usd=sum(
-                (
-                    item.monthly_usd or Decimal(0)
-                    for item in items
-                    if item.basis == ForecastBasis.RECENT
-                ),
-                Decimal(0),
-            ),
+            forecast_usd=sum((item.forecast_usd for item in items), Decimal(0)),
             jobs=sorted(items, key=weight, reverse=True),
         )
         for repository_id, items in grouped.items()

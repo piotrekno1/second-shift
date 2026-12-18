@@ -13,6 +13,7 @@ import {
   leftOut,
   modelDetail,
   monthName,
+  roughCost,
   spentText,
 } from '../utils/forecast'
 
@@ -23,6 +24,9 @@ const error = ref<string | null>(null)
 const month = computed(() => (report.value ? monthName(report.value) : ''))
 const hasJobs = computed(() =>
   Boolean(report.value?.repositories.some((repository) => repository.jobs.length)),
+)
+const leftOutRuns = computed(() =>
+  report.value ? report.value.unpriced_runs + report.value.subscription_runs : 0,
 )
 const expensiveRuns = { path: '/runs', query: { period: '30d', sort: 'cost' } }
 
@@ -57,25 +61,26 @@ onMounted(async () => {
       ><span>{{ error ?? 'Choose a workspace to see its spend.' }}</span>
     </div>
     <template v-else>
-      <section class="stats-grid spend-stats">
+      <section class="stats-grid spend-stats" :class="{ 'with-left-out': leftOutRuns }">
         <StatCard
           :label="`Spent in ${month}`"
           :value="formatCost(report.spend_usd, report.unpriced_runs > 0)"
           :detail="
             report.ad_hoc_spend_usd
-              ? `${formatCost(report.ad_hoc_spend_usd)} of it on ad hoc runs`
-              : 'Model calls at list price'
+              ? `${formatCost(report.ad_hoc_spend_usd)} of it on ad hoc runs. Estimated from list prices`
+              : `Estimated from list prices. Your provider's invoice is the final figure`
           "
         />
         <StatCard
           :label="`Forecast for ${month}`"
-          :value="formatCost(report.forecast_usd)"
+          :value="`About ${roughCost(report.forecast_usd)}`"
           detail="Spent so far, plus the rest of the month at the recent pace and today's prices"
         />
         <StatCard
+          v-if="leftOutRuns"
           label="Not in the totals"
-          :value="countLabel(report.unpriced_runs + report.subscription_runs, 'run')"
-          :detail="leftOut(report) || 'Every run this month had a price'"
+          :value="countLabel(leftOutRuns, 'run')"
+          :detail="leftOut(report)"
         />
       </section>
 
@@ -88,8 +93,8 @@ onMounted(async () => {
           <div>
             <h2>By repository and job</h2>
             <p>
-              A job's forecast is the runs it should make in 30 days, at what its recent runs cost
-              at today's prices.
+              A job's forecast is what it spent, plus the runs it should make by the end of the
+              month at what its recent runs cost today. The forecasts add up to the total.
             </p>
           </div>
         </div>
@@ -99,7 +104,7 @@ onMounted(async () => {
         </div>
         <div v-if="hasJobs" class="forecast-row forecast-columns" aria-hidden="true">
           <span>Job</span><span>Spent in {{ month }}</span
-          ><span>Next 30 days</span>
+          ><span>{{ month }} forecast</span>
         </div>
         <div v-for="repository in report.repositories" :key="repository.repository_id">
           <div class="spend-group">
@@ -107,11 +112,8 @@ onMounted(async () => {
               repository.repository
             }}</RouterLink>
             <span
-              >{{ formatCost(repository.spend_usd) }} this month<template
-                v-if="repository.monthly_usd"
-              >
-                · {{ formatCost(repository.monthly_usd) }} a month</template
-              ></span
+              >{{ formatCost(repository.spend_usd) }} spent · about
+              {{ roughCost(repository.forecast_usd) }} forecast</span
             >
           </div>
           <RouterLink
@@ -137,7 +139,7 @@ onMounted(async () => {
         <div v-if="report.ad_hoc_runs || report.ad_hoc_spend_usd" class="spend-group">
           <span>Ad hoc runs, outside any job</span>
           <span
-            >{{ formatCost(report.ad_hoc_spend_usd) }} this month ·
+            >{{ formatCost(report.ad_hoc_spend_usd) }} spent ·
             {{ countLabel(report.ad_hoc_runs, 'run') }}</span
           >
         </div>
@@ -177,6 +179,9 @@ onMounted(async () => {
 
 <style scoped>
 .spend-stats {
+  grid-template-columns: repeat(2, 1fr);
+}
+.spend-stats.with-left-out {
   grid-template-columns: repeat(3, 1fr);
 }
 .spend-section {
@@ -253,7 +258,8 @@ a.forecast-row:hover .row-chevron {
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 800px) {
-  .spend-stats {
+  .spend-stats,
+  .spend-stats.with-left-out {
     grid-template-columns: 1fr;
   }
   .forecast-row {

@@ -34,26 +34,40 @@ function idleReason(job: JobForecast): string {
   return 'No schedule, and no other runs in 30 days'
 }
 
-/** What the job will cost in 30 days at its current pace. */
+/**
+ * A forecast in round dollars, since cents would claim more than it knows.
+ * Under $10 the cents still matter.
+ */
+export function roughCost(costUsd: number): string {
+  if (costUsd < 10) return formatCost(costUsd)
+  return `$${Math.round(costUsd).toLocaleString('en')}`
+}
+
+/** What the job will cost this month, and how that was worked out. */
 export function forecastText(job: JobForecast): ForecastText {
   const runs = expectedRuns(job)
   switch (job.basis) {
     case 'recent':
       return {
-        text: `${formatCost(job.monthly_usd ?? 0)} a month`,
-        detail: `${runs}, about ${formatCost(job.typical_usd ?? 0)} each`,
+        text: `About ${roughCost(job.forecast_usd)}`,
+        detail: `About ${roughCost(job.monthly_usd ?? 0)} a month: ${runs}, ${formatCost(job.typical_usd ?? 0)} each`,
       }
     case 'limit':
       return {
-        text: `Up to ${formatCost(job.monthly_usd ?? 0)} a month`,
-        detail: `No priced runs yet. ${runs} at the spend limit`,
+        text: `Up to ${roughCost(job.spend_usd + (job.rest_of_month_usd ?? 0))}`,
+        detail: 'No priced runs yet, so the total leaves it out',
         warn: true,
       }
     case 'unpriced':
-      return { text: 'No known price', detail: `${runs}. Only the token limit applies` }
+      return { text: 'No known price', detail: `${runs} a month. Only the token limit applies` }
     case 'subscription':
-      return { text: 'No extra cost', detail: `${runs} on the subscription` }
+      return { text: 'No extra cost', detail: `${runs} a month on the subscription` }
     default:
+      if (job.spend_usd > 0)
+        return {
+          text: formatCost(job.spend_usd, job.unpriced_runs > 0),
+          detail: `${idleReason(job)}, so no more runs`,
+        }
       return { text: 'No runs expected', detail: idleReason(job) }
   }
 }
@@ -81,7 +95,7 @@ export function leftOut(report: SpendReport): string {
 /** Jobs only known at their limits, or '' when there are none. */
 export function atLimitsNote(report: SpendReport): string {
   if (!report.at_limits_jobs) return ''
-  const most = formatCost(report.at_limits_usd)
+  const most = roughCost(report.at_limits_usd)
   if (report.at_limits_jobs === 1)
     return `1 job has no priced runs yet, so the forecast leaves it out. At the spend limit, it could add up to ${most} more this month.`
   return `${report.at_limits_jobs} jobs have no priced runs yet, so the forecast leaves them out. At the spend limit, they could add up to ${most} more this month.`
