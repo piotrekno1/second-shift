@@ -29,6 +29,17 @@ highest token price, so the run cannot spend more, apart from the one request
 that crosses a limit. **Run now** and **Resume schedule** say the same when
 you hover over them.
 
+Once a job has finished runs, its page also shows what a run usually costs,
+under **Recent runs**. It reads the last 10 runs that succeeded or failed,
+prices every request again at the job's current model, and shows the middle
+run and the most expensive one, for example **About $0.42** and **Highest
+$0.90 of 8 runs**. A job that changed models shows the new model's prices.
+When the most expensive run would reach the spend or token limit, the line
+turns amber and names the limit, since a run like it would stop there.
+Canceled runs don't count, because they stopped early. **Run now** adds the
+usual cost to its hover text. With a model that has no known price, the
+estimate counts tokens instead. Jobs on a subscription login show none.
+
 **Models** shows each API key's model with its price per million input and
 output tokens, and the most a run can spend at the workspace's limits.
 
