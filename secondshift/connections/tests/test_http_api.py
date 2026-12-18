@@ -5,9 +5,7 @@ from typing import Any
 import httpx
 import pytest
 from asgiref.sync import async_to_sync
-from django.contrib.auth import get_user_model
 from django.test import Client
-from django.utils import timezone
 
 from secondshift.connections.errors import ExternalToolError, FailureKind
 from secondshift.connections.execution import choose_execution
@@ -26,17 +24,18 @@ from secondshift.connections.http_api.spec import (
 )
 from secondshift.connections.models import Connection
 from secondshift.connections.services import connection_target
-from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
+from secondshift.jobs.models import CapabilityRequest, JobGrant
 from secondshift.jobs.planner import build_execution_plan
+from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.github.scope import repository_ref
-from secondshift.repositories.models import Repository
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.execution.external_tools import external_tools
 from secondshift.runs.execution.tool_broker import call_external_tool_step
 from secondshift.runs.models import Run
+from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 SPEC_URL = "https://docs.example.com/openapi.json"
 BASE = "https://api.example.com/v1"
@@ -170,7 +169,7 @@ def fake(monkeypatch) -> FakeAPI:
 
 @pytest.fixture
 def owner(db) -> Any:
-    return get_user_model().objects.create_user(username="api-owner")
+    return make_user("api-owner")
 
 
 @pytest.fixture
@@ -392,9 +391,7 @@ def test_api_endpoints(
 
 @pytest.fixture
 def api_run(fake: FakeAPI, workspace: Workspace) -> Run:
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project", config_sha="a" * 40
-    )
+    repository = make_repository(workspace, config_sha="a" * 40)
     model = Connection.objects.create(
         workspace=workspace,
         provider="openai",
@@ -403,15 +400,7 @@ def api_run(fake: FakeAPI, workspace: Workspace) -> Run:
         default_model="test",
     )
     choose_execution(model.workspace, model=model)
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="billing",
-        name="Billing report",
-        skill_path=".agents/skills/billing/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-    )
+    job = make_job(repository, "billing", name="Billing report", cron="0 9 * * 1")
     connection = connect(workspace, auth="header", header="X-API-Key")
     request = CapabilityRequest.objects.create(
         job=job, kind="api", binding="billing", requested_tools=["listCharges"]
@@ -422,12 +411,9 @@ def api_run(fake: FakeAPI, workspace: Workspace) -> Run:
         status="approved",
         allowed_tools=["listCharges"],
     )
-    return Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    return make_run(
+        job,
         status="running",
-        scheduled_for=timezone.now(),
         commit_sha="a" * 40,
         input_snapshot={"skill_path": job.skill_path},
         execution_plan=build_execution_plan(job).stored(),

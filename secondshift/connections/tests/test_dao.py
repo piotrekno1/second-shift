@@ -1,5 +1,3 @@
-import pytest
-from django.contrib.auth import get_user_model
 from django.db import connection as database
 
 from secondshift.connections.dao import (
@@ -11,12 +9,7 @@ from secondshift.connections.dao import (
 from secondshift.connections.models import Connection
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
-
-
-@pytest.fixture
-def workspace(db: object) -> Workspace:
-    user = get_user_model().objects.create_user(username="owner")
-    return create_workspace(name="Test", slug="test", owner=user)
+from secondshift.workspaces.tests.factories import make_user
 
 
 def make_connection(
@@ -39,7 +32,7 @@ def test_bound_connections_skip_unbound_and_other_workspaces(
     github = make_connection(workspace, "github")
     sentry = make_connection(workspace, "sentry")
     make_connection(workspace, "")
-    owner = get_user_model().objects.create_user(username="other")
+    owner = make_user("other")
     other = create_workspace(name="Other", slug="other", owner=owner)
     make_connection(other, "github")
 

@@ -2,56 +2,41 @@ import json
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.test import Client
 from django.utils import timezone
 
-from secondshift.connections.execution import NOTHING_CHOSEN, choose_execution
+from secondshift.connections.execution import NOTHING_CHOSEN
 from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import connect_model
 from secondshift.jobs.models import JOB_REMOVED, CapabilityRequest, Job, JobGrant
-from secondshift.jobs.tests.plans import stored_plan
+from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.models import Repository
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.models import Run, Task
+from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 
 @pytest.fixture
 def approval_setup(db: object) -> tuple[AbstractUser, Workspace, Job]:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="local/project",
+    repository = make_repository(
+        workspace,
+        "local/project",
         source_type=Repository.SourceType.LOCAL,
         local_path="/tmp/project",
         clone_url="https://github.com/local/project.git",
         enabled=True,
         config_sha="abc123",
     )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=".agents/skills/review/SKILL.md",
-        cron="0 9 * * 1",
-        timezone="UTC",
-        config_hash="config-hash",
+    job = make_job(
+        repository, cron="0 9 * * 1", timezone="UTC", config_hash="config-hash"
     )
-    model = Connection.objects.create(
-        workspace=workspace,
-        provider=Connection.Provider.ANTHROPIC,
-        kind=Connection.Kind.MODEL,
-        display_name="Anthropic",
-        status=Connection.Status.CONNECTED,
-        allowed_models=["claude-opus-5-5"],
-        default_model="claude-opus-5-5",
-    )
-    choose_execution(model.workspace, model=model)
+    connect_model(workspace)
     return user, workspace, job
 
 
@@ -142,14 +127,7 @@ def test_owner_can_approve_required_capability_and_enable_job(
     assert enabled.status_code == 200
     assert enabled.json()["enabled"] is True
 
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
-        commit_sha=job.repository.config_sha,
-        scheduled_for=timezone.now(),
-        execution_plan=stored_plan(),
-    )
+    run = make_run(job, commit_sha=job.repository.config_sha)
     detail = client.get(f"/api/jobs/{job.pk}")
     runs = client.get("/api/runs")
 
@@ -277,7 +255,7 @@ def test_workspace_member_cannot_review_or_enable_jobs(
     approval_setup: tuple[AbstractUser, Workspace, Job],
 ) -> None:
     _, workspace, job = approval_setup
-    member = get_user_model().objects.create_user(username="member")
+    member = make_user("member")
     WorkspaceMembership.objects.create(
         workspace=workspace,
         user=member,

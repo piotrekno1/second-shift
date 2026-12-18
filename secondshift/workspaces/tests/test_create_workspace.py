@@ -1,10 +1,10 @@
 import djclick as click
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client
 
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 
 def link_from(output: str) -> str:
@@ -24,7 +24,7 @@ def test_the_printed_link_makes_the_first_owner(
 
     # Sign-up is closed on this server, but the link opens it.
     client.get(link.removeprefix("https://ss.example.com"))
-    person = get_user_model().objects.create_user(username="first")
+    person = make_user("first")
     client.force_login(person)
     joined = client.post("/api/invites/pending/accept")
 
@@ -45,7 +45,7 @@ def test_running_again_replaces_an_unused_link_but_not_an_owner(
     assert Workspace.objects.filter(slug="acme").count() == 1
 
     workspace = Workspace.objects.get(slug="acme")
-    owner = get_user_model().objects.create_user(username="owner")
+    owner = make_user()
     workspace.memberships.create(user=owner, role="owner")
     with pytest.raises(click.ClickException, match="already has an owner"):
         call_command("create_workspace", "Acme", "--slug", "acme")

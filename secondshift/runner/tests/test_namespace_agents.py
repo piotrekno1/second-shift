@@ -22,12 +22,12 @@ from secondshift.runner.agent_images import AGENT_IMAGES, agents_configured
 from secondshift.runner.backends import SandboxHost, SandboxHosts, get_hosts
 from secondshift.runner.backends.namespace import NamespaceHosts, VmShape, vm_shape
 from secondshift.runner.egress import PROXY_IMAGE
-from secondshift.runner.models import RunnerSession
 from secondshift.runner.relay import RelayFull, relay_enabled
 from secondshift.runner.schemas import SessionInput
 from secondshift.runner.services import DockerRunnerService
+from secondshift.runner.tests.factories import SESSION_ID, SPEC, make_session
 from secondshift.runner.tests.fakes import RecordingHost
-from secondshift.runner.tests.test_namespace import SPEC, TOKEN, FakeNamespace
+from secondshift.runner.tests.test_namespace import TOKEN, FakeNamespace
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.credentials import encrypt_agent_auth
 from secondshift.runner_protocol.environments import SandboxIsolation
@@ -35,7 +35,6 @@ from secondshift.runner_protocol.relay import RelayedAnswer
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput
 from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
 
-SESSION_ID = SPEC.session_id
 NETWORK = "secondshift-agents"
 INBOX_URL = "http://172.31.0.9:8001/gateway/agent/mcp"
 CLAUDE_LOGIN = "sk-ant-oat01-test-subscription-token"
@@ -139,20 +138,6 @@ def vm(settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AgentV
     return host
 
 
-def active_session(tmp_path: Path) -> RunnerSession:
-    return RunnerSession.objects.create(
-        session_id=SESSION_ID,
-        run_id=7,
-        repository="example/project",
-        commit_sha="a" * 40,
-        image="python",
-        source_sha256="d" * 64,
-        container_name="secondshift-run-7",
-        workspace_path=str(tmp_path / "work" / "sessions" / SESSION_ID / "workspace"),
-        status=RunnerSession.Status.ACTIVE,
-    )
-
-
 def run_input(backend: str, login: str, key: str) -> AgentInput:
     return AgentInput(
         backend=backend,
@@ -170,7 +155,7 @@ def run_input(backend: str, login: str, key: str) -> AgentInput:
 def test_a_run_on_a_vm_has_its_proxy_inbox_and_login_there(
     vm: AgentVm, tmp_path: Path, settings: Any
 ) -> None:
-    active_session(tmp_path)
+    make_session(tmp_path / "work")
     session = tmp_path / "work" / "sessions" / SESSION_ID
     copy = session / "agent-login"
     login = settings.AGENT_AUTH_ROOT / ("b" * 32) / "auth.json"
@@ -226,7 +211,7 @@ def test_a_run_on_a_vm_has_its_proxy_inbox_and_login_there(
 def test_only_a_refreshed_codex_login_comes_back_from_the_vm(
     vm: AgentVm, tmp_path: Path, settings: Any, backend: str, login: str, written: str
 ) -> None:
-    active_session(tmp_path)
+    make_session(tmp_path / "work")
     name = "auth.json" if backend == "codex" else "claude-token"
     copy = tmp_path / "work" / "sessions" / SESSION_ID / "agent-login" / name
     vm.agent = lambda: copy.write_text(written)

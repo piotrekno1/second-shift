@@ -4,7 +4,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 
 from secondshift.connections.mcp import client
 from secondshift.connections.mcp.base import MCPError
@@ -19,6 +18,7 @@ from secondshift.connections.mcp.github import GITHUB_MCP
 from secondshift.connections.models import Connection
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 
 def tool(name: str, read_only: bool = True) -> SimpleNamespace:
@@ -137,7 +137,7 @@ def saved_connection(
 def test_built_in_tools_are_listed_again_after_an_upgrade(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    owner = get_user_model().objects.create_user(username="tools-owner")
+    owner = make_user("tools-owner")
     workspace = create_workspace(name="Tools", slug="tools", owner=owner)
     # Saved before an upgrade added a tool, so its list is missing one.
     old = saved_connection(workspace, Connection.Provider.GITHUB, {"tools": {}})
@@ -168,7 +168,7 @@ def test_built_in_tools_are_listed_again_after_an_upgrade(
 def test_a_failed_listing_is_tried_again_later(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    owner = get_user_model().objects.create_user(username="tools-owner")
+    owner = make_user("tools-owner")
     workspace = create_workspace(name="Tools", slug="tools", owner=owner)
     saved_connection(workspace, Connection.Provider.GITHUB, {"tools": {}})
 

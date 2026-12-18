@@ -6,16 +6,16 @@ from datetime import timedelta
 from unittest.mock import Mock
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import connection as database
 from django.test import Client
 from django.utils import timezone
 
-from secondshift.connections.execution import choose_execution
-from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import connect_model
 from secondshift.jobs.models import JOB_REMOVED, CapabilityRequest, Job
+from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.constants import RunStart
 from secondshift.runs.models import Run, Task
 from secondshift.runs.services import start_run
@@ -25,43 +25,22 @@ from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.triggers.verification import SIGNATURE_HEADER, TIMESTAMP_HEADER
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 ALERT = {"status": "firing", "alerts": [{"fingerprint": "abc"}]}
 
 
 @pytest.fixture
 def owner(db: object) -> AbstractUser:
-    return get_user_model().objects.create_user(username="owner")
+    return make_user()
 
 
 @pytest.fixture
 def job(owner: AbstractUser) -> Job:
     workspace = create_workspace(name="Test", slug="test", owner=owner)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="example/project",
-        enabled=True,
-        config_sha="abc123",
-    )
-    model = Connection.objects.create(
-        workspace=workspace,
-        provider=Connection.Provider.ANTHROPIC,
-        kind=Connection.Kind.MODEL,
-        display_name="Anthropic",
-        status=Connection.Status.CONNECTED,
-        allowed_models=["claude-opus-5-5"],
-        default_model="claude-opus-5-5",
-    )
-    choose_execution(model.workspace, model=model)
-    return Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="triage",
-        name="Triage",
-        skill_path=".agents/skills/triage/SKILL.md",
-        config_hash="hash",
-        triggers=["webhook"],
-    )
+    repository = make_repository(workspace, enabled=True, config_sha="abc123")
+    connect_model(workspace)
+    return make_job(repository, "triage", triggers=["webhook"])
 
 
 @pytest.fixture
@@ -330,7 +309,7 @@ def test_configuration_must_name_the_trigger(
 
 
 def test_members_cannot_manage_triggers(client: Client, job: Job) -> None:
-    member = get_user_model().objects.create_user(username="member")
+    member = make_user("member")
     WorkspaceMembership.objects.create(
         workspace=job.workspace, user=member, role=WorkspaceMembership.Role.MEMBER
     )
@@ -350,7 +329,7 @@ def test_another_workspace_cannot_see_or_change_triggers(
     client: Client, owner: AbstractUser, job: Job
 ) -> None:
     turn_on(client, owner, job)
-    stranger = get_user_model().objects.create_user(username="stranger")
+    stranger = make_user("stranger")
     create_workspace(name="Other", slug="other", owner=stranger)
     client.force_login(stranger)
 
@@ -605,7 +584,7 @@ def test_members_cannot_change_the_hourly_cap(
     client: Client, owner: AbstractUser, job: Job
 ) -> None:
     turn_on(client, owner, job)
-    member = get_user_model().objects.create_user(username="member")
+    member = make_user("member")
     WorkspaceMembership.objects.create(
         workspace=job.workspace, user=member, role=WorkspaceMembership.Role.MEMBER
     )

@@ -15,17 +15,10 @@ from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
 from secondshift.github.tokens import TokenOwner
 from secondshift.repositories.github import check as check_module
-from secondshift.repositories.models import Repository
-from secondshift.workspaces.dao import create_workspace
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
 
 TOKEN = "github_pat_" + "a" * 40
-
-
-@pytest.fixture
-def workspace(db: object) -> Workspace:
-    user = get_user_model().objects.create_user(username="owner")
-    return create_workspace(name="Test", slug="test", owner=user)
 
 
 @pytest.fixture
@@ -137,9 +130,9 @@ def test_a_replaced_token_is_checked_and_its_failed_syncs_run_again(
     first = github.connect_token_source(workspace, TOKEN)
     record_check(first, False, "GitHub refused the token.")
     failed, fine = (
-        Repository.objects.create(
-            workspace=workspace,
-            full_name=name,
+        make_repository(
+            workspace,
+            name,
             external_id=str(index),
             github_connection=first,
             last_sync_error=error,

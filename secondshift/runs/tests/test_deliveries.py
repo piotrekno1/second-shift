@@ -8,7 +8,6 @@ from unittest.mock import Mock
 import httpx
 import pytest
 from dbos import DBOSClient
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import connection as database
 from django.test import Client
@@ -29,17 +28,17 @@ from secondshift.runs import deliveries
 from secondshift.runs.constants import (
     RETRY_NOTIFICATION_WORKFLOW,
     RETRY_PULL_REQUEST_WORKFLOW,
-    RunStart,
 )
-from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run, RunDelivery, RunEvent
 from secondshift.runs.orchestration import workflows
 from secondshift.runs.orchestration.reconciliation import (
     RETRY_STOPPED_MESSAGE,
     reconcile_delivery_retries,
 )
+from secondshift.runs.tests.factories import make_run
 from secondshift.runs.tests.test_reconciliation import FakeDBOSClient
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 Setup = tuple[AbstractUser, Workspace, Repository]
 
@@ -56,10 +55,8 @@ def approved_run(settings: Any, setup: Setup) -> tuple[Run, Connection, JobGrant
         status=JobGrant.Status.APPROVED,
         reviewed_by=user,
     )
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    run = make_run(
+        job,
         status=Run.Status.SUCCEEDED,
         commit_sha="abc123",
         scheduled_for=datetime(2026, 10, 1, tzinfo=UTC),
@@ -293,7 +290,7 @@ def test_retry_endpoint_needs_run_permission(
     workflows.notify(run.pk)
     delivery = only_delivery(run)
     url = f"/api/runs/{run.pk}/deliveries/{delivery.pk}/retry"
-    member = get_user_model().objects.create_user(username="member")
+    member = make_user("member")
     WorkspaceMembership.objects.create(
         workspace=workspace, user=member, role=WorkspaceMembership.Role.MEMBER
     )

@@ -5,9 +5,7 @@ from pathlib import Path
 from threading import Thread
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.files.storage import storages
-from django.utils import timezone
 from pydantic_ai import Agent, ModelRetry, ToolFailed, capture_run_messages
 from pydantic_ai.messages import ModelRequest, ToolReturnPart
 from pydantic_ai.models.test import TestModel
@@ -24,13 +22,12 @@ from secondshift.connections.tests.test_github_mcp import (
 from secondshift.connections.tests.test_github_mcp import mcp_http as imported_mcp_http
 from secondshift.connections.webhooks import deliver_webhook
 from secondshift.jobs.manifest import load_manifest
-from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
+from secondshift.jobs.models import CapabilityRequest, JobGrant
 from secondshift.jobs.planner import build_execution_plan
+from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.plans import CAPABILITY
 from secondshift.jobs.tool_policy import ToolPolicyError
-from secondshift.repositories.models import Repository
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.execution.external_tools import external_tools
 from secondshift.runs.execution.run import WORKSPACE_AGENT, execute_agent_run
 from secondshift.runs.execution.step_details import REMOTE_REASON_MAX_CHARS
@@ -42,8 +39,10 @@ from secondshift.runs.reporting.notifications import (
     run_report_payload,
 )
 from secondshift.runs.serialization import serialize_run_detail
+from secondshift.runs.tests.factories import make_run
 from secondshift.runs.tests.test_execution import tool_context
 from secondshift.workspaces.dao import create_workspace, workspace_owner
+from secondshift.workspaces.tests.factories import make_user
 
 LATER = datetime(2100, 1, 1, tzinfo=UTC)
 
@@ -58,19 +57,14 @@ NAME = "mcp.github.search_pull_requests"
 
 @pytest.fixture
 def planned_run() -> Run:
-    owner = get_user_model().objects.create_user(username="broker-owner")
+    owner = make_user("broker-owner")
     workspace = create_workspace(name="Broker", slug="broker", owner=owner)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project", config_sha="a" * 40
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="briefing",
-        name="Briefing",
+    repository = make_repository(workspace, config_sha="a" * 40)
+    job = make_job(
+        repository,
+        "briefing",
         skill_path=".agents/skills/engineering-briefing/SKILL.md",
         cron="0 9 * * 1",
-        config_hash="hash",
     )
     model = Connection.objects.create(
         workspace=workspace,
@@ -104,12 +98,9 @@ def planned_run() -> Run:
         status="approved",
         allowed_tools=list(TOOL_SCHEMAS),
     )
-    return Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    return make_run(
+        job,
         status="running",
-        scheduled_for=timezone.now(),
         commit_sha="a" * 40,
         input_snapshot={"skill_path": job.skill_path},
         execution_plan=build_execution_plan(job).stored(),
@@ -380,16 +371,12 @@ def test_one_connection_is_reused_with_independent_job_scopes(
     planned_run, mcp_http
 ) -> None:
     connection = Connection.objects.get(binding_key="github")
-    other_repository = Repository.objects.create(
-        workspace=planned_run.job.workspace,
-        full_name="example/another",
-        config_sha="b" * 40,
+    other_repository = make_repository(
+        planned_run.job.workspace, "example/another", config_sha="b" * 40
     )
-    job = Job.objects.create(
-        workspace=planned_run.job.workspace,
-        repository=other_repository,
-        key="other",
-        name="Other",
+    job = make_job(
+        other_repository,
+        "other",
         skill_path="SKILL.md",
         cron="0 9 * * 1",
         config_hash="other",
@@ -403,13 +390,10 @@ def test_one_connection_is_reused_with_independent_job_scopes(
         status="approved",
         allowed_tools=list(TOOL_SCHEMAS),
     )
-    other_run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    other_run = make_run(
+        job,
         status="running",
         commit_sha="b" * 40,
-        scheduled_for=timezone.now(),
         execution_plan=build_execution_plan(job).stored(),
     )
     call_external_tool_step(planned_run.pk, NAME, {"query": "is:merged"}, "first")

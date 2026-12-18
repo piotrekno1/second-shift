@@ -6,7 +6,6 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
-from django.contrib.auth import get_user_model
 
 from secondshift.connections.external import MCPKind
 from secondshift.connections.mcp import github as github_mcp
@@ -20,7 +19,6 @@ from secondshift.connections.models import Connection
 from secondshift.connections.repository_ref import RepositoryRef
 from secondshift.connections.serialization import serialize_connection
 from secondshift.github import app, credentials
-from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
 
 PAT = "github_pat_" + "a" * 40
@@ -34,12 +32,6 @@ TOOLS = {
     }
     for name in ("list_commits", "get_commit")
 }
-
-
-@pytest.fixture
-def workspace(db: object) -> Workspace:
-    user = get_user_model().objects.create_user(username="owner")
-    return create_workspace(name="Test", slug="test", owner=user)
 
 
 @pytest.fixture

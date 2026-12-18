@@ -1,7 +1,6 @@
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
 from django.test import Client
 
@@ -13,6 +12,7 @@ from secondshift.connections.tests.fixtures import TOKEN
 from secondshift.runner.tests.fakes import agent_runner
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("inline_login_checks")]
 
@@ -110,10 +110,10 @@ def test_only_the_owner_checks_a_login(
 ) -> None:
     workspace, login, _ = agent_login
     sent = fake_runner(monkeypatch, {"reason": "completed"})
-    other = get_user_model().objects.create_user(username="other")
+    other = make_user("other")
     WorkspaceMembership.objects.create(workspace=workspace, user=other, role="owner")
     assert check(client, other, login).status_code == 404
-    admin = get_user_model().objects.create_user(username="admin")
+    admin = make_user("admin")
     WorkspaceMembership.objects.create(workspace=workspace, user=admin, role="admin")
     assert check(client, admin, login).status_code == 403
     assert sent == []

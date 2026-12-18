@@ -7,7 +7,6 @@ from typing import Any
 import httpx
 import pytest
 from asgiref.sync import async_to_sync
-from django.contrib.auth import get_user_model
 from django.db import DatabaseError
 from django.db.models import F, QuerySet
 from django.test import Client
@@ -28,9 +27,9 @@ from secondshift.gateway.pricing import request_cost
 from secondshift.gateway.proxy import upstream_client
 from secondshift.gateway.tokens import GatewayUnavailable, authenticate
 from secondshift.gateway.views import model_gateway
-from secondshift.jobs.models import Job
+from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.plans import MODEL, stored_plan
-from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_task
 from secondshift.runs.execution.model_gateway import issue_run_token
@@ -41,6 +40,7 @@ from secondshift.runs.orchestration.reconciliation import (
 )
 from secondshift.workspaces.dao import create_workspace, workspace_owner
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 PROVIDER_KEY = "sk-ant-provider-secret"
 pytestmark = pytest.mark.urls("secondshift.gateway.urls")
@@ -66,30 +66,14 @@ def fake_upstream(
     return handler
 
 
-@pytest.fixture
-def workspace(db: object) -> Workspace:
-    user = get_user_model().objects.create_user(username="owner")
-    return create_workspace(name="Test", slug="test", owner=user)
-
-
 def make_run(
     workspace: Workspace,
     status: str = Run.Status.RUNNING,
     allowed: list[str] | None = None,
     model: bool = True,
 ) -> Run:
-    repository = Repository.objects.create(
-        workspace=workspace, full_name=f"local/{workspace.slug}", config_sha="abc"
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="health",
-        name="Health",
-        skill_path=".agents/skills/health/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-    )
+    repository = make_repository(workspace, f"local/{workspace.slug}", config_sha="abc")
+    job = make_job(repository, "health", cron="0 9 * * 1")
     return Run.objects.create(
         task=create_task(repository=job.repository),
         started_by=RunStart.SCHEDULE,
@@ -176,7 +160,7 @@ def test_expired_and_foreign_tokens_are_rejected(workspace: Workspace) -> None:
     RunToken.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
     assert authenticate(token) is None
 
-    other_user = get_user_model().objects.create_user(username="other")
+    other_user = make_user("other")
     other = create_workspace(name="Other", slug="other", owner=other_user)
     with pytest.raises(GatewayUnavailable):
         issue_run_token(run, provider(other))

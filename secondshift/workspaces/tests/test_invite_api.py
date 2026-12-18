@@ -1,17 +1,13 @@
 import json
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.http import HttpResponse
 from django.test import Client
 
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceInvite
-
-
-def user(name: str) -> AbstractUser:
-    return get_user_model().objects.create_user(username=name, email=f"{name}@x.dev")
+from secondshift.workspaces.tests.factories import make_user
 
 
 def invite(client: Client, **body: str) -> HttpResponse:
@@ -22,7 +18,7 @@ def invite(client: Client, **body: str) -> HttpResponse:
 
 @pytest.fixture
 def owner(db: object) -> AbstractUser:
-    person = user("owner")
+    person = make_user("owner", email="owner@x.dev")
     create_workspace("Acme", "acme", person)
     return person
 
@@ -51,7 +47,7 @@ def test_owners_get_a_link_once_and_see_pending_invites(
     # The link works for the person it was sent to.
     newcomer = Client()
     newcomer.get(body["link"].removeprefix("http://testserver"))
-    newcomer.force_login(user("ana"))
+    newcomer.force_login(make_user("ana"))
     assert newcomer.post("/api/invites/pending/accept").json()["role"] == "admin"
     assert client.get("/api/invites").json() == []
 
@@ -73,7 +69,7 @@ def test_only_owners_invite_people(
     client: Client, owner: AbstractUser, role: str
 ) -> None:
     workspace = Workspace.objects.get(slug="acme")
-    person = user(role)
+    person = make_user(role)
     workspace.memberships.create(user=person, role=role)
     client.force_login(person)
 
@@ -84,7 +80,7 @@ def test_only_owners_invite_people(
 def test_invites_stay_in_their_workspace(client: Client, owner: AbstractUser) -> None:
     client.force_login(owner)
     theirs = invite(client).json()
-    other = user("other")
+    other = make_user("other")
     create_workspace("Other", "other", other)
     client.force_login(other)
 

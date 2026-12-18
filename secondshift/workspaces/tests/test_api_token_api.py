@@ -8,6 +8,7 @@ from django.test import Client, RequestFactory, override_settings
 
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import ApiToken, Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import add_member, make_user
 from secondshift.workspaces.tokens import (
     ApiTokenAuth,
     create_api_token,
@@ -16,16 +17,6 @@ from secondshift.workspaces.tokens import (
 
 Role = WorkspaceMembership.Role
 TOKENS = "/api/account/api-tokens"
-
-
-def user(name: str) -> AbstractUser:
-    return get_user_model().objects.create_user(username=name, email=f"{name}@x.dev")
-
-
-def join(workspace: Workspace, person: AbstractUser, role: str) -> WorkspaceMembership:
-    return WorkspaceMembership.objects.create(
-        workspace=workspace, user=person, role=role
-    )
 
 
 def create(client: Client, workspace: Workspace, **body: object) -> HttpResponse:
@@ -48,7 +39,7 @@ def signed(secret: str) -> HttpRequest:
 
 @pytest.fixture
 def owner(db: object) -> AbstractUser:
-    person = user("owner")
+    person = make_user("owner")
     create_workspace("Acme", "acme", person)
     return person
 
@@ -87,8 +78,8 @@ def test_the_secret_is_shown_once_and_only_its_hash_is_stored(
 def test_the_list_covers_every_workspace_and_offers_run_only_where_allowed(
     client: Client, acme: Workspace, owner: AbstractUser
 ) -> None:
-    beta = create_workspace("Beta", "beta", user("beta-owner"))
-    join(beta, owner, Role.MEMBER)
+    beta = create_workspace("Beta", "beta", make_user("beta-owner"))
+    add_member(beta, owner, Role.MEMBER)
     create_api_token(membership(acme, owner), "Acme laptop", "run", 30)
     create_api_token(membership(beta, owner), "Beta laptop", "read", 30)
     client.force_login(owner)
@@ -112,7 +103,7 @@ def test_the_list_covers_every_workspace_and_offers_run_only_where_allowed(
 def test_tokens_cannot_be_created_for_another_workspace(
     client: Client, owner: AbstractUser
 ) -> None:
-    other = create_workspace("Other", "other", user("stranger"))
+    other = create_workspace("Other", "other", make_user("stranger"))
     client.force_login(owner)
 
     assert create(client, other).status_code == 404
@@ -136,8 +127,8 @@ def test_expiry_must_be_within_the_server_maximum(
 def test_people_see_and_revoke_only_their_own_tokens(
     client: Client, acme: Workspace, owner: AbstractUser
 ) -> None:
-    person = user("member")
-    join(acme, person, Role.MEMBER)
+    person = make_user("member")
+    add_member(acme, person, Role.MEMBER)
     mine = create_api_token(membership(acme, owner), "Owner's", "read", 30)
     theirs = create_api_token(membership(acme, person), "Member's", "read", 30)
 
@@ -153,8 +144,8 @@ def test_people_see_and_revoke_only_their_own_tokens(
 def test_tokens_from_a_workspace_the_person_left_are_not_listed(
     client: Client, acme: Workspace, owner: AbstractUser
 ) -> None:
-    beta = create_workspace("Beta", "beta", user("beta-owner"))
-    join(beta, owner, Role.ADMIN)
+    beta = create_workspace("Beta", "beta", make_user("beta-owner"))
+    add_member(beta, owner, Role.ADMIN)
     create_api_token(membership(beta, owner), "Beta laptop", "run", 30)
     membership(beta, owner).delete()
     client.force_login(owner)
@@ -174,8 +165,8 @@ def test_tokens_cannot_manage_tokens(acme: Workspace, owner: AbstractUser) -> No
 def test_overview_says_whether_this_person_has_a_usable_token(
     client: Client, acme: Workspace, owner: AbstractUser
 ) -> None:
-    person = user("member")
-    join(acme, person, Role.MEMBER)
+    person = make_user("member")
+    add_member(acme, person, Role.MEMBER)
     create_api_token(membership(acme, person), "Member's", "read", 30)
     client.force_login(owner)
     assert client.get("/api/overview").json()["has_agent_token"] is False

@@ -3,17 +3,14 @@ from typing import Any, cast
 
 import pytest
 from dbos import DBOSClient
-from django.contrib.auth import get_user_model
-from django.utils import timezone
 
-from secondshift.jobs.models import Job
-from secondshift.jobs.tests.plans import stored_plan
-from secondshift.repositories.models import Repository
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
+from secondshift.jobs.tests.factories import make_job
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration.reconciliation import reconcile_terminal_workflows
+from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_user
 
 
 class FakeDBOSClient:
@@ -28,37 +25,20 @@ class FakeDBOSClient:
 
 
 def create_run(*, status: str, workflow_id: str) -> Run:
-    user = get_user_model().objects.create_user(username=f"owner-{workflow_id}")
+    user = make_user(f"owner-{workflow_id}")
     workspace = create_workspace(
         name=f"Workspace {workflow_id}",
         slug=f"workspace-{workflow_id}",
         owner=user,
     )
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name=f"local/{workflow_id}",
-        enabled=True,
-        config_sha="abc123",
+    repository = make_repository(
+        workspace, f"local/{workflow_id}", enabled=True, config_sha="abc123"
     )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=".agents/skills/review/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="config-hash",
-        enabled=True,
+    job = make_job(
+        repository, cron="0 9 * * 1", config_hash="config-hash", enabled=True
     )
-    return Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        execution_plan=stored_plan(),
-        job=job,
-        status=status,
-        commit_sha="abc123",
-        scheduled_for=timezone.now(),
-        dbos_workflow_id=workflow_id,
+    return make_run(
+        job, status=status, commit_sha="abc123", dbos_workflow_id=workflow_id
     )
 
 

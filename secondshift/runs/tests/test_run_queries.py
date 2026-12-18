@@ -2,7 +2,6 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.test import Client
 from django.utils import timezone
 
@@ -15,10 +14,11 @@ from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run, RunFailure
 from secondshift.workspaces.dao import create_workspace, workspace_owner
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 
 def make_workspace(slug: str) -> Workspace:
-    user = get_user_model().objects.create_user(username=f"{slug}-owner")
+    user = make_user(f"{slug}-owner")
     return create_workspace(name=slug, slug=slug, owner=user)
 
 

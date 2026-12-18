@@ -1,46 +1,25 @@
 from dataclasses import replace
 
 import pytest
-from django.contrib.auth import get_user_model
 
-from secondshift.connections.execution import choose_execution
 from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import connect_model
 from secondshift.jobs import planner
 from secondshift.jobs.manifest import TaskManifest
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.readiness import readiness_problems
-from secondshift.repositories.models import Repository
+from secondshift.jobs.tests.factories import make_job
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runner_protocol.agents import AgentBackend
-from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_workspace
 
 
 def create_job(db) -> Job:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="example/project",
-    )
-    model = Connection.objects.create(
-        workspace=workspace,
-        provider=Connection.Provider.ANTHROPIC,
-        kind=Connection.Kind.MODEL,
-        display_name="Anthropic",
-        status=Connection.Status.CONNECTED,
-        allowed_models=["claude-opus-5-5"],
-        default_model="claude-opus-5-5",
-    )
-    choose_execution(model.workspace, model=model)
-    return Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=".agents/skills/review/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="abc",
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace)
+    connect_model(workspace)
+    return make_job(repository, cron="0 9 * * 1", config_hash="abc")
 
 
 def test_plan_fails_closed_without_grant(db) -> None:

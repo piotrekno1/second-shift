@@ -2,45 +2,31 @@ import json
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from secondshift.connections.execution import choose_execution
-from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import connect_model
 from secondshift.jobs.models import CapabilityRequest, Job
-from secondshift.jobs.tests.plans import stored_plan
+from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.artifacts import store_run_text
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run, Task
+from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 from secondshift.workspaces.tokens import create_api_token
 
 LOCAL_PATH = "/tmp/secret-project"
 
 
-def make_job(workspace: Workspace, key: str, repository: Repository) -> Job:
-    return Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key=key,
-        name=key.title(),
-        skill_path=f".agents/skills/{key}/SKILL.md",
-        cron="0 9 * * 1",
-        timezone="UTC",
-        config_hash="config-hash",
-    )
-
-
 @pytest.fixture
 def owner(db: object) -> AbstractUser:
-    return get_user_model().objects.create_user(username="owner", email="o@x.dev")
+    return make_user(email="o@x.dev")
 
 
 @pytest.fixture
@@ -50,9 +36,9 @@ def workspace(owner: AbstractUser) -> Workspace:
 
 @pytest.fixture
 def repository(workspace: Workspace) -> Repository:
-    return Repository.objects.create(
-        workspace=workspace,
-        full_name="local/project",
+    return make_repository(
+        workspace,
+        "local/project",
         source_type=Repository.SourceType.LOCAL,
         local_path=LOCAL_PATH,
         clone_url="https://github.com/local/project.git",
@@ -63,17 +49,8 @@ def repository(workspace: Workspace) -> Repository:
 
 @pytest.fixture
 def job(workspace: Workspace, repository: Repository) -> Job:
-    model = Connection.objects.create(
-        workspace=workspace,
-        provider=Connection.Provider.ANTHROPIC,
-        kind=Connection.Kind.MODEL,
-        display_name="Anthropic",
-        status=Connection.Status.CONNECTED,
-        allowed_models=["claude-opus-5-5"],
-        default_model="claude-opus-5-5",
-    )
-    choose_execution(model.workspace, model=model)
-    return make_job(workspace, "review", repository)
+    connect_model(workspace)
+    return make_job(repository, cron="0 9 * * 1")
 
 
 @pytest.fixture
@@ -118,7 +95,7 @@ def error_text(result: dict[str, Any]) -> str:
 def test_list_jobs_says_which_jobs_are_ready_and_why_not(
     owner: AbstractUser, job: Job, repository: Repository
 ) -> None:
-    blocked = make_job(job.workspace, "triage", repository)
+    blocked = make_job(repository, "triage", cron="0 9 * * 1")
     blocked.enabled = True
     blocked.save()
     CapabilityRequest.objects.create(
@@ -144,7 +121,7 @@ def list_jobs_queries(secret: str) -> int:
 
 def add_blocked_jobs(workspace: Workspace, repository: Repository, keys: str) -> None:
     for key in keys.split():
-        blocked = make_job(workspace, key, repository)
+        blocked = make_job(repository, key, cron="0 9 * * 1")
         CapabilityRequest.objects.create(
             job=blocked, binding="github", kind=CapabilityRequest.Kind.MCP
         )
@@ -165,12 +142,12 @@ def test_list_jobs_runs_the_same_queries_for_more_jobs(
 def test_get_job_reads_only_the_token_s_workspace(
     owner: AbstractUser, job: Job
 ) -> None:
-    other_owner = get_user_model().objects.create_user(username="x", email="x@x.dev")
+    other_owner = make_user("x", email="x@x.dev")
     other = create_workspace("Other", "other", other_owner)
-    other_repository = Repository.objects.create(
-        workspace=other, full_name="other/repo", enabled=True, config_sha="def"
+    other_repository = make_repository(
+        other, "other/repo", enabled=True, config_sha="def"
     )
-    theirs = make_job(other, "secret", other_repository)
+    theirs = make_job(other_repository, "secret", cron="0 9 * * 1")
     secret = token(owner, "read")
 
     mine = call(secret, "get_job", job_id=job.pk)["structuredContent"]
@@ -225,15 +202,7 @@ def test_run_job_explains_why_a_job_cannot_run(
 def test_runs_and_reports_can_be_read_and_reports_are_marked_untrusted(
     owner: AbstractUser, job: Job, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        execution_plan=stored_plan(),
-        job=job,
-        scheduled_for=timezone.now(),
-        status=Run.Status.SUCCEEDED,
-        finished_at=timezone.now(),
-    )
+    run = make_run(job, status=Run.Status.SUCCEEDED, finished_at=timezone.now())
     stored = store_run_text(run, "# Findings\n\nAll good.")
     Run.objects.filter(pk=run.pk).update(output_path=stored.path)
     secret = token(owner, "read")
@@ -255,13 +224,7 @@ def test_runs_and_reports_can_be_read_and_reports_are_marked_untrusted(
 def test_a_run_without_a_report_returns_an_empty_one(
     owner: AbstractUser, job: Job
 ) -> None:
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        execution_plan=stored_plan(),
-        job=job,
-        scheduled_for=timezone.now(),
-    )
+    run = make_run(job)
 
     report = call(token(owner, "read"), "get_run_report", run_id=run.pk)
 

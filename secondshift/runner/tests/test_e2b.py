@@ -29,21 +29,11 @@ from secondshift.runner.backends.e2b import (
     template_size,
     template_tag,
 )
-from secondshift.runner.models import RunnerSession
+from secondshift.runner.tests.factories import SESSION_ID, SPEC, make_session
 from secondshift.runner.tests.test_namespace import VmDocker, tar_with
-from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
+from secondshift.runner_protocol.sessions import RunnerProtocolError
 
 API_KEY = "e2b_secret-key"
-SPEC = RunnerSessionSpec(
-    run_id=7,
-    session_key="7" * 32,
-    repository="example/project",
-    commit_sha="a" * 40,
-    environment="python",
-    source_sha256="d" * 64,
-    time_limit_seconds=1800,
-)
-SESSION_ID = SPEC.session_id
 IMAGES = ["python:3.13-slim@sha256:ab", "proxy@sha256:ef"]
 
 
@@ -112,21 +102,6 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeSandboxApi:
     monkeypatch.setattr(e2b.Template, "list_builds", api.list_builds)
     monkeypatch.setattr(e2b, "E2BHost", lambda sandbox: sandbox)
     return api
-
-
-def session(tmp_path: Path, **fields: Any) -> RunnerSession:
-    return RunnerSession.objects.create(
-        session_id=SESSION_ID,
-        run_id=7,
-        repository="example/project",
-        commit_sha="a" * 40,
-        image="python",
-        source_sha256="d" * 64,
-        container_name="secondshift-run-7",
-        workspace_path=str(tmp_path / "sessions" / SESSION_ID / "workspace"),
-        status=RunnerSession.Status.ACTIVE,
-        **fields,
-    )
 
 
 def test_a_sandbox_has_no_way_out_no_dns_and_no_way_in(fake: FakeSandboxApi) -> None:
@@ -599,7 +574,7 @@ def test_setup_in_a_sandbox_goes_through_a_proxy_with_pinned_names(
     settings.RUNNER_WORK_ROOT = tmp_path
     settings.RUNNER_SETUP_NETWORK = "secondshift-setup"
     host = SandboxDocker()
-    record = session(tmp_path, setup=["npm ci"])
+    record = make_session(tmp_path, setup=["npm ci"])
     Path(record.workspace_path).mkdir(parents=True)
 
     setup.session_setup_proxy_address(host, record)

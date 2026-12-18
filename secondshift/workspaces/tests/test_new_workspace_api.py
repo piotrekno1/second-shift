@@ -1,20 +1,13 @@
 import json
 
 import pytest
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AbstractUser
 from django.http import HttpResponse
 from django.test import Client, override_settings
 
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
 from secondshift.workspaces.services import OWNED_WORKSPACE_LIMIT
-
-
-def user(name: str, *, staff: bool = False) -> AbstractUser:
-    return get_user_model().objects.create_user(
-        username=name, email=f"{name}@x.dev", is_staff=staff
-    )
+from secondshift.workspaces.tests.factories import make_user
 
 
 def create(client: Client, name: str) -> HttpResponse:
@@ -27,7 +20,7 @@ def create(client: Client, name: str) -> HttpResponse:
 
 @pytest.mark.django_db
 def test_staff_create_a_workspace_with_sign_up_closed(client: Client) -> None:
-    operator = user("operator", staff=True)
+    operator = make_user("operator", is_staff=True)
     create_workspace("Acme", "acme", operator)
     client.force_login(operator)
     assert client.get("/api/me").json()["can_create_workspace"] is True
@@ -49,7 +42,7 @@ def test_staff_create_a_workspace_with_sign_up_closed(client: Client) -> None:
 
 @pytest.mark.django_db
 def test_people_who_are_not_staff_cannot_with_sign_up_closed(client: Client) -> None:
-    person = user("person")
+    person = make_user("person")
     client.force_login(person)
     assert client.get("/api/me").json()["can_create_workspace"] is False
 
@@ -62,7 +55,7 @@ def test_people_who_are_not_staff_cannot_with_sign_up_closed(client: Client) -> 
 @pytest.mark.django_db
 @override_settings(SIGNUP_ENABLED=True)
 def test_anyone_can_with_sign_up_open_up_to_a_limit(client: Client) -> None:
-    client.force_login(user("person"))
+    client.force_login(make_user("person"))
     assert client.get("/api/me").json()["can_create_workspace"] is True
 
     for number in range(OWNED_WORKSPACE_LIMIT):
@@ -77,7 +70,7 @@ def test_anyone_can_with_sign_up_open_up_to_a_limit(client: Client) -> None:
 
 @pytest.mark.django_db
 def test_a_workspace_needs_a_name(client: Client) -> None:
-    client.force_login(user("operator", staff=True))
+    client.force_login(make_user("operator", is_staff=True))
 
     response = create(client, "   ")
 

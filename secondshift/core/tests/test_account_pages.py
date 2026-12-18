@@ -1,6 +1,7 @@
 import pytest
-from django.contrib.auth import get_user_model
 from django.test import Client, override_settings
+
+from secondshift.workspaces.tests.factories import make_user
 
 
 @pytest.mark.django_db
@@ -18,9 +19,7 @@ def test_account_pages_use_the_secondshift_layout(client: Client, path: str) -> 
 
 @pytest.mark.django_db
 def test_signing_in_leaves_no_message_for_a_later_page(client: Client) -> None:
-    get_user_model().objects.create_user(
-        username="person", email="person@example.test", password="Zq8-long-enough"
-    )
+    make_user("person", email="person@example.test", password="Zq8-long-enough")
     client.post(
         "/accounts/login/",
         {"login": "person@example.test", "password": "Zq8-long-enough"},

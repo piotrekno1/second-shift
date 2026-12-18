@@ -9,8 +9,9 @@ from django.utils import timezone
 from secondshift.jobs.execution_plan import ExecutionPlan
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
+from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.plans import stored_plan
-from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.constants import RunStart
 from secondshift.runs.inputs import Payload
 from secondshift.runs.models import Run, RunFailure, Task
@@ -26,31 +27,22 @@ from secondshift.runs.services import (
     start_run,
 )
 from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_user
 
 
 @pytest.fixture
 def job(db: object, monkeypatch: pytest.MonkeyPatch) -> Job:
-    owner = get_user_model().objects.create_user(username="task-owner")
+    owner = make_user("task-owner")
     workspace = create_workspace(name="Tasks", slug="tasks", owner=owner)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="example/tasks",
-        enabled=True,
-        config_sha="original-commit",
+    repository = make_repository(
+        workspace, "example/tasks", enabled=True, config_sha="original-commit"
     )
     monkeypatch.setattr("secondshift.runs.services.enqueue_run", lambda run: None)
     monkeypatch.setattr(
         "secondshift.runs.services.build_execution_plan",
         lambda job: ExecutionPlan.model_validate(stored_plan()),
     )
-    return Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=".agents/skills/review/SKILL.md",
-        config_hash="original-config",
-    )
+    return make_job(repository, config_hash="original-config")
 
 
 def test_a_manual_run_records_who_assigned_it(job: Job) -> None:

@@ -16,6 +16,7 @@ from secondshift.github import repos, rest
 from secondshift.github.errors import GitHubError
 from secondshift.jobs import autosync, repository_sync
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
+from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.test_external_skill_jobs import head, project
 from secondshift.repositories.dao import requested_syncs
 from secondshift.repositories.external_skills import SkillReader
@@ -24,6 +25,7 @@ from secondshift.repositories.github.access import github_access
 from secondshift.repositories.github.views import STATE_KEY
 from secondshift.repositories.mirrors import SYNCED_REF, mirror_path
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.repositories.tests.fixtures import run_git
 from secondshift.repositories.tests.github_fakes import fake_github
 from secondshift.repositories.tests.test_autosync import sync_moved_repositories
@@ -33,6 +35,7 @@ from secondshift.repositories.tests.test_local import (
 )
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 
 def add_and_sync(
@@ -182,11 +185,8 @@ def test_sync_fetches_into_the_mirror_before_advancing_jobs(
 ) -> None:
     source = tmp_path / "source"
     create_local_repository(source)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        github_connection=source_connection,
-        full_name="owner/project",
-        external_id="7",
+    repository = make_repository(
+        workspace, "owner/project", github_connection=source_connection, external_id="7"
     )
     fake_github(monkeypatch)
     original = github_sync.authenticated_git
@@ -287,11 +287,8 @@ def test_autosync_picks_up_the_first_manifest_of_a_disabled_repository(
     run_git(source, "config", "user.name", "SecondShift Test")
     run_git(source, "commit", "--allow-empty", "-m", "Start")
     fetch_from_local_source(monkeypatch, source, settings, tmp_path)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        github_connection=source_connection,
-        full_name="owner/project",
-        external_id="7",
+    repository = make_repository(
+        workspace, "owner/project", github_connection=source_connection, external_id="7"
     )
     repository_sync.sync_github_repository(repository)
     monkeypatch.setattr(
@@ -337,11 +334,8 @@ def test_autosync_retries_a_linked_skill_on_an_unchanged_commit(
     served = tmp_path / "github" / "vendor" / "skills.git"
     hidden = tmp_path / "unreachable.git"
     served.rename(hidden)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        github_connection=source_connection,
-        full_name="owner/project",
-        external_id="7",
+    repository = make_repository(
+        workspace, "owner/project", github_connection=source_connection, external_id="7"
     )
 
     repository = repository_sync.sync_github_repository(repository)
@@ -363,11 +357,8 @@ def test_autosync_retries_a_linked_skill_on_an_unchanged_commit(
 def test_revoked_connection_blocks_sync(workspace: Any, source_connection: Any) -> None:
     source_connection.status = Connection.Status.REVOKED
     source_connection.save()
-    repository = Repository.objects.create(
-        workspace=workspace,
-        github_connection=source_connection,
-        full_name="owner/project",
-        external_id="7",
+    repository = make_repository(
+        workspace, "owner/project", github_connection=source_connection, external_id="7"
     )
     with pytest.raises(GitHubError, match="disconnected"):
         repository_sync.sync_github_repository(repository)
@@ -376,10 +367,10 @@ def test_revoked_connection_blocks_sync(workspace: Any, source_connection: Any) 
 def test_failed_poll_is_visible_and_retains_last_revision(
     workspace: Any, source_connection: Any, app_settings: Any, monkeypatch: Any
 ) -> None:
-    repository = Repository.objects.create(
-        workspace=workspace,
+    repository = make_repository(
+        workspace,
+        "owner/project",
         github_connection=source_connection,
-        full_name="owner/project",
         external_id="7",
         config_sha="a" * 40,
         enabled=True,
@@ -400,7 +391,7 @@ def test_failed_poll_is_visible_and_retains_last_revision(
 def test_import_rejects_another_workspaces_connection(
     owner_client: Any, source_connection: Any
 ) -> None:
-    user = get_user_model().objects.create_user(username="other")
+    user = make_user("other")
     other = create_workspace(name="Other", slug="other", owner=user)
     source_connection.workspace = other
     source_connection.save()
@@ -415,11 +406,8 @@ def test_import_rejects_another_workspaces_connection(
 def test_repository_list_names_its_github_connection(
     owner_client: Any, workspace: Any, source_connection: Any
 ) -> None:
-    Repository.objects.create(
-        workspace=workspace,
-        github_connection=source_connection,
-        full_name="owner/project",
-        external_id="7",
+    make_repository(
+        workspace, "owner/project", github_connection=source_connection, external_id="7"
     )
     listed = owner_client.get("/api/repositories").json()
     assert [item["github_connection_id"] for item in listed] == [source_connection.pk]
@@ -428,11 +416,8 @@ def test_repository_list_names_its_github_connection(
 def test_repository_rename_does_not_reuse_existing_scope(
     workspace: Any, source_connection: Any, monkeypatch: Any
 ) -> None:
-    repository = Repository.objects.create(
-        workspace=workspace,
-        github_connection=source_connection,
-        full_name="owner/project",
-        external_id="7",
+    repository = make_repository(
+        workspace, "owner/project", github_connection=source_connection, external_id="7"
     )
     fake_github(monkeypatch, full_name="another/project")
     with pytest.raises(GitHubError, match="renamed"):
@@ -481,7 +466,7 @@ def test_branch_endpoint_enforces_workspace_access(
     assert response.status_code == 200
     assert response.json() == ["main", "release"]
     branches.assert_called_once_with(source_connection, 7)
-    user = get_user_model().objects.create_user(username="branch-outsider")
+    user = make_user("branch-outsider")
     other = create_workspace(name="Other", slug="branch-other", owner=user)
     source_connection.workspace = other
     source_connection.save()
@@ -551,10 +536,10 @@ def test_a_failed_first_sync_keeps_the_repository_with_the_problem(
 def test_an_autosync_check_mints_one_token_per_repository(
     workspace: Any, source_connection: Any, app_settings: Any, monkeypatch: Any
 ) -> None:
-    Repository.objects.create(
-        workspace=workspace,
+    make_repository(
+        workspace,
+        "owner/project",
         github_connection=source_connection,
-        full_name="owner/project",
         external_id="7",
         checked_sha="a" * 40,
     )
@@ -682,10 +667,10 @@ def test_autosync_checks_token_repositories_and_skips_app_ones_without_the_app(
 ) -> None:
     settings.GITHUB_APP_ID = ""
     for source, name in ((source_connection, "app"), (token_connection, "pat")):
-        Repository.objects.create(
-            workspace=workspace,
+        make_repository(
+            workspace,
+            f"owner/{name}",
             github_connection=source,
-            full_name=f"owner/{name}",
             external_id=str(len(name)),
             checked_sha="a" * 40,
         )
@@ -716,33 +701,24 @@ def test_unconfigured_app_opens_token_setup(owner_client: Any, settings: Any) ->
 
 
 def add_job(repository: Repository) -> Job:
-    return Job.objects.create(
-        workspace=repository.workspace,
-        repository=repository,
-        key="health",
-        name="Health",
-        skill_path=".agents/skills/health/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-        enabled=True,
-    )
+    return make_job(repository, "health", cron="0 9 * * 1", enabled=True)
 
 
 def test_deleting_a_github_source_removes_its_repositories_but_keeps_them(
     workspace: Any, source_connection: Any, owner_client: Any
 ) -> None:
-    active = Repository.objects.create(
-        workspace=workspace,
+    active = make_repository(
+        workspace,
+        "owner/project",
         github_connection=source_connection,
-        full_name="owner/project",
         external_id="7",
         enabled=True,
     )
     removed_at = timezone.now()
-    removed = Repository.objects.create(
-        workspace=workspace,
+    removed = make_repository(
+        workspace,
+        "owner/old",
         github_connection=source_connection,
-        full_name="owner/old",
         external_id="8",
         removed_at=removed_at,
     )
@@ -770,10 +746,10 @@ def test_a_repository_added_again_after_its_source_was_deleted_keeps_its_history
     github_metadata: None,
     monkeypatch: Any,
 ) -> None:
-    repository = Repository.objects.create(
-        workspace=workspace,
+    repository = make_repository(
+        workspace,
+        "owner/project",
         github_connection=source_connection,
-        full_name="owner/project",
         external_id="7",
         enabled=True,
     )
@@ -826,11 +802,8 @@ def test_a_github_sync_leaves_a_repository_removed_during_it_alone(
 ) -> None:
     source = tmp_path / "source"
     create_local_repository(source)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        github_connection=source_connection,
-        full_name="owner/project",
-        external_id="7",
+    repository = make_repository(
+        workspace, "owner/project", github_connection=source_connection, external_id="7"
     )
     fetch_from_local_source(monkeypatch, source, settings, tmp_path)
     read = repository_sync.read_committed_config
@@ -865,10 +838,10 @@ def test_a_github_repository_is_added_only_with_its_sync_request(
 ) -> None:
     removed_at = timezone.now() if removed else None
     if removed:
-        Repository.objects.create(
-            workspace=workspace,
+        make_repository(
+            workspace,
+            "owner/project",
             github_connection=source_connection,
-            full_name="owner/project",
             external_id="7",
             removed_at=removed_at,
         )

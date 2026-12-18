@@ -5,7 +5,6 @@ from typing import Any
 
 import httpx
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.test import Client
 
@@ -15,41 +14,31 @@ from secondshift.jobs import capability_needs as capability_needs_module
 from secondshift.jobs.capability_needs import capability_needs
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.jobs.planner import build_execution_plan
+from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.models import Repository
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.models import Run, RunEvent
 from secondshift.runs.orchestration.workflows import notify
 from secondshift.runs.reporting.notifications import notification_targets
+from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 
 @pytest.fixture
 def setup(db: object) -> tuple[AbstractUser, Workspace, Repository]:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="local/project",
+    repository = make_repository(
+        workspace,
+        "local/project",
         source_type=Repository.SourceType.LOCAL,
         local_path="/tmp/project",
         enabled=True,
         config_sha="abc123",
     )
     return user, workspace, repository
-
-
-def make_job(repository: Repository, key: str) -> Job:
-    return Job.objects.create(
-        workspace=repository.workspace,
-        repository=repository,
-        key=key,
-        name=key.title(),
-        skill_path=f".agents/skills/{key}/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-    )
 
 
 def notify_request(job: Job, required: bool = True) -> CapabilityRequest:
@@ -167,10 +156,8 @@ def test_finished_run_notifies_only_still_approved_webhooks(
         status=JobGrant.Status.APPROVED,
         reviewed_by=user,
     )
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    run = make_run(
+        job,
         status=Run.Status.FAILED,
         commit_sha="abc123",
         scheduled_for=datetime(2026, 10, 1, tzinfo=UTC),
@@ -205,16 +192,14 @@ def test_a_binding_some_repositories_cannot_use_names_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _, workspace, local = setup
-    other = Repository.objects.create(
-        workspace=workspace,
-        full_name="local/other",
+    other = make_repository(
+        workspace,
+        "local/other",
         source_type=Repository.SourceType.LOCAL,
         local_path="/tmp/other",
         enabled=True,
     )
-    on_github = Repository.objects.create(
-        workspace=workspace, full_name="acme/web", external_id="7", enabled=True
-    )
+    on_github = make_repository(workspace, "acme/web", external_id="7", enabled=True)
     for repository in (local, other, on_github):
         CapabilityRequest.objects.create(
             job=make_job(repository, "review"),

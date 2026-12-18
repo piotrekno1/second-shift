@@ -3,20 +3,20 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.utils import timezone
 from pydantic import ValidationError
 
 from secondshift.jobs.manifest import JobManifest, load_manifest
 from secondshift.jobs.models import Job
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.artifacts import artifact_storage, store_run_text
 from secondshift.runs.execution.run import run_prompt
 from secondshift.runs.history import CUT_NOTE, previous_reports
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration.workflows import create_scheduled_run_step
 from secondshift.runs.services import create_run
-from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_workspace
 
 
 @pytest.fixture(autouse=True)
@@ -32,9 +32,8 @@ def artifact_root(settings, tmp_path: Path) -> None:
 
 @pytest.fixture
 def repository(db) -> Repository:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    return Repository.objects.create(workspace=workspace, full_name="example/project")
+    workspace = make_workspace()
+    return make_repository(workspace)
 
 
 def make_job(repository: Repository, key: str = "review", history: int = 2) -> Job:

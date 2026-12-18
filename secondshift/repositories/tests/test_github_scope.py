@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-from django.contrib.auth import get_user_model
 
 from secondshift.connections.models import Connection
 from secondshift.github.identity import github_remote_name
@@ -13,6 +12,7 @@ from secondshift.repositories.models import Repository
 from secondshift.repositories.tests.test_local import create_local_repository
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 
 @pytest.mark.parametrize(
@@ -79,7 +79,7 @@ def test_inspection_records_sanitized_github_origin(
 @pytest.mark.django_db
 def test_changing_origin_requires_a_new_approval(tmp_path: Path) -> None:
 
-    owner = get_user_model().objects.create_user(username="origin-owner")
+    owner = make_user("origin-owner")
     workspace = create_workspace(name="Origin", slug="origin", owner=owner)
     Connection.objects.create(
         workspace=workspace,

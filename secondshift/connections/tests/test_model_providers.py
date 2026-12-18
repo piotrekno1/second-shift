@@ -5,7 +5,6 @@ from typing import Any
 
 import httpx
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.test import Client
 
@@ -13,13 +12,14 @@ from secondshift.connections import model_providers
 from secondshift.connections.models import Connection
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 KEY = "sk-provider-secret-key"
 
 
 @pytest.fixture
 def owner(db: object) -> tuple[AbstractUser, Workspace]:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     return user, create_workspace(name="Test", slug="test", owner=user)
 
 

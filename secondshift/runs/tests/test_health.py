@@ -6,15 +6,13 @@ from django.test import Client
 from django.utils import timezone
 
 from secondshift.gateway.models import ModelUsage
-from secondshift.jobs.tests.plans import stored_plan
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run, RunFailure
 from secondshift.runs.reporting.health import (
     failing_jobs,
     runs_by_day,
     week_summary,
 )
+from secondshift.runs.tests.factories import make_run
 from secondshift.runs.tests.test_run_queries import make_job, make_workspace
 from secondshift.workspaces.dao import workspace_owner
 
@@ -28,11 +26,8 @@ def add_run(
     summary: str = "",
     failure: RunFailure | str = "",
 ) -> Run:
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        execution_plan=stored_plan(),
-        job=job,
+    run = make_run(
+        job,
         status=status,
         commit_sha="abc",
         summary=summary,
@@ -133,11 +128,8 @@ def test_overview_reports_failing_jobs_and_weekly_numbers(client: Client) -> Non
     job = make_job(workspace, "acme/api", "review")
     job.enabled = True
     job.save(update_fields=["enabled"])
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        execution_plan=stored_plan(),
-        job=job,
+    run = make_run(
+        job,
         status=Run.Status.FAILED,
         commit_sha="abc",
         summary="Couldn't start the sandbox: Runner answered HTTP 500.",

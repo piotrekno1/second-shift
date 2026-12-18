@@ -2,7 +2,6 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.test import Client
 from django.utils import timezone
 from pydantic import ValidationError
@@ -19,11 +18,10 @@ from secondshift.jobs.manifest import RepositoryManifest
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.tests.test_planner import create_job
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
 from secondshift.runs.execution.budgets import Budget, budget_failure, budget_reason
 from secondshift.runs.execution.model_gateway import issue_run_token
 from secondshift.runs.models import Run, RunFailure
+from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.dao import workspace_owner
 from secondshift.workspaces.limits import (
     LIMIT_SPECS,
@@ -32,6 +30,7 @@ from secondshift.workspaces.limits import (
     validate_overrides,
 )
 from secondshift.workspaces.models import WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 
 def test_owners_can_raise_a_long_jobs_limits_without_a_server_change() -> None:
@@ -204,7 +203,7 @@ def test_out_of_range_limits_are_refused(client: Client, job: Job) -> None:
 
 @pytest.mark.django_db
 def test_only_the_owner_changes_limits(client: Client, job: Job) -> None:
-    member = get_user_model().objects.create_user(username="member")
+    member = make_user("member")
     WorkspaceMembership.objects.create(workspace=job.workspace, user=member)
     client.force_login(member)
 
@@ -256,12 +255,9 @@ def test_the_gateway_token_uses_the_frozen_budget(job: Job) -> None:
     job.token_budget = 7_000_000
     job.max_spend_cents = 900
     job.save()
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    run = make_run(
+        job,
         commit_sha="abc",
-        scheduled_for=timezone.now(),
         started_at=timezone.now(),
         execution_plan=build_execution_plan(job).stored(),
     )
@@ -285,16 +281,13 @@ def test_a_spend_stop_names_the_amount_in_dollars(ceilings: Any) -> None:
 
 @pytest.mark.django_db
 def test_a_run_stopped_by_a_limit_says_so(client: Client, job: Job) -> None:
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    run = make_run(
+        job,
         commit_sha="abc",
-        scheduled_for=timezone.now(),
         status=Run.Status.FAILED,
-        summary=budget_failure(Budget.TOKENS, 2_000_000).summary,
+        summary=budget_failure(Budget.TOKENS, 2000000).summary,
         failure=RunFailure.BUDGET,
-        failure_reason=budget_reason(Budget.TOKENS, 2_000_000),
+        failure_reason=budget_reason(Budget.TOKENS, 2000000),
         execution_plan=build_execution_plan(job).stored(),
     )
     client.force_login(workspace_owner(job.workspace))
@@ -410,13 +403,8 @@ def test_models_show_prices_and_the_most_a_run_can_spend(
 def test_a_run_shows_its_spend_cap(client: Client, job: Job) -> None:
     job.max_spend_cents = 350
     job.save()
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
-        commit_sha="abc",
-        scheduled_for=timezone.now(),
-        execution_plan=build_execution_plan(job).stored(),
+    run = make_run(
+        job, commit_sha="abc", execution_plan=build_execution_plan(job).stored()
     )
     client.force_login(workspace_owner(job.workspace))
 
@@ -425,12 +413,9 @@ def test_a_run_shows_its_spend_cap(client: Client, job: Job) -> None:
 
 def finished_run(job: Job, status: str, *requests: tuple[int, int, int]) -> Run:
     """A run of the job with these (input, output, cache read) requests."""
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    run = make_run(
+        job,
         commit_sha="abc",
-        scheduled_for=timezone.now(),
         status=status,
         execution_plan=build_execution_plan(job).stored(),
     )

@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-from django.contrib.auth import get_user_model
 
 from secondshift.connections.models import Connection
 from secondshift.jobs.manifest import MAX_RUN_ISSUES, parse_manifest
@@ -11,8 +10,9 @@ from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.scheduling import next_occurrence
 from secondshift.jobs.tests.disk import sync_manifest
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.orchestration.schedules import desired_schedules
-from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_workspace
 
 
 def write_manifest(path: Path, tools: list[str]) -> None:
@@ -34,12 +34,8 @@ jobs:
 
 
 def test_expanding_tools_returns_existing_grant_to_pending(db, tmp_path: Path) -> None:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="example/project",
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace)
     connection = Connection.objects.create(
         workspace=workspace,
         provider=Connection.Provider.MCP,
@@ -64,11 +60,8 @@ def test_expanding_tools_returns_existing_grant_to_pending(db, tmp_path: Path) -
 
 
 def test_job_without_a_schedule_is_manual_only(db, tmp_path: Path) -> None:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project", enabled=True
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace, enabled=True)
     path = tmp_path / ".secondshift.yaml"
     path.write_text(
         """
@@ -108,11 +101,8 @@ jobs:
 def test_changing_the_schedule_moves_the_next_run(
     db, tmp_path: Path, schedule: str, zone: str
 ) -> None:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project", enabled=True
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace, enabled=True)
     path = tmp_path / ".secondshift.yaml"
     manifest = """
 jobs:
@@ -146,11 +136,8 @@ jobs:
 def test_a_job_dropped_from_the_manifest_is_marked_removed_until_named_again(
     db, tmp_path: Path
 ) -> None:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project", enabled=True
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace, enabled=True)
     path = tmp_path / ".secondshift.yaml"
     both = """
 jobs:
@@ -187,11 +174,8 @@ jobs:
 
 
 def test_sync_keeps_the_skill_text_for_people_to_read(db, tmp_path: Path) -> None:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project"
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace)
     path = tmp_path / ".secondshift.yaml"
     write_manifest(path, ["query_metrics"])
     skill = tmp_path / ".agents/skills/review/SKILL.md"
@@ -245,8 +229,7 @@ jobs:
 
 @pytest.fixture
 def repository(db: object) -> Repository:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
+    workspace = make_workspace()
     Connection.objects.create(
         workspace=workspace,
         provider=Connection.Provider.MCP,
@@ -254,7 +237,7 @@ def repository(db: object) -> Repository:
         binding_key="observability",
         display_name="Grafana",
     )
-    return Repository.objects.create(workspace=workspace, full_name="example/project")
+    return make_repository(workspace)
 
 
 def updated_at(repository: Repository) -> list[object]:
@@ -329,11 +312,8 @@ def test_a_connection_added_later_is_granted_on_the_next_sync(
 
 
 def test_sync_stores_the_triggers_a_job_names(db, tmp_path: Path) -> None:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project"
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace)
     path = tmp_path / ".secondshift.yaml"
     path.write_text(
         """
@@ -366,11 +346,8 @@ jobs:
 
 
 def test_a_job_can_ask_for_draft_pull_requests(db, tmp_path: Path) -> None:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project", config_sha="a" * 40
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace, config_sha="a" * 40)
     path = tmp_path / ".secondshift.yaml"
     path.write_text(
         """
@@ -397,11 +374,8 @@ jobs:
 
 
 def test_a_job_can_ask_to_open_issues(db, tmp_path: Path) -> None:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project", config_sha="a" * 40
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace, config_sha="a" * 40)
     path = tmp_path / ".secondshift.yaml"
     path.write_text(
         """

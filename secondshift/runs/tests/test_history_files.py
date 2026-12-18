@@ -3,7 +3,6 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.utils import timezone
 from pydantic_ai import ModelRetry
@@ -13,6 +12,7 @@ from secondshift.jobs.models import Job
 from secondshift.jobs.tests.plans import stored_plan
 from secondshift.repositories.models import Repository
 from secondshift.repositories.sources import SourceSnapshot
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs import history
 from secondshift.runs.artifacts import artifact_storage, saved_file_path
 from secondshift.runs.execution.run import run_prompt
@@ -22,7 +22,7 @@ from secondshift.runs.models import Run
 from secondshift.runs.orchestration import workflows
 from secondshift.runs.services import create_run
 from secondshift.runs.tests.test_workflows import FakeRunnerClient
-from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_workspace
 
 
 @pytest.fixture(autouse=True)
@@ -38,11 +38,8 @@ def artifact_root(settings, tmp_path: Path) -> None:
 
 @pytest.fixture
 def repository(db) -> Repository:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    return Repository.objects.create(
-        workspace=workspace, full_name="example/project", config_sha="a" * 40
-    )
+    workspace = make_workspace()
+    return make_repository(workspace, config_sha="a" * 40)
 
 
 def make_job(repository: Repository, key: str = "audit", history: int = 2) -> Job:

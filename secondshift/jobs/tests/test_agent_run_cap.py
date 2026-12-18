@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
 from django.test import Client
 from django.utils import timezone
@@ -11,7 +10,8 @@ from secondshift.connections.tests.fixtures import TOKEN
 from secondshift.connections.tests.test_agent_connections import runner_cleanup
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
-from secondshift.repositories.models import Repository
+from secondshift.jobs.tests.factories import make_job
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_run_record, create_task
 from secondshift.runs.models import Run
@@ -25,6 +25,7 @@ from secondshift.runs.services import (
     start_manual_run,
 )
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 pytestmark = pytest.mark.django_db
 
@@ -40,20 +41,10 @@ def job(agent_login: tuple[Workspace, AgentConnection, User]) -> Job:
     workspace, login, _ = agent_login
     workspace.default_agent_connection = login
     workspace.save(update_fields=["default_agent_connection"])
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="example/agents",
-        config_sha="a" * 40,
-        enabled=True,
+    repository = make_repository(
+        workspace, "example/agents", config_sha="a" * 40, enabled=True
     )
-    return Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path="SKILL.md",
-        config_hash="abc",
-    )
+    return make_job(repository, skill_path="SKILL.md", config_hash="abc")
 
 
 def finished_run(job: Job, hours_ago: float = 1, ready: bool = True) -> Run:
@@ -173,7 +164,7 @@ def test_only_the_login_owner_sets_its_cap(
     agent_login: tuple[Workspace, AgentConnection, User], client: Client
 ) -> None:
     workspace, login, _ = agent_login
-    other = get_user_model().objects.create_user(username="other-owner")
+    other = make_user("other-owner")
     WorkspaceMembership.objects.create(
         workspace=workspace, user=other, role=WorkspaceMembership.Role.OWNER
     )

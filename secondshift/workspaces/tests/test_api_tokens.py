@@ -15,19 +15,10 @@ from secondshift.workspaces.access import (
 )
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import ApiToken, Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import add_member, make_user
 from secondshift.workspaces.tokens import ApiTokenAuth, create_api_token
 
 Role = WorkspaceMembership.Role
-
-
-def user(name: str) -> AbstractUser:
-    return get_user_model().objects.create_user(username=name, email=f"{name}@x.dev")
-
-
-def join(workspace: Workspace, person: AbstractUser, role: str) -> WorkspaceMembership:
-    return WorkspaceMembership.objects.create(
-        workspace=workspace, user=person, role=role
-    )
 
 
 def signed(secret: str) -> HttpRequest:
@@ -40,7 +31,7 @@ def signed(secret: str) -> HttpRequest:
 
 @pytest.fixture
 def owner(db: object) -> AbstractUser:
-    person = user("owner")
+    person = make_user("owner")
     create_workspace("Acme", "acme", person)
     return person
 
@@ -93,9 +84,9 @@ def test_unknown_expired_and_revoked_tokens_do_not_sign_in(
 def test_a_creator_who_leaves_or_is_deactivated_loses_their_tokens(
     acme: Workspace,
 ) -> None:
-    leaving, disabled = user("leaving"), user("disabled")
-    join(acme, leaving, Role.ADMIN)
-    join(acme, disabled, Role.ADMIN)
+    leaving, disabled = make_user("leaving"), make_user("disabled")
+    add_member(acme, leaving, Role.ADMIN)
+    add_member(acme, disabled, Role.ADMIN)
     left = create_api_token(membership(acme, leaving), "Laptop", "run", 30)
     off = create_api_token(membership(acme, disabled), "Laptop", "run", 30)
 
@@ -137,8 +128,8 @@ def test_a_run_token_only_runs_and_resyncs_even_for_an_owner(
 
 
 def test_a_demoted_creator_s_run_token_can_only_read(acme: Workspace) -> None:
-    person = user("admin")
-    join(acme, person, Role.ADMIN)
+    person = make_user("admin")
+    add_member(acme, person, Role.ADMIN)
     new = create_api_token(membership(acme, person), "Laptop", "run", 30)
     WorkspaceMembership.objects.filter(user=person).update(role=Role.MEMBER)
 

@@ -7,7 +7,7 @@ import pytest
 from django.contrib.auth.models import User
 from django.test import Client
 
-from secondshift.jobs.models import Job
+from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.models import Repository
 from secondshift.repositories.tests.fixtures import PATH, REPOSITORY
 from secondshift.runs.constants import RunStart
@@ -82,14 +82,7 @@ def test_a_skill_from_another_repository_runs_again(
 
 
 def test_a_job_run_is_started_from_the_job(repository: Repository, owner: User) -> None:
-    job = Job.objects.create(
-        workspace=repository.workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=SKILL,
-        config_hash="hash",
-    )
+    job = make_job(repository, skill_path=SKILL)
     run = submit(repository, owner, {"name": "Review", "skill": SKILL})
     Run.objects.filter(pk=run.pk).update(job=job)
 

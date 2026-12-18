@@ -7,7 +7,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
-from django.contrib.auth import get_user_model
 from django.test import Client
 from django.utils import timezone
 
@@ -33,6 +32,7 @@ from secondshift.connections.repository_ref import RepositoryRef
 from secondshift.connections.services import revoke_connection
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 SERVER = "https://mcp.example.com/mcp"
 ISSUER = "https://auth.example.com"
@@ -160,7 +160,7 @@ def fake(monkeypatch) -> FakeServer:
 
 @pytest.fixture
 def owner(db) -> Any:
-    return get_user_model().objects.create_user(username="oauth-owner")
+    return make_user("oauth-owner")
 
 
 @pytest.fixture
@@ -218,7 +218,7 @@ def test_state_works_once_and_only_for_its_owner(
     fake: FakeServer, workspace: Workspace, owner: Any
 ) -> None:
     state = begin(fake, workspace, owner)
-    stranger = get_user_model().objects.create_user(username="stranger")
+    stranger = make_user("stranger")
     with pytest.raises(SignInError) as caught:
         complete_authorization(stranger, state, "good-code", "")
     assert caught.value.code == "invalid"
@@ -428,7 +428,7 @@ def test_inspect_and_start_api(
     )
     assert response.status_code == 200, response.content
     assert response.json()["authorize_url"].startswith(f"{ISSUER}/authorize?")
-    stranger = get_user_model().objects.create_user(username="not-owner")
+    stranger = make_user("not-owner")
     client.force_login(stranger)
     response = client.post(
         "/api/connections/mcp/inspect",

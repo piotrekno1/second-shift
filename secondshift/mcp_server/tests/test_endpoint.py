@@ -3,7 +3,6 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.http import Http404
 from django.test import Client
@@ -22,6 +21,7 @@ from secondshift.mcp_server.tools_registry import (
 from secondshift.workspaces.access import Action, current_workspace, require
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 from secondshift.workspaces.tokens import create_api_token
 
 PROTOCOL = {"MCP-Protocol-Version": "2025-11-25"}
@@ -85,7 +85,7 @@ def test_tools() -> Iterator[None]:
 
 @pytest.fixture
 def owner(db: object) -> AbstractUser:
-    person = get_user_model().objects.create_user(username="owner", email="o@x.dev")
+    person = make_user(email="o@x.dev")
     create_workspace("Acme", "acme", person)
     return person
 
@@ -206,7 +206,7 @@ def test_the_rate_limit_is_per_person_across_tokens(
 ) -> None:
     monkeypatch.setattr(throttle, "num_requests", 2)
     first, second = token(owner, "read"), token(owner, "read")
-    other = get_user_model().objects.create_user(username="other", email="t@x.dev")
+    other = make_user("other", email="t@x.dev")
     WorkspaceMembership.objects.create(
         workspace=Workspace.objects.get(slug="acme"), user=other
     )

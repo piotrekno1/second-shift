@@ -13,6 +13,7 @@ from secondshift.repositories.mirrors import locked_mirror
 from secondshift.repositories.models import Repository
 from secondshift.repositories.snapshots import SnapshotError
 from secondshift.repositories.sources import prune_source_cache, source_snapshot
+from secondshift.repositories.tests.factories import make_repository
 
 
 def git(repository: Path, *arguments: str) -> str:
@@ -40,7 +41,7 @@ def upstream(tmp_path: Path) -> tuple[Path, str]:
 @pytest.fixture
 def github_repository(workspace: Any, settings: Any, tmp_path: Path) -> Repository:
     settings.SOURCE_CACHE_ROOT = tmp_path / "sources"
-    return Repository.objects.create(workspace=workspace, full_name="owner/project")
+    return make_repository(workspace, "owner/project")
 
 
 def test_a_missing_commit_is_fetched_once_then_cached(
@@ -91,9 +92,9 @@ def test_local_snapshots_need_local_repositories_enabled(
 ) -> None:
     source, revision = upstream
     settings.SOURCE_CACHE_ROOT = tmp_path / "sources"
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="local/project",
+    repository = make_repository(
+        workspace,
+        "local/project",
         source_type=Repository.SourceType.LOCAL,
         local_path=str(source),
     )
@@ -143,9 +144,7 @@ def test_removed_repositories_lose_their_cache(
     github_repository: Repository, settings: Any, workspace: Any
 ) -> None:
     kept = fake_snapshot(settings, github_repository.pk, "a.tar.gz", 10, 0)
-    removed = Repository.objects.create(
-        workspace=workspace, full_name="owner/removed", removed_at=timezone.now()
-    )
+    removed = make_repository(workspace, "owner/removed", removed_at=timezone.now())
     gone = fake_snapshot(settings, removed.pk, "a.tar.gz", 10, 0)
     with locked_mirror(removed.pk) as mirror:
         pass

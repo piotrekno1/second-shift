@@ -7,7 +7,6 @@ from unittest.mock import Mock
 
 import pytest
 from asgiref.sync import async_to_sync
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
 from django.db import IntegrityError
 from django.test import Client
@@ -56,6 +55,7 @@ from secondshift.runs.tests.fixtures import SKILL
 from secondshift.runs.transitions import mark_running
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 pytestmark = [
     pytest.mark.django_db(transaction=True),
@@ -213,7 +213,7 @@ def test_http_submission_is_reviewable_and_workspace_scoped(
     ).json()
     assert listed["count"] == 1 and listed["items"][0]["id"] == run_id
     assert week_summary(repository.workspace).runs == 1
-    other = get_user_model().objects.create_user(username="other")
+    other = make_user("other")
     create_workspace("Other", "other", other)
     client.force_login(other)
     assert client.get(f"/api/runs/{run_id}").status_code == 404
