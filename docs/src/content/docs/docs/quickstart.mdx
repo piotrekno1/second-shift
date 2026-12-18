@@ -1,0 +1,207 @@
+---
+title: Try SecondShift locally
+description: Run the documentation drift skill on SecondShift's own repository, read what it found, see what got fixed, then point it at yours.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Have an agent check SecondShift's own docs against its code, then read its
+report. On 21 November, this check found:
+
+<figure class="qs-finding">
+  <figcaption>Documentation drift · 21 Nov 2026</figcaption>
+  <p><a href="https://github.com/piotrekno1/second-shift/blob/153371df30c1adb07d221781e52cb5a1b8209646/README.md#L47">README.md:47</a> and <a href="https://github.com/piotrekno1/second-shift/blob/153371df30c1adb07d221781e52cb5a1b8209646/docs/mcp.md">docs/mcp.md</a> sent readers to “Connect your agent” in the account menu. The actual path was <strong>API tokens → Create API token</strong>.</p>
+  <small>Codex · 3m 34s · 0 files changed</small>
+</figure>
+
+You'll run the same check on the same commit, then on today's code, and see
+which findings got fixed. Your own code stays out of it until the last step,
+and nothing runs on a schedule unless you turn it on.
+
+## Before you start
+
+- [Docker](https://docs.docker.com/get-started/get-docker/), running
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git
+- A model: an API key from Anthropic, OpenAI, OpenRouter or any
+  [OpenAI-compatible provider](/docs/models/), or a Claude Code or Codex
+  subscription
+
+<Aside type="caution" title="What a run costs">
+With an API key, your provider bills each run. The November run used about
+1.7 million tokens, most of the default budget of 2 million. Every run stops at
+its [run limits](/docs/spend/#run-limits). A subscription uses your plan's
+allowance instead.
+</Aside>
+
+## Install and start
+
+Choose how you'll pay for the model. The choice decides what the first start
+downloads.
+
+<Tabs syncKey="model-source">
+  <TabItem label="API key">
+    ```bash
+    uv tool install secondshift
+    secondshift up --no-agents
+    ```
+
+    `--no-agents` skips the Claude Code and Codex images, so the first start
+    is quick.
+  </TabItem>
+  <TabItem label="Claude Code or Codex">
+    ```bash
+    uv tool install secondshift
+    secondshift up
+    ```
+
+    The first start downloads Docker's Claude Code and Codex images, about
+    7 GB together. Later starts reuse them.
+  </TabItem>
+</Tabs>
+
+SecondShift opens your dashboard when it is ready. Keep this terminal open.
+Press Ctrl+C to stop SecondShift.
+
+## Add our repository
+
+In a second terminal, clone SecondShift and move it back to the commit the
+November run checked:
+
+```bash
+git clone https://github.com/piotrekno1/second-shift.git
+cd second-shift
+git reset --hard 153371df
+```
+
+<Steps>
+
+1. In the dashboard, open **Repositories** and choose **Add repository**.
+2. Choose **Local folder** if asked, and enter the path of the `second-shift`
+   folder. Browse finds it too.
+
+</Steps>
+
+SecondShift reads the jobs in the repository's `.secondshift.yaml` and lists
+them on **Jobs**. Their schedules start paused, so nothing runs until you
+choose **Run now** or resume a schedule.
+
+## Connect your model
+
+<Tabs syncKey="model-source">
+  <TabItem label="API key">
+    Open **Models**, choose **Add API key**, pick the provider, paste the key
+    and choose a model that supports tool calling.
+  </TabItem>
+  <TabItem label="Claude Code or Codex">
+    Open **Models**, choose **Add subscription**, and sign in with Claude Code
+    or Codex.
+  </TabItem>
+</Tabs>
+
+The model marked **Runs jobs** handles every run. If none is marked, choose
+**Use for jobs** on yours.
+
+![The Models page: an Anthropic API key marked Runs jobs, and two subscription logins](/screenshots/control/models.png)
+
+## Run the review
+
+Open **Jobs**, then **Documentation drift**, and choose **Run now**. Open the
+run from **Recent runs**.
+
+SecondShift starts a fresh sandbox with a copy of the repository and no
+network access. The agent reads the docs, compares them with the code, and
+writes a report. **Timeline** shows each file it read and command it ran while
+it works. The November run took three and a half minutes.
+
+## What did it find?
+
+When the run finishes, its page shows:
+
+- **Report**: broken links, paths and commands, and names that no longer
+  match the code, each with its file and line and the likely fix. If nothing is
+  wrong, it says so.
+- **Timeline**: what the agent did to reach those findings.
+- **Tokens** at the top of the page. **Runs** lists each run's cost when it ran
+  on an API key.
+
+The agent is a model, so its wording and its list will differ from the
+November run. Expect the menu step above, or something like it.
+
+## See what got fixed
+
+The job keeps its previous report (`history: 1` in `.secondshift.yaml`), so the
+next run can tell new findings from old ones. Bring your clone up to date:
+
+```bash
+git pull
+```
+
+SecondShift notices that the branch moved and syncs it. To apply it right
+away, open the repository and choose **Resync**. Then choose **Run now** on
+**Documentation drift** again.
+
+The new report marks each finding as new or still open, and lists what got
+fixed since the last run. The menu step from November should be on that list. That comparison is what a recurring
+job gives you that a one-off prompt to an agent doesn't.
+
+## Try it on your own repository
+
+<Steps>
+
+1. Copy [`examples/docs-drift`](https://github.com/piotrekno1/second-shift/tree/main/examples/docs-drift)
+   into your repository: its `.agents/skills/docs-drift` folder and its
+   `.secondshift.yaml`. If you already have a `.secondshift.yaml`, add the job
+   to it.
+
+   ```yaml
+   version: 1
+   jobs:
+     docs-drift:
+       name: Documentation drift
+       skill: .agents/skills/docs-drift/SKILL.md
+       schedule: "0 8 * * 1"   # Mondays at 08:00
+       timezone: UTC
+       history: 1
+   ```
+
+2. Commit, then add your repository on **Repositories** as you did ours.
+3. Open the job and choose **Run now**.
+4. To get a report every Monday, choose **Resume schedule**. The job page shows
+   the next run.
+
+</Steps>
+
+![A job page with its schedule paused: Resume schedule and Run now at the top](/screenshots/job-schedule-paused.jpg)
+
+Scheduled runs need SecondShift running when they are due. On a laptop, that
+means awake with `secondshift up` open. For a team, or for jobs that should
+run whether or not your laptop is open, [deploy it on a server](/docs/production-deployment/).
+
+<details>
+<summary>If something goes wrong</summary>
+
+- **The dashboard did not open.** Run `secondshift login` for a new sign-in
+  link, or `secondshift status` to see the address and service health.
+- **Port 8000 is taken.** Start with `secondshift up --port 8080`.
+- **The subscription images fail to download.** Start with
+  `secondshift up --no-agents` and use an API key.
+- **A run failed.** Its page says why. For more, run
+  `secondshift logs --follow` while you run it again.
+
+More commands, logs and upgrades are in [Run locally](/docs/running-locally/).
+
+</details>
+
+## Stop and clean up
+
+Press Ctrl+C in the terminal running SecondShift. Your repositories, runs and
+reports stay in `~/.secondshift` for next time. To remove everything, run
+`uv tool uninstall secondshift` and delete that folder.
+
+## Next steps
+
+- Find more skills in [Explore](/docs/explore/), or run a
+  [one-off task](/docs/tasks/).
+- Write your own job with [Repository jobs](/docs/jobs/).
+- Before you share it with a team, read [Control](/docs/control/) and
+  [Deploy](/docs/production-deployment/).

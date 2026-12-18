@@ -34,7 +34,8 @@ run jobs yet, that login starts running them. Models marks what runs them.
 ## Single machine
 
 `secondshift up` turns subscriptions on by default. The first start downloads
-the two agent images, which takes a minute or two.
+the two agent images, about 7 GB together, so it can take a while on a slow
+connection. Later starts reuse them.
 
 To start without subscriptions:
 

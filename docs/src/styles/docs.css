@@ -164,3 +164,9 @@ header.header { --mark-size: 2rem; }
 .comparison td li::marker { color: var(--sl-color-gray-4); }
 .comparison td:nth-child(2) li::marker { color: var(--sl-color-accent); }
 .sl-markdown-content .comparison-checked { margin-top: .5rem; color: var(--sl-color-gray-3); font-size: .8rem; }
+
+/* Quickstart: the recorded finding the guide reproduces. */
+.sl-markdown-content .qs-finding { margin: 1.5rem 0; padding: 1.1rem 1.25rem; border: 1px solid var(--sl-color-hairline-light); border-left: 3px solid var(--sl-color-accent); border-radius: .5rem; background: var(--sl-color-gray-6); }
+.sl-markdown-content .qs-finding figcaption { margin: 0 0 .5rem; color: var(--sl-color-text-accent); font: 500 .78rem var(--sl-font-mono); letter-spacing: .02em; }
+.sl-markdown-content .qs-finding p { margin: 0; color: var(--sl-color-white); }
+.sl-markdown-content .qs-finding small { display: block; margin-top: .6rem; color: var(--sl-color-gray-3); font-size: .8rem; }

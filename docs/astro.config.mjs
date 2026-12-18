@@ -58,6 +58,7 @@ export default defineConfig({
           { label: 'Sandbox', slug: 'docs/sandbox', attrs: { 'data-icon': 'box' } },
       ] },
       { label: 'Operate', items: [
+          { label: 'Run locally', slug: 'docs/running-locally', attrs: { 'data-icon': 'terminal' } },
           { label: 'Deploy', slug: 'docs/production-deployment', attrs: { 'data-icon': 'server' } },
           { label: 'Configure', slug: 'docs/server-configuration', attrs: { 'data-icon': 'drive' } },
           { label: 'Runners', slug: 'docs/runners', attrs: { 'data-icon': 'cpu' } },
