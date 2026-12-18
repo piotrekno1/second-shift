@@ -3,21 +3,21 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
 
-from secondshift.connections.execution import choose_execution
-from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import connect_model
 from secondshift.repositories.local import git
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_user
 
 SKILL = ".agents/skills/review/SKILL.md"
 
 
 @pytest.fixture
 def owner() -> User:
-    return get_user_model().objects.create_user(username="owner")
+    return make_user()
 
 
 @pytest.fixture
@@ -34,21 +34,14 @@ def repository(owner: User, tmp_path: Path, settings: Any) -> Repository:
     git(root, "add", ".")
     git(root, "commit", "-m", "Add skill")
     workspace = create_workspace("Test", "test", owner)
-    model = Connection.objects.create(
-        workspace=workspace,
-        provider=Connection.Provider.ANTHROPIC,
-        kind=Connection.Kind.MODEL,
-        display_name="Anthropic",
-        default_model="claude-opus-5-5",
-    )
-    choose_execution(workspace, model=model)
+    connect_model(workspace)
     settings.LOCAL_REPOSITORIES_ENABLED = True
     settings.SOURCE_CACHE_ROOT = tmp_path / "source-cache"
-    return Repository.objects.create(
-        workspace=workspace,
+    return make_repository(
+        workspace,
+        "local/project",
         source_type=Repository.SourceType.LOCAL,
         local_path=str(root),
-        full_name="local/project",
         default_branch="main",
         enabled=True,
     )

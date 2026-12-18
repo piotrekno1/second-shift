@@ -13,22 +13,22 @@ from django.test import Client
 from django.utils import timezone
 from pydantic import ValidationError
 
-from secondshift.jobs.models import Job
-from secondshift.jobs.tests.plans import stored_plan
+from secondshift.jobs.tests.factories import make_job
 from secondshift.mcp_server.tests.test_job_tools import call, token
 from secondshift.repositories.models import Repository
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.models import Run, RunEvent, Task
 from secondshift.runs.orchestration import dbos_runtime, dispatch, workflows
 from secondshift.runs.services import RunRefused
 from secondshift.runs.stopping import stop_run
+from secondshift.runs.tests.factories import make_run
 from secondshift.runs.tests.test_submissions import (
     start,
     submission,
 )
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -101,11 +101,11 @@ def test_a_backlog_in_one_repository_does_not_hold_back_another(
     monkeypatch.setattr(dispatch, "DISPATCH_BATCH", 2)
     other_path = Path(repository.local_path).with_name("other")
     shutil.copytree(repository.local_path, other_path)
-    other = Repository.objects.create(
-        workspace=repository.workspace,
+    other = make_repository(
+        repository.workspace,
+        "local/other",
         source_type=Repository.SourceType.LOCAL,
         local_path=str(other_path),
-        full_name="local/other",
         default_branch="main",
         enabled=True,
     )
@@ -257,11 +257,11 @@ def test_repository_slots_are_independent(
     first = start(repository, owner)
     other_path = Path(repository.local_path).with_name("other-project")
     shutil.copytree(repository.local_path, other_path)
-    other = Repository.objects.create(
-        workspace=repository.workspace,
+    other = make_repository(
+        repository.workspace,
+        "other/project",
         source_type=repository.source_type,
         local_path=str(other_path),
-        full_name="other/project",
         default_branch="main",
         enabled=True,
     )
@@ -276,7 +276,7 @@ def test_stop_is_workspace_scoped_and_covers_job_runs(
     client_queue: Mock,
 ) -> None:
     run = start(repository, owner)
-    stranger = User.objects.create_user(username="stranger")
+    stranger = make_user("stranger")
     create_workspace("Other", "other", stranger)
     client = Client()
     client.force_login(stranger)
@@ -284,22 +284,8 @@ def test_stop_is_workspace_scoped_and_covers_job_runs(
     assert (
         call(token(stranger, "run"), "stop_run", run_id=run.pk).get("isError") is True
     )
-    job = Job.objects.create(
-        workspace=repository.workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=".agents/skills/review/SKILL.md",
-        config_hash="hash",
-    )
-    legacy = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        execution_plan=stored_plan(),
-        job=job,
-        commit_sha="a" * 40,
-        scheduled_for=timezone.now(),
-    )
+    job = make_job(repository)
+    legacy = make_run(job, commit_sha="a" * 40)
     client.force_login(owner)
     assert client.post(f"/api/runs/{legacy.pk}/stop").status_code == 200
     legacy.refresh_from_db()

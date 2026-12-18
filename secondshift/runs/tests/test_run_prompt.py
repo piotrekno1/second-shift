@@ -1,18 +1,17 @@
 import datetime
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from secondshift.jobs.models import Job
+from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.plans import CAPABILITY, stored_plan
-from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runner_protocol.sessions import CommandResult
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_task
 from secondshift.runs.execution.run import render_run_input, run_prompt
 from secondshift.runs.models import Run
-from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_workspace
 
 
 def capability(
@@ -37,20 +36,9 @@ def capability(
 
 @pytest.fixture
 def make_run(db):
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project"
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="triage",
-        name="Triage",
-        skill_path=".agents/skills/triage/SKILL.md",
-        config_hash="abc",
-        history=0,
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace)
+    job = make_job(repository, "triage", config_hash="abc", history=0)
 
     def make(capabilities: list[dict[str, object]]) -> Run:
         return Run.objects.create(

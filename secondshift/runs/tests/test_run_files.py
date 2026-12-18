@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.test import Client
 
@@ -15,6 +14,7 @@ from secondshift.runs.execution.run import capture_run_input_step
 from secondshift.runs.models import Run
 from secondshift.runs.tests.test_workflows import execution_run
 from secondshift.workspaces.dao import workspace_owner
+from secondshift.workspaces.tests.factories import make_user
 
 SKILL = "# Review\n\nList the files and report.\n"
 SKILL_PATH = "skills/SKILL.md"
@@ -99,7 +99,7 @@ def test_run_files_stream_from_any_storage_as_plain_text(
 @pytest.mark.django_db
 def test_run_files_are_scoped_and_validated(client: Client, storage: str, db) -> None:
     run = stored_run(db)
-    outsider = get_user_model().objects.create_user(username="x")
+    outsider = make_user("x")
     client.force_login(outsider)
     assert client.get(f"/api/runs/{run.pk}/files/output").status_code == 404
 

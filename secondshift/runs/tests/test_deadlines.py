@@ -7,8 +7,7 @@ import pytest
 from django.utils import timezone
 
 from secondshift.config.formatting import duration_label
-from secondshift.connections.execution import choose_execution
-from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import connect_model
 from secondshift.gateway.models import RunToken
 from secondshift.jobs.tests.plans import stored_plan
 from secondshift.runs.constants import RunStart
@@ -90,15 +89,7 @@ def test_model_access_ends_at_the_deadline(db: object, settings: Any) -> None:
     run = execution_run(db)
     run.started_at = timezone.now() - timedelta(minutes=5)
     run.save(update_fields=["started_at"])
-    model = Connection.objects.create(
-        workspace=run.job.workspace,
-        provider=Connection.Provider.ANTHROPIC,
-        kind=Connection.Kind.MODEL,
-        binding_key="model",
-        display_name="Model",
-        status=Connection.Status.CONNECTED,
-    )
-    choose_execution(model.workspace, model=model)
+    model = connect_model(run.job.workspace, binding_key="model", display_name="Model")
 
     issue_run_token(run, model)
 

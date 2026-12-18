@@ -1,12 +1,11 @@
-from django.contrib.auth import get_user_model
-
 from secondshift.jobs.models import Job
-from secondshift.repositories.models import Repository
+from secondshift.jobs.tests.factories import make_job
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.orchestration.schedules import (
     schedule_name,
     synchronize_schedules,
 )
-from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_workspace
 
 
 class FakeDBOSClient:
@@ -35,19 +34,10 @@ def test_synchronize_schedules_applies_enabled_jobs_and_removes_orphans(
     db,
     monkeypatch,
 ) -> None:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="example/project",
-        enabled=True,
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=".agents/skills/review/SKILL.md",
+    workspace = make_workspace()
+    repository = make_repository(workspace, enabled=True)
+    job = make_job(
+        repository,
         cron="0 9 * * 1",
         timezone="Europe/Warsaw",
         config_hash="abc",
@@ -75,13 +65,8 @@ def test_synchronize_schedules_leaves_out_a_schedule_dbos_rejects(
 ) -> None:
     # Saved before manifests required five fields. DBOS reads the sixth as
     # seconds at the start and rejects the whole batch.
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="example/project",
-        enabled=True,
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace, enabled=True)
     fields = {
         "workspace": workspace,
         "repository": repository,

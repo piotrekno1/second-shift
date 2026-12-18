@@ -2,14 +2,14 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.utils import timezone
 from pydantic import ValidationError
 
-from secondshift.jobs.models import Job
+from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.plans import stored_plan
 from secondshift.repositories.models import Repository
 from secondshift.repositories.sources import SourceSnapshot
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runner.tests.fakes import ClosableFake
 from secondshift.runner_protocol.sessions import (
     CommandResult,
@@ -26,7 +26,7 @@ from secondshift.runs.orchestration.workflows import (
     start_runner_session_step,
     stop_runner_session_step,
 )
-from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_workspace
 
 
 class FakeRunnerClient(ClosableFake):
@@ -49,22 +49,9 @@ class FakeRunnerClient(ClosableFake):
 
 
 def execution_run(db) -> Run:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="current/project",
-        config_sha="a" * 40,
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=".agents/skills/review/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace, "current/project", config_sha="a" * 40)
+    job = make_job(repository, cron="0 9 * * 1")
     return Run.objects.create(
         task=create_task(repository=job.repository),
         started_by=RunStart.SCHEDULE,

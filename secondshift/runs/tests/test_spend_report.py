@@ -14,7 +14,6 @@ from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.scheduling import occurrences
 from secondshift.jobs.tests.test_planner import create_job
 from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run
 from secondshift.runs.reporting.spend import (
     ForecastBasis,
@@ -22,6 +21,7 @@ from secondshift.runs.reporting.spend import (
     SpendScope,
     spend_report,
 )
+from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.dao import workspace_owner
 
 # Thursday 10 December, so 21 days and 12 hours of the month are left.
@@ -49,10 +49,9 @@ def add_run(
     status: str = Run.Status.SUCCEEDED,
 ) -> Run:
     """A finished run of the job with one request on its model connection."""
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
+    run = make_run(
+        job,
         started_by=started_by,
-        job=job,
         commit_sha="abc",
         scheduled_for=at,
         status=status,
@@ -180,10 +179,8 @@ def test_a_subscription_workspace_counts_runs_not_dollars(
         auth_data="never-in-the-response",
     )
     choose_execution(job.workspace, login=login)
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    run = make_run(
+        job,
         commit_sha="abc",
         scheduled_for=NOW,
         status=Run.Status.SUCCEEDED,

@@ -5,22 +5,18 @@ from typing import Any
 
 import anyio
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.files.storage import storages
-from django.utils import timezone
 from pydantic_ai import ModelRetry, RunContext, RunUsage
 from pydantic_ai.models.test import TestModel
 
-from secondshift.jobs.models import Job
+from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.plans import CAPABILITY, stored_plan
 from secondshift.jobs.tool_policy import LOCAL_TOOLS
-from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runner_protocol.sessions import (
     CommandRequest,
     CommandResult,
 )
-from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import create_task
 from secondshift.runs.execution.run import WORKSPACE_AGENT, execute_agent_run
 from secondshift.runs.execution.workspace_tools import (
     WorkspaceToolDeps,
@@ -29,7 +25,8 @@ from secondshift.runs.execution.workspace_tools import (
     workspace_tools,
 )
 from secondshift.runs.models import Run
-from secondshift.workspaces.dao import create_workspace
+from secondshift.runs.tests.factories import make_run
+from secondshift.workspaces.tests.factories import make_workspace
 
 LATER = datetime(2100, 1, 1, tzinfo=UTC)
 
@@ -170,28 +167,12 @@ def test_execute_agent_run_stores_report_and_uses_native_limits(
             "OPTIONS": {"location": tmp_path / "artifacts", "base_url": None},
         },
     }
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name="example/project",
-        config_sha="a" * 40,
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=".agents/skills/review/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-    )
-    run = Run.objects.create(
-        task=create_task(repository=job.repository),
-        started_by=RunStart.SCHEDULE,
-        job=job,
+    workspace = make_workspace()
+    repository = make_repository(workspace, config_sha="a" * 40)
+    job = make_job(repository, cron="0 9 * * 1")
+    run = make_run(
+        job,
         commit_sha="a" * 40,
-        scheduled_for=timezone.now(),
         execution_plan=stored_plan(
             job={"key": job.key, "skill_path": job.skill_path},
             agent={
@@ -199,7 +180,7 @@ def test_execute_agent_run_stores_report_and_uses_native_limits(
                 "limits": {
                     "max_turns": 8,
                     "max_tool_calls": 20,
-                    "max_tool_result_chars": 1_000,
+                    "max_tool_result_chars": 1000,
                 },
             },
         ),

@@ -2,13 +2,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
 from secondshift.jobs.models import Job
+from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.plans import stored_plan
-from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.artifacts import (
     artifact_storage,
     delete_output,
@@ -20,7 +20,7 @@ from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_task
 from secondshift.runs.models import Run
 from secondshift.runs.retention import prune_runs
-from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_workspace
 
 
 @pytest.fixture
@@ -38,20 +38,9 @@ def artifact_root(settings, tmp_path: Path) -> Path:
 
 @pytest.fixture
 def job(db) -> Job:
-    user = get_user_model().objects.create_user(username="owner")
-    workspace = create_workspace(name="Test", slug="test", owner=user)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project"
-    )
-    return Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="review",
-        name="Review",
-        skill_path=".agents/skills/review/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="abc",
-    )
+    workspace = make_workspace()
+    repository = make_repository(workspace)
+    return make_job(repository, cron="0 9 * * 1", config_hash="abc")
 
 
 def make_run(job: Job, **fields) -> Run:
