@@ -141,6 +141,7 @@ def serialize_run(run: Run) -> RunSchema:
         # Shown only when the turns are known. Codex reports none.
         max_turns=max_turns,
         token_budget=run.plan.limit(RunLimit.TOKEN_BUDGET),
+        max_spend_cents=run.plan.agent.limits.max_spend_cents if api else None,
         model_requests=requests,
         model_input_tokens=input_tokens,
         model_output_tokens=output_tokens,

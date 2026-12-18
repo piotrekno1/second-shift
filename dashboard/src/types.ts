@@ -11,6 +11,7 @@ export type WorkspaceSettings = ApiComponents['schemas']['WorkspaceSettingsSchem
 
 export type RunLimitItem = ApiComponents['schemas']['LimitSchema']
 export type RunLimitKey = RunLimitItem['key']
+export type SpendCeiling = ApiComponents['schemas']['SpendCeilingSchema']
 
 export type RunLimitUpdate = ApiComponents['schemas']['RunLimitsUpdateSchema']
 

@@ -3837,6 +3837,9 @@ summary.run-step-row::-webkit-details-marker {
 .run-limit .run-limit-help {
   color: var(--subtle);
 }
+.run-limit .run-limit-note {
+  color: var(--ink);
+}
 .run-limit-input {
   display: flex;
   align-items: center;

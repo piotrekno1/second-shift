@@ -27,6 +27,7 @@ import {
   type ModelRow,
 } from '../utils/models'
 import { Action } from '../utils/permissions'
+import { modelPriceLine } from '../utils/spend'
 import { errorMessage } from '../services/api'
 
 /** Which form is open: adding an API key or a login, or editing one row. */
@@ -434,6 +435,11 @@ onMounted(async () => {
                 }}<span v-if="row.chosen" class="default-badge">Runs jobs</span></strong
               >
               <span>{{ row.summary }}</span>
+              <small
+                v-if="row.connection?.run_ceiling"
+                title="At the workspace's run limits. A job's own limits can change it."
+                >{{ modelPriceLine(row.connection.run_ceiling) }}</small
+              >
               <!-- A fresh notice says the same thing. -->
               <template v-if="!notices[row.key]">
                 <small v-if="row.problem" class="need-detail">{{ row.problem }}</small>

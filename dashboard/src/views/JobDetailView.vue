@@ -22,6 +22,7 @@ import type { JobDetail, RunLimitUpdate } from '../types'
 import { DocsPage } from '../utils/docs'
 import { Action } from '../utils/permissions'
 import { REMOVED_JOB, enableBlocker, runBlocker } from '../utils/readiness'
+import { ceilingSentence, ceilingText, spendLimitNote } from '../utils/spend'
 import { renderMarkdown } from '../utils/markdown'
 import { splitFrontmatter } from '../utils/frontmatter'
 import {
@@ -44,6 +45,9 @@ const route = useRoute()
 const router = useRouter()
 const app = useAppStore()
 const job = ref<JobDetail | null>(null)
+const ceiling = computed(() =>
+  job.value?.spend_ceiling ? ceilingText(job.value.spend_ceiling) : null,
+)
 const loading = ref(true)
 const action = ref<string | null>(null)
 const error = ref<string | null>(null)
@@ -168,7 +172,11 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
         severity="secondary"
         outlined
         :disabled="Boolean(enableBlocker(job))"
-        :title="enableBlocker(job) || undefined"
+        :title="
+          enableBlocker(job) ||
+          (job.enabled ? undefined : ceilingSentence(job.spend_ceiling, 'Each run')) ||
+          undefined
+        "
         :loading="action === 'toggle'"
         @click="toggleJob"
       >
@@ -183,7 +191,7 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
         "
         :title="
           runBlocker(job, job.repository_enabled, app.overview?.execution, app.connections) ||
-          'Start a run and open it'
+          `Start a run and open it. ${ceilingSentence(job.spend_ceiling)}`.trim()
         "
         :loading="action === 'run'"
         @click="runNow"
@@ -236,6 +244,11 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
                 ? 'Resume the schedule for automatic runs.'
                 : 'Run now still works. Resume the schedule for automatic runs.'
           }}</strong>
+        </div>
+        <div v-if="ceiling && !job.removed_at" class="job-status-item">
+          <span>Most a run can spend</span>
+          <strong :title="ceiling.detail">{{ ceiling.text }}</strong>
+          <small v-if="ceiling.source">{{ ceiling.source }}</small>
         </div>
         <div class="job-status-item">
           <span>Last run</span>
@@ -433,6 +446,7 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
             :can-edit="job.can_edit_limits"
             description="Runs of this job use these. The next run picks up a change."
             inherited-from="the workspace limit"
+            :notes="{ max_spend_cents: spendLimitNote(job.spend_ceiling) }"
             :saving="savingLimits"
             :error="limitsError"
             @save="saveLimits"

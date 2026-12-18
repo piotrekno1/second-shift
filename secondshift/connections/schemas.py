@@ -9,6 +9,7 @@ from secondshift.connections.dao import has_pending_cleanup
 from secondshift.connections.execution import recent_login_runs
 from secondshift.connections.mcp.base import SOURCE_AUTH
 from secondshift.connections.models import AgentConnection, Connection
+from secondshift.gateway.schemas import SpendCeilingSchema
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.workspaces.access import Action, allows
 
@@ -70,6 +71,9 @@ class ConnectionSchema(Schema):
     available_models: list[str]
     last_check: ConnectionCheckSchema | None
     usage: ConnectionUsageSchema | None
+    # Model providers: the default model's prices and the most a run on it
+    # can spend at the workspace's limits.
+    run_ceiling: SpendCeilingSchema | None = None
     # MCP only: the organization or project an owner chose. Never secret.
     settings: dict[str, str]
     # MCP only: "oauth" for a browser sign-in, "token" for a pasted token.

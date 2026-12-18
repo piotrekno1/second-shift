@@ -21,6 +21,26 @@ the costly runs came close to their limits.
 Only runs on an API key have a cost. Subscription runs report tokens, and a
 total that leaves some runs out is marked as partial.
 
+## Before a run starts
+
+A job's page shows the most its next run can spend, next to its next and last
+run. That is the lower of the spend limit and the token limit at the model's
+highest token price, so the run cannot spend more, apart from the one request
+that crosses a limit. **Run now** and **Resume schedule** say the same when
+you hover over them.
+
+**Models** shows each API key's model with its price per million input and
+output tokens, and the most a run can spend at the workspace's limits.
+
+A model without a known price shows **No known price**: only its token limit
+applies. A job on a subscription login shows **No extra cost** and the login's
+name, because its runs use the plan's allowance, not dollars. The token, time
+and tool limits still stop those runs, but the spend limit does not, and
+**Run limits** says so under **Spend**.
+
+While a run is going, its cost shows against its spend limit, for example
+`$0.42 / $2.00`, and turns amber at 80%.
+
 ## Run limits
 
 | Limit | Counts | Default | Server maximum |

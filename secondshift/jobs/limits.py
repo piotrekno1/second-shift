@@ -1,5 +1,7 @@
 """The run limits of one job. See secondshift.workspaces.limits."""
 
+from secondshift.connections.execution import ExecutionSelection
+from secondshift.gateway.pricing import CeilingKind, SpendCeiling, spend_ceiling
 from secondshift.jobs.models import Job
 from secondshift.workspaces.limits import (
     LimitView,
@@ -21,6 +23,28 @@ def job_value(job: Job, workspace: Workspace, limit: RunLimit) -> int:
 def effective_limits(job: Job, workspace: Workspace) -> dict[str, int]:
     """The limits a run of this job in its workspace gets, for its execution plan."""
     return {str(limit): job_value(job, workspace, limit) for limit in RunLimit}
+
+
+def job_spend_ceiling(
+    job: Job, workspace: Workspace, execution: ExecutionSelection
+) -> SpendCeiling | None:
+    """The most the job's next run can spend, or None with nothing to run it."""
+    budget = job_value(job, workspace, RunLimit.TOKEN_BUDGET)
+    if execution.model is not None:
+        return spend_ceiling(
+            execution.model,
+            execution.model.default_model,
+            job_value(job, workspace, RunLimit.MAX_SPEND),
+            budget,
+        )
+    if execution.connection is not None:
+        return SpendCeiling(
+            CeilingKind.SUBSCRIPTION,
+            execution.connection.default_model,
+            budget,
+            login=execution.connection.display_name,
+        )
+    return None
 
 
 def job_limit_views(job: Job) -> list[LimitView]:
