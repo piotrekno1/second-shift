@@ -1,5 +1,5 @@
 import type { JobForecast, ModelSpend, SpendReport } from '../types'
-import { countLabel, formatCost } from './format'
+import { countLabel, formatCost, formatRelative } from './format'
 
 export interface ForecastText {
   /** Short, e.g. "$16.50 a month" or "No extra cost". */
@@ -108,4 +108,51 @@ export function atLimitsNote(report: SpendReport): string {
 export function modelDetail(row: ModelSpend): string {
   const counts = `${countLabel(row.runs, 'run')} · ${countLabel(row.requests, 'request')}`
   return row.unpriced_requests ? `${counts} · ${row.unpriced_requests} with no known price` : counts
+}
+
+export interface ScheduleChange {
+  /** e.g. "20 hours ago". */
+  when: string
+  /** 30 days on the new schedule and the old, e.g. "about $36" and "$4.80". */
+  after: string
+  before: string
+  /** It costs more than before. */
+  raised: boolean
+}
+
+/** How a recent schedule change moved the job's month, or null without one. */
+export function scheduleChange(job: JobForecast, now = Date.now()): ScheduleChange | null {
+  if (!job.schedule_changed_at || job.previous_monthly_usd === null) return null
+  const after = job.monthly_usd ?? 0
+  return {
+    when: formatRelative(job.schedule_changed_at, now),
+    after: `${job.basis === 'limit' ? 'up to' : 'about'} ${roughCost(after)}`,
+    before: roughCost(job.previous_monthly_usd),
+    raised: after > job.previous_monthly_usd,
+  }
+}
+
+// describeCron starts with one of these, or with a day or month name that keeps its capital.
+const PLAIN_STARTS = /^(Every|Hourly|Daily|Monthly|Weekdays|Weekends)\b/
+
+/** A schedule's description inside a sentence, e.g. "daily at 07:00" or "Mondays at 09:00". */
+export function scheduleInSentence(description: string): string {
+  if (!description) return 'no schedule'
+  return PLAIN_STARTS.test(description)
+    ? description[0].toLowerCase() + description.slice(1)
+    : description
+}
+
+/** The month at this pace and at the most each run can spend, for Run limits. */
+export function limitsNote(job: JobForecast, maxPerRunUsd: number | null): string {
+  const runs = job.scheduled_runs + job.triggered_runs
+  if (runs < 0.5) return ''
+  const atLimit = maxPerRunUsd === null ? '' : roughCost(maxPerRunUsd * runs)
+  if (job.basis === 'recent') {
+    const pace = `About ${roughCost(job.monthly_usd ?? 0)} a month at this pace`
+    return atLimit ? `${pace}, at most ${atLimit} at this limit.` : `${pace}.`
+  }
+  if (job.basis === 'limit' && atLimit)
+    return `No priced runs yet. At most ${atLimit} a month at this limit.`
+  return ''
 }

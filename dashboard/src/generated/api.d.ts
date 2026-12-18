@@ -1850,6 +1850,14 @@ export interface components {
       rest_of_month_usd: number | null
       /** Forecast Usd */
       forecast_usd: number
+      /** Schedule Changed At */
+      schedule_changed_at: string | null
+      /** Previous Cron */
+      previous_cron: string
+      /** Previous Timezone */
+      previous_timezone: string
+      /** Previous Monthly Usd */
+      previous_monthly_usd: number | null
     }
     /**
      * ForecastBasis
