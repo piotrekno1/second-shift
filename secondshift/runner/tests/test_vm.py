@@ -19,20 +19,11 @@ from secondshift.runner.backends.vm import (
     vm_memory_gib,
 )
 from secondshift.runner.models import RunnerSession
+from secondshift.runner.tests.factories import SESSION_ID, SPEC, make_session
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
 
 GIB = 1024**3
-SPEC = RunnerSessionSpec(
-    run_id=7,
-    session_key="7" * 32,
-    repository="example/project",
-    commit_sha="a" * 40,
-    environment="python",
-    source_sha256="d" * 64,
-    time_limit_seconds=1800,
-)
-SESSION_ID = SPEC.session_id
 
 
 @dataclass
@@ -109,17 +100,7 @@ def hosts(api: FakeApi) -> FakeHosts:
 
 @pytest.fixture
 def stored(tmp_path: Path) -> Iterator[RunnerSession]:
-    yield RunnerSession.objects.create(
-        session_id=SESSION_ID,
-        run_id=7,
-        repository="example/project",
-        commit_sha="a" * 40,
-        image="python",
-        source_sha256="d" * 64,
-        container_name="secondshift-run-7",
-        workspace_path=str(tmp_path / "sessions" / SESSION_ID / "workspace"),
-        status=RunnerSession.Status.ACTIVE,
-    )
+    yield make_session(tmp_path)
 
 
 def recorded_vm() -> str:

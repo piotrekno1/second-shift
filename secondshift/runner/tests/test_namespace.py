@@ -31,22 +31,12 @@ from secondshift.runner.backends.namespace import (
     write_access,
 )
 from secondshift.runner.egress import PROXY_IMAGE
-from secondshift.runner.models import RunnerSession
+from secondshift.runner.tests.factories import SESSION_ID, SPEC, make_session
 from secondshift.runner.tests.fakes import RecordingHost
-from secondshift.runner_protocol.sessions import RunnerProtocolError, RunnerSessionSpec
+from secondshift.runner_protocol.sessions import RunnerProtocolError
 
 TOKEN = "nsct_secret-token"
 GIB = 1024**3
-SPEC = RunnerSessionSpec(
-    run_id=7,
-    session_key="7" * 32,
-    repository="example/project",
-    commit_sha="a" * 40,
-    environment="python",
-    source_sha256="d" * 64,
-    time_limit_seconds=1800,
-)
-SESSION_ID = SPEC.session_id
 
 
 class FakeNamespace:
@@ -79,21 +69,6 @@ class FakeNamespace:
 
     def methods(self) -> list[str]:
         return [method for method, _ in self.calls]
-
-
-def session(tmp_path: Path, **fields: Any) -> RunnerSession:
-    return RunnerSession.objects.create(
-        session_id=SESSION_ID,
-        run_id=7,
-        repository="example/project",
-        commit_sha="a" * 40,
-        image="python",
-        source_sha256="d" * 64,
-        container_name="secondshift-run-7",
-        workspace_path=str(tmp_path / "sessions" / SESSION_ID / "workspace"),
-        status=RunnerSession.Status.ACTIVE,
-        **fields,
-    )
 
 
 def test_every_vm_gets_a_token_that_can_do_nothing_and_no_way_out(
@@ -446,7 +421,7 @@ def test_setup_on_a_vm_goes_through_a_proxy_on_that_vm(
     settings.RUNNER_WORK_ROOT = tmp_path
     settings.RUNNER_SETUP_NETWORK = "secondshift-setup"
     host = VmDocker()
-    record = session(tmp_path, setup=["npm ci"])
+    record = make_session(tmp_path, setup=["npm ci"])
     Path(record.workspace_path).mkdir(parents=True)
 
     assert setup.session_setup_proxy_address(host, record) == "172.18.0.2"
