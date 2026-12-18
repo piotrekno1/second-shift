@@ -3,10 +3,8 @@ from typing import Any
 
 import httpx
 import pytest
-from django.contrib.auth import get_user_model
 from django.test import Client
 
-from secondshift.connections.execution import choose_execution
 from secondshift.connections.external import external_access
 from secondshift.connections.mcp.base import MCPError
 from secondshift.connections.mcp.client import (
@@ -21,12 +19,15 @@ from secondshift.connections.mcp.sentry import (
 )
 from secondshift.connections.models import Connection
 from secondshift.connections.services import revoke_connection
-from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
+from secondshift.connections.tests.factories import connect_model
+from secondshift.jobs.models import CapabilityRequest, JobGrant
 from secondshift.jobs.planner import build_execution_plan
+from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.github.scope import repository_ref
-from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.workspaces.dao import create_workspace, workspace_owner
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 TOKEN = "sntryu_test_token"
 OBJECT_SCHEMA = {"type": "object", "properties": {"issueId": {"type": "string"}}}
@@ -90,7 +91,7 @@ def sentry_http(monkeypatch) -> list[httpx.Request]:
 
 @pytest.fixture
 def workspace(db) -> Workspace:
-    owner = get_user_model().objects.create_user(username="sentry-owner")
+    owner = make_user("sentry-owner")
     return create_workspace(name="Sentry", slug="sentry", owner=owner)
 
 
@@ -223,26 +224,9 @@ def test_arguments_inside_the_scope_pass_unchanged(
 def test_access_text_and_frozen_plan_follow_the_connection(
     workspace: Workspace,
 ) -> None:
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="example/project", config_sha="a" * 40
-    )
-    model = Connection.objects.create(
-        workspace=workspace,
-        provider=Connection.Provider.ANTHROPIC,
-        kind=Connection.Kind.MODEL,
-        display_name="Model",
-        default_model="claude-opus-5-5",
-    )
-    choose_execution(model.workspace, model=model)
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="triage",
-        name="Triage",
-        skill_path=".agents/skills/triage/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-    )
+    repository = make_repository(workspace, config_sha="a" * 40)
+    connect_model(workspace, display_name="Model")
+    job = make_job(repository, "triage", cron="0 9 * * 1")
     connection = Connection.objects.create(
         workspace=workspace,
         provider=Connection.Provider.SENTRY,

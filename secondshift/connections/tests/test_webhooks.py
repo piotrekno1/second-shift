@@ -5,7 +5,6 @@ from typing import Any
 import httpcore
 import httpx
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import connection as db_connection
 from django.test import Client
@@ -18,9 +17,11 @@ from secondshift.connections.webhooks import (
     validate_webhook_url,
 )
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
-from secondshift.repositories.models import Repository
+from secondshift.jobs.tests.factories import make_job
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.tests.factories import make_user
 
 SECRET_URL = "https://hooks.example.com/services/T000/B000/secret-token"
 
@@ -34,7 +35,7 @@ def resolve_to(address: str) -> Any:
 
 @pytest.fixture
 def owner(db: object) -> tuple[AbstractUser, Workspace]:
-    user = get_user_model().objects.create_user(username="owner")
+    user = make_user()
     workspace = create_workspace(name="Test", slug="test", owner=user)
     return user, workspace
 
@@ -285,7 +286,7 @@ def test_members_cannot_create_or_test_webhooks(
 ) -> None:
     _, workspace = owner
     connection = webhook(workspace)
-    member = get_user_model().objects.create_user(username="member")
+    member = make_user("member")
     workspace.memberships.create(user=member)
     client.force_login(member)
 
@@ -344,18 +345,8 @@ def test_deleting_connection_returns_grants_to_pending(
 ) -> None:
     user, workspace = owner
     connection = webhook(workspace)
-    repository = Repository.objects.create(
-        workspace=workspace, full_name="local/project", config_sha="abc"
-    )
-    job = Job.objects.create(
-        workspace=workspace,
-        repository=repository,
-        key="health",
-        name="Health",
-        skill_path=".agents/skills/health/SKILL.md",
-        cron="0 9 * * 1",
-        config_hash="hash",
-    )
+    repository = make_repository(workspace, "local/project", config_sha="abc")
+    job = make_job(repository, "health", cron="0 9 * * 1")
     capability = CapabilityRequest.objects.create(
         job=job, binding="engineering-alerts", kind="notification"
     )

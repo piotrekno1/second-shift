@@ -3,7 +3,6 @@
 from typing import Any
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
 from django.test import Client
 
@@ -12,6 +11,7 @@ from secondshift.connections.execution import choose_execution, workspace_execut
 from secondshift.connections.models import AgentConnection
 from secondshift.runner.tests.fakes import agent_runner
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("inline_login_checks")]
 
@@ -64,9 +64,9 @@ def test_only_the_logins_owner_chooses_its_model(
     agent_login: tuple[Workspace, AgentConnection, User], client: Client
 ) -> None:
     workspace, login, _ = agent_login
-    other = get_user_model().objects.create_user(username="other")
+    other = make_user("other")
     WorkspaceMembership.objects.create(workspace=workspace, user=other, role="owner")
-    admin = get_user_model().objects.create_user(username="admin")
+    admin = make_user("admin")
     WorkspaceMembership.objects.create(workspace=workspace, user=admin, role="admin")
 
     assert choose_model(client, other, login, "opus").status_code == 404

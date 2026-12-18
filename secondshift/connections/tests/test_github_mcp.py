@@ -5,7 +5,6 @@ from typing import Any
 import anyio
 import httpx
 import pytest
-from django.contrib.auth import get_user_model
 from django.test import Client
 
 from secondshift.connections.mcp.base import MCPError, MCPRequestError
@@ -27,6 +26,7 @@ from secondshift.connections.models import Connection
 from secondshift.connections.outbound import BoundedStream, OutboundResponseError
 from secondshift.jobs.manifest import load_manifest
 from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_user
 
 TOOL_SCHEMAS = {
     "search_pull_requests": {
@@ -259,7 +259,7 @@ def test_issue_read_offers_only_the_allowed_methods() -> None:
 @pytest.mark.django_db
 @pytest.mark.parametrize("token", ["ghp_classic_token", "github_test_token", ""])
 def test_only_fine_grained_tokens_are_accepted(token: str) -> None:
-    owner = get_user_model().objects.create_user(username="token-owner")
+    owner = make_user("token-owner")
     workspace = create_workspace(name="Tokens", slug="tokens", owner=owner)
     with pytest.raises(MCPError, match="fine-grained"):
         create_mcp_connection(workspace, "github", "github", "GitHub", token)
@@ -268,7 +268,7 @@ def test_only_fine_grained_tokens_are_accepted(token: str) -> None:
 
 @pytest.mark.django_db
 def test_unknown_mcp_providers_fail_closed() -> None:
-    owner = get_user_model().objects.create_user(username="provider-owner")
+    owner = make_user("provider-owner")
     workspace = create_workspace(name="Other", slug="other", owner=owner)
     with pytest.raises(MCPError, match="not supported"):
         create_mcp_connection(workspace, "api", "custom", "Custom", "token")
@@ -343,7 +343,7 @@ def test_a_slow_server_says_it_took_too_long(monkeypatch, github_connection) -> 
 def test_owner_setup_api_encrypts_token_and_does_not_return_it(
     client: Client, mcp_http
 ) -> None:
-    owner = get_user_model().objects.create_user(username="mcp-owner")
+    owner = make_user("mcp-owner")
     create_workspace(name="MCP", slug="mcp", owner=owner)
     client.force_login(owner)
     response = client.post(
@@ -474,7 +474,7 @@ def test_list_commits_cannot_select_another_branch() -> None:
 
 @pytest.mark.django_db
 def test_provider_list_describes_github_without_secrets(client: Client) -> None:
-    owner = get_user_model().objects.create_user(username="catalog-owner")
+    owner = make_user("catalog-owner")
     create_workspace(name="Catalog", slug="catalog", owner=owner)
     client.force_login(owner)
     response = client.get("/api/connections/mcp-providers")
@@ -496,7 +496,7 @@ def test_provider_list_describes_github_without_secrets(client: Client) -> None:
 
 @pytest.mark.django_db
 def test_create_rejects_unknown_provider(client: Client) -> None:
-    owner = get_user_model().objects.create_user(username="custom-owner")
+    owner = make_user("custom-owner")
     create_workspace(name="Custom", slug="custom", owner=owner)
     client.force_login(owner)
     response = client.post(

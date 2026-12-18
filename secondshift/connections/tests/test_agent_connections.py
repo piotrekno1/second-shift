@@ -2,7 +2,6 @@ import json
 from unittest.mock import Mock
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
 from django.db import connection as database
 from django.test import Client
@@ -21,6 +20,7 @@ from secondshift.runner_protocol.sessions import RunnerProtocolError
 from secondshift.runs.models import Runner
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 
 def runner_cleanup(
@@ -53,7 +53,7 @@ def test_auth_import_discards_config_and_rejects_api_keys() -> None:
 
 @pytest.mark.django_db
 def test_logins_need_a_runner_that_runs_agents() -> None:
-    owner = get_user_model().objects.create_user(username="owner")
+    owner = make_user()
     workspace = create_workspace(name="Plain", slug="plain", owner=owner)
     Runner.objects.create(name="plain", url="http://plain:8002", agents=False)
     Runner.objects.create(
@@ -93,7 +93,7 @@ def test_api_never_returns_auth_and_checks_owner(
     )
     assert response.status_code == 200
     assert TOKEN not in response.content.decode()
-    other = get_user_model().objects.create_user(username="other-owner")
+    other = make_user("other-owner")
     WorkspaceMembership.objects.create(
         workspace=workspace, user=other, role=WorkspaceMembership.Role.OWNER
     )
