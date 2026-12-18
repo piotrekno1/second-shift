@@ -1,0 +1,74 @@
+---
+import { Image } from 'astro:assets';
+import ShiftBug from './ShiftBug.astro';
+import watch from '../assets/moon-night-watch.webp';
+import detective from '../assets/moon-detective.webp';
+import bouncer from '../assets/moon-bouncer.webp';
+import jailer from '../assets/moon-jailer.webp';
+import mechanic from '../assets/moon-mechanic.webp';
+import messenger from '../assets/moon-morning-messenger.webp';
+import accountant from '../assets/moon-accountant.webp';
+import vault from '../assets/moon-vault-keeper.webp';
+
+const roles = { watch, detective, bouncer, jailer, mechanic, messenger, accountant, vault };
+interface Props { role: keyof typeof roles; line: string; time?: string }
+const { role, line, time } = Astro.props;
+---
+<div class="scene" data-role={role}>
+  <div class="aside">
+    {time && <time>{time}</time>}
+    <span class="quip">{line}</span>
+  </div>
+  <Image src={roles[role]} alt="" widths={[200, 400, 600]} sizes="(max-width: 560px) 42vw, 220px" />
+  {role === 'watch' && <span class="escape"><ShiftBug /></span>}
+  {role === 'messenger' && <span class="paper" aria-hidden="true"></span>}
+</div>
+<style>
+  .scene { position: relative; display: grid; grid-template-columns: 1fr 52%; align-items: center; max-width: 440px; margin: -20px 0 12px; }
+  img { width: 100%; height: auto; display: block; }
+  time { display: block; width: fit-content; color: #17151b; background: #ffb13e; padding: 3px 10px; transform: rotate(-4deg); font: 500 1.125rem var(--font-mono); }
+  :global(.beat:nth-child(even)) time { background: #dbb8fa; transform: rotate(3deg); }
+  .quip { position: relative; display: block; width: fit-content; max-width: 15ch; margin: 20px 0 0 auto; padding: .8em 1.1em; background: #fff1d2; color: #24151d; border-radius: 54% 46% 52% 48% / 50% 53% 47% 50%; text-align: center; text-wrap: balance; font: 760 clamp(.93rem, 1.5vw, 1.25rem)/1.1 var(--font-sans); transform: rotate(-6deg); }
+  .quip::after { content: ''; position: absolute; right: -9%; top: 44%; width: 20%; height: 24%; background: inherit; clip-path: polygon(0 0,100% 0,0 100%); }
+  .escape { position: absolute; width: 13%; bottom: 0; right: 2%; }
+  .paper { position: absolute; z-index: 2; pointer-events: none; left: 60%; top: 24%; width: 14%; height: 8%; border: 2px solid #251625; border-radius: 6px; background: repeating-linear-gradient(#fff1d2 0 3px,#786857 3px 4px); opacity: 0; }
+  @media (max-width: 560px) {
+    .scene { margin-top: 0; }
+    .quip { margin-top: 12px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-playing] .escape { animation: flee 1.4s ease-out; }
+    @keyframes flee {
+      from { transform: translateX(-235%); }
+      45% { transform: translateX(-195%) rotate(-18deg); }
+      70% { transform: translateX(-75%) translateY(-30%) rotate(9deg); }
+    }
+    [data-playing][data-role="messenger"] img { animation: ride .85s ease-out; }
+    @keyframes ride { from { transform: translateX(45%) rotate(8deg); } }
+  }
+</style>
+<script>
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        entry.target.setAttribute('data-playing', '');
+        const paper = entry.target.querySelector<HTMLElement>('.paper');
+        const message = entry.target.closest('.beat')?.querySelector('.slack-msg');
+        if (!paper || !message) continue;
+        const start = paper.getBoundingClientRect();
+        const end = message.getBoundingClientRect();
+        const x = end.left + end.width / 2 - start.left;
+        const y = end.top + 30 - start.top;
+        paper.animate([
+          { opacity: 1, transform: 'rotate(-20deg)' },
+          { opacity: 1, transform: `translate(${x / 2}px, ${y / 2 - 120}px) rotate(155deg)` },
+          { opacity: 0, transform: `translate(${x}px, ${y}px) rotate(350deg) scale(.5)` },
+        ], { delay: 800, duration: 850 });
+        message.animate([{ clipPath: 'inset(0 0 100%)' }, { clipPath: 'inset(0)' }], { delay: 1520, duration: 350, fill: 'backwards' });
+      }
+    }, { threshold: .6 });
+    document.querySelectorAll('[data-role="watch"], [data-role="messenger"]').forEach(scene => observer.observe(scene));
+  }
+</script>
