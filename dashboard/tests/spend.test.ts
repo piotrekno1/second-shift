@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { SpendCeiling } from '../src/types'
-import { ceilingSentence, ceilingText, modelPriceLine, spendLimitNote } from '../src/utils/spend'
+import type { SpendCeiling, SpendEstimate } from '../src/types'
+import {
+  ceilingSentence,
+  ceilingText,
+  estimateSentence,
+  estimateText,
+  modelPriceLine,
+  spendLimitNote,
+} from '../src/utils/spend'
 
 const priced: SpendCeiling = {
   kind: 'priced',
@@ -68,4 +75,45 @@ test('unpriced and subscription runs are labelled, never $0', () => {
   )
   assert.equal(spendLimitNote(unpriced), '')
   assert.equal(ceilingSentence(null), '')
+})
+
+const estimate: SpendEstimate = {
+  runs: 8,
+  model: 'deepseek-chat',
+  typical_tokens: 1_100_000,
+  highest_tokens: 1_400_000,
+  typical_usd: 0.42,
+  highest_usd: 0.9,
+}
+
+test('recent runs show the typical and the highest at the current price', () => {
+  assert.deepEqual(estimateText(estimate, priced), {
+    text: 'About $0.42',
+    range: 'Highest $0.90 of 8 runs',
+    detail:
+      "The middle and the highest of the last 8 finished runs, priced at deepseek-chat's current rates.",
+    reachesLimit: false,
+  })
+  assert.equal(estimateSentence(estimate), 'Recent runs cost about $0.42.')
+  assert.equal(estimateSentence(null), '')
+})
+
+test('a highest run past the spend limit says the limit would stop it', () => {
+  const dear = estimateText({ ...estimate, highest_usd: 2.54 }, { ...priced, max_usd: 2 })
+  assert.equal(dear.range, 'Highest would reach the $2.00 limit')
+  assert.equal(dear.reachesLimit, true)
+  assert.match(dear.detail, /the highest cost \$2\.54, so the limit would stop a run like it/)
+})
+
+test('one run gives no range, and an unpriced model counts tokens', () => {
+  assert.equal(estimateText({ ...estimate, runs: 1 }).range, 'From 1 run')
+  const unpriced = { ...estimate, typical_usd: null, highest_usd: null }
+  const tokens = estimateText(unpriced)
+  assert.equal(tokens.text, 'About 1.1M tokens')
+  assert.equal(tokens.range, 'Highest 1.4M of 8 runs')
+  assert.equal(
+    estimateText({ ...unpriced, highest_tokens: 2_000_000 }, priced).range,
+    'Highest would reach the 2M token limit',
+  )
+  assert.equal(estimateSentence(unpriced), '')
 })

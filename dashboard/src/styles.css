@@ -3083,6 +3083,9 @@ summary.run-step-row::-webkit-details-marker {
   font-size: var(--text-sm);
   font-weight: 600;
 }
+.job-status-item small.warn {
+  color: var(--amber);
+}
 .job-status-warning {
   display: inline-flex;
   align-items: center;

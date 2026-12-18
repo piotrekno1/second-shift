@@ -1,4 +1,4 @@
-import type { SpendCeiling } from '../types'
+import type { SpendCeiling, SpendEstimate } from '../types'
 import { formatCost, formatTokens } from './format'
 
 export interface CeilingText {
@@ -68,4 +68,58 @@ export function modelPriceLine(ceiling: SpendCeiling): string {
 export function spendLimitNote(ceiling: SpendCeiling | null | undefined): string {
   if (ceiling?.kind !== 'subscription') return ''
   return `Does not apply: this job runs on ${loginName(ceiling)}.`
+}
+
+export interface EstimateText {
+  /** The typical run, e.g. "About $0.42" or "About 1.1M tokens". */
+  text: string
+  /** The highest run, or how few runs the estimate reads. */
+  range: string
+  /** Which runs, and at what prices. */
+  detail: string
+  /** The highest run would reach a limit, so a run like it would stop. */
+  reachesLimit: boolean
+}
+
+function runCount(runs: number): string {
+  return runs === 1 ? 'the last finished run' : `the last ${runs} finished runs`
+}
+
+function highest(estimate: SpendEstimate, amount: string, limit: string | null): string {
+  if (limit)
+    return estimate.runs === 1 ? `It would reach the ${limit}` : `Highest would reach the ${limit}`
+  return estimate.runs === 1 ? 'From 1 run' : `Highest ${amount} of ${estimate.runs} runs`
+}
+
+/** What the next run is likely to cost, from the job's recent runs. */
+export function estimateText(estimate: SpendEstimate, ceiling?: SpendCeiling | null): EstimateText {
+  const budget = ceiling?.token_budget
+  if (estimate.typical_usd == null || estimate.highest_usd == null) {
+    const limit =
+      budget && estimate.highest_tokens >= budget ? `${formatTokens(budget)} token limit` : null
+    return {
+      text: `About ${formatTokens(estimate.typical_tokens)} tokens`,
+      range: highest(estimate, formatTokens(estimate.highest_tokens), limit),
+      detail: `From ${runCount(estimate.runs)}. ${estimate.model || 'This model'} has no known price, so this counts tokens as the token limit does.`,
+      reachesLimit: Boolean(limit),
+    }
+  }
+  const most = ceiling?.max_usd
+  const limit = most != null && estimate.highest_usd >= most ? `${formatCost(most)} limit` : null
+  const stop = limit
+    ? ` At today's prices the highest cost ${formatCost(estimate.highest_usd)}, so the limit would stop a run like it.`
+    : ''
+  return {
+    text: `About ${formatCost(estimate.typical_usd)}`,
+    range: highest(estimate, formatCost(estimate.highest_usd), limit),
+    detail: `The middle and the highest of ${runCount(estimate.runs)}, priced at ${estimate.model}'s current rates.${stop}`,
+    reachesLimit: Boolean(limit),
+  }
+}
+
+/** One sentence for the Run now tooltip, or '' without recent runs. */
+export function estimateSentence(estimate: SpendEstimate | null | undefined): string {
+  if (!estimate) return ''
+  if (estimate.typical_usd == null) return ''
+  return `Recent runs cost about ${formatCost(estimate.typical_usd)}.`
 }
