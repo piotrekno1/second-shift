@@ -16,6 +16,7 @@ from secondshift.workspaces.server_settings import (
     sandbox_label,
     setting_groups,
 )
+from secondshift.workspaces.tests.factories import make_user
 
 
 @pytest.mark.django_db
@@ -84,7 +85,7 @@ def test_image_label_shortens_a_pinned_digest() -> None:
 
 @pytest.mark.django_db
 def test_only_staff_see_the_server_variables(client: Client) -> None:
-    owner = get_user_model().objects.create_user(username="owner", email="o@x.dev")
+    owner = make_user(email="o@x.dev")
     create_workspace(name="Team", slug="team", owner=owner)
     client.force_login(owner)
 
@@ -180,7 +181,7 @@ def test_the_page_says_when_no_runner_has_listed_environments() -> None:
 
 @pytest.mark.django_db
 def test_only_staff_see_the_runners(client: Client) -> None:
-    owner = get_user_model().objects.create_user(username="owner", email="o@x.dev")
+    owner = make_user(email="o@x.dev")
     create_workspace(name="Team", slug="team", owner=owner)
     offer_environments(sandboxes("python:3.13-slim"), name="runner-a")
     Runner.objects.filter(name="runner-a").update(

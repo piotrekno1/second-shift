@@ -1,5 +1,4 @@
 import pytest
-from django.contrib.auth import get_user_model
 from django.test import Client
 
 from secondshift.workspaces.dao import create_workspace
@@ -10,11 +9,12 @@ from secondshift.workspaces.invites import (
     revoke_invite,
 )
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
+from secondshift.workspaces.tests.factories import make_user
 
 
 @pytest.fixture
 def workspace(db: object) -> Workspace:
-    owner = get_user_model().objects.create_user(username="owner")
+    owner = make_user()
     return create_workspace("Team", "team", owner)
 
 
@@ -38,7 +38,7 @@ def test_opening_a_link_signed_in_does_not_join_yet(
     client: Client, workspace: Workspace
 ) -> None:
     new = create_invite(workspace, "admin", None)
-    person = get_user_model().objects.create_user(username="person")
+    person = make_user("person")
     client.force_login(person)
 
     response = client.get(invite_path(new.token))

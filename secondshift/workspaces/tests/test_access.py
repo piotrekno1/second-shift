@@ -8,6 +8,7 @@ from django.test import Client
 
 from secondshift.jobs.models import Job
 from secondshift.repositories.models import Repository
+from secondshift.repositories.tests.factories import make_repository
 from secondshift.workspaces.access import (
     ADMIN_ACTIONS,
     POLICY,
@@ -25,9 +26,9 @@ def post(client: Client, path: str, body: dict[str, object]) -> HttpResponse:
 
 
 def job_in(workspace: Workspace) -> Job:
-    repository = Repository.objects.create(
-        workspace=workspace,
-        full_name=f"local/{workspace.slug}",
+    repository = make_repository(
+        workspace,
+        f"local/{workspace.slug}",
         source_type=Repository.SourceType.LOCAL,
         local_path="/tmp/project",
         enabled=True,
