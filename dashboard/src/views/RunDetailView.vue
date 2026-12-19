@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
+import PanelHeader from '../components/PanelHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FailureLabel from '../components/FailureLabel.vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
@@ -388,14 +391,16 @@ onUnmounted(stopPolling)
       </Button>
     </PageHeader>
 
-    <div v-if="loading" class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Loading run</strong>
-    </div>
-    <div v-else-if="!run" class="panel empty-state">
-      <AppIcon name="alert-outline" /><strong>Run unavailable</strong><span>{{ error }}</span>
-    </div>
+    <EmptyState v-if="loading" panel icon="loading" title="Loading run" />
+    <EmptyState
+      v-else-if="!run"
+      panel
+      icon="alert-outline"
+      title="Run unavailable"
+      :text="error ?? undefined"
+    />
     <template v-else>
-      <p v-if="error" class="page-error">{{ error }}</p>
+      <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
 
       <section class="panel run-status-panel" :class="run.status" aria-live="polite">
         <div class="run-status-line">
@@ -483,15 +488,10 @@ onUnmounted(stopPolling)
             <!-- eslint-enable vue/no-v-html -->
           </details>
           <section v-if="run.access_needs?.length" class="panel job-runs-panel run-access-panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Access it asked for</h2>
-                <p>
-                  The agent said it needed these and this run did not have them. Nothing was
-                  granted.
-                </p>
-              </div>
-            </div>
+            <PanelHeader
+              title="Access it asked for"
+              description="The agent said it needed these and this run did not have them. Nothing was granted."
+            />
             <ul class="run-access-needs">
               <li v-for="need in run.access_needs" :key="need.service">
                 <span class="run-access-service"
@@ -511,15 +511,14 @@ onUnmounted(stopPolling)
             v-if="run.missing_commands.length || run.shell_command_missing"
             class="panel job-runs-panel run-access-panel"
           >
-            <div class="panel-heading">
-              <div>
-                <h2>Missing from the sandbox</h2>
+            <PanelHeader title="Missing from the sandbox">
+              <template #description>
                 <p>
                   The agent ran commands that the
                   <code>{{ run.environment }}</code> environment's image does not have.
                 </p>
-              </div>
-            </div>
+              </template>
+            </PanelHeader>
             <ul class="run-access-needs">
               <li v-for="command in run.missing_commands" :key="command">
                 <span class="run-access-service"
@@ -546,26 +545,26 @@ onUnmounted(stopPolling)
             </p>
           </section>
           <section v-if="timelineOpen" class="panel job-runs-panel">
-            <div class="panel-heading">
-              <h2>Timeline</h2>
+            <PanelHeader title="Timeline">
               <span class="run-details-muted">Times in {{ timelineZone }}</span>
-            </div>
+            </PanelHeader>
             <RunTimeline v-if="run.events.length" :events="run.events" :pending="active" />
-            <div v-else class="empty-state compact">
-              <AppIcon name="timer-sand" /><strong>Nothing has happened yet</strong
-              ><span>Steps appear here once the run starts.</span>
-            </div>
+            <EmptyState
+              v-else
+              icon="timer-sand"
+              title="Nothing has happened yet"
+              text="Steps appear here once the run starts."
+            />
           </section>
 
           <section
             v-if="run.output_excerpt || !run.failure"
             class="panel job-runs-panel run-report-panel"
           >
-            <div class="panel-heading">
-              <div>
-                <h2>Report</h2>
-                <p v-if="excerptOnly">Showing the end of the report.</p>
-              </div>
+            <PanelHeader
+              title="Report"
+              :description="excerptOnly ? 'Showing the end of the report.' : undefined"
+            >
               <div v-if="outputFile" class="run-report-actions">
                 <RouterLink :to="`/runs/${run.id}/files/output`" class="detail-link"
                   >Open <AppIcon name="arrow-top-right"
@@ -574,7 +573,7 @@ onUnmounted(stopPolling)
                   >Download <AppIcon name="download"
                 /></a>
               </div>
-            </div>
+            </PanelHeader>
             <template v-if="run.output_excerpt">
               <!-- eslint-disable vue/no-v-html -- sanitized by renderMarkdown -->
               <article
@@ -594,20 +593,15 @@ onUnmounted(stopPolling)
                 <AppIcon :name="reportExpanded ? 'chevron-up' : 'chevron-down'" />
               </button>
             </template>
-            <div v-else class="empty-state compact">
-              <AppIcon name="text-box-outline" /><strong>{{
-                active ? 'The report appears when the run finishes' : 'No report'
-              }}</strong>
-            </div>
+            <EmptyState
+              v-else
+              icon="text-box-outline"
+              :title="active ? 'The report appears when the run finishes' : 'No report'"
+            />
           </section>
 
           <section v-if="hasFiles" class="panel job-runs-panel run-files-panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Files</h2>
-                <p>Kept from the sandbox when the run finished.</p>
-              </div>
-            </div>
+            <PanelHeader title="Files" description="Kept from the sandbox when the run finished." />
             <div v-if="run.changes" class="run-files-changes">
               <div class="run-file-line">
                 <span

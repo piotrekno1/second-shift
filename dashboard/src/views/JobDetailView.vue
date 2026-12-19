@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
+import PanelHeader from '../components/PanelHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import { useQuery } from '@pinia/colada'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -209,29 +212,27 @@ useLiveRefresh(
       </Button>
     </PageHeader>
 
-    <div v-if="loading" class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Loading job</strong>
-    </div>
-    <div v-else-if="!job" class="panel empty-state">
-      <AppIcon name="alert-outline" /><strong>Job unavailable</strong><span>{{ error }}</span>
-    </div>
+    <EmptyState v-if="loading" panel icon="loading" title="Loading job" />
+    <EmptyState
+      v-else-if="!job"
+      panel
+      icon="alert-outline"
+      title="Job unavailable"
+      :text="error ?? undefined"
+    />
     <template v-else>
-      <p v-if="error" class="page-error">{{ error }}</p>
+      <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
       <ExecutionWarning />
-      <p v-if="job.environment_problem && !job.removed_at" class="page-warning">
-        <AppIcon name="alert-outline" />
-        <span>{{ job.environment_problem }}</span>
-      </p>
+      <PageNotice v-if="job.environment_problem && !job.removed_at" tone="warning">{{
+        job.environment_problem
+      }}</PageNotice>
 
-      <p v-if="raisedSchedule && forecast && !job.removed_at" class="page-warning">
-        <AppIcon name="alert-outline" />
-        <span
-          >The repository changed this job's schedule {{ raisedSchedule.when }}, from
-          {{ scheduleInSentence(describeCron(forecast.previous_cron)) }} to
-          {{ scheduleInSentence(describeCron(job.cron)) }}. It now costs
-          {{ raisedSchedule.after }} a month, up from {{ raisedSchedule.before }}.</span
-        >
-      </p>
+      <PageNotice v-if="raisedSchedule && forecast && !job.removed_at" tone="warning"
+        >The repository changed this job's schedule {{ raisedSchedule.when }}, from
+        {{ scheduleInSentence(describeCron(forecast.previous_cron)) }} to
+        {{ scheduleInSentence(describeCron(job.cron)) }}. It now costs {{ raisedSchedule.after }} a
+        month, up from {{ raisedSchedule.before }}.</PageNotice
+      >
 
       <section class="panel job-status-strip" :class="{ disabled: !job.enabled }">
         <StatusPill :status="jobState(job)" :label="jobStateLabel(jobState(job))" />
@@ -304,11 +305,10 @@ useLiveRefresh(
         <div class="run-main">
           <RunOutcomes v-if="job.recent_runs.length" :runs="job.recent_runs" />
 
-          <section class="panel job-runs-panel">
-            <div class="panel-heading">
-              <h2>Recent runs</h2>
+          <section class="panel list-panel job-runs-panel">
+            <PanelHeader title="Recent runs">
               <RouterLink :to="{ path: '/runs', query: { job: job.id } }">All runs</RouterLink>
-            </div>
+            </PanelHeader>
             <div v-if="job.recent_runs.length" class="data-list">
               <!-- The outcome strip above uses all 20. The list keeps to the newest 10, and All runs has the rest. -->
               <RunRow
@@ -318,16 +318,17 @@ useLiveRefresh(
                 :show-job="false"
               />
             </div>
-            <div v-else class="empty-state compact">
-              <AppIcon name="history" /><strong>No runs yet</strong
-              ><span>Use Run now to try the job, or wait for its schedule.</span>
-            </div>
+            <EmptyState
+              v-else
+              icon="history"
+              title="No runs yet"
+              text="Use Run now to try the job, or wait for its schedule."
+            />
           </section>
 
           <section id="skill" class="panel job-skill-panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Skill</h2>
+            <PanelHeader title="Skill">
+              <template #description>
                 <p class="job-skill-origin">
                   <a
                     v-if="job.skill_url"
@@ -350,7 +351,7 @@ useLiveRefresh(
                     }}</code></template
                   >
                 </p>
-              </div>
+              </template>
               <div v-if="job.skill_text" class="segmented" role="group" aria-label="Skill view">
                 <button
                   type="button"
@@ -369,7 +370,7 @@ useLiveRefresh(
                   Raw
                 </button>
               </div>
-            </div>
+            </PanelHeader>
             <template v-if="job.skill_text">
               <dl v-if="skillView === 'rendered' && skill.fields.length" class="job-skill-fields">
                 <div v-for="field in skill.fields" :key="field.key">
@@ -406,22 +407,20 @@ useLiveRefresh(
                 The file is long, so only its start is shown here. Runs read the whole file.
               </p>
             </template>
-            <div v-else class="empty-state compact">
-              <AppIcon name="file-code-outline" /><strong>Skill not loaded yet</strong
-              ><span>Sync the repository to see the skill here.</span>
-            </div>
+            <EmptyState
+              v-else
+              icon="file-code-outline"
+              title="Skill not loaded yet"
+              text="Sync the repository to see the skill here."
+            />
           </section>
 
           <section v-if="job.capabilities.length" id="access" class="panel job-access-panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Access and connections</h2>
-                <p>{{ accessSummary }}</p>
-              </div>
+            <PanelHeader title="Access and connections" :description="accessSummary">
               <DocsLink :page="DocsPage.SecurityModel" section="who-grants-what"
                 >How access works</DocsLink
               >
-            </div>
+            </PanelHeader>
             <!-- Reviewers change access here, with the same review as the Jobs list. Others see what is set. -->
             <JobAccessReview
               v-if="app.can(Action.ReviewCapabilities)"

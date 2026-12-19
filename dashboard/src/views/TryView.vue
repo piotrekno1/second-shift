@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
@@ -66,17 +67,24 @@ const named = computed(() =>
     />
     <!-- Without a model every run fails, so say so before anyone fills in the form. -->
     <ExecutionWarning />
-    <div v-if="!app.can(Action.RunJobs)" class="panel empty-state">
-      <AppIcon name="lock-outline" /><strong>Your role cannot start runs</strong
-      ><span>Ask a workspace owner to try this skill.</span>
-    </div>
-    <div v-else-if="!repositories.length" class="panel empty-state">
-      <AppIcon name="source-repository" /><strong>Add a repository first</strong
-      ><span>A skill runs on one of your repositories.</span>
+    <EmptyState
+      v-if="!app.can(Action.RunJobs)"
+      panel
+      icon="lock-outline"
+      title="Your role cannot start runs"
+      text="Ask a workspace owner to try this skill."
+    />
+    <EmptyState
+      v-else-if="!repositories.length"
+      panel
+      icon="source-repository"
+      title="Add a repository first"
+      text="A skill runs on one of your repositories."
+    >
       <RouterLink :to="addRepository" class="primary-action"
         >Add repository <AppIcon name="arrow-right"
       /></RouterLink>
-    </div>
+    </EmptyState>
     <section v-else class="panel try-panel">
       <p v-if="named" class="try-skill">
         <AppIcon name="github" /><code>{{ named }}</code

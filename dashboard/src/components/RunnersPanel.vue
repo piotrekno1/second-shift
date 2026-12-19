@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from './PanelHeader.vue'
 import { ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import {
@@ -24,12 +25,10 @@ async function copy(text: string): Promise<void> {
 
 <template>
   <section class="panel runners-panel">
-    <div class="panel-heading">
-      <div>
-        <h2>Runners</h2>
-        <p>Where runs execute. The worker checks each one every minute.</p>
-      </div>
-    </div>
+    <PanelHeader
+      title="Runners"
+      description="Where runs execute. The worker checks each one every minute."
+    />
     <p v-if="!runners.length" class="runner-empty">
       None registered. Set <code>SECONDSHIFT_RUNNER_SERVICE_URL</code> or add one with
       <code>secondshift runners add</code>.

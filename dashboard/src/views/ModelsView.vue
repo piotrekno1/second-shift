@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
+import PanelHeader from '../components/PanelHeader.vue'
+import ListRow from '../components/ListRow.vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { agentsChanged } from '../queries/changes'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
@@ -6,7 +9,7 @@ import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
-import Menu from 'primevue/menu'
+import RowMenu from '../components/RowMenu.vue'
 import type { MenuItem } from 'primevue/menuitem'
 import AppIcon from '../components/AppIcon.vue'
 import ModelProviderForm from '../components/ModelProviderForm.vue'
@@ -254,10 +257,12 @@ function fixLabel(row: ModelRow): string | null {
   return null
 }
 
-const rowMenu = ref<InstanceType<typeof Menu> | null>(null)
-const rowMenuItems = ref<MenuItem[]>([])
+interface RowActions {
+  items: MenuItem[]
+  danger: MenuItem[]
+}
 
-function menuItems(row: ModelRow): MenuItem[] {
+function menuItems(row: ModelRow): RowActions {
   const items: MenuItem[] = []
   const danger: MenuItem[] = []
   const ask = (action: 'disconnect' | 'delete') => () => {
@@ -280,14 +285,12 @@ function menuItems(row: ModelRow): MenuItem[] {
       danger.push({
         label: 'Disconnect…',
         appIcon: 'power-plug-off-outline',
-        danger: true,
         command: ask('disconnect'),
       })
     if (connection.status === 'revoked' && app.can(Action.DeleteConnections))
       danger.push({
         label: 'Delete…',
         appIcon: 'trash-can-outline',
-        danger: true,
         command: ask('delete'),
       })
   } else if (row.login?.can_manage) {
@@ -306,18 +309,10 @@ function menuItems(row: ModelRow): MenuItem[] {
     danger.push({
       label: row.login.connected ? 'Disconnect…' : 'Remove…',
       appIcon: 'power-plug-off-outline',
-      danger: true,
       command: ask('disconnect'),
     })
   }
-  return items.length && danger.length
-    ? [...items, { separator: true }, ...danger]
-    : [...items, ...danger]
-}
-
-function openRowMenu(event: Event, row: ModelRow): void {
-  rowMenuItems.value = menuItems(row)
-  rowMenu.value?.toggle(event)
+  return { items, danger }
 }
 
 function confirmText(row: ModelRow): string {
@@ -366,11 +361,10 @@ watch(
       </template>
     </PageHeader>
 
-    <p v-if="loadError" class="page-error">{{ loadError }}</p>
-    <p v-if="pageNotice" class="page-notice" :class="{ error: !pageNotice.ok }" role="status">
-      <AppIcon :name="pageNotice.ok ? 'check-circle-outline' : 'alert-circle-outline'" />
-      {{ pageNotice.text }}
-    </p>
+    <PageNotice v-if="loadError" tone="error">{{ loadError }}</PageNotice>
+    <PageNotice v-if="pageNotice" :tone="pageNotice.ok ? 'success' : 'error'">{{
+      pageNotice.text
+    }}</PageNotice>
 
     <section v-if="isOpen({ mode: 'add-key' })" class="panel add-connection-panel">
       <div class="need-setup">
@@ -384,12 +378,10 @@ watch(
     </section>
 
     <section v-if="loaded && !rows.length && !openForm" class="panel model-start">
-      <div class="panel-heading">
-        <div>
-          <h2>Choose how jobs reach a model</h2>
-          <p>Every job in this workspace runs on one of these. You can switch later.</p>
-        </div>
-      </div>
+      <PanelHeader
+        title="Choose how jobs reach a model"
+        description="Every job in this workspace runs on one of these. You can switch later."
+      />
       <div class="model-start-options">
         <button type="button" :disabled="!canEdit" @click="toggle({ mode: 'add-key' })">
           <AppIcon name="key-variant" />
@@ -417,14 +409,11 @@ watch(
     </section>
 
     <section v-if="rows.length" class="panel services-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>
-            Models <span class="heading-count">{{ rows.length }}</span>
-          </h2>
-          <p>API keys are billed per use. Subscriptions use the login’s plan allowance.</p>
-        </div>
-      </div>
+      <PanelHeader
+        title="Models"
+        :count="rows.length"
+        description="API keys are billed per use. Subscriptions use the login’s plan allowance."
+      />
       <div class="need-list">
         <article
           v-for="row in rows"
@@ -436,10 +425,12 @@ watch(
             chosen: row.chosen,
           }"
         >
-          <div class="need-row">
-            <div class="row-glyph">
-              <ProviderIcon :provider="row.provider" fallback="creation-outline" />
-            </div>
+          <ListRow class="need-row" compact>
+            <template #lead>
+              <div class="row-glyph">
+                <ProviderIcon :provider="row.provider" fallback="creation-outline" />
+              </div>
+            </template>
             <div class="need-primary">
               <strong class="connection-name"
                 >{{ row.name
@@ -464,56 +455,51 @@ watch(
                 >
               </template>
             </div>
-            <StatusPill
-              v-if="
-                row.connection?.status === 'connected' && row.connection.last_check?.ok === false
-              "
-              status="error"
-              label="Check failed"
-              :title="row.connection.last_check.message"
-            />
-            <StatusPill v-else-if="row.connection" :status="row.connection.status" />
-            <StatusPill v-else-if="!row.login?.connected" status="revoked" label="Disconnected" />
-            <StatusPill
-              v-else-if="row.lastCheck?.ok === false"
-              status="error"
-              label="Check failed"
-              :title="row.lastCheck.message"
-            />
-            <StatusPill v-else-if="row.lastCheck" status="connected" label="Signed in" />
-            <StatusPill
-              v-else
-              status="pending"
-              label="Not checked"
-              title="Use Check to try the login"
-            />
-            <div class="need-actions">
-              <Button
-                v-if="fixLabel(row)"
-                :label="isOpen({ mode: 'edit', key: row.key }) ? 'Cancel' : fixLabel(row)!"
-                size="small"
-                @click="toggle({ mode: 'edit', key: row.key })"
+            <template #status>
+              <StatusPill
+                v-if="
+                  row.connection?.status === 'connected' && row.connection.last_check?.ok === false
+                "
+                status="error"
+                label="Check failed"
+                :title="row.connection.last_check.message"
               />
-              <Button
-                v-else-if="!row.chosen && row.choosable && canChoose"
-                label="Use for jobs"
-                severity="secondary"
-                size="small"
-                :loading="busy === row.key"
-                @click="choose(row)"
+              <StatusPill v-else-if="row.connection" :status="row.connection.status" />
+              <StatusPill v-else-if="!row.login?.connected" status="revoked" label="Disconnected" />
+              <StatusPill
+                v-else-if="row.lastCheck?.ok === false"
+                status="error"
+                label="Check failed"
+                :title="row.lastCheck.message"
               />
-              <button
-                v-if="menuItems(row).length"
-                type="button"
-                class="icon-action"
-                :aria-label="`More actions for ${row.name}`"
-                aria-haspopup="menu"
-                @click="openRowMenu($event, row)"
-              >
-                <AppIcon name="dots-horizontal" />
-              </button>
-            </div>
-          </div>
+              <StatusPill v-else-if="row.lastCheck" status="connected" label="Signed in" />
+              <StatusPill
+                v-else
+                status="pending"
+                label="Not checked"
+                title="Use Check to try the login"
+              />
+            </template>
+            <template #actions>
+              <div class="need-actions">
+                <Button
+                  v-if="fixLabel(row)"
+                  :label="isOpen({ mode: 'edit', key: row.key }) ? 'Cancel' : fixLabel(row)!"
+                  size="small"
+                  @click="toggle({ mode: 'edit', key: row.key })"
+                />
+                <Button
+                  v-else-if="!row.chosen && row.choosable && canChoose"
+                  label="Use for jobs"
+                  severity="secondary"
+                  size="small"
+                  :loading="busy === row.key"
+                  @click="choose(row)"
+                />
+                <RowMenu :label="`More actions for ${row.name}`" v-bind="menuItems(row)" />
+              </div>
+            </template>
+          </ListRow>
           <p v-if="notices[row.key]" class="need-notice" :class="{ ok: notices[row.key].ok }">
             <AppIcon
               :name="notices[row.key].ok ? 'check-circle-outline' : 'alert-circle-outline'"
@@ -632,14 +618,6 @@ watch(
         </p>
       </details>
     </section>
-
-    <Menu ref="rowMenu" :model="rowMenuItems" popup class="row-menu">
-      <template #item="{ item, props }">
-        <a v-bind="props.action" class="row-menu-item" :class="{ danger: item.danger }"
-          ><AppIcon :name="item.appIcon" /> {{ item.label }}</a
-        >
-      </template>
-    </Menu>
   </div>
 </template>
 

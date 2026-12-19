@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import AppIcon from '../components/AppIcon.vue'
+import PageNotice from '../components/PageNotice.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
 import Button from 'primevue/button'
@@ -84,7 +85,7 @@ const repositoryOptions = computed(() =>
 )
 const runsSubtitle = computed(() => {
   if (!page.value) return error.value ? 'Runs could not be loaded' : 'Loading runs…'
-  if (!filtered.value && page.value.count === 0) return 'No runs recorded yet.'
+  if (!filtered.value && page.value.count === 0) return undefined
   const summary = [
     filtered.value
       ? `${countLabel(page.value.count, 'matching run')}`
@@ -152,7 +153,7 @@ useLiveRefresh(
         @update:model-value="list.update({ period: $event })"
       />
     </div>
-    <p v-if="error" class="page-error">{{ error }}</p>
+    <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
     <section class="panel table-panel" :aria-busy="loading">
       <div v-if="filtered || total > 0" class="list-head">
         <FilterChips
@@ -174,8 +175,11 @@ useLiveRefresh(
       <div v-if="page?.items.length" class="data-list">
         <RunRow v-for="run in page.items" :key="run.id" :run="run" />
       </div>
-      <div v-else-if="page && filtered" class="empty-state wide">
-        <AppIcon name="filter-remove-outline" /><strong>No runs match these filters</strong>
+      <EmptyState
+        v-else-if="page && filtered"
+        icon="filter-remove-outline"
+        title="No runs match these filters"
+      >
         <Button
           label="Clear filters"
           severity="secondary"
@@ -183,11 +187,13 @@ useLiveRefresh(
           size="small"
           @click="clearFilters"
         />
-      </div>
-      <div v-else-if="page" class="empty-state wide">
-        <AppIcon name="text-box-search-outline" /><strong>No audit history yet</strong
-        ><span>Run output and decisions will be recorded here.</span>
-      </div>
+      </EmptyState>
+      <EmptyState
+        v-else-if="page"
+        icon="weather-night"
+        title="No runs yet"
+        text="Runs appear here when a job starts."
+      />
       <Paginator
         v-if="page && page.count > page.page_size"
         :first="(page.page - 1) * page.page_size"

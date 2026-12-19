@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
@@ -201,10 +202,9 @@ function tryPasted(): void {
       </li>
     </ul>
 
-    <div v-else class="panel empty-state wide">
-      <AppIcon name="filter-remove-outline" /><strong>No skills match these filters</strong>
+    <EmptyState v-else panel icon="filter-remove-outline" title="No skills match these filters">
       <Button label="Clear filters" severity="secondary" text size="small" @click="clearFilters" />
-    </div>
+    </EmptyState>
 
     <Dialog
       v-model:visible="pasting"

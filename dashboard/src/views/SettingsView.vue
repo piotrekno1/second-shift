@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
+import PanelHeader from '../components/PanelHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, ref } from 'vue'
@@ -68,15 +71,10 @@ async function copy(env: string): Promise<void> {
   <div class="page">
     <PageHeader compact title="Settings" :description="subtitle" />
 
-    <p v-if="error" class="page-error">{{ error }}</p>
+    <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
     <template v-else-if="data">
       <section class="panel settings-members">
-        <div class="panel-heading">
-          <div>
-            <h2>Members</h2>
-            <p>People join with an invite link.</p>
-          </div>
-        </div>
+        <PanelHeader title="Members" description="People join with an invite link." />
         <MembersPanel :can-manage="canManageMembers" />
         <InvitesPanel v-if="canInvite" />
       </section>
@@ -93,12 +91,10 @@ async function copy(env: string): Promise<void> {
 
       <RunnersPanel v-if="isOperator" :runners="data.runners" />
       <section class="panel server-settings">
-        <div class="panel-heading">
-          <div>
-            <h2>Server</h2>
-            <p>{{ isOperator ? 'Environment variables. Restart to apply.' : 'Read-only.' }}</p>
-          </div>
-        </div>
+        <PanelHeader
+          title="Server"
+          :description="isOperator ? 'Environment variables. Restart to apply.' : 'Read-only.'"
+        />
         <section v-for="group in serverGroups" :key="group.title" class="server-group">
           <h3>{{ group.title }}</h3>
           <dl>
@@ -130,8 +126,6 @@ async function copy(env: string): Promise<void> {
         </section>
       </section>
     </template>
-    <div v-else class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Loading settings</strong>
-    </div>
+    <EmptyState v-else panel icon="loading" title="Loading settings" />
   </div>
 </template>

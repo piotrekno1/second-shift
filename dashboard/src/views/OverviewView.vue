@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PanelHeader from '../components/PanelHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
+import ListRow from '../components/ListRow.vue'
 import { useQueryCache } from '@pinia/colada'
 import { runsChanged, sharedListsChanged } from '../queries/changes'
 import AppIcon from '../components/AppIcon.vue'
@@ -84,7 +87,8 @@ function closeAgentCard(): void {
 // Soonest first. Jobs without a next run (just enabled, not yet scheduled) go last.
 const upcoming = computed(() =>
   app.jobs
-    .filter((job) => job.enabled)
+    // Webhook and manual jobs have no next run, so they are not upcoming.
+    .filter((job) => job.enabled && job.next_run_at)
     .sort((a, b) => (a.next_run_at ?? '9999').localeCompare(b.next_run_at ?? '9999'))
     .slice(0, 5),
 )
@@ -198,28 +202,28 @@ const attentionDetail = computed(() => {
         />
       </section>
 
-      <section v-if="approvalJobs.length" class="panel approval-inbox">
-        <div class="panel-heading">
-          <h2>Needs approval</h2>
+      <section v-if="approvalJobs.length" class="panel list-panel approval-inbox">
+        <PanelHeader title="Needs approval">
           <RouterLink :to="{ path: '/jobs', query: { state: 'review' } }"
             >All jobs needing approval</RouterLink
           >
-        </div>
-        <div class="approval-list">
-          <RouterLink
+        </PanelHeader>
+        <div class="data-list">
+          <ListRow
             v-for="job in approvalJobs"
             :key="job.id"
+            compact
             :to="{ path: '/jobs', query: { review: String(job.id) } }"
-            class="approval-row"
+            :label="`Review access for ${job.name}`"
           >
-            <div>
-              <strong>{{ job.name }}</strong><span
-                >{{ job.repository }} · needs <code>{{ bindingList(job) }}</code></span
-              >
-            </div>
-            <StatusPill :status="job.grant_status" :label="approvalLabel(job)" />
-            <AppIcon name="chevron-right" />
-          </RouterLink>
+            <span class="row-title">{{ job.name }}</span>
+            <span class="row-meta"
+              >{{ job.repository }} · needs <code>{{ bindingList(job) }}</code></span
+            >
+            <template #status>
+              <StatusPill :status="job.grant_status" :label="approvalLabel(job)" />
+            </template>
+          </ListRow>
         </div>
       </section>
 
@@ -242,74 +246,55 @@ const attentionDetail = computed(() => {
         />
       </div>
       <section v-if="hasFinishedRuns" class="panel runs-panel">
-        <div class="panel-heading">
-          <h2>Finished runs</h2>
+        <PanelHeader title="Finished runs">
           <RouterLink :to="{ path: '/runs', query: { period: '7d' } }">All runs</RouterLink>
-        </div>
+        </PanelHeader>
         <RunsChart :days="runDays" />
       </section>
 
       <section class="content-grid">
-        <article class="panel span-two recent-runs-panel">
-          <div class="panel-heading">
-            <h2>Recent runs</h2>
+        <article class="panel list-panel span-two">
+          <PanelHeader title="Recent runs">
             <RouterLink to="/runs">All runs</RouterLink>
-          </div>
+          </PanelHeader>
           <div v-if="app.runs.length" class="data-list">
             <RunRow v-for="run in app.runs.slice(0, 6)" :key="run.id" :run="run" compact />
           </div>
-          <div v-else class="empty-state">
-            <AppIcon name="weather-night" /><strong>No runs yet</strong
-            ><span>Runs appear here when a job starts.</span>
-          </div>
+          <EmptyState
+            v-else
+            icon="weather-night"
+            title="No runs yet"
+            text="Runs appear here when a job starts."
+          />
         </article>
 
-        <article class="panel upcoming-panel">
-          <div class="panel-heading">
-            <h2>Upcoming</h2>
+        <article class="panel list-panel">
+          <PanelHeader title="Upcoming">
             <RouterLink to="/jobs">All jobs</RouterLink>
-          </div>
-          <div v-if="upcoming.length" class="upcoming-list">
-            <RouterLink
+          </PanelHeader>
+          <div v-if="upcoming.length" class="data-list">
+            <ListRow
               v-for="job in upcoming"
               :key="job.id"
+              compact
               :to="`/jobs/${job.id}`"
-              class="upcoming-row"
+              :label="`Open ${job.name}`"
             >
-              <div class="upcoming-main">
-                <strong>{{ job.name }}</strong>
-                <span :title="utcTitle(job.next_run_at)">{{
-                  formatScheduled(job.next_run_at, job.timezone)
-                }}</span>
-                <small>{{ formatRelative(job.next_run_at) }} · {{ job.repository }}</small>
-              </div>
-              <AppIcon aria-hidden="true" name="chevron-right" class="row-chevron" />
-            </RouterLink>
+              <span class="row-title">{{ job.name }}</span>
+              <span class="row-meta" :title="utcTitle(job.next_run_at)"
+                >{{ formatScheduled(job.next_run_at, job.timezone) }} ·
+                {{ formatRelative(job.next_run_at) }} · {{ job.repository }}</span
+              >
+            </ListRow>
           </div>
-          <div v-else class="empty-state compact">
-            <AppIcon name="calendar-blank-outline" /><strong>No job enabled</strong
-            ><span>Enable a job to put it on the schedule.</span>
-          </div>
+          <EmptyState
+            v-else
+            icon="calendar-blank-outline"
+            title="Nothing scheduled"
+            text="Enabled jobs with a schedule appear here."
+          />
         </article>
       </section>
     </template>
   </div>
 </template>
-
-<style scoped>
-.recent-runs-panel {
-  padding: 0;
-  overflow: hidden;
-}
-.recent-runs-panel > .panel-heading {
-  margin: 0;
-  padding: 20px 20px 16px;
-}
-
-.activity-main > strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-</style>

@@ -636,17 +636,30 @@ body .account-menu {
 .panel-heading {
   flex-wrap: wrap;
 }
-.panel-heading > div {
-  flex: 1 1 200px;
+/* A small basis keeps a short link beside the title on phones. */
+.panel-title {
+  flex: 1 1 8rem;
   min-width: 0;
 }
-.panel-heading > a {
+.panel-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.panel-actions > a {
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
 }
-.panel-heading > a:hover {
+.panel-actions > a:hover {
   color: var(--ink);
 }
 
@@ -670,46 +683,6 @@ body .account-menu {
 .activity-main a:hover {
   color: var(--ink);
 }
-.activity-time {
-  color: var(--subtle);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-.approval-inbox {
-  margin-bottom: 16px;
-  padding: 20px;
-}
-.approval-list {
-  display: grid;
-}
-.approval-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 18px;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 4px;
-  border-top: 1px solid var(--white-8);
-}
-.approval-row > div {
-  display: flex;
-  flex-direction: column;
-}
-.approval-row strong {
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-.approval-row span {
-  color: var(--subtle);
-  font-size: var(--text-xs);
-}
-.approval-row code {
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
-.approval-row > .app-icon {
-  color: var(--subtle);
-}
-
 /* A status is a colored dot and plain text. The same colors mark outcomes in the runs chart. */
 .status-pill {
   --dot: var(--subtle);
@@ -775,6 +748,8 @@ body .account-menu {
 }
 
 .empty-state {
+  grid-column: 1 / -1;
+  width: 100%;
   min-height: 120px;
   padding: 24px 16px;
   display: flex;
@@ -784,7 +759,8 @@ body .account-menu {
   text-align: center;
   color: var(--subtle);
 }
-.empty-state .app-icon {
+/* Only the state's own icon. An icon in its link or button keeps its size. */
+.empty-state > .app-icon {
   margin-bottom: 8px;
   color: var(--subtle);
   font-size: 20px;
@@ -798,20 +774,14 @@ body .account-menu {
   margin-top: 8px;
   font-size: var(--text-xs);
 }
-/* A button under an empty state's text needs room to breathe. */
-.empty-state .primary-action {
-  margin-top: 16px;
+.empty-state > :is(a, button) {
+  margin-top: 12px;
 }
 .empty-state .detail-link {
-  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--text-xs);
-}
-.empty-state.compact {
-  min-height: 112px;
-  width: 100%;
-}
-.empty-state.wide {
-  grid-column: 1 / -1;
 }
 .card-grid {
   display: grid;
@@ -902,14 +872,9 @@ body .account-menu {
   justify-content: flex-end;
   gap: 8px;
 }
-.repository-info-card,
-.repository-jobs-panel {
+.repository-info-card {
   padding: 20px 0 0;
   overflow: hidden;
-}
-.repository-jobs-panel > .panel-heading,
-.repository-jobs-panel > .empty-state {
-  margin-inline: 20px;
 }
 .repository-metadata {
   display: grid;
@@ -957,35 +922,6 @@ body .account-menu {
   background: var(--white-8);
   color: var(--ink);
   cursor: pointer;
-}
-.repository-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 16px 24px;
-}
-.repository-actions > div {
-  min-width: 220px;
-  margin-right: auto;
-}
-.repository-actions h2 {
-  margin: 0 0 4px;
-  font-size: var(--text-lg);
-}
-.repository-actions p {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
-} /* Rows share the list's columns, so schedules and pills line up. */
-.page-error {
-  margin: 0 0 16px;
-  padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--white-3);
-  color: var(--ink);
-  font-size: var(--text-xs);
 }
 .table-panel {
   overflow: hidden;
@@ -1047,81 +983,6 @@ body .account-menu {
 .data-list {
   display: grid;
   container-type: inline-size;
-}
-.job-row,
-.run-row {
-  display: grid;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--white-8);
-}
-.job-row:last-child,
-.run-row:last-child {
-  border-bottom: 0;
-}
-.job-primary {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.job-primary strong {
-  font-size: var(--text-sm);
-}
-.job-primary span {
-  overflow: hidden;
-  color: var(--subtle);
-  text-overflow: ellipsis;
-  font-size: var(--text-xs);
-}
-.job-name-link {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: fit-content;
-}
-.job-name-link .app-icon {
-  color: var(--subtle);
-  font-size: 12px;
-}
-.job-name-link:hover,
-.repository-inline-link:hover {
-  color: var(--ink);
-}
-.repository-inline-link {
-  color: var(--muted);
-}
-.run-links > a {
-  width: fit-content;
-}
-.run-links > a:last-child {
-  margin-top: 4px;
-  color: var(--subtle);
-  font-size: var(--text-xs);
-}
-.run-links > a:hover {
-  color: var(--ink);
-}
-.job-row > div > strong:not(.job-primary strong) {
-  font-size: var(--text-xs);
-}
-.run-id {
-  color: var(--subtle);
-  font-family: var(--font-mono);
-}
-.run-row > span {
-  font-size: var(--text-xs);
-}
-
-.job-statuses,
-.run-statuses {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-}
-.job-actions {
-  display: flex;
-  align-items: center;
 }
 .job-review {
   padding: 20px 24px 24px 80px;
@@ -1263,10 +1124,6 @@ body .account-menu {
   line-height: 1.45;
   font-size: var(--text-xs);
 }
-.step-label {
-  color: var(--subtle);
-  font-size: var(--text-xs);
-}
 .connection-setup-action {
   min-height: 34px;
   padding: 0 12px;
@@ -1346,16 +1203,10 @@ body .account-menu {
 }
 .need-list {
   display: grid;
+  container-type: inline-size;
 }
 .need {
   border-top: 1px solid var(--white-8);
-}
-.need-row {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 4px;
 }
 .need-primary {
   display: flex;
@@ -1927,13 +1778,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
   .capability-review-row .review-actions {
     grid-column: 2 / -1;
   }
-  .repository-actions {
-    flex-wrap: wrap;
-  }
-  .repository-actions > div {
-    width: 100%;
-    flex-basis: 100%;
-  }
 }
 
 @media (max-width: 800px) {
@@ -2027,12 +1871,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .activity-time {
-    display: none;
-  }
-  .approval-row {
-    grid-template-columns: minmax(0, 1fr) auto 18px;
-  }
   .job-review {
     padding: 16px;
   }
@@ -2057,16 +1895,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
   .repository-setup-actions {
     min-width: 0;
   }
-  .run-row {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-  }
-  .run-row > span:nth-child(3) {
-    display: none;
-  }
-  .repository-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
 }
 
 @media (max-width: 500px) {
@@ -2078,14 +1906,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
   }
   .stats-grid {
     grid-template-columns: 1fr;
-  }
-  .need-row {
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-  .need-row > .status-pill,
-  .need-actions {
-    grid-column: 2;
-    justify-self: start;
   }
   .need-setup.inset,
   .need-notice {
@@ -2103,34 +1923,45 @@ body .p-select-overlay .p-select-header .p-inputtext {
   }
 }
 
-/* Run detail */
-.page-notice {
+/* Notices: an error, a warning or a confirmation about the page. The tone colours the
+   border and the icon. */
+.notice {
+  --tone: var(--mint);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 12px;
   margin: 0 0 16px;
   padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--mint) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
   border-radius: var(--radius-md);
   background: var(--white-3);
   color: var(--ink);
   font-size: var(--text-sm);
 }
-.page-notice > .app-icon {
-  color: var(--mint);
+.notice.error {
+  --tone: var(--danger);
+}
+.notice.warning {
+  --tone: var(--amber);
+}
+.notice > .app-icon {
+  color: var(--tone);
   font-size: 16px;
 }
-.page-notice.error {
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+.notice > .app-icon {
+  flex: none;
 }
-.page-notice.error > .app-icon {
-  color: var(--danger);
+/* An action link keeps its arrow beside its label. */
+.notice .detail-link {
+  white-space: nowrap;
 }
-.page-notice > span {
-  flex: 1;
+/* Narrow enough to stay beside the icon on a phone. Actions wrap under it. */
+.notice > span {
+  flex: 1 1 10rem;
   min-width: 0;
 }
-.page-notice-close {
+.notice-close {
   display: grid;
   place-items: center;
   width: 26px;
@@ -2142,29 +1973,30 @@ body .p-select-overlay .p-select-header .p-inputtext {
   color: var(--muted);
   cursor: pointer;
 }
-.page-notice-close:hover {
+.notice-close:hover {
   color: var(--ink);
   background: var(--white-8);
 }
 /* A notice over the page, so the rows under the reader's pointer stay put. */
-.page-notice.floating {
+.notice.floating {
   position: fixed;
   right: 24px;
   bottom: 24px;
   z-index: 30;
+  flex-wrap: nowrap;
   max-width: min(440px, calc(100vw - 32px));
   margin: 0;
   background: var(--raised);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 @media (max-width: 800px) {
-  .page-notice.floating {
+  .notice.floating {
     right: 16px;
     bottom: 16px;
     left: 16px;
     max-width: none;
   }
-  .page-notice.floating .page-notice-close {
+  .notice.floating .notice-close {
     width: 40px;
     height: 40px;
   }
@@ -2445,9 +2277,6 @@ summary.run-step-row::-webkit-details-marker {
   background: var(--field);
 }
 /* Sized to its buttons, even where a heading stretches its other children. */
-.panel-heading > .segmented {
-  flex: none;
-}
 .segmented button {
   padding: 0 12px;
   border: 0;
@@ -2688,6 +2517,184 @@ summary.run-step-row::-webkit-details-marker {
   }
 }
 
+/* A panel that is mostly a list: rows reach its edges, under a padded heading. */
+.panel.list-panel {
+  padding: 0;
+  overflow: hidden;
+}
+.list-panel > .panel-heading {
+  margin: 0;
+  padding: 20px 20px 12px;
+}
+.approval-inbox {
+  margin-bottom: 16px;
+}
+/* List rows, drawn by ListRow. A row is a flex line: lead, main, the list's
+   own cells, status, actions and a chevron. Lists size their cells. */
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--white-8);
+}
+.list-row:last-child {
+  border-bottom: 0;
+}
+.list-row.compact {
+  gap: 12px;
+  padding: 12px 20px;
+}
+.row-lead {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.row-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+.row-title,
+.row-title > strong {
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-meta {
+  margin-top: 4px;
+  color: var(--subtle);
+  font-size: var(--text-xs);
+}
+.row-cell {
+  min-width: 0;
+}
+.row-status {
+  display: flex;
+  flex: 0 0 104px;
+}
+.row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+/* On a phone the title takes the width. Everything else goes under it,
+   and the chevron stays at the end of the first line. */
+@container (max-width: 640px) {
+  .list-row {
+    display: grid;
+    grid-template-columns: [lead] auto [main] minmax(0, 1fr) [end] auto;
+    align-items: start;
+    gap: 8px 12px;
+  }
+  .list-row:not(:has(> .row-lead)) {
+    grid-template-columns: [lead main] minmax(0, 1fr) [end] auto;
+  }
+  .list-row > * {
+    grid-column: main;
+  }
+  .list-row > .row-lead {
+    grid-row: 1;
+    grid-column: lead;
+  }
+  /* A one-line title centres on its icon. Longer text starts at the top. */
+  .list-row > .row-main {
+    grid-row: 1;
+    align-self: stretch;
+    justify-content: center;
+  }
+  /* Status comes right under the title, then the rest. */
+  .list-row > .row-status {
+    order: 1;
+  }
+  .list-row > :is(.row-cell, .row-actions) {
+    order: 2;
+  }
+  .list-row > .row-chevron {
+    grid-row: 1;
+    grid-column: end;
+    align-self: center;
+  }
+}
+/* Settings lists sit inset in their panel, with quieter rows. The border
+   belongs to the article, which also holds the row's notices and forms. */
+.need > .list-row.compact {
+  gap: 16px;
+  padding: 12px 4px;
+  border-bottom: 0;
+}
+.need-row > .row-status {
+  flex-basis: 140px;
+}
+.need-row > .row-actions {
+  flex: 0 0 176px;
+  justify-content: flex-end;
+}
+/* In a list where some rows end in a menu, a row without one keeps its place,
+   so every row's button ends at the same edge. */
+.need-list:has(.need-actions > .icon-action[aria-haspopup='menu'])
+  .need-actions:not(:has(> .icon-action[aria-haspopup='menu']))::after {
+  content: '';
+  flex: none;
+  width: 30px;
+}
+@container (max-width: 640px) {
+  /* Status and a menu share the line under the text. Labelled buttons get their own. */
+  .need > .list-row.compact {
+    row-gap: 8px;
+  }
+  .need-row > .row-main {
+    grid-column: main / -1;
+  }
+  /* The menu centres on the status line without making it taller. */
+  .need-row > .row-actions {
+    grid-row: 2;
+    grid-column: end;
+    justify-self: end;
+    margin-block: -13px;
+  }
+  .need-row > .row-actions:has(.p-button) {
+    grid-row: auto;
+    grid-column: main / -1;
+    justify-self: start;
+    margin-block: 0;
+  }
+}
+/* A list inside a padded panel: rows keep to the panel padding, with a rule above each. */
+.data-list.inset > .list-row {
+  padding: 10px 2px;
+  border-top: 1px solid var(--white-8);
+  border-bottom: 0;
+}
+.member-list .p-select.member-role {
+  width: 128px;
+}
+.member-list .p-button {
+  min-width: 84px;
+}
+.member-list .row-title > .default-badge {
+  margin-left: 8px;
+}
+@container (max-width: 640px) {
+  .member-list .row-title {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .member-list .p-button {
+    min-width: 0;
+  }
+  /* A single Revoke stays beside the name. */
+  .member-list.side-actions > .list-row > .row-actions {
+    grid-row: 1 / span 2;
+    grid-column: end;
+    align-self: center;
+  }
+}
 /* Clickable run rows with file shortcuts */
 .clickable-row {
   cursor: pointer;
@@ -2697,12 +2704,6 @@ summary.run-step-row::-webkit-details-marker {
 .clickable-row:focus-visible {
   background: var(--white-6);
   outline: none;
-}
-.run-row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
 }
 .file-chip {
   display: inline-flex;
@@ -2745,10 +2746,14 @@ summary.run-step-row::-webkit-details-marker {
   gap: 4px;
   min-width: 0;
 }
+/* One line. A stat that does not fit drops whole rather than wrapping. */
 .run-stat-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 0 16px;
+  max-height: 16px;
+  overflow: hidden;
+  line-height: 16px;
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -2766,54 +2771,12 @@ summary.run-step-row::-webkit-details-marker {
 .run-meta code {
   font-size: var(--text-xs);
 }
-.run-statuses {
-  display: flex;
-}
-.run-row {
-  grid-template-columns: 52px minmax(180px, 1fr) 150px 96px minmax(220px, 1.3fr) 168px;
-}
-@media (max-width: 1100px) {
-  .run-row {
-    grid-template-columns: 52px minmax(160px, 1fr) 96px minmax(200px, 1.2fr) 168px;
-  }
-  .run-row > span:nth-child(3) {
-    display: none;
-  }
-  .run-stats {
-    display: flex;
-  }
-}
-@media (max-width: 800px) {
-  .run-row {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    row-gap: 8px;
-  }
-  .run-stats,
-  .run-row-actions {
-    grid-column: 2 / -1;
-  }
-  .run-row-actions {
-    justify-content: flex-start;
-  }
-  .row-chevron {
-    display: none;
-  }
-}
-
 /* Failure label + reason */
 .run-failure {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: var(--text-xs);
-}
-/* On failed rows the reason comes first; stats drop to the quieter second line. */
-.run-stats .run-failure {
-  order: -1;
-}
-.run-stats:has(.run-failure) .run-stat {
-  color: var(--subtle);
   font-size: var(--text-xs);
 }
 .failure-label {
@@ -2842,18 +2805,9 @@ summary.run-step-row::-webkit-details-marker {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A run's own stats column has room for the whole reason, which says what to
-   do next, so it wraps there. Compact rows keep the ellipsis. */
-.run-stats .run-failure {
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-/* Beside the label when there is room, otherwise on its own line below it. */
-.run-stats .failure-reason {
-  flex: 1 1 240px;
-  overflow: visible;
-  white-space: normal;
-  overflow-wrap: break-word;
+/* The label is no taller than the model line it replaces, so every row has one height. */
+.run-stats .failure-label {
+  padding-block: 0;
 }
 .run-failure.canceled .failure-label {
   border-color: var(--border);
@@ -2934,11 +2888,6 @@ summary.run-step-row::-webkit-details-marker {
   font-size: var(--text-sm);
 }
 /* Keep Open and Download at the heading's right end, level with the title. */
-.panel-heading > .run-report-actions {
-  flex: none;
-  align-self: flex-start;
-  margin-left: auto;
-}
 .run-report {
   position: relative;
 }
@@ -3022,21 +2971,6 @@ summary.run-step-row::-webkit-details-marker {
     position: static;
   }
 }
-
-/* Relative times under absolute ones */
-.cell-sub {
-  display: block;
-  margin-top: 2px;
-  color: var(--subtle);
-  font-size: var(--text-xs);
-}
-.cell-sub.last-run:hover {
-  color: var(--ink);
-}
-.cell-sub.last-run.failed {
-  color: var(--danger);
-}
-
 /* Job page: status strip, outcomes, runs without the job column */
 .job-status-strip {
   display: flex;
@@ -3180,27 +3114,12 @@ summary.run-step-row::-webkit-details-marker {
 .sparkline g:hover path {
   fill: var(--ink);
 }
-.run-row.without-job {
-  grid-template-columns: 52px 130px 104px minmax(200px, 1fr) 168px;
-}
 @media (max-width: 1100px) {
   .outcome-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .run-row.without-job {
-    grid-template-columns: 52px 110px 104px minmax(160px, 1fr) 168px;
-  }
-  .run-row.without-job > span:nth-child(2) {
-    display: inline;
-  }
 }
 @media (max-width: 800px) {
-  .run-row.without-job {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-  }
-  .run-row.without-job > .run-when {
-    display: none;
-  }
   .job-status-action {
     margin-left: 0;
   }
@@ -3208,53 +3127,6 @@ summary.run-step-row::-webkit-details-marker {
 .outcome-tile > span em {
   font-style: normal;
   font-weight: 500;
-}
-
-/* Overview: failing jobs and upcoming shifts */
-
-.activity-main .activity-failure {
-  color: var(--muted);
-}
-.upcoming-panel {
-  padding: 20px;
-}
-.upcoming-list {
-  display: grid;
-}
-.upcoming-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 4px;
-  border-top: 1px solid var(--white-8);
-  border-radius: var(--radius-md);
-}
-.upcoming-row:hover {
-  background: var(--white-6);
-}
-.upcoming-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.upcoming-row:hover .row-chevron {
-  color: var(--ink);
-}
-.upcoming-row strong {
-  font-size: var(--text-sm);
-}
-.upcoming-row span {
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
-.upcoming-row small {
-  overflow: hidden;
-  color: var(--subtle);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .stat-card.linked {
   display: block;
@@ -3314,10 +3186,6 @@ summary.run-step-row::-webkit-details-marker {
   margin-bottom: 16px;
   padding: 20px;
 }
-.repository-statuses {
-  display: flex;
-  gap: 8px;
-}
 .repository-metadata.compact-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -3367,19 +3235,6 @@ summary.run-step-row::-webkit-details-marker {
   margin-bottom: 16px;
   padding: 20px;
 }
-.member-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.member-list li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 2px;
-  border-top: 1px solid var(--white-8);
-}
 .avatar.small {
   width: 28px;
   height: 28px;
@@ -3388,13 +3243,6 @@ summary.run-step-row::-webkit-details-marker {
   background: var(--night-750);
   color: var(--ink);
   font-size: 12px;
-}
-.member-email {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--text-sm);
 }
 .env-chip {
   display: inline-flex;
@@ -3452,15 +3300,6 @@ summary.run-step-row::-webkit-details-marker {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
   border-radius: 2px;
-}
-.need-row {
-  grid-template-columns: 32px minmax(0, 1fr) 140px 176px;
-}
-.need-row > .status-pill {
-  justify-self: start;
-}
-.need-row > .need-actions {
-  flex-wrap: nowrap;
 }
 .need-primary > span,
 .need-primary > small {
@@ -3527,15 +3366,6 @@ summary.run-step-row::-webkit-details-marker {
 }
 .need-setup-footer > .need-actions {
   flex-shrink: 0;
-}
-
-/* Reserve identical status and action columns for every job row. */
-.job-row > div {
-  min-width: 0;
-}
-.job-actions {
-  justify-content: flex-end;
-  gap: 8px;
 }
 .job-action {
   display: inline-flex;
@@ -3612,25 +3442,6 @@ summary.run-step-row::-webkit-details-marker {
 .job-review-heading > .p-button {
   flex-shrink: 0;
 }
-.page-warning {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin: 0 0 16px;
-  padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--white-3);
-  color: var(--ink);
-  font-size: var(--text-sm);
-}
-.page-warning > .app-icon {
-  color: var(--amber);
-}
-.page-warning > span {
-  flex: 1 1 240px;
-}
 .capability-review-row {
   grid-template-columns: minmax(0, 1fr) minmax(180px, 260px) auto auto;
   gap: 16px;
@@ -3686,15 +3497,6 @@ summary.run-step-row::-webkit-details-marker {
     grid-column: 2;
   }
 }
-.job-name-link {
-  max-width: 100%;
-}
-.job-name-link > strong {
-  overflow-wrap: anywhere;
-}
-.job-primary > span {
-  white-space: nowrap;
-}
 .capability-summary,
 .connection-select {
   min-width: 0;
@@ -3709,39 +3511,6 @@ summary.run-step-row::-webkit-details-marker {
   .need-setup-footer {
     align-items: stretch;
     flex-direction: column;
-  }
-  /* The status and the actions share one line under the text, actions on the right. */
-  .need-row {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    align-items: center;
-    row-gap: 8px;
-  }
-  .need-row > .row-glyph {
-    grid-row: 1 / span 2;
-    align-self: start;
-  }
-  .need-row > .need-primary {
-    grid-column: 2 / -1;
-  }
-  .need-row > .status-pill {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: start;
-  }
-  .need-row > .need-actions {
-    grid-column: 3;
-    grid-row: 2;
-    justify-self: end;
-    flex-wrap: wrap;
-  }
-  /* Labelled buttons do not fit beside the status, so they get their own line. */
-  .need-row > .need-actions:has(> .p-button) {
-    grid-column: 2 / -1;
-    grid-row: 3;
-    justify-self: start;
-  }
-  .need-row > .row-glyph:has(~ .need-actions > .p-button) {
-    grid-row: 1 / span 3;
   }
 }
 /* Run limits on the settings and job pages */
@@ -3888,39 +3657,12 @@ summary.run-step-row::-webkit-details-marker {
   overflow-wrap: anywhere;
   font-size: var(--text-xs);
 }
-.invite-list li:first-child {
-  border-top: 0;
-}
 .invite-confirm {
   display: inline-flex;
   gap: 4px;
 }
-.member-email small {
-  display: block;
-  color: var(--subtle);
-  font-size: var(--text-xs);
-}
-.member-list .p-select.member-role {
-  width: 128px;
-}
-.member-list .p-button {
-  min-width: 84px;
-}
 /* On a phone the email gets its own line and the controls sit under it. */
 @media (max-width: 560px) {
-  .member-list li {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
-  .member-email {
-    flex-basis: calc(100% - 40px);
-    overflow-wrap: anywhere;
-  }
-  .member-list .p-select.member-role {
-    flex: 1;
-    margin-left: 40px;
-    width: auto;
-  }
 }
 .no-workspace {
   min-height: 100vh;
@@ -4285,100 +4027,6 @@ body .row-menu .p-menu-separator {
   color: var(--ink);
   text-decoration-color: currentColor;
 }
-
-/* Repositories: one row each, like jobs and runs. */
-.repository-row {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 72px 140px 112px 16px;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--divider);
-  color: inherit;
-}
-.repository-row:first-child {
-  border-top: 0;
-}
-.repository-row:hover {
-  background: var(--white-6);
-}
-.repository-row-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.repository-row-main strong {
-  overflow: hidden;
-  font-size: var(--text-md);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.repository-row-main span {
-  overflow: hidden;
-  color: var(--subtle);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.repository-row-jobs,
-.repository-row-sync {
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.repository-row .row-chevron {
-  color: var(--subtle);
-}
-@media (max-width: 800px) {
-  .repository-row {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-    padding: 12px 16px;
-  }
-  .repository-row-jobs,
-  .repository-row-sync,
-  .repository-row .row-chevron {
-    display: none;
-  }
-}
-
-/* Jobs: values speak for themselves, so rows carry no per-cell labels. */
-.job-row {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 112px 168px;
-  padding: 14px 20px;
-}
-/* Every row is two text lines tall, whether or not the second line has text. */
-/* The 29px is the padding plus the bottom border. Each line stays on one line and ends in an ellipsis. */
-.job-row {
-  --job-line: 20px;
-  --job-sub-line: 16px;
-  min-height: calc(29px + var(--job-line) + 2px + var(--job-sub-line));
-}
-.job-row .job-name-link,
-.job-row .job-name-link > strong,
-.job-row .job-cell > strong,
-.job-row .job-primary > span,
-.job-row .cell-sub {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.job-row .job-primary strong,
-.job-row .job-cell strong {
-  line-height: var(--job-line);
-}
-.job-row .job-primary > span,
-.job-row .cell-sub {
-  margin-top: 2px;
-  line-height: var(--job-sub-line);
-}
-.job-row .job-cell {
-  gap: 0;
-}
 /* A tinted band with its own divider, so it never reads as part of the row below. */
 .job-group-head {
   padding: 6px 20px;
@@ -4420,96 +4068,6 @@ body .row-menu .p-menu-separator {
   padding: 0 12px;
   font-weight: 500;
 }
-.job-start-note {
-  display: none;
-  color: var(--subtle);
-  font-size: var(--text-xs);
-  line-height: var(--job-sub-line);
-}
-.job-when {
-  display: flex;
-  gap: 0 6px;
-}
-.job-when > * {
-  flex-shrink: 0;
-}
-.job-when > :last-child {
-  flex-shrink: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.job-when > * + *::before {
-  content: '·';
-  margin-right: 6px;
-  color: var(--subtle);
-}
-.job-when .last-run {
-  color: inherit;
-}
-.job-when .last-run:hover {
-  color: var(--ink);
-}
-.job-when .last-run.failed {
-  color: var(--danger);
-}
-@media (max-width: 800px) {
-  /* Name on the first line, state pills on the second, as on wide screens. */
-  .job-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: var(--job-line) var(--job-sub-line);
-    row-gap: 2px;
-  }
-  .job-row > .job-cell,
-  .job-row .job-primary > span {
-    display: none;
-  }
-  .job-row .job-start-note {
-    display: block;
-  }
-  /* The access button keeps only its icon, so the job name has room. Screen readers still hear the label. */
-  .job-row .job-action.labeled {
-    width: 40px;
-    padding: 0;
-    justify-content: center;
-  }
-  .job-row .job-action.labeled > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .job-row > .job-statuses {
-    display: flex;
-    gap: 8px;
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .job-row > .job-actions {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-}
-.job-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.job-cell strong {
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-.job-row .job-primary strong {
-  font-size: var(--text-md);
-  font-weight: 500;
-}
-.job-row .job-actions {
-  justify-content: flex-end;
-}
-
 /* Settings: server values as one list of rows instead of cards of uneven height. */
 .server-settings {
   padding: 20px 20px 8px;
@@ -4669,7 +4227,7 @@ body .workspace-menu {
     flex-basis: auto;
   }
   .crumbs a,
-  .panel-heading > a {
+  .panel-actions > a {
     display: inline-flex;
     align-items: center;
     min-height: 32px;
@@ -4693,20 +4251,12 @@ body .workspace-menu {
   margin-bottom: 16px;
   padding: 20px;
 }
-.token-list .default-badge {
-  margin-left: 8px;
-}
 .token-empty {
   margin: 0;
   padding: 12px 2px;
   border-top: 1px solid var(--white-8);
   color: var(--subtle);
   font-size: var(--text-xs);
-}
-.token-form {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(240px, auto) 120px auto;
-  gap: 8px;
 }
 .token-note {
   display: flex;
@@ -4718,22 +4268,6 @@ body .workspace-menu {
 }
 /* On narrow screens the name and the button take a full row each. */
 @media (max-width: 900px) {
-  .token-form {
-    grid-template-columns: 1fr 1fr;
-  }
-  .token-form .token-name,
-  .token-form .p-button {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 560px) {
-  .token-form {
-    grid-template-columns: 1fr;
-  }
-  /* Unlike members, Revoke stays on the name's line. */
-  .token-list .member-email {
-    flex: 1 1 0;
-  }
 }
 .tool-rules {
   display: grid;

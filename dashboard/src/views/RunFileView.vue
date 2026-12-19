@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import { useQuery } from '@pinia/colada'
 import { computed, ref } from 'vue'
@@ -75,12 +76,14 @@ const inputSections = computed(() =>
       >
     </PageHeader>
 
-    <div v-if="loading" class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Loading file</strong>
-    </div>
-    <div v-else-if="error" class="panel empty-state">
-      <AppIcon name="file-alert-outline" /><strong>File unavailable</strong><span>{{ error }}</span>
-    </div>
+    <EmptyState v-if="loading" panel icon="loading" title="Loading file" />
+    <EmptyState
+      v-else-if="error"
+      panel
+      icon="file-alert-outline"
+      title="File unavailable"
+      :text="error"
+    />
     <section v-else class="panel run-file-panel">
       <!-- eslint-disable vue/no-v-html -- sanitized by renderMarkdown -->
       <template v-if="view === 'rendered' && inputSections">

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
 // Job rows with their access review and Run button. The Jobs page and a
 // repository's page both use it, so a job looks and acts the same in both.
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import JobAccessReview from './JobAccessReview.vue'
+import ListRow from './ListRow.vue'
 import StatusPill from './StatusPill.vue'
 import { useAction } from '../composables/useAction'
 import { useStartJobRun } from '../queries/runs'
@@ -38,7 +39,6 @@ const props = withDefaults(
 )
 
 const app = useAppStore()
-const router = useRouter()
 const expandedJobId = ref<number | null>(props.review)
 const { running: action, error, run } = useAction()
 const { mutateAsync: startRun } = useStartJobRun()
@@ -59,11 +59,10 @@ const jobGroups = computed(() => {
   return [...groups.values()]
 })
 
-/** A click anywhere on the row opens the job. Links and buttons in it keep their own action. */
-function openJob(event: Event, jobId: number): void {
-  if ((event.target as HTMLElement).closest('a, button')) return
-  void router.push(`/jobs/${jobId}`)
-}
+// Jobs whose latest finished run failed, as Overview and the Jobs filter count them.
+const failing = computed(
+  () => new Set((app.overview?.failing_jobs ?? []).map((item) => item.job_id)),
+)
 
 /** The skill's folder name, which is how people refer to it. */
 function skillName(path: string): string {
@@ -101,71 +100,78 @@ async function runNow(jobId: number): Promise<void> {
 </script>
 
 <template>
-  <p v-if="error" class="page-error">{{ error }}</p>
-  <p v-if="startedRun" class="page-notice floating" role="status">
-    <AppIcon name="play-circle-outline" />
-    <span v-if="startedRun.started">Run #{{ startedRun.id }} of {{ startedRun.job }} started.</span>
-    <span v-else>Run #{{ startedRun.id }} of {{ startedRun.job }} is still in progress.</span>
-    <RouterLink :to="`/runs/${startedRun.id}`" class="detail-link"
-      >View run <AppIcon name="arrow-right"
-    /></RouterLink>
-    <button type="button" class="page-notice-close" aria-label="Dismiss" @click="startedRun = null">
-      <AppIcon name="close" />
-    </button>
-  </p>
+  <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
+  <PageNotice
+    v-if="startedRun"
+    tone="success"
+    icon="play-circle-outline"
+    floating
+    dismissible
+    @close="startedRun = null"
+  >
+    <template v-if="startedRun.started"
+      >Run #{{ startedRun.id }} of {{ startedRun.job }} started.</template
+    >
+    <template v-else
+      >Run #{{ startedRun.id }} of {{ startedRun.job }} is still in progress.</template
+    >
+    <template #actions>
+      <RouterLink :to="`/runs/${startedRun.id}`" class="detail-link"
+        >View run <AppIcon name="arrow-right"
+      /></RouterLink>
+    </template>
+  </PageNotice>
   <div class="data-list">
     <template v-for="group in jobGroups" :key="group.id">
       <div v-if="group.name" class="job-group-head">
         <RouterLink :to="`/repositories/${group.id}`">{{ group.name }}</RouterLink>
       </div>
       <template v-for="job in group.jobs" :key="job.id">
-        <div
-          class="job-row clickable-row"
-          role="link"
-          tabindex="0"
-          :aria-label="`Open ${job.name}`"
-          @click="openJob($event, job.id)"
-          @keydown.enter="openJob($event, job.id)"
-        >
-          <div class="job-primary">
-            <!-- Long names are cut short, and the skill name often repeats the job name, so both sit in the tooltip. -->
-            <RouterLink
-              :to="`/jobs/${job.id}`"
-              class="job-name-link"
-              :title="`${job.name} · skill ${skillName(job.skill_path)}`"
-              ><strong>{{ job.name }}</strong></RouterLink
-            >
-            <span v-if="job.capabilities.length"
-              >Uses {{ job.capabilities.map((capability) => capability.binding).join(', ') }}</span
-            >
-          </div>
-          <div class="job-cell">
-            <strong :title="job.cron">{{
-              formatSchedule(job.cron, job.timezone, job.triggers)
-            }}</strong>
-            <!-- Next and last run share one line. A job that never ran shows neither. -->
-            <small
-              v-if="(job.cron && job.enabled && job.next_run_at) || job.last_run"
-              class="cell-sub job-when"
-            >
-              <span
-                v-if="job.cron && job.enabled && job.next_run_at"
-                :title="`${formatScheduled(job.next_run_at, job.timezone)} · ${utcTitle(job.next_run_at)}`"
-                >Next {{ formatRelative(job.next_run_at) }}</span
+        <ListRow class="job-row" :to="`/jobs/${job.id}`" :label="`Open ${job.name}`">
+          <!-- Long names are cut short, and the skill name often repeats the job name, so both sit in the tooltip. -->
+          <RouterLink
+            :to="`/jobs/${job.id}`"
+            class="row-title job-name"
+            :title="`${job.name} · skill ${skillName(job.skill_path)}`"
+            ><strong>{{ job.name }}</strong></RouterLink
+          >
+          <span v-if="job.capabilities.length" class="row-meta job-uses"
+            >Uses {{ job.capabilities.map((capability) => capability.binding).join(', ') }}</span
+          >
+          <template #cells>
+            <div class="row-cell job-schedule">
+              <strong :title="job.cron">{{
+                job.cron ? formatSchedule(job.cron, job.timezone, job.triggers) : 'No schedule'
+              }}</strong>
+              <!-- Next and last run share one line. A job that never ran shows neither. -->
+              <small
+                v-if="(job.cron && job.enabled && job.next_run_at) || job.last_run"
+                class="job-when"
               >
-              <RouterLink
-                v-if="job.last_run"
-                :to="`/runs/${job.last_run.id}`"
-                class="last-run"
-                :class="job.last_run.status"
-                :title="`${formatDate(job.last_run.at)} · ${utcTitle(job.last_run.at)}`"
-                >{{ lastRunLine(job.last_run) }}</RouterLink
-              >
-            </small>
-          </div>
-          <div class="job-statuses">
+                <span
+                  v-if="job.cron && job.enabled && job.next_run_at"
+                  :title="`${formatScheduled(job.next_run_at, job.timezone)} · ${utcTitle(job.next_run_at)}`"
+                  >Next {{ formatRelative(job.next_run_at) }}</span
+                >
+                <RouterLink
+                  v-if="job.last_run"
+                  :to="`/runs/${job.last_run.id}`"
+                  class="last-run"
+                  :class="job.last_run.status"
+                  :title="`${formatDate(job.last_run.at)} · ${utcTitle(job.last_run.at)}`"
+                  >{{ lastRunLine(job.last_run) }}</RouterLink
+                >
+              </small>
+            </div>
+          </template>
+          <template #status>
             <StatusPill
-              v-if="job.cron || job.removed_at"
+              v-if="failing.has(job.id) && !job.removed_at"
+              status="failed"
+              label="Failing"
+            />
+            <StatusPill
+              v-else
               :status="jobState(job)"
               :label="jobStateLabel(jobState(job))"
               :title="job.removed_at ? REMOVED_JOB : undefined"
@@ -176,12 +182,8 @@ async function runNow(jobId: number): Promise<void> {
               :status="job.grant_status"
               :label="accessLabel(job.grant_status)"
             />
-            <!-- On phones the schedule column is hidden, so a job with no pill says how it starts. -->
-            <small v-if="!job.cron && !job.removed_at" class="job-start-note">{{
-              formatSchedule(job.cron, job.timezone, job.triggers)
-            }}</small>
-          </div>
-          <div class="job-actions">
+          </template>
+          <template #actions>
             <!-- One button for both cases. Amber means the job waits on someone's review. -->
             <button
               v-if="job.capabilities.length || accessNeedsAction(job.grant_status)"
@@ -234,9 +236,8 @@ async function runNow(jobId: number): Promise<void> {
                 aria-hidden="true"
               />
             </button>
-            <AppIcon aria-hidden="true" name="chevron-right" class="row-chevron" />
-          </div>
-        </div>
+          </template>
+        </ListRow>
         <section v-if="expandedJobId === job.id" :id="`job-access-${job.id}`" class="job-review">
           <JobAccessReview :job="job" />
         </section>
@@ -244,3 +245,111 @@ async function runNow(jobId: number): Promise<void> {
     </template>
   </div>
 </template>
+
+<style scoped>
+.job-name {
+  width: fit-content;
+  max-width: 100%;
+}
+.job-name,
+.job-name > strong,
+.job-uses,
+.job-schedule > *,
+.job-when > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.job-name > strong {
+  display: block;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.job-name:hover > strong {
+  color: var(--ink);
+}
+.job-uses {
+  margin-top: 2px;
+}
+.job-schedule {
+  display: flex;
+  flex: 1.1 1 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.job-schedule > strong {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.job-when {
+  display: flex;
+  gap: 0 6px;
+  color: var(--subtle);
+  font-size: var(--text-xs);
+}
+.job-when > * {
+  flex-shrink: 0;
+}
+.job-when > :last-child {
+  flex-shrink: 1;
+}
+.job-when > * + *::before {
+  content: '·';
+  margin-right: 6px;
+  color: var(--subtle);
+}
+.job-when .last-run {
+  color: inherit;
+}
+.job-when .last-run:hover {
+  color: var(--ink);
+}
+.job-when .last-run.failed {
+  color: var(--danger);
+}
+.job-row :deep(.row-status) {
+  flex-direction: column;
+  gap: 4px;
+}
+/* The same width on every row, so the chevrons line up. */
+.job-row :deep(.row-actions) {
+  flex: 0 0 168px;
+  justify-content: flex-end;
+}
+/* On a phone the name and status take two lines and the buttons stay beside
+   them, as icons. Screen readers still hear the access button's label. */
+@container (max-width: 640px) {
+  .list-row.job-row {
+    grid-template-columns: [lead main] minmax(0, 1fr) [actions] auto [end] auto;
+  }
+  .job-schedule,
+  .job-uses {
+    display: none;
+  }
+  .job-row :deep(.row-status) {
+    flex-direction: row;
+  }
+  .job-row :deep(.row-actions) {
+    grid-row: 1 / span 2;
+    grid-column: actions;
+    align-self: center;
+  }
+  .job-row :deep(.row-chevron) {
+    grid-row: 1 / span 2;
+  }
+  .job-action.labeled {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .job-action.labeled > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+</style>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
+import PanelHeader from '../components/PanelHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import TaskSubmissionForm from '../components/TaskSubmissionForm.vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
@@ -216,15 +219,16 @@ watch(() => repository.value?.id, reschedule)
       </template>
     </PageHeader>
 
-    <div v-if="loading" class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Inspecting repository</strong>
-    </div>
-    <div v-else-if="!repository" class="panel empty-state">
-      <AppIcon name="alert-outline" /><strong>Repository unavailable</strong
-      ><span>{{ error }}</span>
-    </div>
+    <EmptyState v-if="loading" panel icon="loading" title="Inspecting repository" />
+    <EmptyState
+      v-else-if="!repository"
+      panel
+      icon="alert-outline"
+      title="Repository unavailable"
+      :text="error ?? undefined"
+    />
     <template v-else>
-      <p v-if="error" class="page-error">{{ error }}</p>
+      <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
       <section v-if="!repository.enabled" class="panel repository-alert warning" role="status">
         <AppIcon name="pause" />
         <div>
@@ -386,19 +390,16 @@ watch(() => repository.value?.id, reschedule)
       </section>
 
       <section class="panel repository-info-card">
-        <div class="panel-heading">
-          <h2>Source</h2>
-          <div class="repository-statuses">
+        <PanelHeader title="Source">
+          <template #title>
             <StatusPill
               :status="repository.validation.status"
               :title="repository.validation.message"
             />
-            <StatusPill
-              :status="repository.enabled ? 'enabled' : 'disabled'"
-              :label="repository.enabled ? 'Active' : 'Paused'"
-            />
-          </div>
-        </div>
+            <!-- Active is the usual state. Beside an error it read as a contradiction. -->
+            <StatusPill v-if="!repository.enabled" status="disabled" label="Paused" />
+          </template>
+        </PanelHeader>
         <dl class="repository-metadata compact-grid">
           <div v-if="repository.local_path" class="full-row">
             <dt>Path</dt>
@@ -513,21 +514,16 @@ watch(() => repository.value?.id, reschedule)
         </dl>
       </section>
 
-      <section class="panel repository-jobs-panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Discovered jobs</h2>
-          </div>
+      <section class="panel list-panel repository-jobs-panel">
+        <PanelHeader title="Discovered jobs">
           <a v-if="manifestUrl" :href="manifestUrl" target="_blank" rel="noopener"
             >View {{ repository.config_path }}</a
           >
           <RouterLink to="/jobs">All jobs</RouterLink>
-        </div>
+        </PanelHeader>
         <!-- The same rows as the Jobs page, so a job looks and acts the same in both places. -->
         <JobList v-if="detailedJobs.length" :jobs="detailedJobs" />
-        <div v-else class="empty-state compact">
-          <AppIcon name="calendar-search" /><strong>No jobs discovered</strong>
-        </div>
+        <EmptyState v-else icon="calendar-search" title="No jobs discovered" />
       </section>
       <section v-if="app.can(Action.RemoveRepositories)" class="repository-danger">
         <span v-if="confirmRemove"
@@ -535,7 +531,7 @@ watch(() => repository.value?.id, reschedule)
           is kept.</span
         >
         <Button
-          :label="confirmRemove ? 'Confirm remove' : 'Remove repository'"
+          :label="confirmRemove ? 'Remove repository' : 'Remove repository…'"
           severity="danger"
           :text="!confirmRemove"
           size="small"

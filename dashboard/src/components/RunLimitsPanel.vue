@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
 import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
@@ -78,12 +79,7 @@ function save(): void {
 
 <template>
   <section id="limits" class="panel run-limits">
-    <div class="panel-heading">
-      <div>
-        <h2>Run limits</h2>
-        <p v-if="description">{{ description }}</p>
-      </div>
-    </div>
+    <PanelHeader title="Run limits" :description="description" />
     <form class="run-limit-grid" @submit.prevent="save">
       <div v-for="item in limits" :key="item.key" class="run-limit">
         <label :for="`limit-${item.key}`">{{ item.label }}</label>

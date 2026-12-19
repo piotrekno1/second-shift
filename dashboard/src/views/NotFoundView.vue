@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppIcon from '../components/AppIcon.vue'
+import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
 </script>
 
@@ -10,11 +10,13 @@ import PageHeader from '../components/PageHeader.vue'
       title="Page not found"
       description="The link may be wrong, or the page was removed."
     />
-    <div class="panel empty-state">
-      <AppIcon name="alert-outline" />
-      <strong>Nothing here</strong>
-      <span>Check the address, or start again from the overview.</span>
+    <EmptyState
+      panel
+      icon="alert-outline"
+      title="Nothing here"
+      text="Check the address, or start again from the overview."
+    >
       <RouterLink to="/" class="primary-action">Go to the overview</RouterLink>
-    </div>
+    </EmptyState>
   </div>
 </template>

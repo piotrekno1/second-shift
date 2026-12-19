@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
+import PanelHeader from '../components/PanelHeader.vue'
+import ListRow from '../components/ListRow.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { useQueryCache } from '@pinia/colada'
 import { connectionsChanged } from '../queries/changes'
 import AppIcon from '../components/AppIcon.vue'
@@ -6,7 +10,7 @@ import OAuthScopeWarning from '../components/OAuthScopeWarning.vue'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
-import Menu from 'primevue/menu'
+import RowMenu from '../components/RowMenu.vue'
 import type { MenuItem } from 'primevue/menuitem'
 import ConnectionForm from '../components/ConnectionForm.vue'
 import DocsLink from '../components/DocsLink.vue'
@@ -425,10 +429,7 @@ function testLabel(connection: Connection): string | null {
 }
 
 // One shared menu for every row's other actions.
-const rowMenu = ref<InstanceType<typeof Menu> | null>(null)
-const rowMenuItems = ref<MenuItem[]>([])
-
-function rowMenuFor(connection: Connection): MenuItem[] {
+function rowMenuFor(connection: Connection): { items: MenuItem[]; danger: MenuItem[] } {
   const items: MenuItem[] = []
   const test = testLabel(connection)
   if (test)
@@ -471,7 +472,6 @@ function rowMenuFor(connection: Connection): MenuItem[] {
     danger.push({
       label: connection.auth === 'source' ? 'Turn off…' : 'Disconnect…',
       appIcon: 'power-plug-off-outline',
-      danger: true,
       command: () => {
         confirmRevoke.value = connection.id
         confirmDelete.value = null
@@ -485,23 +485,12 @@ function rowMenuFor(connection: Connection): MenuItem[] {
     danger.push({
       label: 'Delete…',
       appIcon: 'trash-can-outline',
-      danger: true,
       command: () => {
         confirmDelete.value = connection.id
         confirmRevoke.value = null
       },
     })
-  if (items.length && danger.length) items.push({ separator: true })
-  return [...items, ...danger]
-}
-
-function openRowMenu(event: Event, connection: Connection): void {
-  rowMenuItems.value = rowMenuFor(connection)
-  rowMenu.value?.toggle(event)
-}
-
-function hasMenu(connection: Connection): boolean {
-  return rowMenuFor(connection).length > 0
+  return { items, danger }
 }
 const connectionsSubtitle = computed(() => {
   // Everything the sidebar note sums up, spelled out. When nothing needs doing, say so.
@@ -512,6 +501,8 @@ const connectionsSubtitle = computed(() => {
     waiting ? `${countLabel(waiting, 'binding')} waiting for approval` : '',
   ].filter(Boolean)
   if (parts.length) return parts.join(' · ')
+  // An empty list says so itself.
+  if (!connections.value.length && !app.needs.length) return undefined
   const total = countLabel(connections.value.length, 'connection')
   return app.needs.length ? `${total} · every job has what it needs` : total
 })
@@ -699,10 +690,9 @@ onMounted(async () => {
       </Button>
     </PageHeader>
 
-    <p v-if="pageNotice" class="page-notice" :class="{ error: !pageNotice.ok }" role="status">
-      <AppIcon :name="pageNotice.ok ? 'check-circle-outline' : 'alert-circle-outline'" />
-      {{ pageNotice.text }}
-    </p>
+    <PageNotice v-if="pageNotice" :tone="pageNotice.ok ? 'success' : 'error'">{{
+      pageNotice.text
+    }}</PageNotice>
 
     <section v-if="isOpen({ mode: 'add' })" class="panel add-connection-panel">
       <ConnectionForm
@@ -713,19 +703,18 @@ onMounted(async () => {
     </section>
 
     <section v-if="setupNeeds.length" class="panel needs-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>
-            {{ blockingNeeds.length ? 'To set up' : 'Optional bindings' }}
-            <span class="heading-count">{{ blockingNeeds.length || optionalNeeds.length }}</span>
-          </h2>
+      <PanelHeader
+        :title="blockingNeeds.length ? 'To set up' : 'Optional bindings'"
+        :count="blockingNeeds.length || optionalNeeds.length"
+      >
+        <template #description>
           <p>
             <DocsLink :page="DocsPage.RepositoryConfiguration" section="manifest-fields"
               >How bindings work</DocsLink
             >
           </p>
-        </div>
-      </div>
+        </template>
+      </PanelHeader>
 
       <div v-for="group in needGroups" :key="group.key" class="need-list">
         <p v-if="group.label && blockingNeeds.length" class="need-group-label">{{ group.label }}</p>
@@ -736,8 +725,10 @@ onMounted(async () => {
           class="need"
           :class="[need.status, { optional: !need.required }]"
         >
-          <div class="need-row">
-            <div class="row-glyph"><AppIcon :name="kindIcon[need.kind]" /></div>
+          <ListRow class="need-row" compact>
+            <template #lead>
+              <div class="row-glyph"><AppIcon :name="kindIcon[need.kind]" /></div>
+            </template>
             <div class="need-primary">
               <strong>{{ need.binding }}</strong>
               <span
@@ -762,56 +753,60 @@ onMounted(async () => {
                 need.detail
               }}</small>
             </div>
-            <span
-              class="status-pill"
-              :class="isOffer(need) ? 'optional' : needStatus[need.status].pill"
-              >{{ needStatus[need.status].label }}</span
-            >
-            <div class="need-actions">
-              <Button
-                v-if="turnsOnGitHubTools(need)"
-                label="Turn on GitHub tools"
-                size="small"
-                :loading="busy === 'github-tools'"
-                @click="turnOnGitHubTools"
-              />
-              <Button
-                v-else-if="need.status === 'missing' && canEdit"
-                :label="isOpen({ mode: 'need', binding: need.binding }) ? 'Cancel' : 'Connect'"
-                size="small"
-                :severity="
-                  isOpen({ mode: 'need', binding: need.binding }) ? 'secondary' : undefined
-                "
-                :text="isOffer(need) || isOpen({ mode: 'need', binding: need.binding })"
-                @click="toggle({ mode: 'need', binding: need.binding })"
-              />
-              <template v-else-if="need.status === 'unavailable' && need.connection">
+            <template #status>
+              <span
+                class="status-pill"
+                :class="isOffer(need) ? 'optional' : needStatus[need.status].pill"
+                >{{ needStatus[need.status].label }}</span
+              >
+            </template>
+            <template #actions>
+              <div class="need-actions">
                 <Button
-                  v-if="editable(need.connection)"
-                  :label="
-                    isOpen({ mode: 'need', binding: need.binding })
-                      ? 'Cancel'
-                      : needsReconnect(need.connection)
-                        ? 'Reconnect'
-                        : 'Edit'
-                  "
+                  v-if="turnsOnGitHubTools(need)"
+                  label="Turn on GitHub tools"
                   size="small"
+                  :loading="busy === 'github-tools'"
+                  @click="turnOnGitHubTools"
+                />
+                <Button
+                  v-else-if="need.status === 'missing' && canEdit"
+                  :label="isOpen({ mode: 'need', binding: need.binding }) ? 'Cancel' : 'Connect'"
+                  size="small"
+                  :severity="
+                    isOpen({ mode: 'need', binding: need.binding }) ? 'secondary' : undefined
+                  "
+                  :text="isOffer(need) || isOpen({ mode: 'need', binding: need.binding })"
                   @click="toggle({ mode: 'need', binding: need.binding })"
                 />
-              </template>
-              <Button
-                v-else-if="
-                  need.status === 'needs_approval' &&
-                  need.connection &&
-                  app.can(Action.ReviewCapabilities)
-                "
-                :label="`Approve for ${countLabel(pendingJobs(need), 'job')}`"
-                size="small"
-                :loading="busy === `approve-${need.binding}`"
-                @click="approve(need)"
-              />
-            </div>
-          </div>
+                <template v-else-if="need.status === 'unavailable' && need.connection">
+                  <Button
+                    v-if="editable(need.connection)"
+                    :label="
+                      isOpen({ mode: 'need', binding: need.binding })
+                        ? 'Cancel'
+                        : needsReconnect(need.connection)
+                          ? 'Reconnect'
+                          : 'Edit'
+                    "
+                    size="small"
+                    @click="toggle({ mode: 'need', binding: need.binding })"
+                  />
+                </template>
+                <Button
+                  v-else-if="
+                    need.status === 'needs_approval' &&
+                    need.connection &&
+                    app.can(Action.ReviewCapabilities)
+                  "
+                  :label="`Approve for ${countLabel(pendingJobs(need), 'job')}`"
+                  size="small"
+                  :loading="busy === `approve-${need.binding}`"
+                  @click="approve(need)"
+                />
+              </div>
+            </template>
+          </ListRow>
           <p
             v-if="notices[need.binding]"
             class="need-notice"
@@ -835,13 +830,7 @@ onMounted(async () => {
     </section>
 
     <section class="panel services-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>
-            Connections <span class="heading-count">{{ connections.length }}</span>
-          </h2>
-        </div>
-      </div>
+      <PanelHeader v-if="connections.length" title="Connections" :count="connections.length" />
       <div v-if="connections.length" class="need-list">
         <div
           v-for="group in connectionGroups"
@@ -875,8 +864,10 @@ onMounted(async () => {
             </p>
             <!-- GitHub tools are off until someone turns them on. Then they list as a connection below. -->
             <div v-if="section.key === 'tools' && !githubTools" class="need">
-              <div class="need-row">
-                <div class="row-glyph"><ProviderIcon provider="github" fallback="github" /></div>
+              <ListRow class="need-row" compact>
+                <template #lead>
+                  <div class="row-glyph"><ProviderIcon provider="github" fallback="github" /></div>
+                </template>
                 <div class="need-primary">
                   <strong class="connection-name">GitHub tools</strong>
                   <span
@@ -884,17 +875,21 @@ onMounted(async () => {
                     own repository.</span
                   >
                 </div>
-                <StatusPill status="pending" label="Off" />
-                <div class="need-actions">
-                  <Button
-                    v-if="canEdit && githubSources.length"
-                    label="Turn on"
-                    size="small"
-                    :loading="busy === 'github-tools'"
-                    @click="turnOnGitHubTools"
-                  />
-                </div>
-              </div>
+                <template #status>
+                  <StatusPill status="pending" label="Off" />
+                </template>
+                <template #actions>
+                  <div class="need-actions">
+                    <Button
+                      v-if="canEdit && githubSources.length"
+                      label="Turn on"
+                      size="small"
+                      :loading="busy === 'github-tools'"
+                      @click="turnOnGitHubTools"
+                    />
+                  </div>
+                </template>
+              </ListRow>
             </div>
             <p
               v-if="section.key === 'tools' && notices['github-tools']"
@@ -913,13 +908,15 @@ onMounted(async () => {
               class="need"
               :class="{ unavailable: connection.status !== 'connected' }"
             >
-              <div class="need-row">
-                <div class="row-glyph">
-                  <ProviderIcon
-                    :provider="connection.provider"
-                    :fallback="providerIcon[connection.provider] ?? kindIcon[connection.kind]"
-                  />
-                </div>
+              <ListRow class="need-row" compact>
+                <template #lead>
+                  <div class="row-glyph">
+                    <ProviderIcon
+                      :provider="connection.provider"
+                      :fallback="providerIcon[connection.provider] ?? kindIcon[connection.kind]"
+                    />
+                  </div>
+                </template>
                 <div class="need-primary">
                   <strong class="connection-name">{{
                     group.key === 'github' && connection.auth === 'source'
@@ -1031,53 +1028,57 @@ onMounted(async () => {
                     </button>
                   </small>
                 </div>
-                <StatusPill v-if="appUnavailable(connection)" status="error" label="Cannot sync" />
-                <StatusPill
-                  v-else-if="
-                    connection.status === 'connected' &&
-                    connection.last_check &&
-                    !connection.last_check.ok
-                  "
-                  status="error"
-                  :label="isWebhook(connection) ? 'Delivery failed' : 'Check failed'"
-                  :title="connection.last_check.message"
-                />
-                <StatusPill
-                  v-else-if="connection.status === 'expired' && connection.kind === 'source'"
-                  status="error"
-                  label="Token expired"
-                />
-                <StatusPill
-                  v-else
-                  :status="connection.status"
-                  :label="
-                    connection.auth === 'source' && connection.status === 'connected'
-                      ? 'On'
-                      : undefined
-                  "
-                />
-                <div class="need-actions">
-                  <Button
-                    v-if="fixLabel(connection)"
-                    :label="
-                      isOpen({ mode: 'edit', id: connection.id }) ? 'Cancel' : fixLabel(connection)!
-                    "
-                    size="small"
-                    :loading="busy === `test-${connection.id}`"
-                    @click="fix(connection)"
+                <template #status>
+                  <StatusPill
+                    v-if="appUnavailable(connection)"
+                    status="error"
+                    label="Cannot sync"
                   />
-                  <button
-                    v-if="hasMenu(connection)"
-                    type="button"
-                    class="icon-action"
-                    :aria-label="`More actions for ${connection.display_name}`"
-                    aria-haspopup="menu"
-                    @click="openRowMenu($event, connection)"
-                  >
-                    <AppIcon name="dots-horizontal" />
-                  </button>
-                </div>
-              </div>
+                  <StatusPill
+                    v-else-if="
+                      connection.status === 'connected' &&
+                      connection.last_check &&
+                      !connection.last_check.ok
+                    "
+                    status="error"
+                    :label="isWebhook(connection) ? 'Delivery failed' : 'Check failed'"
+                    :title="connection.last_check.message"
+                  />
+                  <StatusPill
+                    v-else-if="connection.status === 'expired' && connection.kind === 'source'"
+                    status="error"
+                    label="Token expired"
+                  />
+                  <StatusPill
+                    v-else
+                    :status="connection.status"
+                    :label="
+                      connection.auth === 'source' && connection.status === 'connected'
+                        ? 'On'
+                        : undefined
+                    "
+                  />
+                </template>
+                <template #actions>
+                  <div class="need-actions">
+                    <Button
+                      v-if="fixLabel(connection)"
+                      :label="
+                        isOpen({ mode: 'edit', id: connection.id })
+                          ? 'Cancel'
+                          : fixLabel(connection)!
+                      "
+                      size="small"
+                      :loading="busy === `test-${connection.id}`"
+                      @click="fix(connection)"
+                    />
+                    <RowMenu
+                      :label="`More actions for ${connection.display_name}`"
+                      v-bind="rowMenuFor(connection)"
+                    />
+                  </div>
+                </template>
+              </ListRow>
               <p
                 v-if="notices[`connection-${connection.id}`]"
                 class="need-notice"
@@ -1194,18 +1195,12 @@ onMounted(async () => {
           </template>
         </div>
       </div>
-      <div v-else class="empty-state compact">
-        <AppIcon name="power-plug-off-outline" /><strong>Nothing connected yet</strong
-        ><span v-if="!canEdit">Workspace owners add connections.</span>
-      </div>
+      <EmptyState
+        v-else
+        icon="power-plug-off-outline"
+        title="Nothing connected yet"
+        :text="canEdit ? undefined : 'Workspace owners add connections.'"
+      />
     </section>
-
-    <Menu ref="rowMenu" :model="rowMenuItems" popup class="row-menu">
-      <template #item="{ item, props }">
-        <a v-bind="props.action" class="row-menu-item" :class="{ danger: item.danger }"
-          ><AppIcon :name="item.appIcon" /> {{ item.label }}</a
-        >
-      </template>
-    </Menu>
   </div>
 </template>

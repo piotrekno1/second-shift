@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
 // The access review of one job: pick a connection for each binding, then
 // approve or deny it. The Jobs list opens it under a row, and the job page
 // shows it in its access panel.
@@ -130,7 +131,7 @@ async function reviewCapability(
         </p>
       </div>
     </div>
-    <p v-if="error" class="page-error">{{ error }}</p>
+    <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
     <div v-for="capability in job.capabilities" :key="capability.id" class="capability-review-row">
       <div class="capability-summary">
         <strong>{{ capability.binding }}</strong>

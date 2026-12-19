@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
+import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
 import { onMounted, ref } from 'vue'
 import Button from 'primevue/button'
@@ -133,11 +135,7 @@ defineExpose({ load })
 <template>
   <section v-if="loaded && triggers.length" id="triggers" class="panel job-triggers-panel">
     <div v-for="trigger in triggers" :key="trigger.kind" class="job-trigger">
-      <div class="panel-heading">
-        <div>
-          <h2>Webhook trigger</h2>
-          <p>{{ triggerState(trigger) }}</p>
-        </div>
+      <PanelHeader title="Webhook trigger" :description="triggerState(trigger)">
         <div v-if="canManage" class="job-trigger-actions">
           <template v-if="trigger.set_up && trigger.declared">
             <span v-if="confirmingRotate" class="invite-confirm">
@@ -176,7 +174,7 @@ defineExpose({ load })
             @click="toggle(trigger)"
           />
         </div>
-      </div>
+      </PanelHeader>
 
       <div v-if="trigger.url" class="job-trigger-url">
         <span>URL</span>
@@ -276,6 +274,6 @@ defineExpose({ load })
       </div>
       <p v-else-if="trigger.enabled" class="job-trigger-note">No requests yet.</p>
     </div>
-    <p v-if="error" class="page-error">{{ error }}</p>
+    <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
   </section>
 </template>
