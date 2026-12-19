@@ -35,6 +35,31 @@ SECONDSHIFT_RUNNER_NAMESPACE_TOKEN=...
 The runner checks the token when it starts, so a wrong one shows up right
 away. Before the token expires, create a new one and replace it.
 
+## SSH over secure WebSockets
+
+By default, the runner uses the direct SSH gateway. If outbound TCP port 22
+times out, a runner built with WebSocket support can use Namespace's managed
+SSH service over HTTPS (port 443). The original control token is still required.
+
+Create a separate, short-lived token in the dedicated SecondShift workspace.
+The [ingress access grant](https://namespace.so/docs/security/permissions)
+covers exposed services on **every instance in that workspace**.
+
+```sh
+nsc token create --name secondshift-ingress --expires_in 7d \
+  --grant '{"resource_type":"ingress","resource_id":"*","actions":["access"]}' \
+  -o token
+```
+
+Store the result as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on the runner
+only. Seal it in the hosting service and redeploy the runner. Replace the
+credential before it expires or remove it to return to direct SSH.
+
+The runner uses the VM-specific endpoint returned by Namespace, verifies TLS,
+and pins the guest SSH host key obtained over that authenticated connection.
+The direct gateway has a different host key. Neither transport grants the
+command sandbox network access.
+
 ## A new server
 
 [`compose.hosted.yaml`](../compose.hosted.yaml) runs SecondShift on one host

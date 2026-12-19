@@ -4,11 +4,14 @@ What every VM backend shares is in secondshift.runner.backends.vm. The VM's
 deadline deletes it even if the runner never does.
 """
 
+import asyncio
 import base64
 import math
+import os
 import shlex
 import shutil
 import subprocess
+import sys
 import tarfile
 import time
 from collections.abc import Sequence
@@ -17,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, BinaryIO
 
+import asyncssh
 import httpx
 from django.conf import settings
 
@@ -25,6 +29,7 @@ from secondshift.runner.backends.base import (
     RunnerConfigurationError,
     session_lifetime_seconds,
 )
+from secondshift.runner.backends.namespace_ssh import INGRESS_TOKEN, valid_endpoint
 from secondshift.runner.backends.vm import (
     CHECK_LABEL,
     CHECK_VM_SECONDS,
@@ -195,6 +200,18 @@ class NamespaceApi:
                 return
             time.sleep(READY_POLL_SECONDS)
         raise RunnerProtocolError("The session's VM did not become ready.")
+
+    def ssh_endpoint(self, instance: str) -> str:
+        metadata = self.call("DescribeInstance", {"instanceId": instance})["metadata"]
+        for service in metadata.get("services", []):
+            endpoint = service.get("endpoint", "")
+            if (
+                service.get("name") == "ssh"
+                and service.get("endpointKind") == "PROXY_OVER_SECURE_WEBSOCKET"
+                and valid_endpoint(endpoint, instance)
+            ):
+                return endpoint
+        raise RunnerProtocolError("Namespace returned no secure SSH service endpoint.")
 
     def ssh_access(self, instance: str) -> SshAccess:
         payload = self.call("GetSSHConfig", {"instanceId": instance})
@@ -466,19 +483,51 @@ class NamespaceHosts(VmHosts):
             raise RunnerProtocolError("Namespace returned an invalid instance ID.")
         access = self.access_root() / vm
         if not (access / "config").is_file():
-            write_access(access, self.api.ssh_access(vm))
+            endpoint = (
+                self.api.ssh_endpoint(vm) if os.environ.get(INGRESS_TOKEN) else ""
+            )
+            write_access(access, self.api.ssh_access(vm), vm, endpoint)
         return NamespaceHost(vm, access)
 
 
-def write_access(access: Path, ssh: SshAccess) -> None:
+async def service_host_key(command: list[str]) -> str:
+    # The TLS-authenticated, VM-specific service presents the guest's key.
+    # GetSSHConfig pins the direct regional gateway, a different SSH server.
+    async with asyncio.timeout(12):
+        key = await asyncssh.get_server_host_key(
+            "vm", port=22, config=None, proxy_command=command
+        )
+    if key is None:
+        raise RunnerProtocolError("Namespace SSH service returned no host key.")
+    return key.export_public_key().decode().strip()
+
+
+def write_access(
+    access: Path, ssh: SshAccess, instance: str = "", endpoint: str = ""
+) -> None:
     """The VM's key, host keys and an SSH config that names only them."""
     access.mkdir(parents=True, exist_ok=True, mode=0o700)
     key = access / "key"
     key.touch(mode=0o600)
     key.write_bytes(ssh.private_key)
+    transport = []
+    host_keys = ssh.host_keys
+    if endpoint:
+        if not valid_endpoint(endpoint, instance):
+            raise RunnerProtocolError("Invalid Namespace SSH service endpoint.")
+        command = [
+            sys.executable,
+            "-I",
+            "-m",
+            "secondshift.runner.backends.namespace_ssh",
+            instance,
+            endpoint,
+        ]
+        host_keys = (asyncio.run(service_host_key(command)),)
+        transport.append("  ProxyCommand " + shlex.join(command))
     known = ssh.host if ssh.port == 22 else f"[{ssh.host}]:{ssh.port}"
     (access / "known_hosts").write_text(
-        "".join(f"{known} {line}\n" for line in ssh.host_keys)
+        "".join(f"{known} {line}\n" for line in host_keys)
     )
     for value in (ssh.user, ssh.host):
         if not value or any(char.isspace() or char in '"#%' for char in value):
@@ -489,6 +538,7 @@ def write_access(access: Path, ssh: SshAccess) -> None:
         "\n".join(
             [
                 "Host vm",
+                *transport,
                 f"  HostName {ssh.host}",
                 f"  Port {ssh.port}",
                 f"  User {ssh.user}",

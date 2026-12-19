@@ -165,7 +165,12 @@ export default defineRailway(() => {
   });
 
   return project("secondshift", {
-    variables: { ignore: ["runner/SECONDSHIFT_RUNNER_NAMESPACE_TOKEN"] },
+    variables: {
+      ignore: [
+        "runner/SECONDSHIFT_RUNNER_NAMESPACE_TOKEN",
+        "runner/SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN",
+      ],
+    },
     resources: [web, gateway, worker, runner, database, postgresData, artifacts, runnerData],
   });
 });

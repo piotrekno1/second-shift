@@ -13,6 +13,14 @@ outbound connections, which can prevent the runner from reaching Namespace
 over SSH. After the trial, the regular Free plan allows only three services.
 Namespace and model usage are billed separately.
 
+Even a verified trial can time out on outbound TCP port 22. If the runner
+times out inspecting a Docker image after Namespace creates the VM, check
+the runner's network logs. For [SSH over secure WebSockets](../docs/sandbox-namespace.md#ssh-over-secure-websockets),
+use a runner image built with that feature and seal
+`SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on the runner. The stock
+0.2.0rc3 image only supports direct SSH. Reapplying an older image can
+undo a custom runner deployment.
+
 Postgres runs the [Compose initialization script](../deploy/production/init-postgres.sql)
 on its first start. The control plane uses `secondshift` and the runner uses
 `secondshift_runner`, each with its own database and login. Only Postgres
@@ -79,7 +87,8 @@ would not migrate either database.
 2. In **Models**, connect a provider API key. Under **Repositories → Connect
    GitHub**, add a fine-grained PAT with read-only **Contents** permission on a
    repository you can import. Use a public test repository or a small repository
-   you are comfortable sending to the sandbox provider. Import it.
+   you are comfortable sending to the sandbox provider. Import a branch with a committed `.secondshift.yaml` at its root,
+   wait for sync, then enable the repository. Leave scheduled jobs disabled.
 3. On the repository, open **New task → Write a task**. Enter `Run pwd in the
    command sandbox. Report the working directory and summarize README.md if it
    exists. Leave the repository unchanged.` Leave external tools and delivery
