@@ -2738,10 +2738,14 @@ summary.run-step-row::-webkit-details-marker {
   gap: 4px;
   min-width: 0;
 }
+/* One line. A stat that does not fit drops whole rather than wrapping. */
 .run-stat-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 0 16px;
+  max-height: 16px;
+  overflow: hidden;
+  line-height: 16px;
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -2765,14 +2769,6 @@ summary.run-step-row::-webkit-details-marker {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: var(--text-xs);
-}
-/* On failed rows the reason comes first; stats drop to the quieter second line. */
-.run-stats .run-failure {
-  order: -1;
-}
-.run-stats:has(.run-failure) .run-stat {
-  color: var(--subtle);
   font-size: var(--text-xs);
 }
 .failure-label {
@@ -2801,18 +2797,9 @@ summary.run-step-row::-webkit-details-marker {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A run's own stats column has room for the whole reason, which says what to
-   do next, so it wraps there. Compact rows keep the ellipsis. */
-.run-stats .run-failure {
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-/* Beside the label when there is room, otherwise on its own line below it. */
-.run-stats .failure-reason {
-  flex: 1 1 240px;
-  overflow: visible;
-  white-space: normal;
-  overflow-wrap: break-word;
+/* The label is no taller than the model line it replaces, so every row has one height. */
+.run-stats .failure-label {
+  padding-block: 0;
 }
 .run-failure.canceled .failure-label {
   border-color: var(--border);

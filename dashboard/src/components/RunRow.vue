@@ -72,7 +72,11 @@ const whenTitle = computed(
           <FailureLabel :label="run.failure.label" :canceled="run.status === 'canceled'" />
           <span class="failure-reason">{{ run.failure.reason }}</span>
         </div>
-        <small v-if="modelLabel || run.commit_sha" class="run-meta" :title="run.models.join(', ')">
+        <small
+          v-else-if="modelLabel || run.commit_sha"
+          class="run-meta"
+          :title="run.models.join(', ')"
+        >
           <template v-if="modelLabel">{{ modelLabel }}</template><template
             v-if="modelLabel && run.commit_sha"
           >
