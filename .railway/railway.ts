@@ -36,12 +36,22 @@ const databasePassword = {
 
 // Railway can start pre-deploy commands before Postgres accepts connections.
 // Wait for the intended database with its own login, then run migrations once.
-function waitForDatabase(variable: string) {
-  return `python -c "import os; from psycopg_pool import ConnectionPool; pool = ConnectionPool(os.environ['${variable}'], min_size=1, open=False); pool.open(wait=True, timeout=60); pool.close()"`;
+function migrate(variable: string, settings = "") {
+  const wait = [
+    "import os",
+    "from psycopg_pool import ConnectionPool",
+    `pool = ConnectionPool(os.environ['${variable}'], min_size=1, open=False)`,
+    "pool.open(wait=True, timeout=60)",
+    "pool.close()",
+  ].join("; ");
+  const command = `python -c "${wait}" && exec python manage.py migrate --noinput${settings}`;
+  return `/bin/sh -ec ${JSON.stringify(command)}`;
 }
 
 export default defineRailway(() => {
-  const postgresData = volume("postgres-data");
+  const region = "ams";
+  const volumeConfig = { region, sizeMB: 500 };
+  const postgresData = volume("postgres-data", volumeConfig);
   const database = service("postgres", {
     source: image("postgres:18-bookworm"),
     start: `/bin/sh -ec "echo ${initSql} | base64 -d > /docker-entrypoint-initdb.d/secondshift.sql; exec docker-entrypoint.sh postgres"`,
@@ -56,17 +66,17 @@ export default defineRailway(() => {
         "postgres://secondshift_runner:${{RUNNER_DATABASE_PASSWORD}}@${{RAILWAY_PRIVATE_DOMAIN}}:5432/secondshift_runner",
     },
   });
-  const artifacts = bucket("artifacts");
-  const runnerData = volume("runner-data");
+  const artifacts = bucket("artifacts", { region });
+  const runnerData = volume("runner-data", volumeConfig);
 
   const runner = service("runner", {
     source: releaseImage,
     // Railway mounts volumes as root. Fix ownership before dropping privileges.
     start: `/bin/sh -ec "install -d -m 0700 -o 10001 -g 10001 ${runnerDataPath}; exec ${asSecondShift} ${gunicorn}"`,
-    preDeploy: [
-      `${asSecondShift} ${waitForDatabase("SECONDSHIFT_RUNNER_DATABASE_URL")}`,
-      `${asSecondShift} python manage.py migrate --noinput --settings=secondshift.config.settings.runner`,
-    ],
+    preDeploy: `${asSecondShift} ${migrate(
+      "SECONDSHIFT_RUNNER_DATABASE_URL",
+      " --settings=secondshift.config.settings.runner",
+    )}`,
     volumeMounts: { [runnerDataPath]: runnerData },
     env: {
       ...sandboxImages,
@@ -101,10 +111,7 @@ export default defineRailway(() => {
   const web = service("web", {
     source: releaseImage,
     start: gunicorn,
-    preDeploy: [
-      waitForDatabase("SECONDSHIFT_DATABASE_URL"),
-      "python manage.py migrate --noinput",
-    ],
+    preDeploy: migrate("SECONDSHIFT_DATABASE_URL"),
     healthcheck: "/-/health/up/",
     env: {
       ...controlEnv,

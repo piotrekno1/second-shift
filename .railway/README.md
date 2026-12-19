@@ -25,10 +25,18 @@ would not migrate either database.
 1. Get a [Namespace runner token](../docs/sandbox-namespace.md#set-it-up).
    Install a recent [Railway CLI](https://docs.railway.com/cli) with `railway
    config` support and sign in. Create an empty Railway project for this test.
+   With Node.js 22 or later, install the TypeScript SDK from the checkout root.
+   The walkthrough was tested with Railway CLI 5.91.2 and SDK 3.26.0.
+
+   ```sh
+   npm install --no-save --package-lock=false railway@3.26.0
+   ```
+
 2. From the SecondShift checkout, link that project and create two empty
    services. On `web`, generate a Railway domain targeting port `8000`. Add
    `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` to `runner` using the Railway dashboard
-   and seal it. The CLI creates the empty services and web domain with:
+   and seal it. Click **Deploy Changes** to commit the seal before previewing
+   the plan. Use these commands to create the empty services and web domain.
 
    ```sh
    railway link
@@ -40,7 +48,10 @@ would not migrate either database.
 3. Preview and apply the configuration. The public domain and Namespace token
    carry over from step 2. Railway generates the application keys and the
    runner service token, creates three independent database passwords, and
-   wires the database and bucket references.
+   wires the database and bucket references. The artifact bucket and both
+   500 MB volumes use Amsterdam (`ams`). Choose the region before the first
+   apply. If you expand a volume later, update its size in the configuration
+   before applying again.
 
    ```sh
    railway config plan --file .railway/railway.ts
@@ -52,8 +63,10 @@ would not migrate either database.
    started`. The Railway deployment health check at `/-/health/up/` only
    confirms that the web process answers.
 5. Issue a one-time owner invite in an authenticated Railway SSH session.
-   Open the URL it prints and finish signup. Reissue it with the same workspace
-   name if it expires before being claimed.
+   If this is your first SSH connection, register your public key with
+   `railway ssh keys add --key ~/.ssh/id_ed25519.pub` first. Open the private
+   invite URL and finish signup within seven days. Reissue it with the same
+   workspace name if it expires before being claimed.
 
    ```sh
    railway ssh --service web python manage.py create_workspace SecondShift
