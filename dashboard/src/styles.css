@@ -1054,16 +1054,14 @@ body .account-menu {
   display: grid;
   container-type: inline-size;
 }
-.job-row,
-.run-row {
+.job-row {
   display: grid;
   align-items: center;
   gap: 16px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--white-8);
 }
-.job-row:last-child,
-.run-row:last-child {
+.job-row:last-child {
   border-bottom: 0;
 }
 .job-primary {
@@ -1097,30 +1095,10 @@ body .account-menu {
 .repository-inline-link {
   color: var(--muted);
 }
-.run-links > a {
-  width: fit-content;
-}
-.run-links > a:last-child {
-  margin-top: 4px;
-  color: var(--subtle);
-  font-size: var(--text-xs);
-}
-.run-links > a:hover {
-  color: var(--ink);
-}
 .job-row > div > strong:not(.job-primary strong) {
   font-size: var(--text-xs);
 }
-.run-id {
-  color: var(--subtle);
-  font-family: var(--font-mono);
-}
-.run-row > span {
-  font-size: var(--text-xs);
-}
-
-.job-statuses,
-.run-statuses {
+.job-statuses {
   display: grid;
   justify-items: start;
   gap: 4px;
@@ -2063,12 +2041,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
   .repository-setup-actions {
     min-width: 0;
   }
-  .run-row {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-  }
-  .run-row > span:nth-child(3) {
-    display: none;
-  }
   .repository-actions {
     align-items: stretch;
     flex-direction: column;
@@ -2691,6 +2663,90 @@ summary.run-step-row::-webkit-details-marker {
   }
 }
 
+/* List rows, drawn by ListRow. A row is a flex line: lead, main, the list's
+   own cells, status, actions and a chevron. Lists size their cells. */
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--white-8);
+}
+.list-row:last-child {
+  border-bottom: 0;
+}
+.list-row.compact {
+  gap: 12px;
+  padding: 12px 20px;
+}
+.row-lead {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.row-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+.row-title {
+  font-size: var(--text-sm);
+}
+.row-meta {
+  margin-top: 4px;
+  color: var(--subtle);
+  font-size: var(--text-xs);
+}
+.row-cell {
+  min-width: 0;
+}
+.row-status {
+  display: flex;
+  flex: 0 0 104px;
+}
+.row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+/* On a phone the title takes the width. Everything else goes under it,
+   and the chevron stays at the end of the first line. */
+@container (max-width: 640px) {
+  .list-row {
+    display: grid;
+    grid-template-columns: [lead] auto [main] minmax(0, 1fr) [end] auto;
+    align-items: start;
+    gap: 8px 12px;
+  }
+  .list-row:not(:has(> .row-lead)) {
+    grid-template-columns: [lead main] minmax(0, 1fr) [end] auto;
+  }
+  .list-row > * {
+    grid-column: main;
+  }
+  .list-row > .row-lead {
+    grid-row: 1 / span 4;
+    grid-column: lead;
+  }
+  .list-row > .row-main {
+    grid-row: 1;
+  }
+  /* Status comes right under the title, then the rest. */
+  .list-row > .row-status {
+    order: 1;
+  }
+  .list-row > :is(.row-cell, .row-actions) {
+    order: 2;
+  }
+  .list-row > .row-chevron {
+    grid-row: 1;
+    grid-column: end;
+    align-self: center;
+  }
+}
 /* Clickable run rows with file shortcuts */
 .clickable-row {
   cursor: pointer;
@@ -2700,12 +2756,6 @@ summary.run-step-row::-webkit-details-marker {
 .clickable-row:focus-visible {
   background: var(--white-6);
   outline: none;
-}
-.run-row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
 }
 .file-chip {
   display: inline-flex;
@@ -2769,40 +2819,6 @@ summary.run-step-row::-webkit-details-marker {
 .run-meta code {
   font-size: var(--text-xs);
 }
-.run-statuses {
-  display: flex;
-}
-.run-row {
-  grid-template-columns: 52px minmax(180px, 1fr) 150px 96px minmax(220px, 1.3fr) 168px;
-}
-@media (max-width: 1100px) {
-  .run-row {
-    grid-template-columns: 52px minmax(160px, 1fr) 96px minmax(200px, 1.2fr) 168px;
-  }
-  .run-row > span:nth-child(3) {
-    display: none;
-  }
-  .run-stats {
-    display: flex;
-  }
-}
-@media (max-width: 800px) {
-  .run-row {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    row-gap: 8px;
-  }
-  .run-stats,
-  .run-row-actions {
-    grid-column: 2 / -1;
-  }
-  .run-row-actions {
-    justify-content: flex-start;
-  }
-  .row-chevron {
-    display: none;
-  }
-}
-
 /* Failure label + reason */
 .run-failure {
   display: flex;
@@ -3178,27 +3194,12 @@ summary.run-step-row::-webkit-details-marker {
 .sparkline g:hover path {
   fill: var(--ink);
 }
-.run-row.without-job {
-  grid-template-columns: 52px 130px 104px minmax(200px, 1fr) 168px;
-}
 @media (max-width: 1100px) {
   .outcome-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .run-row.without-job {
-    grid-template-columns: 52px 110px 104px minmax(160px, 1fr) 168px;
-  }
-  .run-row.without-job > span:nth-child(2) {
-    display: inline;
-  }
 }
 @media (max-width: 800px) {
-  .run-row.without-job {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-  }
-  .run-row.without-job > .run-when {
-    display: none;
-  }
   .job-status-action {
     margin-left: 0;
   }
