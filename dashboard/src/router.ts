@@ -40,6 +40,10 @@ export default createRouter({
     // A link from a skill's page: /try?repository=owner/name&path=…/SKILL.md&ref=…
     { path: '/explore', component: ExploreView },
     { path: '/try', component: TryView },
+    // The shared components in every state. Production builds leave the page out.
+    ...(import.meta.env.DEV
+      ? [{ path: '/dev/components', component: () => import('./views/ComponentGalleryView.vue') }]
+      : []),
     // Ids are numbers, so /runs/abc lands here instead of asking the server.
     { path: '/:unknown(.*)*', component: NotFoundView },
   ],
