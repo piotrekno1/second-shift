@@ -363,7 +363,10 @@ def check_report(client: Client, job_id: int, marker: str, commit: str) -> dict:
     check("run used the pinned commit", run["commit_sha"] == commit, run["commit_sha"])
     check(
         "run used the isolated runner sandbox",
-        "Sandbox started without network access." in events,
+        any(
+            event.startswith("Sandbox started without network access.")
+            for event in events
+        ),
         events,
     )
     status, output, _ = client.raw("GET", f"/api/runs/{run['id']}/files/output")
