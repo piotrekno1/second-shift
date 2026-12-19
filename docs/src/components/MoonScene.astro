@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import ShiftBug from './ShiftBug.astro';
+import scientist from '../assets/moon-scientist.webp';
 import watch from '../assets/moon-night-watch.webp';
 import detective from '../assets/moon-detective.webp';
 import bouncer from '../assets/moon-bouncer.webp';
@@ -10,7 +11,7 @@ import messenger from '../assets/moon-morning-messenger.webp';
 import accountant from '../assets/moon-accountant.webp';
 import vault from '../assets/moon-vault-keeper.webp';
 
-const roles = { watch, detective, bouncer, jailer, mechanic, messenger, accountant, vault };
+const roles = { scientist, watch, detective, bouncer, jailer, mechanic, messenger, accountant, vault };
 interface Props { role: keyof typeof roles; line: string; time?: string }
 const { role, line, time } = Astro.props;
 ---
