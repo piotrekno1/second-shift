@@ -4,7 +4,6 @@ import {
   bucket,
   defineRailway,
   image,
-  postgres,
   project,
   ref,
   service,
@@ -24,9 +23,39 @@ const sandboxImages = parseEnv(
   readFileSync(new URL("../secondshift/config/runner_images.env", import.meta.url), "utf8"),
 );
 
+// The official image runs this script only when the data volume is empty.
+// Encode the SQL so shell quoting cannot change psql's backslash commands.
+const initSql = readFileSync(
+  new URL("../deploy/production/init-postgres.sql", import.meta.url),
+  "base64",
+);
+const databasePassword = {
+  generator: '${{secret(64, "0123456789abcdef")}}',
+  isSealed: true,
+};
+
+// Railway can start pre-deploy commands before Postgres accepts connections.
+// Wait for the intended database with its own login, then run migrations once.
+function waitForDatabase(variable: string) {
+  return `python -c "import os; from psycopg_pool import ConnectionPool; pool = ConnectionPool(os.environ['${variable}'], min_size=1, open=False); pool.open(wait=True, timeout=60); pool.close()"`;
+}
+
 export default defineRailway(() => {
-  const controlDb = postgres("control-db");
-  const runnerDb = postgres("runner-db");
+  const postgresData = volume("postgres-data");
+  const database = service("postgres", {
+    source: image("postgres:18-bookworm"),
+    start: `/bin/sh -ec "echo ${initSql} | base64 -d > /docker-entrypoint-initdb.d/secondshift.sql; exec docker-entrypoint.sh postgres"`,
+    volumeMounts: { "/var/lib/postgresql": postgresData },
+    env: {
+      POSTGRES_PASSWORD: databasePassword,
+      APP_DATABASE_PASSWORD: databasePassword,
+      RUNNER_DATABASE_PASSWORD: databasePassword,
+      CONTROL_DATABASE_URL:
+        "postgres://secondshift:${{APP_DATABASE_PASSWORD}}@${{RAILWAY_PRIVATE_DOMAIN}}:5432/secondshift",
+      RUNNER_DATABASE_URL:
+        "postgres://secondshift_runner:${{RUNNER_DATABASE_PASSWORD}}@${{RAILWAY_PRIVATE_DOMAIN}}:5432/secondshift_runner",
+    },
+  });
   const artifacts = bucket("artifacts");
   const runnerData = volume("runner-data");
 
@@ -34,7 +63,10 @@ export default defineRailway(() => {
     source: releaseImage,
     // Railway mounts volumes as root. Fix ownership before dropping privileges.
     start: `/bin/sh -ec "install -d -m 0700 -o 10001 -g 10001 ${runnerDataPath}; exec ${asSecondShift} ${gunicorn}"`,
-    preDeploy: `${asSecondShift} python manage.py migrate --noinput --settings=secondshift.config.settings.runner`,
+    preDeploy: [
+      `${asSecondShift} ${waitForDatabase("SECONDSHIFT_RUNNER_DATABASE_URL")}`,
+      `${asSecondShift} python manage.py migrate --noinput --settings=secondshift.config.settings.runner`,
+    ],
     volumeMounts: { [runnerDataPath]: runnerData },
     env: {
       ...sandboxImages,
@@ -46,13 +78,13 @@ export default defineRailway(() => {
       SECONDSHIFT_HTTP_TIMEOUT_SECONDS: "180",
       SECONDSHIFT_RUNNER_SANDBOX_BACKEND: "namespace",
       SECONDSHIFT_RUNNER_ALLOWED_HOSTS: "${{RAILWAY_PRIVATE_DOMAIN}}",
-      SECONDSHIFT_RUNNER_DATABASE_URL: runnerDb.env.DATABASE_URL,
+      SECONDSHIFT_RUNNER_DATABASE_URL: database.env.RUNNER_DATABASE_URL,
       SECONDSHIFT_RUNNER_SERVICE_TOKEN: { generator: "${{secret(64)}}", isSealed: true },
     },
   });
 
   const controlEnv = {
-    SECONDSHIFT_DATABASE_URL: controlDb.env.DATABASE_URL,
+    SECONDSHIFT_DATABASE_URL: database.env.CONTROL_DATABASE_URL,
     SECONDSHIFT_RUNNER_SERVICE_URL: "http://${{runner.RAILWAY_PRIVATE_DOMAIN}}:8002",
     SECONDSHIFT_RUNNER_SERVICE_TOKEN: runner.env.SECONDSHIFT_RUNNER_SERVICE_TOKEN,
   };
@@ -69,7 +101,10 @@ export default defineRailway(() => {
   const web = service("web", {
     source: releaseImage,
     start: gunicorn,
-    preDeploy: "python manage.py migrate --noinput",
+    preDeploy: [
+      waitForDatabase("SECONDSHIFT_DATABASE_URL"),
+      "python manage.py migrate --noinput",
+    ],
     healthcheck: "/-/health/up/",
     env: {
       ...controlEnv,
@@ -111,7 +146,7 @@ export default defineRailway(() => {
   const worker = service("worker", {
     source: releaseImage,
     start: "python manage.py run_dbos_worker",
-    deploy: { sleepApplication: false, restartPolicyType: "ALWAYS" },
+    deploy: { sleepApplication: false },
     env: {
       ...controlEnv,
       ...artifactEnv,
@@ -124,6 +159,6 @@ export default defineRailway(() => {
 
   return project("secondshift", {
     variables: { ignore: ["runner/SECONDSHIFT_RUNNER_NAMESPACE_TOKEN"] },
-    resources: [web, gateway, worker, runner, controlDb, runnerDb, artifacts, runnerData],
+    resources: [web, gateway, worker, runner, database, postgresData, artifacts, runnerData],
   });
 });

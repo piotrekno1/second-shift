@@ -2,14 +2,23 @@
 
 This prototype uses the same pinned SecondShift release image as the
 [Compose deployment](../docs/production-deployment.md). Railway runs the web,
-gateway, worker, and runner services, two private Postgres services, a private
+gateway, worker, and runner services, one private Postgres service, a private
 S3-compatible artifact bucket, and a persistent runner volume. Namespace runs
 each job's sandbox. Only `web` needs a public HTTPS domain.
 
 The first-run walkthrough uses the built-in agent and a model API key.
-Use a Railway workspace that can run six services, such as Hobby or Pro.
-The [Free plan](https://docs.railway.com/pricing/free-plan) allows up to three
-services per project.
+The five services fit the [Railway Full Trial](https://docs.railway.com/pricing/free-plan).
+Check that your trial is active and verified. The Limited Trial restricts
+outbound connections, which can prevent the runner from reaching Namespace
+over SSH. After the trial, the regular Free plan allows only three services.
+Namespace and model usage are billed separately.
+
+Postgres runs the [Compose initialization script](../deploy/production/init-postgres.sql)
+on its first start. The control plane uses `secondshift` and the runner uses
+`secondshift_runner`, each with its own database and login. Only Postgres
+receives the administrator password. Use a fresh project for this test.
+Applying this configuration over the earlier two-service Postgres prototype
+would not migrate either database.
 
 ## Deploy the prototype
 
@@ -30,7 +39,8 @@ services per project.
 
 3. Preview and apply the configuration. The public domain and Namespace token
    carry over from step 2. Railway generates the application keys and the
-   runner service token and wires the database and bucket references.
+   runner service token, creates three independent database passwords, and
+   wires the database and bucket references.
 
    ```sh
    railway config plan --file .railway/railway.ts
