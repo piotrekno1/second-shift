@@ -1,0 +1,83 @@
+# SecondShift on Railway
+
+This prototype uses the same pinned SecondShift release image as the
+[Compose deployment](../docs/production-deployment.md). Railway runs the web,
+gateway, worker, and runner services, two private Postgres services, a private
+S3-compatible artifact bucket, and a persistent runner volume. Namespace runs
+each job's sandbox. Only `web` needs a public HTTPS domain.
+
+The first-run walkthrough uses the built-in agent and a model API key.
+Use a Railway workspace that can run six services, such as Hobby or Pro.
+The [Free plan](https://docs.railway.com/pricing/free-plan) allows up to three
+services per project.
+
+## Deploy the prototype
+
+1. Get a [Namespace runner token](../docs/sandbox-namespace.md#set-it-up).
+   Install a recent [Railway CLI](https://docs.railway.com/cli) with `railway
+   config` support and sign in. Create an empty Railway project for this test.
+2. From the SecondShift checkout, link that project and create two empty
+   services. On `web`, generate a Railway domain targeting port `8000`. Add
+   `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` to `runner` using the Railway dashboard
+   and seal it. The CLI creates the empty services and web domain with:
+
+   ```sh
+   railway link
+   railway add --service web
+   railway domain --service web --port 8000
+   railway add --service runner
+   ```
+
+3. Preview and apply the configuration. The public domain and Namespace token
+   carry over from step 2. Railway generates the application keys and the
+   runner service token and wires the database and bucket references.
+
+   ```sh
+   railway config plan --file .railway/railway.ts
+   railway config apply --file .railway/railway.ts
+   ```
+
+4. Wait for `web` and `runner` to finish their migrations and deploy. Open
+   `/-/health/` on the public web URL and check that `worker` logs `DBOS worker
+   started`. The Railway deployment health check at `/-/health/up/` only
+   confirms that the web process answers.
+5. Issue a one-time owner invite in an authenticated Railway SSH session.
+   Open the URL it prints and finish signup. Reissue it with the same workspace
+   name if it expires before being claimed.
+
+   ```sh
+   railway ssh --service web python manage.py create_workspace SecondShift
+   ```
+
+## First run
+
+1. In **Settings → Runners**, confirm the default runner is active and uses
+   Namespace.
+2. In **Models**, connect a provider API key. Under **Repositories → Connect
+   GitHub**, add a fine-grained PAT with read-only **Contents** permission on a
+   repository you can import. Use a public test repository or a small repository
+   you are comfortable sending to the sandbox provider. Import it.
+3. On the repository, open **New task → Write a task**. Enter `Run pwd in the
+   command sandbox. Report the working directory and summarize README.md if it
+   exists. Leave the repository unchanged.` Leave external tools and delivery
+   disabled. Queue the task and check that it succeeds and its report opens
+   from **Runs**. The command checks sandbox execution. Opening the report
+   also checks that the worker could upload it and the web service could read it.
+
+## From prototype to a Deploy button
+
+Once the flow passes in a fresh project, use it to create a Railway template
+with the web domain, bucket, and service references included. Prompt for the
+Namespace token on `runner` so users can skip the empty-service setup.
+Exercise the button in a second project and check that each project generates
+its own keys. Owner signup still uses the SSH command above. Model and
+repository credentials are added in the dashboard.
+
+The prototype wires bucket access to web and worker. Subscription agents that
+read webhook payloads need the gateway configured with a separate read-only
+bucket key before testing those runs.
+
+To upgrade, use the matching release checkout and preview the plan. The Railway
+configuration reads the image pin from the hosted Compose example and the
+sandbox image pins from the shared runner defaults. Keep the existing generated
+keys and volumes.

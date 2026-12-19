@@ -101,5 +101,7 @@ triggers, requested tools, and delivery.
 The [production deployment guide](docs/production-deployment.md) covers
 Docker Compose, PostgreSQL, gVisor, and backups.
 
+The [Railway prototype](.railway/README.md) runs sandboxes on Namespace.
+
 [Architecture](docs/architecture.md) · [Release notes](docs/releases/) ·
 [Contributing](CONTRIBUTING.md)
