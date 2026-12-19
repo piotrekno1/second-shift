@@ -1,34 +1,30 @@
 # SecondShift on Railway
 
-This prototype uses the same pinned SecondShift release image as the
-[Compose deployment](../docs/production-deployment.md). Railway runs the web,
-gateway, worker, and runner services, one private Postgres service, a private
-S3-compatible artifact bucket, and a persistent runner volume. Namespace runs
-each job's sandbox. Only `web` needs a public HTTPS domain.
+Railway hosts the web, gateway, worker, runner and PostgreSQL services.
+Only `web` needs a public HTTPS domain. Reports live in a private bucket.
+Namespace provides a fresh VM for each run.
 
-The first-run walkthrough uses the built-in agent and a model API key.
-The five services fit the [Railway Full Trial](https://docs.railway.com/pricing/free-plan).
-Check that your trial is active and verified. The Limited Trial restricts
-outbound connections, which can prevent the runner from reaching Namespace
-over SSH. After the trial, the regular Free plan allows only three services.
-Namespace and model usage are billed separately.
+We verified the [end-to-end test](#verified-trial-run) on a
+[Railway Full Trial](https://docs.railway.com/pricing/free-plan) without a
+paid upgrade. The regular Free plan allows only three services. Namespace
+and model usage are billed separately.
 
-Even a verified trial can time out on outbound TCP port 22. If the runner
-times out inspecting a Docker image after Namespace creates the VM, check
-the runner's network logs. For [SSH over secure WebSockets](../docs/sandbox-namespace.md#ssh-over-secure-websockets),
-use a runner image built with that feature and seal
-`SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on the runner. The stock
-0.2.0rc3 image only supports direct SSH. Reapplying an older image can
-undo a custom runner deployment.
+**The tested setup requires the next release candidate (RC).** The recipe
+currently pins 0.2.0rc3 through the [hosted Compose defaults](../deploy/hosted/compose.env.example).
+That image only supports direct SSH to Namespace on TCP port 22, which timed
+out on our trial. We tested the runner code in this PR using SSH over secure
+WebSockets on port 443. To reproduce the test with published images, wait
+until the shared image pin points to the next RC with this fix. Setting the
+ingress token alone has no effect on 0.2.0rc3.
 
 Postgres runs the [Compose initialization script](../deploy/production/init-postgres.sql)
 on its first start. The control plane uses `secondshift` and the runner uses
 `secondshift_runner`, each with its own database and login. Only Postgres
 receives the administrator password. Use a fresh project for this test.
-Applying this configuration over the earlier two-service Postgres prototype
-would not migrate either database.
+This configuration does not migrate data from an existing deployment with
+two Postgres instances.
 
-## Deploy the prototype
+## Deploy the five services
 
 1. Get a [Namespace runner token](../docs/sandbox-namespace.md#set-it-up).
    Install a recent [Railway CLI](https://docs.railway.com/cli) with `railway
@@ -41,10 +37,7 @@ would not migrate either database.
    ```
 
 2. From the SecondShift checkout, link that project and create two empty
-   services. On `web`, generate a Railway domain targeting port `8000`. Add
-   `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` to `runner` using the Railway dashboard
-   and seal it. Click **Deploy Changes** to commit the seal before previewing
-   the plan. Use these commands to create the empty services and web domain.
+   services. Generate a Railway domain for `web` targeting port `8000`.
 
    ```sh
    railway link
@@ -53,9 +46,15 @@ would not migrate either database.
    railway add --service runner
    ```
 
-3. Preview and apply the configuration. The public domain and Namespace token
-   carry over from step 2. Railway generates the application keys and the
-   runner service token, creates three independent database passwords, and
+   In the Railway dashboard, add `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` to
+   `runner`, seal it and click **Deploy Changes**. For WebSockets, also add
+   and seal the [ingress token](../docs/sandbox-namespace.md#ssh-over-secure-websockets)
+   as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on `runner` only. Rotate
+   it before its seven-day expiry. The grant covers exposed services on all
+   instances in the dedicated Namespace workspace.
+
+3. Preview and apply the configuration. Railway generates the application
+   keys, runner service token and three independent database passwords. It
    wires the database and bucket references. The artifact bucket and both
    500 MB volumes use Amsterdam (`ams`). Choose the region before the first
    apply. If you expand a volume later, update its size in the configuration
@@ -67,8 +66,9 @@ would not migrate either database.
    ```
 
 4. Wait for `web` and `runner` to finish their migrations and deploy. Open
-   `/-/health/` on the public web URL and check that `worker` logs `DBOS worker
-   started`. The Railway deployment health check at `/-/health/up/` only
+   `/-/health/` on the public web URL. Check that the database and cache
+   report `OK` and that the worker logs show it listening on the `agent-runs`
+   queue. The Railway deployment health check at `/-/health/up/` only
    confirms that the web process answers.
 5. Issue a one-time owner invite in an authenticated Railway SSH session.
    If this is your first SSH connection, register your public key with
@@ -80,36 +80,52 @@ would not migrate either database.
    railway ssh --service web python manage.py create_workspace SecondShift
    ```
 
+## Check the runner
+
+Run `railway ssh --service web python manage.py runners list` and check that
+the default runner is active and answering. Only running a task tests the
+connection from that runner to a Namespace VM.
+
 ## First run
 
-1. In **Settings → Runners**, confirm the default runner is active and uses
-   Namespace.
-2. In **Models**, connect a provider API key. Under **Repositories → Connect
-   GitHub**, add a fine-grained PAT with read-only **Contents** permission on a
-   repository you can import. Use a public test repository or a small repository
-   you are comfortable sending to the sandbox provider. Import a branch with a committed `.secondshift.yaml` at its root,
-   wait for sync, then enable the repository. Leave scheduled jobs disabled.
-3. On the repository, open **New task → Write a task**. Enter `Run pwd in the
-   command sandbox. Report the working directory and summarize README.md if it
-   exists. Leave the repository unchanged.` Leave external tools and delivery
-   disabled. Queue the task and check that it succeeds and its report opens
-   from **Runs**. The command checks sandbox execution. Opening the report
-   also checks that the worker could upload it and the web service could read it.
+1. In **Models**, connect a provider API key for the built-in agent.
+2. In **Repositories → Connect GitHub**, add a fine-grained token with
+   read-only **Contents** permission. Import a branch with a committed
+   `.secondshift.yaml` at its root. Wait for sync, enable the repository
+   and leave its scheduled jobs disabled.
+3. On the repository, open **New task → Write a task**. Leave external
+   tools, delivery and pull requests off. Submit this request on a repository
+   with a README.
 
-## From prototype to a Deploy button
+   > Run `pwd` and `wc -c < README.md` in the command sandbox. Report the
+   > working directory and byte count. Leave the repository unchanged.
 
-Once the flow passes in a fresh project, use it to create a Railway template
-with the web domain, bucket, and service references included. Prompt for the
-Namespace token on `runner` so users can skip the empty-service setup.
-Exercise the button in a second project and check that each project generates
-its own keys. Owner signup still uses the SSH command above. Model and
-repository credentials are added in the dashboard.
+4. In **Runs**, open the completed run and its **Report**. Check the sandbox
+   event for Namespace and compare the reported byte count with
+   `git cat-file -s <commit>:README.md` in a checkout of the same repository.
+   Use the run's commit because the branch may have moved.
 
-The prototype wires bucket access to web and worker. Subscription agents that
-read webhook payloads need the gateway configured with a separate read-only
-bucket key before testing those runs.
+## Verified trial run
 
-To upgrade, use the matching release checkout and preview the plan. The Railway
+On December 19, 2026 (UTC), the built-in agent ran a read-only shell command
+on a fresh Namespace VM using the WebSocket runner. It reported `/workspace`
+and **4,714 bytes** for [README.md at commit 71bc506e79](https://github.com/piotrekno1/second-shift/blob/71bc506e79d04efd846c1296cd23ac0fa8c67b82/README.md).
+The byte count matched Git. The sandbox had no network access.
+
+The worker saved the report in the private Railway bucket. The web service
+read back all 253 bytes and the SHA-256 checksum matched the run record.
+Opening the report in Safari returned HTTP 200 for both the dashboard page
+and the authenticated report request. Namespace confirmed VM destruction.
+
+## Scope and upgrades
+
+We tested the CLI deployment with a pre-release runner build. After the
+next RC is published, update the shared image pin and repeat the first run
+using the published image. A one-click Railway template still needs to be
+created and tested in a fresh project. Subscription agents that read webhook
+payloads need a separate read-only bucket key on the gateway.
+
+When upgrading, preview the plan from the matching release checkout. The
 configuration reads the image pin from the hosted Compose example and the
-sandbox image pins from the shared runner defaults. Keep the existing generated
-keys and volumes.
+sandbox images from the shared runner defaults. Preserve the generated keys
+and volumes.

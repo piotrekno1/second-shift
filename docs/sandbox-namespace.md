@@ -60,6 +60,19 @@ and pins the guest SSH host key obtained over that authenticated connection.
 The direct gateway has a different host key. Neither transport grants the
 command sandbox network access.
 
+## Railway
+
+On a verified Railway trial, the runner reached the Namespace API but
+outbound SSH on port 22 timed out. With the managed WebSocket transport,
+a read-only task ran inside a Namespace VM, reported the correct README
+byte count and saved its report to a private bucket. The dashboard retrieved
+the complete report and Namespace destroyed the VM.
+
+We tested a runner built from source. The published 0.2.0rc3 image only
+supports direct SSH. To repeat the test with published images, use the
+[Railway guide](../.railway/README.md) once the recipe pins the next release
+candidate with WebSocket support.
+
 ## A new server
 
 [`compose.hosted.yaml`](../compose.hosted.yaml) runs SecondShift on one host
