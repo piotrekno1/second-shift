@@ -200,8 +200,8 @@ const footerColumns = [
       #access { scroll-margin-top: 76px; }
       .beat { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; gap: 7%; padding: clamp(56px, 7vw, 108px) 0; border-top: 1px solid rgb(255 241 210 / .16); }
       @media (min-width: 961px) {
-        .beat:nth-child(even) { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
-        .beat:nth-child(even) .beat-copy { grid-area: 1 / 2; }
+        .beat:nth-child(odd) { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+        .beat:nth-child(odd) .beat-copy { grid-area: 1 / 2; }
       }
       .beat-copy { position: relative; min-width: 0; }
       .dawn time { display: block; width: fit-content; margin-bottom: 20px; font: 500 1.125rem var(--font-mono); color: #17151b; background: #ffb13e; padding: 3px 10px; transform: rotate(-4deg); }
@@ -218,6 +218,7 @@ const footerColumns = [
       .install pre, .file pre, .diff pre { overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #30363d transparent; }
       .file-path { padding: 12px 18px; border-bottom: 1px solid #30363d; color: #9198a1; font: 12px var(--font-mono); }
       .file pre { margin: 0; padding: 16px 18px 20px; overflow-x: auto; color: #d0d0d0; font: 12.5px/1.75 var(--font-mono); }
+      .file > pre { white-space: pre-wrap; overflow-wrap: anywhere; }
       .file .k { color: var(--amber); }
       .file summary { padding: 13px 18px; border-top: 1px solid #30363d; cursor: pointer; color: #dbc0ff; }
       .file summary:hover { color: var(--amber); }
@@ -229,6 +230,10 @@ const footerColumns = [
       .gh h3 { margin: 0; padding: 16px 18px 0; font-size: 20px; font-weight: 500; line-height: 1.25; }
       .gh h3 span, .gh .num { color: #9198a1; font-weight: 400; }
       .gh-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 18px 14px; border-bottom: 1px solid #30363d; color: #9198a1; font-size: 12.5px; }
+      .inspection .gh-state { color: #b7bec7; }
+      .inspection .request { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 14px 18px; }
+      .inspection .request + .request { border-top: 1px solid #30363d; }
+      .inspection .request:last-child span { color: var(--mint); }
       .badge { padding: 2px 10px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 600; }
       .badge.open { background: #238636; }
       .badge.draft { background: #656c76; }
@@ -404,6 +409,9 @@ const footerColumns = [
         .note { padding-block: 7px; font-size: 11.5px; }
         .obj { font-size: 13px; }
         .gh h3 { font-size: 17px; }
+        .inspection .request { flex-direction: column; }
+        .file > pre { padding-inline: 12px; font-size: 12px; }
+        .file .revision { display: inline-block; max-width: 100%; padding-left: 8ch; word-break: break-all; }
         .printer { max-width: 100%; }
         .receipt { margin: -9px 10px 0; padding: 18px 14px 16px; font-size: 11.5px; }
         .receipt dt span { margin-right: 6px; }
@@ -502,21 +510,28 @@ const footerColumns = [
           </div>
         </section>
 
-        <section class="beat" data-at="15" aria-labelledby="t-try-skill">
-          <MoonScene time="18:15" role="scientist" line="Is it supposed to bubble?" />
-          <div class="beat-copy">
-            <h2 id="t-try-skill">Found a skill on GitHub?</h2>
-            <p>Try it on your code without installing it on your machine. Commands run in a fresh sandbox with no network or credentials. You pick which tools it can use.</p>
-            <div class="links"><a href="/docs/tasks/#try-a-skill-from-github">Try a skill →</a><a href="/docs/explore/">Explore skills →</a></div>
-          </div>
-        </section>
-
         <div class="night">
+          <section class="beat" data-at="15" aria-labelledby="t-try-skill">
+            <div class="beat-copy">
+              <MoonScene time="18:15" role="scientist" line="Is it supposed to bubble?" />
+              <h2 id="t-try-skill">Found a skill on GitHub?</h2>
+              <p>Try this security review on your code without installing it on your machine. You pick the tools. Commands run in a fresh sandbox with no network or credentials.</p>
+              <div class="links"><a href="/docs/tasks/#try-a-skill-from-github">Try a skill →</a><a href="/docs/explore/">Explore skills →</a></div>
+            </div>
+            <div class="obj gh inspection">
+              <div class="gh-bar">Check skill</div>
+              <h3>Security regression review</h3>
+              <div class="gh-state">acme/agent-skills <span>·</span> Pinned to <code>4f2c1d0</code></div>
+              <div class="request"><strong>What it asks for</strong><span>GitHub · Read pull requests</span></div>
+              <div class="request"><strong>What you allow</strong><span>Repository files only</span></div>
+            </div>
+          </section>
+
           <section class="beat" data-at="30" aria-labelledby="t-roster">
             <div class="beat-copy">
               <MoonScene time="18:30" role="watch" line="Did you hear that?" />
               <h2 id="t-roster">From skill to team job.</h2>
-              <p>Already run a security review in your coding agent? Point a job at the same <code>SKILL.md</code> in Git. Here, the team schedules it for 1 a.m. and asks for permission to open GitHub issues.</p>
+              <p>Like what you saw? Give that security review a regular shift. The team schedules it for 1 a.m. and asks for permission to open GitHub issues.</p>
               <div class="links"><a href="/docs/skill-catalog/">Skill catalog →</a><a href="/docs/skills/">Bring your own →</a><a href="/docs/repository-configuration/">How jobs work →</a></div>
             </div>
             <div class="obj file">
@@ -524,7 +539,10 @@ const footerColumns = [
               <pre><span class="k">version:</span> 1
 <span class="k">jobs:</span>
   <span class="k">security-regression:</span>
-    <span class="k">skill:</span> .agents/skills/security-regression/SKILL.md
+    <span class="k">skill:</span> review/SKILL.md
+    <span class="k">skill_source:</span>
+      <span class="k">repository:</span> acme/agent-skills
+      <span class="k">ref:</span> <span class="revision">4f2c1d0e8b7a6c5d4e3f2a1b0c9d8e7f6a5b4c3d</span>
     <span class="k">schedule:</span> "0 1 * * *"
     <span class="k">open_issues:</span> true</pre>
               <details>
