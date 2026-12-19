@@ -759,7 +759,8 @@ body .account-menu {
   text-align: center;
   color: var(--subtle);
 }
-.empty-state .app-icon {
+/* Only the state's own icon. An icon in its link or button keeps its size. */
+.empty-state > .app-icon {
   margin-bottom: 8px;
   color: var(--subtle);
   font-size: 20px;
@@ -777,6 +778,9 @@ body .account-menu {
   margin-top: 12px;
 }
 .empty-state .detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--text-xs);
 }
 .card-grid {
