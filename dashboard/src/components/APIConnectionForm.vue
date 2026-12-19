@@ -7,8 +7,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import ApprovalSetting from './ApprovalSetting.vue'
-import { createAPIConnection, inspectAPISpec, updateAPIConnection } from '../services/connections'
-import { useAppStore } from '../stores/app'
+import { createAPIConnection, inspectAPISpec, updateAPIConnection } from '../queries/connections'
 import type { APISpecSummary, Connection, Notice } from '../types'
 import { countLabel, finishedBinding, needsReconnect, typingBinding } from '../utils/format'
 import { errorMessage } from '../services/api'
@@ -21,7 +20,6 @@ const props = defineProps<{
   connection?: Connection
 }>()
 const emit = defineEmits<{ done: [notice: Notice, binding: string]; cancel: [] }>()
-const app = useAppStore()
 const editing = computed(() => Boolean(props.connection))
 const reconnecting = computed(() => needsReconnect(props.connection))
 const saved = props.connection?.settings ?? {}
@@ -124,7 +122,7 @@ async function save(): Promise<void> {
         require_approval: requireApproval.value,
       })
   token.value = ''
-  await app.refresh()
+  // The parent refetches. A refetch here could remove this form's row before it says so.
   const next = editing.value
     ? requireApproval.value
       ? ' Review job approvals before running.'

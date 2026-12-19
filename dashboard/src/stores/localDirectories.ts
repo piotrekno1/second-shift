@@ -1,8 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { fetchLocalDirectories } from '../services/localDirectories'
+import { api, data, errorMessage } from '../services/api'
 import type { LocalRepositoryDirectoryList } from '../types'
-import { errorMessage } from '../services/api'
 
 export const useLocalDirectoriesStore = defineStore('localDirectories', () => {
   const listing = ref<LocalRepositoryDirectoryList | null>(null)
@@ -23,7 +22,9 @@ export const useLocalDirectoriesStore = defineStore('localDirectories', () => {
     error.value = null
     loading.value = true
     try {
-      const result = await fetchLocalDirectories(path)
+      const result = await data(
+        api.GET('/api/repositories/local/directories', { params: { query: { path } } }),
+      )
       if (current === request) listing.value = result
     } catch (cause) {
       if (current === request) error.value = errorMessage(cause, 'Unable to browse directories')

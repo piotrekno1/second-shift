@@ -1,178 +1,163 @@
+import { useQuery } from '@pinia/colada'
 import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
-import { AuthenticationRequired, errorMessage } from '../services/api'
+import { api, AuthenticationRequired, data, errorMessage } from '../services/api'
 import { signInUrl } from '../utils/signIn'
 import { awaitsApproval } from '../utils/format'
 import { setupSteps, type SetupStep } from '../utils/readiness'
 import { Action, allows } from '../utils/permissions'
-import { fetchCapabilityNeeds, fetchConnections, fetchMCPProviders } from '../services/connections'
-import { fetchPendingInvite } from '../services/invites'
-import { fetchJobs } from '../services/jobs'
-import { fetchRepositories } from '../services/repositories'
-import { fetchOverview, fetchUser } from '../services/overview'
-import { fetchRuns } from '../services/runs'
-import type {
-  CapabilityNeed,
-  Connection,
-  Job,
-  MCPProviderInfo,
-  Overview,
-  PendingInvite,
-  Repository,
-  Run,
-  User,
-} from '../types'
+import { connectionsQuery, mcpProvidersQuery, needsQuery } from '../queries/connections'
+import { jobsQuery } from '../queries/jobs'
+import { overviewQuery } from '../queries/overview'
+import { repositoriesQuery } from '../queries/repositories'
+import { recentRunsQuery } from '../queries/runs'
+import type { MCPProviderInfo, PendingInvite, User } from '../types'
 
-const RECENT_RUNS = 6
-
-interface AppState {
-  initializing: boolean
-  authenticated: boolean
-  error: string | null
-  user: User | null
-  overview: Overview | null
-  repositories: Repository[]
-  jobs: Job[]
-  /** The newest runs, for the overview. The runs view pages through its own store. */
-  runs: Run[]
-  connections: Connection[]
-  needs: CapabilityNeed[]
-  /** Built-in MCP servers. Fixed by the server, so loaded once. */
-  mcpProviders: MCPProviderInfo[]
+/**
+ * The session and the workspace data most views share. The lists are cached
+ * queries: a change refetches the ones it affects, see src/queries.
+ */
+export const useAppStore = defineStore('app', () => {
+  const initializing = ref(true)
+  const authenticated = ref(false)
+  const error = ref<string | null>(null)
+  const user = ref<User | null>(null)
   /** An invite link this browser opened, until the person joins or dismisses it. */
-  pendingInvite: PendingInvite | null
-}
+  const pendingInvite = ref<PendingInvite | null>(null)
 
-export const useAppStore = defineStore('app', {
-  state: (): AppState => ({
-    initializing: true,
-    authenticated: false,
-    error: null,
-    user: null,
-    overview: null,
-    repositories: [],
-    jobs: [],
-    runs: [],
-    connections: [],
-    needs: [],
-    mcpProviders: [],
-    pendingInvite: null,
-  }),
-  getters: {
-    /** Whether the person's role in the current workspace allows the action. */
-    can:
-      (state) =>
+  // Without a workspace there is nothing to load but an invite to join one.
+  const inWorkspace = (): boolean => Boolean(user.value?.workspace_slug)
+  const queries = {
+    overview: useQuery(() => ({ ...overviewQuery, enabled: inWorkspace() })),
+    repositories: useQuery(() => ({ ...repositoriesQuery, enabled: inWorkspace() })),
+    jobs: useQuery(() => ({ ...jobsQuery, enabled: inWorkspace() })),
+    runs: useQuery(() => ({ ...recentRunsQuery, enabled: inWorkspace() })),
+    connections: useQuery(() => ({ ...connectionsQuery, enabled: inWorkspace() })),
+    needs: useQuery(() => ({ ...needsQuery, enabled: inWorkspace() })),
+  }
+  const mcpProvidersList = useQuery(() => ({ ...mcpProvidersQuery, enabled: inWorkspace() }))
+  const overview = computed(() => queries.overview.data.value ?? null)
+  const repositories = computed(() => queries.repositories.data.value ?? [])
+  const jobs = computed(() => queries.jobs.data.value ?? [])
+  /** The newest runs, for the overview. The runs view pages through its own store. */
+  const runs = computed(() => queries.runs.data.value ?? [])
+  const connections = computed(() => queries.connections.data.value ?? [])
+  const needs = computed(() => queries.needs.data.value ?? [])
+  const mcpProviders = computed(() => mcpProvidersList.data.value ?? [])
+
+  /** Whether the person's role in the current workspace allows the action. */
+  const can = computed(
+    () =>
       (action: Action): boolean =>
-        allows(state.user, action),
-    /** The server must allow local repositories and the role must allow adding them. */
-    canAddLocalRepositories: (state): boolean =>
-      Boolean(state.user?.local_repositories_enabled) &&
-      allows(state.user, Action.AddLocalRepositories),
-    /** Jobs whose access no one has decided on yet, so they cannot run. */
-    jobsAwaitingApproval: (state): number =>
-      state.jobs.filter((job) => awaitsApproval(job.grant_status)).length,
-    /** Connections that are not working: disconnected, or their last check failed. Model providers count on Models. */
-    brokenConnections: (state): number =>
-      state.connections.filter(
+        allows(user.value, action),
+  )
+  /** The server must allow local repositories and the role must allow adding them. */
+  const canAddLocalRepositories = computed(
+    () =>
+      Boolean(user.value?.local_repositories_enabled) &&
+      allows(user.value, Action.AddLocalRepositories),
+  )
+  /** Jobs whose access no one has decided on yet, so they cannot run. */
+  const jobsAwaitingApproval = computed(
+    () => jobs.value.filter((job) => awaitsApproval(job.grant_status)).length,
+  )
+  /** Connections that are not working: disconnected, or their last check failed. Model providers count on Models. */
+  const brokenConnections = computed(
+    () =>
+      connections.value.filter(
         (connection) =>
           connection.kind !== 'model' &&
           (connection.status !== 'connected' || connection.last_check?.ok === false),
       ).length,
-    /** Required bindings with no working connection yet. Approval waits are counted on Jobs. */
-    bindingsToSetUp: (state): number =>
-      state.needs.filter(
+  )
+  /** Required bindings with no working connection yet. Approval waits are counted on Jobs. */
+  const bindingsToSetUp = computed(
+    () =>
+      needs.value.filter(
         (need) => need.required && (need.status === 'missing' || need.status === 'unavailable'),
       ).length,
-    /**
-     * The first-time setup steps, or null once setup is done. The Overview shows them,
-     * and the sidebar keeps quiet while they show.
-     */
-    setupChecklist: (state): SetupStep[] | null =>
-      state.overview
-        ? setupSteps({
-            repositories: state.repositories.length,
-            repositoryName:
-              state.repositories.length === 1 ? state.repositories[0]!.display_name : '',
-            accessProblem: state.repositories.length
-              ? (state.connections.find(
-                  (connection) =>
-                    connection.kind === 'source' &&
-                    connection.status === 'connected' &&
-                    connection.last_check?.ok === false,
-                )?.last_check?.message ?? '')
-              : '',
-            execution: state.overview.execution,
-            jobs: state.jobs.length,
-            enabledJobs: state.overview.enabled_jobs,
-            onboardingRun: state.overview.onboarding_run ?? null,
-            canAddGitHub: allows(state.user, Action.AddGitHubRepositories),
-            canAddLocal:
-              Boolean(state.user?.local_repositories_enabled) &&
-              allows(state.user, Action.AddLocalRepositories),
-            canConnect: allows(state.user, Action.AddConnections),
-            offerAgent: !state.overview.has_agent_token,
-          })
-        : null,
-    mcpProvider:
-      (state) =>
+  )
+  /**
+   * The first-time setup steps, or null once setup is done. The Overview shows them,
+   * and the sidebar keeps quiet while they show.
+   */
+  const setupChecklist = computed((): SetupStep[] | null =>
+    overview.value
+      ? setupSteps({
+          repositories: repositories.value.length,
+          repositoryName:
+            repositories.value.length === 1 ? repositories.value[0]!.display_name : '',
+          accessProblem: repositories.value.length
+            ? (connections.value.find(
+                (connection) =>
+                  connection.kind === 'source' &&
+                  connection.status === 'connected' &&
+                  connection.last_check?.ok === false,
+              )?.last_check?.message ?? '')
+            : '',
+          execution: overview.value.execution,
+          jobs: jobs.value.length,
+          enabledJobs: overview.value.enabled_jobs,
+          onboardingRun: overview.value.onboarding_run ?? null,
+          canAddGitHub: allows(user.value, Action.AddGitHubRepositories),
+          canAddLocal: canAddLocalRepositories.value,
+          canConnect: allows(user.value, Action.AddConnections),
+          offerAgent: !overview.value.has_agent_token,
+        })
+      : null,
+  )
+  const mcpProvider = computed(
+    () =>
       (key: string | undefined): MCPProviderInfo | undefined =>
-        state.mcpProviders.find((provider) => provider.key === key),
-  },
-  actions: {
-    includeRecentRun(run: Run): void {
-      this.runs = [run, ...this.runs.filter((item) => item.id !== run.id)].slice(0, RECENT_RUNS)
-    },
-    async initialize(): Promise<void> {
-      try {
-        this.user = await fetchUser()
-        this.authenticated = true
-        // Without a workspace there is nothing to load but an invite to join one.
-        await Promise.all(
-          this.user.workspace_slug
-            ? [this.refresh(), this.loadMCPProviders(), this.loadPendingInvite()]
-            : [this.loadPendingInvite()],
-        )
-      } catch (error) {
-        if (error instanceof AuthenticationRequired) {
-          this.authenticated = false
-          const { pathname, search } = window.location
-          window.location.replace(signInUrl(pathname + search))
-        } else {
-          this.error = errorMessage(error, 'Unable to start SecondShift')
-        }
-      } finally {
-        this.initializing = false
+        mcpProviders.value.find((provider) => provider.key === key),
+  )
+  async function loadPendingInvite(): Promise<void> {
+    pendingInvite.value = await data(api.GET('/api/invites/pending'))
+  }
+
+  async function initialize(): Promise<void> {
+    try {
+      user.value = await data(api.GET('/api/me'))
+      authenticated.value = true
+      await Promise.all([
+        loadPendingInvite(),
+        ...(inWorkspace() ? Object.values(queries).map((query) => query.refresh(true)) : []),
+      ])
+    } catch (initializeError) {
+      if (initializeError instanceof AuthenticationRequired) {
+        authenticated.value = false
+        const { pathname, search } = window.location
+        window.location.replace(signInUrl(pathname + search))
+      } else {
+        error.value = errorMessage(initializeError, 'Unable to start SecondShift')
       }
-    },
-    async refresh(): Promise<void> {
-      const [overview, repositories, jobs, runs, connections, needs] = await Promise.all([
-        fetchOverview(),
-        fetchRepositories(),
-        fetchJobs(),
-        fetchRuns({ page_size: RECENT_RUNS }),
-        fetchConnections(),
-        fetchCapabilityNeeds(),
-      ])
-      this.overview = overview
-      this.repositories = repositories
-      this.jobs = jobs
-      this.runs = runs.items
-      this.connections = connections
-      this.needs = needs
-    },
-    async loadPendingInvite(): Promise<void> {
-      this.pendingInvite = await fetchPendingInvite()
-    },
-    async loadMCPProviders(): Promise<void> {
-      this.mcpProviders = await fetchMCPProviders()
-    },
-    async refreshRuns(): Promise<void> {
-      const [overview, runs] = await Promise.all([
-        fetchOverview(),
-        fetchRuns({ page_size: RECENT_RUNS }),
-      ])
-      this.overview = overview
-      this.runs = runs.items
-    },
-  },
+    } finally {
+      initializing.value = false
+    }
+  }
+
+  return {
+    initializing,
+    authenticated,
+    error,
+    user,
+    pendingInvite,
+    overview,
+    repositories,
+    jobs,
+    runs,
+    connections,
+    needs,
+    mcpProviders,
+    can,
+    canAddLocalRepositories,
+    jobsAwaitingApproval,
+    brokenConnections,
+    bindingsToSetUp,
+    setupChecklist,
+    mcpProvider,
+    initialize,
+    loadPendingInvite,
+  }
 })

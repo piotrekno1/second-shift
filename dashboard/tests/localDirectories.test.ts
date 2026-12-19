@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPinia, setActivePinia } from 'pinia'
+import { settled } from './fetch'
+import { freshPinia } from './pinia'
 import { useLocalDirectoriesStore } from '../src/stores/localDirectories'
 
 const listing = { path: '/projects', parent: '/', directories: [] }
 
 test('closing the picker ignores an outstanding directory response', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useLocalDirectoriesStore()
   const originalFetch = globalThis.fetch
   let finish!: (response: Response) => void
@@ -17,6 +18,7 @@ test('closing the picker ignores an outstanding directory response', async () =>
   try {
     const pending = store.load('/projects')
     assert.equal(store.loading, true)
+    await settled()
     store.reset()
     finish(Response.json(listing))
     await pending
@@ -29,7 +31,7 @@ test('closing the picker ignores an outstanding directory response', async () =>
 })
 
 test('a newer navigation wins when responses arrive out of order', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useLocalDirectoriesStore()
   const originalFetch = globalThis.fetch
   const responses: ((response: Response) => void)[] = []
@@ -40,6 +42,7 @@ test('a newer navigation wins when responses arrive out of order', async () => {
   try {
     const first = store.load('/old')
     const second = store.load('/projects')
+    await settled()
     responses[1]!(Response.json(listing))
     await second
     responses[0]!(Response.json({ ...listing, path: '/old' }))
@@ -52,7 +55,7 @@ test('a newer navigation wins when responses arrive out of order', async () => {
 })
 
 test('failed navigation preserves the last folder and allows recovery', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useLocalDirectoriesStore()
   const originalFetch = globalThis.fetch
   try {

@@ -12,7 +12,7 @@ import {
   inspectMCPServer,
   startMCPSignIn,
   updateMCPConnection,
-} from '../services/connections'
+} from '../queries/connections'
 import { useAppStore } from '../stores/app'
 import type { Connection, MCPServerInfo, Notice } from '../types'
 import {
@@ -217,7 +217,7 @@ async function save(): Promise<void> {
         auth: mode.value === 'source' ? 'source' : 'token',
       })
   token.value = ''
-  await app.refresh()
+  // The parent refetches. A refetch here could remove this form's row before it says so.
   const verb = reconnecting.value ? 'Reconnected' : editing.value ? 'Saved' : 'Connected'
   const next =
     provider.value.owner_selects_tools && !editing.value

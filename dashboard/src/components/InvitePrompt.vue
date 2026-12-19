@@ -2,14 +2,16 @@
 import AppIcon from './AppIcon.vue'
 import { ref } from 'vue'
 import Button from 'primevue/button'
-import { acceptPendingInvite, dismissPendingInvite } from '../services/invites'
 import { useAppStore } from '../stores/app'
 import { statusLabel } from '../utils/format'
-import { errorMessage } from '../services/api'
+import { api, errorMessage } from '../services/api'
 
 const app = useAppStore()
 const busy = ref(false)
 const error = ref<string | null>(null)
+
+const accept = () => act(() => api.POST('/api/invites/pending/accept'), true)
+const dismiss = () => act(() => api.POST('/api/invites/pending/dismiss'), false)
 
 async function act(action: () => Promise<unknown>, reload: boolean): Promise<void> {
   busy.value = true
@@ -40,18 +42,12 @@ async function act(action: () => Promise<unknown>, reload: boolean): Promise<voi
         >
         <span v-if="error" class="invite-prompt-error">{{ error }}</span>
       </div>
-      <Button
-        label="Not now"
-        severity="secondary"
-        text
-        :disabled="busy"
-        @click="act(dismissPendingInvite, false)"
-      />
+      <Button label="Not now" severity="secondary" text :disabled="busy" @click="dismiss" />
       <Button
         class="main-action"
         :label="`Join ${app.pendingInvite.workspace_name}`"
         :loading="busy"
-        @click="act(acceptPendingInvite, true)"
+        @click="accept"
       />
     </section>
   </div>

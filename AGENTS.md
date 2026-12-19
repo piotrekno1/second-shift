@@ -85,10 +85,22 @@ and [MCP reference](docs/mcp.md). The HTTP routers are composed in
 
 ## Dashboard
 
-- Vue components use TypeScript and `<script setup lang="ts">`. Pinia owns
-  server-backed and cross-view state, and services own HTTP.
+- Vue components use TypeScript and `<script setup lang="ts">`.
+- Requests go through the typed client `api` in `services/api.ts`. Its types
+  come from the server's OpenAPI schema. Run
+  `npm --prefix dashboard run generate:api-types` after a backend schema
+  change. Never hand-write a request or response type.
+- Read server data with `useQuery` from Pinia Colada. Query options and the
+  calls that change data live in `queries/`, by area. After a change, refetch
+  only what it affects with the helpers in `queries/changes.ts`.
+- Pinia stores hold client state: the session and UI state shared across
+  views. Don't copy server data into a store.
+- Show request errors with `errorMessage()`. The wording lives in
+  `responseError()` in `services/api.ts`.
 - In `dashboard/src/`, start at `router.ts` for routing, `views/` for pages,
-  `components/` for shared UI, `stores/` for Pinia, and `services/` for API calls.
+  `components/` for shared UI, `queries/` for server data, `stores/` for
+  client state, and `services/` for the client and requests that reshape
+  what they send or get back.
 - Reuse the shared tokens in [`dashboard/src/styles.css`](dashboard/src/styles.css).
   Use flat neutral greys for surfaces. Reserve amber for states that need
   attention, danger for failures, and mint for success. Apply those colors
