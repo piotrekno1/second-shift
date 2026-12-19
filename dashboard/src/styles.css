@@ -2641,7 +2641,7 @@ summary.run-step-row::-webkit-details-marker {
     grid-column: main;
   }
   .list-row > .row-lead {
-    grid-row: 1 / span 4;
+    grid-row: 1;
     grid-column: lead;
   }
   .list-row > .row-main {
@@ -2679,25 +2679,51 @@ summary.run-step-row::-webkit-details-marker {
   .need > .list-row.compact {
     row-gap: 8px;
   }
-  .need-row > .row-lead {
-    grid-row: 1 / span 2;
-  }
   .need-row > .row-main {
     grid-column: main / -1;
   }
-  .need-row > .row-status {
-    align-self: center;
-  }
+  /* The menu centres on the status line without making it taller. */
   .need-row > .row-actions {
     grid-row: 2;
     grid-column: end;
-    align-self: center;
     justify-self: end;
+    margin-block: -13px;
   }
   .need-row > .row-actions:has(.p-button) {
     grid-row: auto;
     grid-column: main / -1;
     justify-self: start;
+    margin-block: 0;
+  }
+}
+/* A list inside a padded panel: rows keep to the panel padding, with a rule above each. */
+.data-list.inset > .list-row {
+  padding: 10px 2px;
+  border-top: 1px solid var(--white-8);
+  border-bottom: 0;
+}
+.member-list .p-select.member-role {
+  width: 128px;
+}
+.member-list .p-button {
+  min-width: 84px;
+}
+.member-list .row-title > .default-badge {
+  margin-left: 8px;
+}
+@container (max-width: 640px) {
+  .member-list .row-title {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .member-list .p-button {
+    min-width: 0;
+  }
+  /* A single Revoke stays beside the name. */
+  .member-list.side-actions > .list-row > .row-actions {
+    grid-row: 1 / span 2;
+    grid-column: end;
+    align-self: center;
   }
 }
 /* Clickable run rows with file shortcuts */
@@ -3259,19 +3285,6 @@ summary.run-step-row::-webkit-details-marker {
   margin-bottom: 16px;
   padding: 20px;
 }
-.member-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.member-list li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 2px;
-  border-top: 1px solid var(--white-8);
-}
 .avatar.small {
   width: 28px;
   height: 28px;
@@ -3280,13 +3293,6 @@ summary.run-step-row::-webkit-details-marker {
   background: var(--night-750);
   color: var(--ink);
   font-size: 12px;
-}
-.member-email {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--text-sm);
 }
 .env-chip {
   display: inline-flex;
@@ -3720,39 +3726,12 @@ summary.run-step-row::-webkit-details-marker {
   overflow-wrap: anywhere;
   font-size: var(--text-xs);
 }
-.invite-list li:first-child {
-  border-top: 0;
-}
 .invite-confirm {
   display: inline-flex;
   gap: 4px;
 }
-.member-email small {
-  display: block;
-  color: var(--subtle);
-  font-size: var(--text-xs);
-}
-.member-list .p-select.member-role {
-  width: 128px;
-}
-.member-list .p-button {
-  min-width: 84px;
-}
 /* On a phone the email gets its own line and the controls sit under it. */
 @media (max-width: 560px) {
-  .member-list li {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
-  .member-email {
-    flex-basis: calc(100% - 40px);
-    overflow-wrap: anywhere;
-  }
-  .member-list .p-select.member-role {
-    flex: 1;
-    margin-left: 40px;
-    width: auto;
-  }
 }
 .no-workspace {
   min-height: 100vh;
@@ -4341,9 +4320,6 @@ body .workspace-menu {
   margin-bottom: 16px;
   padding: 20px;
 }
-.token-list .default-badge {
-  margin-left: 8px;
-}
 .token-empty {
   margin: 0;
   padding: 12px 2px;
@@ -4377,10 +4353,6 @@ body .workspace-menu {
 @media (max-width: 560px) {
   .token-form {
     grid-template-columns: 1fr;
-  }
-  /* Unlike members, Revoke stays on the name's line. */
-  .token-list .member-email {
-    flex: 1 1 0;
   }
 }
 .tool-rules {

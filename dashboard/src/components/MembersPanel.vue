@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ListRow from './ListRow.vue'
 import { onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
@@ -56,11 +57,14 @@ onMounted(load)
 
 <template>
   <p v-if="error" class="page-error">{{ error }}</p>
-  <ul class="member-list">
-    <li v-for="member in members" :key="member.id">
-      <span class="avatar small">{{ member.email.slice(0, 1).toUpperCase() }}</span>
-      <span class="member-email">{{ member.email }}<small v-if="member.you">You</small></span>
-      <template v-if="props.canManage">
+  <div class="data-list inset member-list">
+    <ListRow v-for="member in members" :key="member.id" compact>
+      <template #lead>
+        <span class="avatar small">{{ member.email.slice(0, 1).toUpperCase() }}</span>
+      </template>
+      <span class="row-title">{{ member.email }}</span>
+      <span v-if="member.you" class="row-meta">You</span>
+      <template v-if="props.canManage" #actions>
         <Select
           :model-value="member.role"
           :options="roleOptions"
@@ -86,7 +90,9 @@ onMounted(load)
           @click="confirming = member.id"
         />
       </template>
-      <span v-else class="status-pill">{{ statusLabel(member.role) }}</span>
-    </li>
-  </ul>
+      <template v-else #status>
+        <span class="status-pill">{{ statusLabel(member.role) }}</span>
+      </template>
+    </ListRow>
+  </div>
 </template>

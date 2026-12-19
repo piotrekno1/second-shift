@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ListRow from './ListRow.vue'
 import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
 import { onMounted, ref, watch } from 'vue'
@@ -66,54 +67,57 @@ onMounted(load)
       ></Button>
     </PanelHeader>
 
-    <ul v-if="tokens.length" class="member-list token-list">
-      <li v-for="token in tokens" :key="token.id">
-        <span class="avatar small"><AppIcon name="key-variant" /></span>
-        <span class="member-email">
-          <bdi>{{ token.name }}</bdi><span class="default-badge">{{
-            token.scope === 'run' ? 'Run' : 'Read'
-          }}</span>
-          <small>
-            <template v-if="workspaces.length > 1"
-              ><bdi>{{ token.workspace_name }}</bdi> ·
-            </template>
-            <span :title="formatDate(token.expires_at)"
-              >Expires {{ formatRelative(token.expires_at) }}</span
-            >
-            ·
-            <span v-if="token.last_used_at" :title="formatDate(token.last_used_at)"
-              >Used {{ formatRelative(token.last_used_at) }}</span
-            >
-            <template v-else>Not used yet</template>
-          </small>
+    <div v-if="tokens.length" class="data-list inset member-list side-actions">
+      <ListRow v-for="token in tokens" :key="token.id" compact>
+        <template #lead>
+          <span class="row-glyph"><AppIcon name="key-variant" /></span>
+        </template>
+        <span class="row-title"
+          ><bdi>{{ token.name }}</bdi
+          ><span class="default-badge">{{ token.scope === 'run' ? 'Run' : 'Read' }}</span></span
+        >
+        <span class="row-meta">
+          <template v-if="workspaces.length > 1"
+            ><bdi>{{ token.workspace_name }}</bdi> ·
+          </template>
+          <span :title="formatDate(token.expires_at)"
+            >Expires {{ formatRelative(token.expires_at) }}</span
+          >
+          ·
+          <span v-if="token.last_used_at" :title="formatDate(token.last_used_at)"
+            >Used {{ formatRelative(token.last_used_at) }}</span
+          >
+          <template v-else>Not used yet</template>
         </span>
-        <span v-if="confirming === token.id" class="invite-confirm">
+        <template #actions>
+          <span v-if="confirming === token.id" class="invite-confirm">
+            <Button
+              label="Keep"
+              severity="secondary"
+              text
+              size="small"
+              :disabled="revoking === token.id"
+              @click="confirming = null"
+            />
+            <Button
+              label="Revoke token"
+              severity="danger"
+              size="small"
+              :loading="revoking === token.id"
+              @click="revoke(token)"
+            />
+          </span>
           <Button
-            label="Keep"
+            v-else
+            label="Revoke"
             severity="secondary"
             text
             size="small"
-            :disabled="revoking === token.id"
-            @click="confirming = null"
+            @click="confirming = token.id"
           />
-          <Button
-            label="Revoke token"
-            severity="danger"
-            size="small"
-            :loading="revoking === token.id"
-            @click="revoke(token)"
-          />
-        </span>
-        <Button
-          v-else
-          label="Revoke"
-          severity="secondary"
-          text
-          size="small"
-          @click="confirming = token.id"
-        />
-      </li>
-    </ul>
+        </template>
+      </ListRow>
+    </div>
     <p v-else-if="loaded" class="token-empty">
       No API tokens yet. Create a token to give your agent access to SecondShift.
     </p>

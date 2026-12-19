@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ListRow from './ListRow.vue'
 import AppIcon from './AppIcon.vue'
 import { onMounted, ref, watch } from 'vue'
 import Button from 'primevue/button'
@@ -125,43 +126,47 @@ onMounted(load)
 
     <p v-if="error" class="page-error">{{ error }}</p>
 
-    <ul v-if="invites.length" class="member-list invite-list">
-      <li v-for="invite in invites" :key="invite.id">
-        <span class="avatar small"><AppIcon name="email-outline" /></span>
-        <span class="member-email">
-          <bdi>{{ invite.note || 'Invite link' }}</bdi>
-          <small
-            >Expires {{ formatRelative(invite.expires_at)
-            }}<template v-if="invite.created_by"> · from {{ invite.created_by }}</template></small
-          >
-        </span>
-        <span class="status-pill">{{ statusLabel(invite.role) }}</span>
-        <span v-if="confirming === invite.id" class="invite-confirm">
+    <div v-if="invites.length" class="data-list inset member-list side-actions">
+      <ListRow v-for="invite in invites" :key="invite.id" compact>
+        <template #lead>
+          <span class="row-glyph"><AppIcon name="email-outline" /></span>
+        </template>
+        <bdi class="row-title">{{ invite.note || 'Invite link' }}</bdi>
+        <span class="row-meta"
+          >Expires {{ formatRelative(invite.expires_at)
+          }}<template v-if="invite.created_by"> · from {{ invite.created_by }}</template></span
+        >
+        <template #status>
+          <span class="status-pill">{{ statusLabel(invite.role) }}</span>
+        </template>
+        <template #actions>
+          <span v-if="confirming === invite.id" class="invite-confirm">
+            <Button
+              label="Keep"
+              severity="secondary"
+              text
+              size="small"
+              :disabled="revoking === invite.id"
+              @click="confirming = null"
+            />
+            <Button
+              label="Revoke link"
+              severity="danger"
+              size="small"
+              :loading="revoking === invite.id"
+              @click="revoke(invite)"
+            />
+          </span>
           <Button
-            label="Keep"
+            v-else
+            label="Revoke"
             severity="secondary"
             text
             size="small"
-            :disabled="revoking === invite.id"
-            @click="confirming = null"
+            @click="confirming = invite.id"
           />
-          <Button
-            label="Revoke link"
-            severity="danger"
-            size="small"
-            :loading="revoking === invite.id"
-            @click="revoke(invite)"
-          />
-        </span>
-        <Button
-          v-else
-          label="Revoke"
-          severity="secondary"
-          text
-          size="small"
-          @click="confirming = invite.id"
-        />
-      </li>
-    </ul>
+        </template>
+      </ListRow>
+    </div>
   </div>
 </template>
