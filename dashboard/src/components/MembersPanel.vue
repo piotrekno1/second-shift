@@ -84,7 +84,7 @@ onMounted(load)
         <Button
           v-else
           :label="member.you ? 'Leave…' : 'Remove…'"
-          severity="secondary"
+          severity="danger"
           text
           size="small"
           @click="confirming = member.id"

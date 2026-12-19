@@ -7,7 +7,7 @@ import OAuthScopeWarning from '../components/OAuthScopeWarning.vue'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
-import Menu from 'primevue/menu'
+import RowMenu from '../components/RowMenu.vue'
 import type { MenuItem } from 'primevue/menuitem'
 import ConnectionForm from '../components/ConnectionForm.vue'
 import DocsLink from '../components/DocsLink.vue'
@@ -425,10 +425,7 @@ function testLabel(connection: Connection): string | null {
 }
 
 // One shared menu for every row's other actions.
-const rowMenu = ref<InstanceType<typeof Menu> | null>(null)
-const rowMenuItems = ref<MenuItem[]>([])
-
-function rowMenuFor(connection: Connection): MenuItem[] {
+function rowMenuFor(connection: Connection): { items: MenuItem[]; danger: MenuItem[] } {
   const items: MenuItem[] = []
   const test = testLabel(connection)
   if (test)
@@ -471,7 +468,6 @@ function rowMenuFor(connection: Connection): MenuItem[] {
     danger.push({
       label: connection.auth === 'source' ? 'Turn off…' : 'Disconnect…',
       appIcon: 'power-plug-off-outline',
-      danger: true,
       command: () => {
         confirmRevoke.value = connection.id
         confirmDelete.value = null
@@ -485,23 +481,12 @@ function rowMenuFor(connection: Connection): MenuItem[] {
     danger.push({
       label: 'Delete…',
       appIcon: 'trash-can-outline',
-      danger: true,
       command: () => {
         confirmDelete.value = connection.id
         confirmRevoke.value = null
       },
     })
-  if (items.length && danger.length) items.push({ separator: true })
-  return [...items, ...danger]
-}
-
-function openRowMenu(event: Event, connection: Connection): void {
-  rowMenuItems.value = rowMenuFor(connection)
-  rowMenu.value?.toggle(event)
-}
-
-function hasMenu(connection: Connection): boolean {
-  return rowMenuFor(connection).length > 0
+  return { items, danger }
 }
 const connectionsSubtitle = computed(() => {
   // Everything the sidebar note sums up, spelled out. When nothing needs doing, say so.
@@ -1075,16 +1060,10 @@ onMounted(async () => {
                       :loading="busy === `test-${connection.id}`"
                       @click="fix(connection)"
                     />
-                    <button
-                      v-if="hasMenu(connection)"
-                      type="button"
-                      class="icon-action"
-                      :aria-label="`More actions for ${connection.display_name}`"
-                      aria-haspopup="menu"
-                      @click="openRowMenu($event, connection)"
-                    >
-                      <AppIcon name="dots-horizontal" />
-                    </button>
+                    <RowMenu
+                      :label="`More actions for ${connection.display_name}`"
+                      v-bind="rowMenuFor(connection)"
+                    />
                   </div>
                 </template>
               </ListRow>
@@ -1211,13 +1190,5 @@ onMounted(async () => {
         :text="canEdit ? undefined : 'Workspace owners add connections.'"
       />
     </section>
-
-    <Menu ref="rowMenu" :model="rowMenuItems" popup class="row-menu">
-      <template #item="{ item, props }">
-        <a v-bind="props.action" class="row-menu-item" :class="{ danger: item.danger }"
-          ><AppIcon :name="item.appIcon" /> {{ item.label }}</a
-        >
-      </template>
-    </Menu>
   </div>
 </template>

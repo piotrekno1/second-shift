@@ -159,8 +159,8 @@ onMounted(load)
           </span>
           <Button
             v-else
-            label="Revoke"
-            severity="secondary"
+            label="Revoke…"
+            severity="danger"
             text
             size="small"
             @click="confirming = invite.id"

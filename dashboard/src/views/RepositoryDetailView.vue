@@ -601,7 +601,7 @@ onMounted(async () => {
           is kept.</span
         >
         <Button
-          :label="confirmRemove ? 'Confirm remove' : 'Remove repository'"
+          :label="confirmRemove ? 'Remove repository' : 'Remove repository…'"
           severity="danger"
           :text="!confirmRemove"
           size="small"

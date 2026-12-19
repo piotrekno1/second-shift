@@ -6,7 +6,7 @@ import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
-import Menu from 'primevue/menu'
+import RowMenu from '../components/RowMenu.vue'
 import type { MenuItem } from 'primevue/menuitem'
 import AppIcon from '../components/AppIcon.vue'
 import ModelProviderForm from '../components/ModelProviderForm.vue'
@@ -247,10 +247,12 @@ function fixLabel(row: ModelRow): string | null {
   return null
 }
 
-const rowMenu = ref<InstanceType<typeof Menu> | null>(null)
-const rowMenuItems = ref<MenuItem[]>([])
+interface RowActions {
+  items: MenuItem[]
+  danger: MenuItem[]
+}
 
-function menuItems(row: ModelRow): MenuItem[] {
+function menuItems(row: ModelRow): RowActions {
   const items: MenuItem[] = []
   const danger: MenuItem[] = []
   const ask = (action: 'disconnect' | 'delete') => () => {
@@ -273,14 +275,12 @@ function menuItems(row: ModelRow): MenuItem[] {
       danger.push({
         label: 'Disconnect…',
         appIcon: 'power-plug-off-outline',
-        danger: true,
         command: ask('disconnect'),
       })
     if (connection.status === 'revoked' && app.can(Action.DeleteConnections))
       danger.push({
         label: 'Delete…',
         appIcon: 'trash-can-outline',
-        danger: true,
         command: ask('delete'),
       })
   } else if (row.login?.can_manage) {
@@ -299,18 +299,10 @@ function menuItems(row: ModelRow): MenuItem[] {
     danger.push({
       label: row.login.connected ? 'Disconnect…' : 'Remove…',
       appIcon: 'power-plug-off-outline',
-      danger: true,
       command: ask('disconnect'),
     })
   }
-  return items.length && danger.length
-    ? [...items, { separator: true }, ...danger]
-    : [...items, ...danger]
-}
-
-function openRowMenu(event: Event, row: ModelRow): void {
-  rowMenuItems.value = menuItems(row)
-  rowMenu.value?.toggle(event)
+  return { items, danger }
 }
 
 function confirmText(row: ModelRow): string {
@@ -493,16 +485,7 @@ onMounted(async () => {
                   :loading="busy === row.key"
                   @click="choose(row)"
                 />
-                <button
-                  v-if="menuItems(row).length"
-                  type="button"
-                  class="icon-action"
-                  :aria-label="`More actions for ${row.name}`"
-                  aria-haspopup="menu"
-                  @click="openRowMenu($event, row)"
-                >
-                  <AppIcon name="dots-horizontal" />
-                </button>
+                <RowMenu :label="`More actions for ${row.name}`" v-bind="menuItems(row)" />
               </div>
             </template>
           </ListRow>
@@ -624,14 +607,6 @@ onMounted(async () => {
         </p>
       </details>
     </section>
-
-    <Menu ref="rowMenu" :model="rowMenuItems" popup class="row-menu">
-      <template #item="{ item, props }">
-        <a v-bind="props.action" class="row-menu-item" :class="{ danger: item.danger }"
-          ><AppIcon :name="item.appIcon" /> {{ item.label }}</a
-        >
-      </template>
-    </Menu>
   </div>
 </template>
 
