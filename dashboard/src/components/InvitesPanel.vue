@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import AppIcon from './AppIcon.vue'
-import { onMounted, ref, watch } from 'vue'
+import { useQuery } from '@pinia/colada'
+import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
-import { createInvite, fetchInvites, revokeInvite } from '../services/invites'
+import { invitesQuery } from '../queries/workspace'
 import type { Invite, NewInvite } from '../types'
 import { formatRelative, statusLabel } from '../utils/format'
-import { errorMessage } from '../services/api'
+import { api, data, errorMessage } from '../services/api'
 
 const roleOptions = [
   { label: 'Member · can view', value: 'member' },
@@ -15,8 +16,9 @@ const roleOptions = [
   { label: 'Owner · connects services and approves access', value: 'owner' },
 ]
 
-const invites = ref<Invite[]>([])
-const role = ref('member')
+const { data: listed, error: loadError, refetch } = useQuery(invitesQuery)
+const invites = computed(() => listed.value ?? [])
+const role = ref<Invite['role']>('member')
 const note = ref('')
 const created = ref<NewInvite | null>(null)
 const copied = ref(false)
@@ -31,13 +33,9 @@ watch([note, role], () => {
   error.value = null
 })
 
-async function load(): Promise<void> {
-  try {
-    invites.value = await fetchInvites()
-  } catch (failure) {
-    error.value = errorMessage(failure)
-  }
-}
+watch(loadError, (failure) => {
+  if (failure) error.value = errorMessage(failure)
+})
 
 async function create(): Promise<void> {
   if (busy.value) return
@@ -49,9 +47,11 @@ async function create(): Promise<void> {
   error.value = null
   copied.value = false
   try {
-    created.value = await createInvite(role.value, note.value.trim())
+    created.value = await data(
+      api.POST('/api/invites', { body: { role: role.value, note: note.value.trim() } }),
+    )
     note.value = ''
-    await load()
+    await refetch()
   } catch (failure) {
     error.value = errorMessage(failure)
   } finally {
@@ -70,9 +70,9 @@ async function revoke(invite: Invite): Promise<void> {
   error.value = null
   revoking.value = invite.id
   try {
-    await revokeInvite(invite.id)
+    await api.DELETE('/api/invites/{invite_id}', { params: { path: { invite_id: invite.id } } })
     if (created.value?.id === invite.id) created.value = null
-    invites.value = invites.value.filter((item) => item.id !== invite.id)
+    await refetch()
   } catch (failure) {
     error.value = errorMessage(failure)
   } finally {
@@ -80,8 +80,6 @@ async function revoke(invite: Invite): Promise<void> {
     confirming.value = null
   }
 }
-
-onMounted(load)
 </script>
 
 <template>

@@ -70,8 +70,6 @@ export type RunSkippedFile = ApiComponents['schemas']['RunSkippedFileSchema']
 
 export type RunIssue = ApiComponents['schemas']['RunIssueSchema']
 
-export type RunDetail = ApiComponents['schemas']['RunDetailSchema']
-
 export type RunSkillSource = ApiComponents['schemas']['RunSkillSourceSchema']
 
 export type RunAccessNeed = ApiComponents['schemas']['RunAccessNeedSchema']
@@ -120,7 +118,6 @@ export type CapabilityNeed = ApiComponents['schemas']['CapabilityNeedSchema']
 export type WebhookSample = ApiComponents['schemas']['WebhookSampleSchema']
 export type FeatureCheck = ApiComponents['schemas']['FeatureCheckSchema']
 export type ConnectionCheck = ApiComponents['schemas']['ConnectionCheckSchema']
-export type ConnectionTest = ApiComponents['schemas']['ConnectionTestSchema']
 
 export interface Notice {
   ok: boolean
@@ -130,7 +127,6 @@ export interface Notice {
 export type ApiToken = ApiComponents['schemas']['ApiTokenSchema']
 export type NewApiToken = ApiComponents['schemas']['NewApiTokenSchema']
 export type TokenWorkspace = ApiComponents['schemas']['TokenWorkspaceSchema']
-export type ApiTokenList = ApiComponents['schemas']['ApiTokenListSchema']
 export type ApiTokenScope = ApiToken['scope']
 
 export type JobTrigger = ApiComponents['schemas']['TriggerSchema']
@@ -146,6 +142,5 @@ export type AgentConfiguration = ApiComponents['schemas']['ExecutionConfiguratio
 export type APISpecSummary = ApiComponents['schemas']['APISpecSummarySchema']
 
 export type GitHubSource = ApiComponents['schemas']['GitHubAvailableRepositorySchema']
-export type GitHubAppStatus = ApiComponents['schemas']['GitHubAppStatusSchema']
 
 export type TaskSubmissionResult = ApiComponents['schemas']['TaskSubmissionSchema']

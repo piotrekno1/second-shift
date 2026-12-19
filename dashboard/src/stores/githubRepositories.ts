@@ -1,12 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import {
-  connectGitHubToken,
-  githubRepositories,
-  githubBranches,
-  importGitHubRepository,
-} from '../services/githubRepositories'
-import { errorMessage } from '../services/api'
+import { api, data, errorMessage } from '../services/api'
 import type { GitHubSource } from '../types'
 
 export const useGitHubRepositoriesStore = defineStore('githubRepositories', () => {
@@ -28,7 +22,11 @@ export const useGitHubRepositoriesStore = defineStore('githubRepositories', () =
     branchesLoading.value = Boolean(source)
     if (!source) return
     try {
-      const names = await githubBranches(source)
+      const names = await data(
+        api.GET('/api/repositories/github/{connection_id}/{repository_id}/branches', {
+          params: { path: source },
+        }),
+      )
       if (request !== branchRequest) return
       branches.value = names
     } catch (caught) {
@@ -44,7 +42,7 @@ export const useGitHubRepositoriesStore = defineStore('githubRepositories', () =
     sources.value = []
     error.value = null
     try {
-      const status = await githubRepositories()
+      const status = await data(api.GET('/api/repositories/github/available'))
       sources.value = status.repositories
       error.value = status.error || null
     } catch (caught) {
@@ -58,7 +56,10 @@ export const useGitHubRepositoriesStore = defineStore('githubRepositories', () =
     importing.value = true
     error.value = null
     try {
-      return await importGitHubRepository(source, branch)
+      const { connection_id, repository_id } = source
+      return await data(
+        api.POST('/api/repositories/github', { body: { connection_id, repository_id, branch } }),
+      )
     } catch (caught) {
       error.value = errorMessage(caught, 'Unable to import repository')
       return null
@@ -72,7 +73,12 @@ export const useGitHubRepositoriesStore = defineStore('githubRepositories', () =
     connecting.value = true
     tokenError.value = null
     try {
-      await connectGitHubToken(token.trim(), connectionId)
+      await api.POST('/api/connections/github-token', {
+        body: {
+          token: token.trim(),
+          ...(connectionId === null ? {} : { connection_id: connectionId }),
+        },
+      })
       return true
     } catch (caught) {
       tokenError.value = errorMessage(caught, 'Unable to connect the token')

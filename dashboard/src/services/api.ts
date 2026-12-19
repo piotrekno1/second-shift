@@ -1,3 +1,7 @@
+import createClient from 'openapi-fetch'
+
+import type { paths } from '../generated/api'
+
 export class AuthenticationRequired extends Error {}
 
 /** A refused request. Keeps the status and body for callers that need more than the message. */
@@ -14,36 +18,6 @@ export class ApiError extends Error {
 /** What went wrong, in words to show. Other thrown values get the fallback. */
 export function errorMessage(error: unknown, fallback = 'Something went wrong'): string {
   return error instanceof Error ? error.message : fallback
-}
-
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  })
-  // 403 means signed in but not allowed, so it stays an ordinary error.
-  if (response.status === 401) {
-    throw new AuthenticationRequired('Sign in required')
-  }
-  if (!response.ok) {
-    throw await responseError(response)
-  }
-  return response.json() as Promise<T>
-}
-
-export async function apiText(path: string): Promise<string> {
-  const response = await fetch(`/api${path}`, {
-    credentials: 'include',
-    headers: { Accept: 'text/plain' },
-  })
-  // 403 means signed in but not allowed, so it stays an ordinary error.
-  if (response.status === 401) {
-    throw new AuthenticationRequired('Sign in required')
-  }
-  if (!response.ok) {
-    throw await responseError(response)
-  }
-  return response.text()
 }
 
 function csrfToken(): string {
@@ -104,36 +78,43 @@ async function responseError(response: Response): Promise<ApiError> {
   return fail(`Request failed with status ${response.status}`)
 }
 
-export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      'X-CSRFToken': csrfToken(),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (!response.ok) {
-    throw await responseError(response)
-  }
-  if (response.status === 204) return undefined as T
-  return response.json() as Promise<T>
-}
+/**
+ * The typed API client. Paths, parameters, bodies and responses come from the
+ * server's OpenAPI schema, so a call that no longer matches fails the typecheck.
+ * A refused request throws: AuthenticationRequired on 401, otherwise an ApiError
+ * with words to show.
+ */
+export const api = createClient<paths>({
+  // Relative paths need a base outside a browser, as in the tests.
+  baseUrl: globalThis.location?.origin ?? 'http://localhost',
+  credentials: 'include',
+  headers: { Accept: 'application/json' },
+  // Looked up on each call, so a stubbed fetch applies.
+  fetch: (request) => globalThis.fetch(request),
+})
 
-export async function apiDelete(path: string): Promise<void> {
-  const response = await fetch(`/api${path}`, {
-    method: 'DELETE',
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      'X-CSRFToken': csrfToken(),
-    },
-  })
-  if (!response.ok) {
-    throw await responseError(response)
-  }
+api.use({
+  onRequest({ request }) {
+    if (request.method !== 'GET') request.headers.set('X-CSRFToken', csrfToken())
+    return request
+  },
+  async onResponse({ response }) {
+    if (response.status === 401) throw new AuthenticationRequired('Sign in required')
+    if (!response.ok) throw await responseError(response)
+    return response
+  },
+})
+
+/** The JSON body a POST to this path takes. */
+export type PostBody<P extends keyof paths> = paths[P] extends {
+  post: { requestBody?: { content: { 'application/json': infer B } } }
+}
+  ? B
+  : never
+
+/** The response body of a call. Refused calls have already thrown. */
+export async function data<T>(call: Promise<{ data?: T }>): Promise<T> {
+  return (await call).data as T
 }
 
 export async function signOut(): Promise<void> {

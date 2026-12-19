@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import AppIcon from './AppIcon.vue'
-import { useAgentsStore } from '../stores/agents'
+import { useAgentActions } from '../queries/agents'
 import type { AgentConnection, Notice } from '../types'
 import { SUBSCRIPTION_NAMES } from '../utils/models'
 import { errorMessage } from '../services/api'
@@ -12,7 +12,7 @@ import { errorMessage } from '../services/api'
 const props = defineProps<{ login?: AgentConnection }>()
 const emit = defineEmits<{ done: [notice: Notice]; cancel: [] }>()
 
-const agents = useAgentsStore()
+const agents = useAgentActions()
 const backend = ref<AgentConnection['backend']>(props.login?.backend ?? 'claude_code')
 const name = ref(props.login?.display_name ?? '')
 const auth = ref('')

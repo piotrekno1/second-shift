@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import AppIcon from './AppIcon.vue'
-import { computed, onMounted, ref } from 'vue'
+import { useQuery } from '@pinia/colada'
+import { computed, ref } from 'vue'
 import Dialog from 'primevue/dialog'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import CreateWorkspaceForm from './CreateWorkspaceForm.vue'
-import { chooseWorkspace, fetchWorkspaces, openWorkspace } from '../services/workspaces'
+import { openWorkspace, workspacesQuery } from '../queries/workspace'
+import { api } from '../services/api'
 import { useAppStore } from '../stores/app'
 import type { WorkspaceChoice } from '../types'
 import { statusLabel } from '../utils/format'
 
 const app = useAppStore()
-const workspaces = ref<WorkspaceChoice[]>([])
+// Without the list the switcher stays a plain label. The rest of the page still works.
+const { data } = useQuery(workspacesQuery)
+const workspaces = computed(() => data.value ?? [])
 const menu = ref<InstanceType<typeof Menu> | null>(null)
 const creating = ref(false)
 const menuOpen = ref(false)
@@ -47,17 +51,9 @@ const roleLabel = computed(() => (app.user?.role ? statusLabel(app.user.role) : 
 
 async function switchTo(workspace: WorkspaceChoice): Promise<void> {
   if (workspace.current) return
-  await chooseWorkspace(workspace.id)
+  await api.POST('/api/workspaces/current', { body: { workspace_id: workspace.id } })
   openWorkspace()
 }
-
-onMounted(async () => {
-  try {
-    workspaces.value = await fetchWorkspaces()
-  } catch {
-    // The switcher stays a plain label. The rest of the page still works.
-  }
-})
 </script>
 
 <template>

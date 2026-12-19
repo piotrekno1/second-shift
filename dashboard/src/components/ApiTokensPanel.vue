@@ -1,56 +1,43 @@
 <script setup lang="ts">
 import AppIcon from './AppIcon.vue'
-import { onMounted, ref, watch } from 'vue'
+import { useQuery } from '@pinia/colada'
+import { computed, ref } from 'vue'
 import Button from 'primevue/button'
-import { fetchApiTokens, revokeApiToken } from '../services/apiTokens'
-import type { ApiToken, TokenWorkspace } from '../types'
+import { apiTokensQuery } from '../queries/workspace'
 import { useAgentConnectionStore } from '../stores/agentConnection'
+import type { ApiToken } from '../types'
 import { formatDate, formatRelative } from '../utils/format'
-import { errorMessage } from '../services/api'
+import { api, errorMessage } from '../services/api'
 
-const tokens = ref<ApiToken[]>([])
-const workspaces = ref<TokenWorkspace[]>([])
-const loaded = ref(false)
-const error = ref<string | null>(null)
+// Creating a token anywhere refetches the list, so a new one shows up here too.
+const { data, error: loadError, refetch } = useQuery(apiTokensQuery)
+const tokens = computed(() => data.value?.items ?? [])
+const workspaces = computed(() => data.value?.workspaces ?? [])
+const loaded = computed(() => Boolean(data.value))
+const actionError = ref<string | null>(null)
+const agentConnection = useAgentConnectionStore()
+const error = computed(
+  () => actionError.value ?? (loadError.value ? errorMessage(loadError.value) : null),
+)
 const confirming = ref<number | null>(null)
 const revoking = ref<number | null>(null)
 
-const agentConnection = useAgentConnectionStore()
-watch(
-  () => agentConnection.visible,
-  (visible) => {
-    if (!visible) void load()
-  },
-)
-
-async function load(): Promise<void> {
-  error.value = null
-  try {
-    const data = await fetchApiTokens()
-    tokens.value = data.items
-    workspaces.value = data.workspaces
-    loaded.value = true
-  } catch (failure) {
-    error.value = errorMessage(failure)
-  }
-}
-
 async function revoke(token: ApiToken): Promise<void> {
   if (revoking.value) return
-  error.value = null
+  actionError.value = null
   revoking.value = token.id
   try {
-    await revokeApiToken(token.id)
-    tokens.value = tokens.value.filter((item) => item.id !== token.id)
+    await api.DELETE('/api/account/api-tokens/{token_id}', {
+      params: { path: { token_id: token.id } },
+    })
+    await refetch()
   } catch (failure) {
-    error.value = errorMessage(failure)
+    actionError.value = errorMessage(failure)
   } finally {
     revoking.value = null
     confirming.value = null
   }
 }
-
-onMounted(load)
 </script>
 
 <template>
