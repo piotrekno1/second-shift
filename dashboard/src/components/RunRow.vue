@@ -127,8 +127,13 @@ const whenTitle = computed(
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.run-links .app-icon {
+.run-links .app-icon,
+.run-links > a > .run-id-inline {
   flex: none;
+}
+/* The run number never shortens. The repository name gives way first. */
+.run-links > a > .run-id-inline {
+  overflow: visible;
 }
 /* These go to the job or repository, not the run, so they show it on hover. */
 .run-links > a:hover strong,
