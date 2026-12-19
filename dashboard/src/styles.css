@@ -683,11 +683,6 @@ body .account-menu {
 .activity-main a:hover {
   color: var(--ink);
 }
-.activity-time {
-  color: var(--subtle);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
 /* A status is a colored dot and plain text. The same colors mark outcomes in the runs chart. */
 .status-pill {
   --dot: var(--subtle);
@@ -924,26 +919,6 @@ body .account-menu {
   color: var(--ink);
   cursor: pointer;
 }
-.repository-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 16px 24px;
-}
-.repository-actions > div {
-  min-width: 220px;
-  margin-right: auto;
-}
-.repository-actions h2 {
-  margin: 0 0 4px;
-  font-size: var(--text-lg);
-}
-.repository-actions p {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
-} /* Rows share the list's columns, so schedules and pills line up. */
 .table-panel {
   overflow: hidden;
 }
@@ -1004,12 +979,6 @@ body .account-menu {
 .data-list {
   display: grid;
   container-type: inline-size;
-}
-.repository-inline-link:hover {
-  color: var(--ink);
-}
-.repository-inline-link {
-  color: var(--muted);
 }
 .job-review {
   padding: 20px 24px 24px 80px;
@@ -1149,10 +1118,6 @@ body .account-menu {
 .connection-required small {
   color: var(--muted);
   line-height: 1.45;
-  font-size: var(--text-xs);
-}
-.step-label {
-  color: var(--subtle);
   font-size: var(--text-xs);
 }
 .connection-setup-action {
@@ -1809,13 +1774,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
   .capability-review-row .review-actions {
     grid-column: 2 / -1;
   }
-  .repository-actions {
-    flex-wrap: wrap;
-  }
-  .repository-actions > div {
-    width: 100%;
-    flex-basis: 100%;
-  }
 }
 
 @media (max-width: 800px) {
@@ -1909,9 +1867,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .activity-time {
-    display: none;
-  }
   .job-review {
     padding: 16px;
   }
@@ -1935,10 +1890,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
   .setup-actions,
   .repository-setup-actions {
     min-width: 0;
-  }
-  .repository-actions {
-    align-items: stretch;
-    flex-direction: column;
   }
 }
 
@@ -3171,12 +3122,6 @@ summary.run-step-row::-webkit-details-marker {
   font-style: normal;
   font-weight: 500;
 }
-
-/* Overview: failing jobs and upcoming shifts */
-
-.activity-main .activity-failure {
-  color: var(--muted);
-}
 .stat-card.linked {
   display: block;
   color: inherit;
@@ -4307,11 +4252,6 @@ body .workspace-menu {
   color: var(--subtle);
   font-size: var(--text-xs);
 }
-.token-form {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(240px, auto) 120px auto;
-  gap: 8px;
-}
 .token-note {
   display: flex;
   align-items: center;
@@ -4322,18 +4262,6 @@ body .workspace-menu {
 }
 /* On narrow screens the name and the button take a full row each. */
 @media (max-width: 900px) {
-  .token-form {
-    grid-template-columns: 1fr 1fr;
-  }
-  .token-form .token-name,
-  .token-form .p-button {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 560px) {
-  .token-form {
-    grid-template-columns: 1fr;
-  }
 }
 .tool-rules {
   display: grid;

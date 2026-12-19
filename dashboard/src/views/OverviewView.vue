@@ -301,12 +301,3 @@ const attentionDetail = computed(() => {
     </template>
   </div>
 </template>
-
-<style scoped>
-.activity-main > strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-</style>
