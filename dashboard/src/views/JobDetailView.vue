@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -337,10 +338,9 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
           <RunOutcomes v-if="job.recent_runs.length" :runs="job.recent_runs" />
 
           <section class="panel job-runs-panel">
-            <div class="panel-heading">
-              <h2>Recent runs</h2>
+            <PanelHeader title="Recent runs">
               <RouterLink :to="{ path: '/runs', query: { job: job.id } }">All runs</RouterLink>
-            </div>
+            </PanelHeader>
             <div v-if="job.recent_runs.length" class="data-list">
               <!-- The outcome strip above uses all 20. The list keeps to the newest 10, and All runs has the rest. -->
               <RunRow
@@ -359,9 +359,8 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
           </section>
 
           <section id="skill" class="panel job-skill-panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Skill</h2>
+            <PanelHeader title="Skill">
+              <template #description>
                 <p class="job-skill-origin">
                   <a
                     v-if="job.skill_url"
@@ -384,7 +383,7 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
                     }}</code></template
                   >
                 </p>
-              </div>
+              </template>
               <div v-if="job.skill_text" class="segmented" role="group" aria-label="Skill view">
                 <button
                   type="button"
@@ -403,7 +402,7 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
                   Raw
                 </button>
               </div>
-            </div>
+            </PanelHeader>
             <template v-if="job.skill_text">
               <dl v-if="skillView === 'rendered' && skill.fields.length" class="job-skill-fields">
                 <div v-for="field in skill.fields" :key="field.key">
@@ -449,15 +448,11 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
           </section>
 
           <section v-if="job.capabilities.length" id="access" class="panel job-access-panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Access and connections</h2>
-                <p>{{ accessSummary }}</p>
-              </div>
+            <PanelHeader title="Access and connections" :description="accessSummary">
               <DocsLink :page="DocsPage.SecurityModel" section="who-grants-what"
                 >How access works</DocsLink
               >
-            </div>
+            </PanelHeader>
             <!-- Reviewers change access here, with the same review as the Jobs list. Others see what is set. -->
             <JobAccessReview
               v-if="app.can(Action.ReviewCapabilities)"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -75,12 +76,7 @@ onMounted(async () => {
     <p v-if="error" class="page-error">{{ error }}</p>
     <template v-else-if="data">
       <section class="panel settings-members">
-        <div class="panel-heading">
-          <div>
-            <h2>Members</h2>
-            <p>People join with an invite link.</p>
-          </div>
-        </div>
+        <PanelHeader title="Members" description="People join with an invite link." />
         <MembersPanel :can-manage="canManageMembers" />
         <InvitesPanel v-if="canInvite" />
       </section>
@@ -97,12 +93,10 @@ onMounted(async () => {
 
       <RunnersPanel v-if="isOperator" :runners="data.runners" />
       <section class="panel server-settings">
-        <div class="panel-heading">
-          <div>
-            <h2>Server</h2>
-            <p>{{ isOperator ? 'Environment variables. Restart to apply.' : 'Read-only.' }}</p>
-          </div>
-        </div>
+        <PanelHeader
+          title="Server"
+          :description="isOperator ? 'Environment variables. Restart to apply.' : 'Read-only.'"
+        />
         <section v-for="group in serverGroups" :key="group.title" class="server-group">
           <h3>{{ group.title }}</h3>
           <dl>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
 import { onMounted, ref, watch } from 'vue'
 import Button from 'primevue/button'
@@ -55,20 +56,15 @@ onMounted(load)
 
 <template>
   <section class="panel api-tokens">
-    <div class="panel-heading">
-      <div>
-        <h2>
-          API tokens <span v-if="tokens.length" class="heading-count">{{ tokens.length }}</span>
-        </h2>
-        <p>
-          Create and revoke tokens for coding agents and other MCP clients. Each token works in one
-          workspace, within your permissions.
-        </p>
-      </div>
+    <PanelHeader
+      title="API tokens"
+      :count="tokens.length"
+      description="Create and revoke tokens for coding agents and other MCP clients. Each token works in one workspace, within your permissions."
+    >
       <Button label="Create API token" @click="agentConnection.visible = true"
         ><template #icon><AppIcon name="plus" /></template
       ></Button>
-    </div>
+    </PanelHeader>
 
     <ul v-if="tokens.length" class="member-list token-list">
       <li v-for="token in tokens" :key="token.id">

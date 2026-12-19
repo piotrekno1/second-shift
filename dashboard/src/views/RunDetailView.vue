@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FailureLabel from '../components/FailureLabel.vue'
@@ -508,15 +509,10 @@ onUnmounted(stopPolling)
             <!-- eslint-enable vue/no-v-html -->
           </details>
           <section v-if="run.access_needs?.length" class="panel job-runs-panel run-access-panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Access it asked for</h2>
-                <p>
-                  The agent said it needed these and this run did not have them. Nothing was
-                  granted.
-                </p>
-              </div>
-            </div>
+            <PanelHeader
+              title="Access it asked for"
+              description="The agent said it needed these and this run did not have them. Nothing was granted."
+            />
             <ul class="run-access-needs">
               <li v-for="need in run.access_needs" :key="need.service">
                 <span class="run-access-service"
@@ -536,15 +532,14 @@ onUnmounted(stopPolling)
             v-if="run.missing_commands.length || run.shell_command_missing"
             class="panel job-runs-panel run-access-panel"
           >
-            <div class="panel-heading">
-              <div>
-                <h2>Missing from the sandbox</h2>
+            <PanelHeader title="Missing from the sandbox">
+              <template #description>
                 <p>
                   The agent ran commands that the
                   <code>{{ run.environment }}</code> environment's image does not have.
                 </p>
-              </div>
-            </div>
+              </template>
+            </PanelHeader>
             <ul class="run-access-needs">
               <li v-for="command in run.missing_commands" :key="command">
                 <span class="run-access-service"
@@ -571,10 +566,9 @@ onUnmounted(stopPolling)
             </p>
           </section>
           <section v-if="timelineOpen" class="panel job-runs-panel">
-            <div class="panel-heading">
-              <h2>Timeline</h2>
+            <PanelHeader title="Timeline">
               <span class="run-details-muted">Times in {{ timelineZone }}</span>
-            </div>
+            </PanelHeader>
             <RunTimeline v-if="run.events.length" :events="run.events" :pending="active" />
             <EmptyState
               v-else
@@ -588,11 +582,10 @@ onUnmounted(stopPolling)
             v-if="run.output_excerpt || !run.failure"
             class="panel job-runs-panel run-report-panel"
           >
-            <div class="panel-heading">
-              <div>
-                <h2>Report</h2>
-                <p v-if="excerptOnly">Showing the end of the report.</p>
-              </div>
+            <PanelHeader
+              title="Report"
+              :description="excerptOnly ? 'Showing the end of the report.' : undefined"
+            >
               <div v-if="outputFile" class="run-report-actions">
                 <RouterLink :to="`/runs/${run.id}/files/output`" class="detail-link"
                   >Open <AppIcon name="arrow-top-right"
@@ -601,7 +594,7 @@ onUnmounted(stopPolling)
                   >Download <AppIcon name="download"
                 /></a>
               </div>
-            </div>
+            </PanelHeader>
             <template v-if="run.output_excerpt">
               <!-- eslint-disable vue/no-v-html -- sanitized by renderMarkdown -->
               <article
@@ -629,12 +622,7 @@ onUnmounted(stopPolling)
           </section>
 
           <section v-if="hasFiles" class="panel job-runs-panel run-files-panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Files</h2>
-                <p>Kept from the sandbox when the run finished.</p>
-              </div>
-            </div>
+            <PanelHeader title="Files" description="Kept from the sandbox when the run finished." />
             <div v-if="run.changes" class="run-files-changes">
               <div class="run-file-line">
                 <span

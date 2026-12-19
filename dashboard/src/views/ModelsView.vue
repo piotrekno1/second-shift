@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from '../components/PanelHeader.vue'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
@@ -373,12 +374,10 @@ onMounted(async () => {
     </section>
 
     <section v-if="loaded && !rows.length && !openForm" class="panel model-start">
-      <div class="panel-heading">
-        <div>
-          <h2>Choose how jobs reach a model</h2>
-          <p>Every job in this workspace runs on one of these. You can switch later.</p>
-        </div>
-      </div>
+      <PanelHeader
+        title="Choose how jobs reach a model"
+        description="Every job in this workspace runs on one of these. You can switch later."
+      />
       <div class="model-start-options">
         <button type="button" :disabled="!canEdit" @click="toggle({ mode: 'add-key' })">
           <AppIcon name="key-variant" />
@@ -406,14 +405,11 @@ onMounted(async () => {
     </section>
 
     <section v-if="rows.length" class="panel services-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>
-            Models <span class="heading-count">{{ rows.length }}</span>
-          </h2>
-          <p>API keys are billed per use. Subscriptions use the login’s plan allowance.</p>
-        </div>
-      </div>
+      <PanelHeader
+        title="Models"
+        :count="rows.length"
+        description="API keys are billed per use. Subscriptions use the login’s plan allowance."
+      />
       <div class="need-list">
         <article
           v-for="row in rows"

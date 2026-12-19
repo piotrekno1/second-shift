@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import TaskSubmissionForm from '../components/TaskSubmissionForm.vue'
@@ -459,19 +460,16 @@ onMounted(async () => {
       </section>
 
       <section class="panel repository-info-card">
-        <div class="panel-heading">
-          <h2>Source</h2>
-          <div class="repository-statuses">
+        <PanelHeader title="Source">
+          <template #title>
             <StatusPill
               :status="repository.validation.status"
               :title="repository.validation.message"
             />
-            <StatusPill
-              :status="repository.enabled ? 'enabled' : 'disabled'"
-              :label="repository.enabled ? 'Active' : 'Paused'"
-            />
-          </div>
-        </div>
+            <!-- Active is the usual state. Beside an error it read as a contradiction. -->
+            <StatusPill v-if="!repository.enabled" status="disabled" label="Paused" />
+          </template>
+        </PanelHeader>
         <dl class="repository-metadata compact-grid">
           <div v-if="repository.local_path" class="full-row">
             <dt>Path</dt>
@@ -587,15 +585,12 @@ onMounted(async () => {
       </section>
 
       <section class="panel repository-jobs-panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Discovered jobs</h2>
-          </div>
+        <PanelHeader title="Discovered jobs">
           <a v-if="manifestUrl" :href="manifestUrl" target="_blank" rel="noopener"
             >View {{ repository.config_path }}</a
           >
           <RouterLink to="/jobs">All jobs</RouterLink>
-        </div>
+        </PanelHeader>
         <!-- The same rows as the Jobs page, so a job looks and acts the same in both places. -->
         <JobList v-if="detailedJobs.length" :jobs="detailedJobs" />
         <EmptyState v-else icon="calendar-search" title="No jobs discovered" />

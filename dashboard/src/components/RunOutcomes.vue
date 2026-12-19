@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
 import { computed } from 'vue'
 import type { Run } from '../types'
@@ -86,15 +87,10 @@ const rateText = computed(() =>
 
 <template>
   <section class="panel run-outcomes" aria-label="Recent outcomes">
-    <div class="panel-heading">
-      <div>
-        <h2>Outcomes</h2>
-        <p>
-          {{ runs.length === 1 ? 'The last run' : `The last ${runs.length} runs, oldest first` }}.
-          Open a run for details.
-        </p>
-      </div>
-    </div>
+    <PanelHeader
+      title="Outcomes"
+      :description="`${runs.length === 1 ? 'The last run' : `The last ${runs.length} runs, oldest first`}. Open a run for details.`"
+    />
 
     <ol class="outcome-strip">
       <li v-for="run in outcomes.chronological" :key="run.id">

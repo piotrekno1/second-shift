@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import Button from 'primevue/button'
@@ -203,12 +204,11 @@ const attentionDetail = computed(() => {
       </section>
 
       <section v-if="approvalJobs.length" class="panel approval-inbox">
-        <div class="panel-heading">
-          <h2>Needs approval</h2>
+        <PanelHeader title="Needs approval">
           <RouterLink :to="{ path: '/jobs', query: { state: 'review' } }"
             >All jobs needing approval</RouterLink
           >
-        </div>
+        </PanelHeader>
         <div class="approval-list">
           <RouterLink
             v-for="job in approvalJobs"
@@ -246,19 +246,17 @@ const attentionDetail = computed(() => {
         />
       </div>
       <section v-if="hasFinishedRuns" class="panel runs-panel">
-        <div class="panel-heading">
-          <h2>Finished runs</h2>
+        <PanelHeader title="Finished runs">
           <RouterLink :to="{ path: '/runs', query: { period: '7d' } }">All runs</RouterLink>
-        </div>
+        </PanelHeader>
         <RunsChart :days="runDays" />
       </section>
 
       <section class="content-grid">
         <article class="panel span-two recent-runs-panel">
-          <div class="panel-heading">
-            <h2>Recent runs</h2>
+          <PanelHeader title="Recent runs">
             <RouterLink to="/runs">All runs</RouterLink>
-          </div>
+          </PanelHeader>
           <div v-if="app.runs.length" class="data-list">
             <RunRow v-for="run in app.runs.slice(0, 6)" :key="run.id" :run="run" compact />
           </div>
@@ -271,10 +269,9 @@ const attentionDetail = computed(() => {
         </article>
 
         <article class="panel upcoming-panel">
-          <div class="panel-heading">
-            <h2>Upcoming</h2>
+          <PanelHeader title="Upcoming">
             <RouterLink to="/jobs">All jobs</RouterLink>
-          </div>
+          </PanelHeader>
           <div v-if="upcoming.length" class="upcoming-list">
             <RouterLink
               v-for="job in upcoming"

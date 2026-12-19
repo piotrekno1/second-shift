@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -105,22 +106,15 @@ onMounted(async () => {
       </p>
 
       <section v-if="hasSpend" class="panel spend-section">
-        <div class="panel-heading">
-          <div>
-            <h2>Day by day</h2>
-            <p>{{ chartNote }}</p>
-          </div>
-        </div>
+        <PanelHeader title="Day by day" :description="chartNote" />
         <SpendChart :report="report" :month="month" :last-month="lastMonth" />
       </section>
 
       <section class="panel spend-section">
-        <div class="panel-heading">
-          <div>
-            <h2>By repository and job</h2>
-            <p>Spent so far, plus the rest of the month at the recent pace.</p>
-          </div>
-        </div>
+        <PanelHeader
+          title="By repository and job"
+          description="Spent so far, plus the rest of the month at the recent pace."
+        />
         <EmptyState
           v-if="!hasJobs"
           icon="calendar-clock-outline"
@@ -175,12 +169,10 @@ onMounted(async () => {
       </section>
 
       <section class="panel spend-section">
-        <div class="panel-heading">
-          <div>
-            <h2>By model</h2>
-            <p>What each model provider and model cost this month.</p>
-          </div>
-        </div>
+        <PanelHeader
+          title="By model"
+          description="What each model provider and model cost this month."
+        />
         <EmptyState
           v-if="!report.models.length"
           icon="creation-outline"

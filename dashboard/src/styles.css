@@ -636,17 +636,30 @@ body .account-menu {
 .panel-heading {
   flex-wrap: wrap;
 }
-.panel-heading > div {
-  flex: 1 1 200px;
+/* A small basis keeps a short link beside the title on phones. */
+.panel-title {
+  flex: 1 1 8rem;
   min-width: 0;
 }
-.panel-heading > a {
+.panel-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.panel-actions > a {
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
 }
-.panel-heading > a:hover {
+.panel-actions > a:hover {
   color: var(--ink);
 }
 
@@ -2438,9 +2451,6 @@ summary.run-step-row::-webkit-details-marker {
   background: var(--field);
 }
 /* Sized to its buttons, even where a heading stretches its other children. */
-.panel-heading > .segmented {
-  flex: none;
-}
 .segmented button {
   padding: 0 12px;
   border: 0;
@@ -2927,11 +2937,6 @@ summary.run-step-row::-webkit-details-marker {
   font-size: var(--text-sm);
 }
 /* Keep Open and Download at the heading's right end, level with the title. */
-.panel-heading > .run-report-actions {
-  flex: none;
-  align-self: flex-start;
-  margin-left: auto;
-}
 .run-report {
   position: relative;
 }
@@ -3306,10 +3311,6 @@ summary.run-step-row::-webkit-details-marker {
 .repository-info-card {
   margin-bottom: 16px;
   padding: 20px;
-}
-.repository-statuses {
-  display: flex;
-  gap: 8px;
 }
 .repository-metadata.compact-grid {
   display: grid;
@@ -4662,7 +4663,7 @@ body .workspace-menu {
     flex-basis: auto;
   }
   .crumbs a,
-  .panel-heading > a {
+  .panel-actions > a {
     display: inline-flex;
     align-items: center;
     min-height: 32px;

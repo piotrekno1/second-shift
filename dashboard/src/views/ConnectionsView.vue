@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import OAuthScopeWarning from '../components/OAuthScopeWarning.vue'
@@ -704,19 +705,18 @@ onMounted(async () => {
     </section>
 
     <section v-if="setupNeeds.length" class="panel needs-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>
-            {{ blockingNeeds.length ? 'To set up' : 'Optional bindings' }}
-            <span class="heading-count">{{ blockingNeeds.length || optionalNeeds.length }}</span>
-          </h2>
+      <PanelHeader
+        :title="blockingNeeds.length ? 'To set up' : 'Optional bindings'"
+        :count="blockingNeeds.length || optionalNeeds.length"
+      >
+        <template #description>
           <p>
             <DocsLink :page="DocsPage.RepositoryConfiguration" section="manifest-fields"
               >How bindings work</DocsLink
             >
           </p>
-        </div>
-      </div>
+        </template>
+      </PanelHeader>
 
       <div v-for="group in needGroups" :key="group.key" class="need-list">
         <p v-if="group.label && blockingNeeds.length" class="need-group-label">{{ group.label }}</p>
@@ -826,13 +826,7 @@ onMounted(async () => {
     </section>
 
     <section class="panel services-panel">
-      <div v-if="connections.length" class="panel-heading">
-        <div>
-          <h2>
-            Connections <span class="heading-count">{{ connections.length }}</span>
-          </h2>
-        </div>
-      </div>
+      <PanelHeader v-if="connections.length" title="Connections" :count="connections.length" />
       <div v-if="connections.length" class="need-list">
         <div
           v-for="group in connectionGroups"
