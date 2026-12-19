@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useMonthSpend } from '../composables/useMonthSpend'
@@ -238,12 +239,14 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
       </Button>
     </PageHeader>
 
-    <div v-if="loading" class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Loading job</strong>
-    </div>
-    <div v-else-if="!job" class="panel empty-state">
-      <AppIcon name="alert-outline" /><strong>Job unavailable</strong><span>{{ error }}</span>
-    </div>
+    <EmptyState v-if="loading" panel icon="loading" title="Loading job" />
+    <EmptyState
+      v-else-if="!job"
+      panel
+      icon="alert-outline"
+      title="Job unavailable"
+      :text="error ?? undefined"
+    />
     <template v-else>
       <p v-if="error" class="page-error">{{ error }}</p>
       <ExecutionWarning />
@@ -347,10 +350,12 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
                 :show-job="false"
               />
             </div>
-            <div v-else class="empty-state compact">
-              <AppIcon name="history" /><strong>No runs yet</strong
-              ><span>Use Run now to try the job, or wait for its schedule.</span>
-            </div>
+            <EmptyState
+              v-else
+              icon="history"
+              title="No runs yet"
+              text="Use Run now to try the job, or wait for its schedule."
+            />
           </section>
 
           <section id="skill" class="panel job-skill-panel">
@@ -435,10 +440,12 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
                 The file is long, so only its start is shown here. Runs read the whole file.
               </p>
             </template>
-            <div v-else class="empty-state compact">
-              <AppIcon name="file-code-outline" /><strong>Skill not loaded yet</strong
-              ><span>Sync the repository to see the skill here.</span>
-            </div>
+            <EmptyState
+              v-else
+              icon="file-code-outline"
+              title="Skill not loaded yet"
+              text="Sync the repository to see the skill here."
+            />
           </section>
 
           <section v-if="job.capabilities.length" id="access" class="panel job-access-panel">

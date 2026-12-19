@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppIcon from '../components/AppIcon.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
@@ -21,11 +21,7 @@ const list = useListQuery()
 const reviewParam = Number(route.query.review)
 const requestedReview = Number.isFinite(reviewParam) && reviewParam > 0 ? reviewParam : null
 // Counts live in the filter chips and the sidebar, so this only says what a job is.
-const jobsSubtitle = computed(() =>
-  app.jobs.length
-    ? 'Skills from your repositories that run on a schedule, a webhook or by hand.'
-    : 'No jobs discovered yet.',
-)
+const jobsSubtitle = 'Skills from your repositories that run on a schedule, a webhook or by hand.'
 
 // Jobs whose latest finished run failed, as Overview counts them.
 const failingJobIds = computed(
@@ -135,8 +131,11 @@ function clearFilters(): void {
         :group-by-repository="app.repositories.length > 1 && repositoryFilter === null"
         :review="requestedReview"
       />
-      <div v-else-if="filtered" class="empty-state wide">
-        <AppIcon name="filter-remove-outline" /><strong>No jobs match these filters</strong>
+      <EmptyState
+        v-else-if="filtered"
+        icon="filter-remove-outline"
+        title="No jobs match these filters"
+      >
         <Button
           label="Clear filters"
           severity="secondary"
@@ -144,16 +143,21 @@ function clearFilters(): void {
           size="small"
           @click="clearFilters"
         />
-      </div>
-      <div v-else-if="!app.repositories.length" class="empty-state wide">
-        <AppIcon name="source-branch-plus" /><strong>No repositories yet</strong
-        ><span>Jobs come from a repository's .secondshift.yaml. Add one to see its jobs here.</span>
+      </EmptyState>
+      <EmptyState
+        v-else-if="!app.repositories.length"
+        icon="source-branch-plus"
+        title="No repositories yet"
+        text="Jobs come from a repository's .secondshift.yaml. Add one to see its jobs here."
+      >
         <RouterLink to="/" class="detail-link">Open setup</RouterLink>
-      </div>
-      <div v-else class="empty-state wide">
-        <AppIcon name="calendar-search" /><strong>No jobs discovered</strong
-        ><span>Add `.secondshift.yaml` to an active repository.</span>
-      </div>
+      </EmptyState>
+      <EmptyState
+        v-else
+        icon="calendar-search"
+        title="No jobs discovered"
+        text="Add .secondshift.yaml to an active repository."
+      />
     </section>
   </div>
 </template>

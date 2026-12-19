@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FailureLabel from '../components/FailureLabel.vue'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
@@ -410,12 +411,14 @@ onUnmounted(stopPolling)
       </Button>
     </PageHeader>
 
-    <div v-if="loading" class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Loading run</strong>
-    </div>
-    <div v-else-if="!run" class="panel empty-state">
-      <AppIcon name="alert-outline" /><strong>Run unavailable</strong><span>{{ error }}</span>
-    </div>
+    <EmptyState v-if="loading" panel icon="loading" title="Loading run" />
+    <EmptyState
+      v-else-if="!run"
+      panel
+      icon="alert-outline"
+      title="Run unavailable"
+      :text="error ?? undefined"
+    />
     <template v-else>
       <p v-if="error" class="page-error">{{ error }}</p>
 
@@ -573,10 +576,12 @@ onUnmounted(stopPolling)
               <span class="run-details-muted">Times in {{ timelineZone }}</span>
             </div>
             <RunTimeline v-if="run.events.length" :events="run.events" :pending="active" />
-            <div v-else class="empty-state compact">
-              <AppIcon name="timer-sand" /><strong>Nothing has happened yet</strong
-              ><span>Steps appear here once the run starts.</span>
-            </div>
+            <EmptyState
+              v-else
+              icon="timer-sand"
+              title="Nothing has happened yet"
+              text="Steps appear here once the run starts."
+            />
           </section>
 
           <section
@@ -616,11 +621,11 @@ onUnmounted(stopPolling)
                 <AppIcon :name="reportExpanded ? 'chevron-up' : 'chevron-down'" />
               </button>
             </template>
-            <div v-else class="empty-state compact">
-              <AppIcon name="text-box-outline" /><strong>{{
-                active ? 'The report appears when the run finishes' : 'No report'
-              }}</strong>
-            </div>
+            <EmptyState
+              v-else
+              icon="text-box-outline"
+              :title="active ? 'The report appears when the run finishes' : 'No report'"
+            />
           </section>
 
           <section v-if="hasFiles" class="panel job-runs-panel run-files-panel">

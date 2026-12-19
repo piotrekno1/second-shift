@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import { computed, onMounted, ref } from 'vue'
 import InvitesPanel from '../components/InvitesPanel.vue'
@@ -133,8 +134,6 @@ onMounted(async () => {
         </section>
       </section>
     </template>
-    <div v-else class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Loading settings</strong>
-    </div>
+    <EmptyState v-else panel icon="loading" title="Loading settings" />
   </div>
 </template>

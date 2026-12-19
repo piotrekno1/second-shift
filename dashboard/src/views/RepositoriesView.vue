@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import AddRepositoryFlow from '../components/AddRepositoryFlow.vue'
 import { computed } from 'vue'
@@ -80,7 +81,8 @@ const visibleRepositories = computed(() => {
 const filtered = computed(() => Boolean(search.value || state.value || accountFilter.value))
 const repositoriesSubtitle = computed(() => {
   const total = app.repositories.length
-  if (total === 0) return 'No repositories connected yet.'
+  // An empty list says so itself.
+  if (total === 0) return undefined
 
   const jobs = app.repositories.reduce((sum, repository) => sum + repository.job_count, 0)
   const disabled = app.repositories.filter((repository) => !repository.enabled).length
@@ -172,8 +174,7 @@ const repositoriesSubtitle = computed(() => {
       </div>
     </section>
     <section v-else-if="app.repositories.length && filtered" class="card-grid">
-      <article class="panel empty-state wide">
-        <AppIcon name="filter-remove-outline" /><strong>No repositories match these filters</strong>
+      <EmptyState panel icon="filter-remove-outline" title="No repositories match these filters">
         <Button
           label="Clear filters"
           severity="secondary"
@@ -181,15 +182,17 @@ const repositoriesSubtitle = computed(() => {
           size="small"
           @click="list.update({ q: null, state: null, account: null })"
         />
-      </article>
+      </EmptyState>
     </section>
     <!-- With nothing added yet, the page is the add flow. -->
     <AddRepositoryFlow v-else-if="!app.repositories.length && canAdd" />
     <section v-else-if="!app.repositories.length" class="card-grid">
-      <article class="panel empty-state wide">
-        <AppIcon name="source-branch-plus" /><strong>No repositories yet</strong
-        ><span>Workspace owners add repositories.</span>
-      </article>
+      <EmptyState
+        panel
+        icon="source-branch-plus"
+        title="No repositories yet"
+        text="Workspace owners add repositories."
+      />
     </section>
   </div>
 </template>

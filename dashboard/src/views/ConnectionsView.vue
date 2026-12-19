@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import OAuthScopeWarning from '../components/OAuthScopeWarning.vue'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
@@ -509,6 +510,8 @@ const connectionsSubtitle = computed(() => {
     waiting ? `${countLabel(waiting, 'binding')} waiting for approval` : '',
   ].filter(Boolean)
   if (parts.length) return parts.join(' · ')
+  // An empty list says so itself.
+  if (!connections.value.length && !app.needs.length) return undefined
   const total = countLabel(connections.value.length, 'connection')
   return app.needs.length ? `${total} · every job has what it needs` : total
 })
@@ -823,7 +826,7 @@ onMounted(async () => {
     </section>
 
     <section class="panel services-panel">
-      <div class="panel-heading">
+      <div v-if="connections.length" class="panel-heading">
         <div>
           <h2>
             Connections <span class="heading-count">{{ connections.length }}</span>
@@ -1182,10 +1185,12 @@ onMounted(async () => {
           </template>
         </div>
       </div>
-      <div v-else class="empty-state compact">
-        <AppIcon name="power-plug-off-outline" /><strong>Nothing connected yet</strong
-        ><span v-if="!canEdit">Workspace owners add connections.</span>
-      </div>
+      <EmptyState
+        v-else
+        icon="power-plug-off-outline"
+        title="Nothing connected yet"
+        :text="canEdit ? undefined : 'Workspace owners add connections.'"
+      />
     </section>
 
     <Menu ref="rowMenu" :model="rowMenuItems" popup class="row-menu">

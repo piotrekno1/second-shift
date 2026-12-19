@@ -775,6 +775,8 @@ body .account-menu {
 }
 
 .empty-state {
+  grid-column: 1 / -1;
+  width: 100%;
   min-height: 120px;
   padding: 24px 16px;
   display: flex;
@@ -798,20 +800,11 @@ body .account-menu {
   margin-top: 8px;
   font-size: var(--text-xs);
 }
-/* A button under an empty state's text needs room to breathe. */
-.empty-state .primary-action {
-  margin-top: 16px;
+.empty-state > :is(a, button) {
+  margin-top: 12px;
 }
 .empty-state .detail-link {
-  margin-top: 12px;
   font-size: var(--text-xs);
-}
-.empty-state.compact {
-  min-height: 112px;
-  width: 100%;
-}
-.empty-state.wide {
-  grid-column: 1 / -1;
 }
 .card-grid {
   display: grid;

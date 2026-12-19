@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppIcon from '../components/AppIcon.vue'
+import EmptyState from '../components/EmptyState.vue'
 import { computed, watch } from 'vue'
 import Button from 'primevue/button'
 import Paginator from 'primevue/paginator'
@@ -76,7 +76,7 @@ const repositoryOptions = computed(() =>
 )
 const runsSubtitle = computed(() => {
   if (!runs.page) return runs.error ? 'Runs could not be loaded' : 'Loading runs…'
-  if (!filtered.value && runs.page.count === 0) return 'No runs recorded yet.'
+  if (!filtered.value && runs.page.count === 0) return undefined
   const summary = [
     filtered.value
       ? `${countLabel(runs.page.count, 'matching run')}`
@@ -168,8 +168,11 @@ useLiveRefresh(load, () => Boolean(counts.value.queued || counts.value.running))
       <div v-if="runs.page?.items.length" class="data-list">
         <RunRow v-for="run in runs.page.items" :key="run.id" :run="run" />
       </div>
-      <div v-else-if="runs.page && filtered" class="empty-state wide">
-        <AppIcon name="filter-remove-outline" /><strong>No runs match these filters</strong>
+      <EmptyState
+        v-else-if="runs.page && filtered"
+        icon="filter-remove-outline"
+        title="No runs match these filters"
+      >
         <Button
           label="Clear filters"
           severity="secondary"
@@ -177,11 +180,13 @@ useLiveRefresh(load, () => Boolean(counts.value.queued || counts.value.running))
           size="small"
           @click="clearFilters"
         />
-      </div>
-      <div v-else-if="runs.page" class="empty-state wide">
-        <AppIcon name="text-box-search-outline" /><strong>No audit history yet</strong
-        ><span>Run output and decisions will be recorded here.</span>
-      </div>
+      </EmptyState>
+      <EmptyState
+        v-else-if="runs.page"
+        icon="weather-night"
+        title="No runs yet"
+        text="Runs appear here when a job starts."
+      />
       <Paginator
         v-if="runs.page && runs.page.count > runs.page.page_size"
         :first="(runs.page.page - 1) * runs.page.page_size"

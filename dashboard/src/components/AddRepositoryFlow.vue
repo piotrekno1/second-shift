@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from './EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -286,9 +287,11 @@ function chooseDirectory(path: string): void {
             />
           </div>
         </div>
-        <div v-else-if="githubLoading" class="empty-state compact">
-          <AppIcon name="loading" spin /><strong>Loading your GitHub repositories</strong>
-        </div>
+        <EmptyState
+          v-else-if="githubLoading"
+          icon="loading"
+          title="Loading your GitHub repositories"
+        />
         <div
           v-else-if="visibleOptions.length"
           class="data-list add-repository-list"
@@ -344,15 +347,22 @@ function chooseDirectory(path: string): void {
             />
           </div>
         </div>
-        <div v-else class="empty-state compact">
-          <AppIcon name="github" />
-          <strong v-if="search">No repositories match</strong>
-          <strong v-else-if="githubSources.length">Every repository you shared is imported</strong>
-          <strong v-else>GitHub shares no repositories yet</strong>
-          <span v-if="!search"
-            >Give SecondShift access to more repositories on GitHub, then come back.</span
-          >
-        </div>
+        <EmptyState
+          v-else
+          icon="github"
+          :title="
+            search
+              ? 'No repositories match'
+              : githubSources.length
+                ? 'Every repository you shared is imported'
+                : 'GitHub shares no repositories yet'
+          "
+          :text="
+            search
+              ? undefined
+              : 'Give SecondShift access to more repositories on GitHub, then come back.'
+          "
+        />
         <p v-if="branchRow && github.branchesError" class="form-error" role="alert">
           {{ github.branchesError }}
         </p>

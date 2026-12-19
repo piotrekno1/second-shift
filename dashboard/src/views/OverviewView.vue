@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import Button from 'primevue/button'
 import { computed, ref, watch } from 'vue'
@@ -261,10 +262,12 @@ const attentionDetail = computed(() => {
           <div v-if="app.runs.length" class="data-list">
             <RunRow v-for="run in app.runs.slice(0, 6)" :key="run.id" :run="run" compact />
           </div>
-          <div v-else class="empty-state">
-            <AppIcon name="weather-night" /><strong>No runs yet</strong
-            ><span>Runs appear here when a job starts.</span>
-          </div>
+          <EmptyState
+            v-else
+            icon="weather-night"
+            title="No runs yet"
+            text="Runs appear here when a job starts."
+          />
         </article>
 
         <article class="panel upcoming-panel">
@@ -289,10 +292,12 @@ const attentionDetail = computed(() => {
               <AppIcon aria-hidden="true" name="chevron-right" class="row-chevron" />
             </RouterLink>
           </div>
-          <div v-else class="empty-state compact">
-            <AppIcon name="calendar-blank-outline" /><strong>No job enabled</strong
-            ><span>Enable a job to put it on the schedule.</span>
-          </div>
+          <EmptyState
+            v-else
+            icon="calendar-blank-outline"
+            title="No job enabled"
+            text="Enable a job to put it on the schedule."
+          />
         </article>
       </section>
     </template>

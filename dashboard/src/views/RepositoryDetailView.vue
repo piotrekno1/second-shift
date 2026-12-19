@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import TaskSubmissionForm from '../components/TaskSubmissionForm.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -287,13 +288,14 @@ onMounted(async () => {
       </template>
     </PageHeader>
 
-    <div v-if="loading" class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Inspecting repository</strong>
-    </div>
-    <div v-else-if="!repository" class="panel empty-state">
-      <AppIcon name="alert-outline" /><strong>Repository unavailable</strong
-      ><span>{{ error }}</span>
-    </div>
+    <EmptyState v-if="loading" panel icon="loading" title="Inspecting repository" />
+    <EmptyState
+      v-else-if="!repository"
+      panel
+      icon="alert-outline"
+      title="Repository unavailable"
+      :text="error ?? undefined"
+    />
     <template v-else>
       <p v-if="error" class="page-error">{{ error }}</p>
       <section v-if="!repository.enabled" class="panel repository-alert warning" role="status">
@@ -596,9 +598,7 @@ onMounted(async () => {
         </div>
         <!-- The same rows as the Jobs page, so a job looks and acts the same in both places. -->
         <JobList v-if="detailedJobs.length" :jobs="detailedJobs" />
-        <div v-else class="empty-state compact">
-          <AppIcon name="calendar-search" /><strong>No jobs discovered</strong>
-        </div>
+        <EmptyState v-else icon="calendar-search" title="No jobs discovered" />
       </section>
       <section v-if="app.can(Action.RemoveRepositories)" class="repository-danger">
         <span v-if="confirmRemove"

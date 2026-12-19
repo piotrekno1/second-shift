@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -67,13 +68,14 @@ onMounted(async () => {
       >
     </PageHeader>
 
-    <div v-if="loading" class="panel empty-state">
-      <AppIcon name="loading" spin /><strong>Loading spend</strong>
-    </div>
-    <div v-else-if="!report" class="panel empty-state">
-      <AppIcon name="alert-outline" /><strong>Spend unavailable</strong
-      ><span>{{ error ?? 'Choose a workspace to see its spend.' }}</span>
-    </div>
+    <EmptyState v-if="loading" panel icon="loading" title="Loading spend" />
+    <EmptyState
+      v-else-if="!report"
+      panel
+      icon="alert-outline"
+      title="Spend unavailable"
+      :text="error ?? 'Choose a workspace to see its spend.'"
+    />
     <template v-else>
       <section class="stats-grid spend-stats" :class="{ 'with-left-out': leftOutRuns }">
         <StatCard
@@ -119,10 +121,12 @@ onMounted(async () => {
             <p>Spent so far, plus the rest of the month at the recent pace.</p>
           </div>
         </div>
-        <div v-if="!hasJobs" class="empty-state compact">
-          <AppIcon name="calendar-clock-outline" /><strong>No jobs yet</strong
-          ><span>Add a repository with jobs to see what they cost.</span>
-        </div>
+        <EmptyState
+          v-if="!hasJobs"
+          icon="calendar-clock-outline"
+          title="No jobs yet"
+          text="Add a repository with jobs to see what they cost."
+        />
         <div v-if="hasJobs" class="forecast-row forecast-columns" aria-hidden="true">
           <span>Job</span><span>Spent in {{ month }}</span
           ><span>{{ month }} forecast</span>
@@ -177,10 +181,12 @@ onMounted(async () => {
             <p>What each model provider and model cost this month.</p>
           </div>
         </div>
-        <div v-if="!report.models.length" class="empty-state compact">
-          <AppIcon name="creation-outline" /><strong>No model calls this month</strong
-          ><span>Runs on a subscription login don't call a model provider directly.</span>
-        </div>
+        <EmptyState
+          v-if="!report.models.length"
+          icon="creation-outline"
+          title="No model calls this month"
+          text="Runs on a subscription login don't call a model provider directly."
+        />
         <div
           v-for="row in report.models"
           :key="`${row.connection_id}-${row.model}`"
