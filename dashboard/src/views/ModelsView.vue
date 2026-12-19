@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PanelHeader from '../components/PanelHeader.vue'
+import ListRow from '../components/ListRow.vue'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
@@ -421,10 +422,12 @@ onMounted(async () => {
             chosen: row.chosen,
           }"
         >
-          <div class="need-row">
-            <div class="row-glyph">
-              <ProviderIcon :provider="row.provider" fallback="creation-outline" />
-            </div>
+          <ListRow class="need-row" compact>
+            <template #lead>
+              <div class="row-glyph">
+                <ProviderIcon :provider="row.provider" fallback="creation-outline" />
+              </div>
+            </template>
             <div class="need-primary">
               <strong class="connection-name"
                 >{{ row.name
@@ -449,56 +452,60 @@ onMounted(async () => {
                 >
               </template>
             </div>
-            <StatusPill
-              v-if="
-                row.connection?.status === 'connected' && row.connection.last_check?.ok === false
-              "
-              status="error"
-              label="Check failed"
-              :title="row.connection.last_check.message"
-            />
-            <StatusPill v-else-if="row.connection" :status="row.connection.status" />
-            <StatusPill v-else-if="!row.login?.connected" status="revoked" label="Disconnected" />
-            <StatusPill
-              v-else-if="row.lastCheck?.ok === false"
-              status="error"
-              label="Check failed"
-              :title="row.lastCheck.message"
-            />
-            <StatusPill v-else-if="row.lastCheck" status="connected" label="Signed in" />
-            <StatusPill
-              v-else
-              status="pending"
-              label="Not checked"
-              title="Use Check to try the login"
-            />
-            <div class="need-actions">
-              <Button
-                v-if="fixLabel(row)"
-                :label="isOpen({ mode: 'edit', key: row.key }) ? 'Cancel' : fixLabel(row)!"
-                size="small"
-                @click="toggle({ mode: 'edit', key: row.key })"
+            <template #status>
+              <StatusPill
+                v-if="
+                  row.connection?.status === 'connected' && row.connection.last_check?.ok === false
+                "
+                status="error"
+                label="Check failed"
+                :title="row.connection.last_check.message"
               />
-              <Button
-                v-else-if="!row.chosen && row.choosable && canChoose"
-                label="Use for jobs"
-                severity="secondary"
-                size="small"
-                :loading="busy === row.key"
-                @click="choose(row)"
+              <StatusPill v-else-if="row.connection" :status="row.connection.status" />
+              <StatusPill v-else-if="!row.login?.connected" status="revoked" label="Disconnected" />
+              <StatusPill
+                v-else-if="row.lastCheck?.ok === false"
+                status="error"
+                label="Check failed"
+                :title="row.lastCheck.message"
               />
-              <button
-                v-if="menuItems(row).length"
-                type="button"
-                class="icon-action"
-                :aria-label="`More actions for ${row.name}`"
-                aria-haspopup="menu"
-                @click="openRowMenu($event, row)"
-              >
-                <AppIcon name="dots-horizontal" />
-              </button>
-            </div>
-          </div>
+              <StatusPill v-else-if="row.lastCheck" status="connected" label="Signed in" />
+              <StatusPill
+                v-else
+                status="pending"
+                label="Not checked"
+                title="Use Check to try the login"
+              />
+            </template>
+            <template #actions>
+              <div class="need-actions">
+                <Button
+                  v-if="fixLabel(row)"
+                  :label="isOpen({ mode: 'edit', key: row.key }) ? 'Cancel' : fixLabel(row)!"
+                  size="small"
+                  @click="toggle({ mode: 'edit', key: row.key })"
+                />
+                <Button
+                  v-else-if="!row.chosen && row.choosable && canChoose"
+                  label="Use for jobs"
+                  severity="secondary"
+                  size="small"
+                  :loading="busy === row.key"
+                  @click="choose(row)"
+                />
+                <button
+                  v-if="menuItems(row).length"
+                  type="button"
+                  class="icon-action"
+                  :aria-label="`More actions for ${row.name}`"
+                  aria-haspopup="menu"
+                  @click="openRowMenu($event, row)"
+                >
+                  <AppIcon name="dots-horizontal" />
+                </button>
+              </div>
+            </template>
+          </ListRow>
           <p v-if="notices[row.key]" class="need-notice" :class="{ ok: notices[row.key].ok }">
             <AppIcon
               :name="notices[row.key].ok ? 'check-circle-outline' : 'alert-circle-outline'"

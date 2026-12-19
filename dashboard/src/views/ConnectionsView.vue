@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PanelHeader from '../components/PanelHeader.vue'
+import ListRow from '../components/ListRow.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import OAuthScopeWarning from '../components/OAuthScopeWarning.vue'
@@ -727,8 +728,10 @@ onMounted(async () => {
           class="need"
           :class="[need.status, { optional: !need.required }]"
         >
-          <div class="need-row">
-            <div class="row-glyph"><AppIcon :name="kindIcon[need.kind]" /></div>
+          <ListRow class="need-row" compact>
+            <template #lead>
+              <div class="row-glyph"><AppIcon :name="kindIcon[need.kind]" /></div>
+            </template>
             <div class="need-primary">
               <strong>{{ need.binding }}</strong>
               <span
@@ -753,56 +756,60 @@ onMounted(async () => {
                 need.detail
               }}</small>
             </div>
-            <span
-              class="status-pill"
-              :class="isOffer(need) ? 'optional' : needStatus[need.status].pill"
-              >{{ needStatus[need.status].label }}</span
-            >
-            <div class="need-actions">
-              <Button
-                v-if="turnsOnGitHubTools(need)"
-                label="Turn on GitHub tools"
-                size="small"
-                :loading="busy === 'github-tools'"
-                @click="turnOnGitHubTools"
-              />
-              <Button
-                v-else-if="need.status === 'missing' && canEdit"
-                :label="isOpen({ mode: 'need', binding: need.binding }) ? 'Cancel' : 'Connect'"
-                size="small"
-                :severity="
-                  isOpen({ mode: 'need', binding: need.binding }) ? 'secondary' : undefined
-                "
-                :text="isOffer(need) || isOpen({ mode: 'need', binding: need.binding })"
-                @click="toggle({ mode: 'need', binding: need.binding })"
-              />
-              <template v-else-if="need.status === 'unavailable' && need.connection">
+            <template #status>
+              <span
+                class="status-pill"
+                :class="isOffer(need) ? 'optional' : needStatus[need.status].pill"
+                >{{ needStatus[need.status].label }}</span
+              >
+            </template>
+            <template #actions>
+              <div class="need-actions">
                 <Button
-                  v-if="editable(need.connection)"
-                  :label="
-                    isOpen({ mode: 'need', binding: need.binding })
-                      ? 'Cancel'
-                      : needsReconnect(need.connection)
-                        ? 'Reconnect'
-                        : 'Edit'
-                  "
+                  v-if="turnsOnGitHubTools(need)"
+                  label="Turn on GitHub tools"
                   size="small"
+                  :loading="busy === 'github-tools'"
+                  @click="turnOnGitHubTools"
+                />
+                <Button
+                  v-else-if="need.status === 'missing' && canEdit"
+                  :label="isOpen({ mode: 'need', binding: need.binding }) ? 'Cancel' : 'Connect'"
+                  size="small"
+                  :severity="
+                    isOpen({ mode: 'need', binding: need.binding }) ? 'secondary' : undefined
+                  "
+                  :text="isOffer(need) || isOpen({ mode: 'need', binding: need.binding })"
                   @click="toggle({ mode: 'need', binding: need.binding })"
                 />
-              </template>
-              <Button
-                v-else-if="
-                  need.status === 'needs_approval' &&
-                  need.connection &&
-                  app.can(Action.ReviewCapabilities)
-                "
-                :label="`Approve for ${countLabel(pendingJobs(need), 'job')}`"
-                size="small"
-                :loading="busy === `approve-${need.binding}`"
-                @click="approve(need)"
-              />
-            </div>
-          </div>
+                <template v-else-if="need.status === 'unavailable' && need.connection">
+                  <Button
+                    v-if="editable(need.connection)"
+                    :label="
+                      isOpen({ mode: 'need', binding: need.binding })
+                        ? 'Cancel'
+                        : needsReconnect(need.connection)
+                          ? 'Reconnect'
+                          : 'Edit'
+                    "
+                    size="small"
+                    @click="toggle({ mode: 'need', binding: need.binding })"
+                  />
+                </template>
+                <Button
+                  v-else-if="
+                    need.status === 'needs_approval' &&
+                    need.connection &&
+                    app.can(Action.ReviewCapabilities)
+                  "
+                  :label="`Approve for ${countLabel(pendingJobs(need), 'job')}`"
+                  size="small"
+                  :loading="busy === `approve-${need.binding}`"
+                  @click="approve(need)"
+                />
+              </div>
+            </template>
+          </ListRow>
           <p
             v-if="notices[need.binding]"
             class="need-notice"
@@ -860,8 +867,10 @@ onMounted(async () => {
             </p>
             <!-- GitHub tools are off until someone turns them on. Then they list as a connection below. -->
             <div v-if="section.key === 'tools' && !githubTools" class="need">
-              <div class="need-row">
-                <div class="row-glyph"><ProviderIcon provider="github" fallback="github" /></div>
+              <ListRow class="need-row" compact>
+                <template #lead>
+                  <div class="row-glyph"><ProviderIcon provider="github" fallback="github" /></div>
+                </template>
                 <div class="need-primary">
                   <strong class="connection-name">GitHub tools</strong>
                   <span
@@ -869,17 +878,21 @@ onMounted(async () => {
                     own repository.</span
                   >
                 </div>
-                <StatusPill status="pending" label="Off" />
-                <div class="need-actions">
-                  <Button
-                    v-if="canEdit && githubSources.length"
-                    label="Turn on"
-                    size="small"
-                    :loading="busy === 'github-tools'"
-                    @click="turnOnGitHubTools"
-                  />
-                </div>
-              </div>
+                <template #status>
+                  <StatusPill status="pending" label="Off" />
+                </template>
+                <template #actions>
+                  <div class="need-actions">
+                    <Button
+                      v-if="canEdit && githubSources.length"
+                      label="Turn on"
+                      size="small"
+                      :loading="busy === 'github-tools'"
+                      @click="turnOnGitHubTools"
+                    />
+                  </div>
+                </template>
+              </ListRow>
             </div>
             <p
               v-if="section.key === 'tools' && notices['github-tools']"
@@ -898,13 +911,15 @@ onMounted(async () => {
               class="need"
               :class="{ unavailable: connection.status !== 'connected' }"
             >
-              <div class="need-row">
-                <div class="row-glyph">
-                  <ProviderIcon
-                    :provider="connection.provider"
-                    :fallback="providerIcon[connection.provider] ?? kindIcon[connection.kind]"
-                  />
-                </div>
+              <ListRow class="need-row" compact>
+                <template #lead>
+                  <div class="row-glyph">
+                    <ProviderIcon
+                      :provider="connection.provider"
+                      :fallback="providerIcon[connection.provider] ?? kindIcon[connection.kind]"
+                    />
+                  </div>
+                </template>
                 <div class="need-primary">
                   <strong class="connection-name">{{
                     group.key === 'github' && connection.auth === 'source'
@@ -1016,53 +1031,63 @@ onMounted(async () => {
                     </button>
                   </small>
                 </div>
-                <StatusPill v-if="appUnavailable(connection)" status="error" label="Cannot sync" />
-                <StatusPill
-                  v-else-if="
-                    connection.status === 'connected' &&
-                    connection.last_check &&
-                    !connection.last_check.ok
-                  "
-                  status="error"
-                  :label="isWebhook(connection) ? 'Delivery failed' : 'Check failed'"
-                  :title="connection.last_check.message"
-                />
-                <StatusPill
-                  v-else-if="connection.status === 'expired' && connection.kind === 'source'"
-                  status="error"
-                  label="Token expired"
-                />
-                <StatusPill
-                  v-else
-                  :status="connection.status"
-                  :label="
-                    connection.auth === 'source' && connection.status === 'connected'
-                      ? 'On'
-                      : undefined
-                  "
-                />
-                <div class="need-actions">
-                  <Button
-                    v-if="fixLabel(connection)"
-                    :label="
-                      isOpen({ mode: 'edit', id: connection.id }) ? 'Cancel' : fixLabel(connection)!
-                    "
-                    size="small"
-                    :loading="busy === `test-${connection.id}`"
-                    @click="fix(connection)"
+                <template #status>
+                  <StatusPill
+                    v-if="appUnavailable(connection)"
+                    status="error"
+                    label="Cannot sync"
                   />
-                  <button
-                    v-if="hasMenu(connection)"
-                    type="button"
-                    class="icon-action"
-                    :aria-label="`More actions for ${connection.display_name}`"
-                    aria-haspopup="menu"
-                    @click="openRowMenu($event, connection)"
-                  >
-                    <AppIcon name="dots-horizontal" />
-                  </button>
-                </div>
-              </div>
+                  <StatusPill
+                    v-else-if="
+                      connection.status === 'connected' &&
+                      connection.last_check &&
+                      !connection.last_check.ok
+                    "
+                    status="error"
+                    :label="isWebhook(connection) ? 'Delivery failed' : 'Check failed'"
+                    :title="connection.last_check.message"
+                  />
+                  <StatusPill
+                    v-else-if="connection.status === 'expired' && connection.kind === 'source'"
+                    status="error"
+                    label="Token expired"
+                  />
+                  <StatusPill
+                    v-else
+                    :status="connection.status"
+                    :label="
+                      connection.auth === 'source' && connection.status === 'connected'
+                        ? 'On'
+                        : undefined
+                    "
+                  />
+                </template>
+                <template #actions>
+                  <div class="need-actions">
+                    <Button
+                      v-if="fixLabel(connection)"
+                      :label="
+                        isOpen({ mode: 'edit', id: connection.id })
+                          ? 'Cancel'
+                          : fixLabel(connection)!
+                      "
+                      size="small"
+                      :loading="busy === `test-${connection.id}`"
+                      @click="fix(connection)"
+                    />
+                    <button
+                      v-if="hasMenu(connection)"
+                      type="button"
+                      class="icon-action"
+                      :aria-label="`More actions for ${connection.display_name}`"
+                      aria-haspopup="menu"
+                      @click="openRowMenu($event, connection)"
+                    >
+                      <AppIcon name="dots-horizontal" />
+                    </button>
+                  </div>
+                </template>
+              </ListRow>
               <p
                 v-if="notices[`connection-${connection.id}`]"
                 class="need-notice"

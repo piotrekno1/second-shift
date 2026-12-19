@@ -1243,16 +1243,10 @@ body .account-menu {
 }
 .need-list {
   display: grid;
+  container-type: inline-size;
 }
 .need {
   border-top: 1px solid var(--white-8);
-}
-.need-row {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 4px;
 }
 .need-primary {
   display: flex;
@@ -1967,14 +1961,6 @@ body .p-select-overlay .p-select-header .p-inputtext {
   .stats-grid {
     grid-template-columns: 1fr;
   }
-  .need-row {
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-  .need-row > .status-pill,
-  .need-actions {
-    grid-column: 2;
-    justify-self: start;
-  }
   .need-setup.inset,
   .need-notice {
     margin-left: 0;
@@ -2674,6 +2660,46 @@ summary.run-step-row::-webkit-details-marker {
     align-self: center;
   }
 }
+/* Settings lists sit inset in their panel, with quieter rows. The border
+   belongs to the article, which also holds the row's notices and forms. */
+.need > .list-row.compact {
+  gap: 16px;
+  padding: 12px 4px;
+  border-bottom: 0;
+}
+.need-row > .row-status {
+  flex-basis: 140px;
+}
+.need-row > .row-actions {
+  flex: 0 0 176px;
+  justify-content: flex-end;
+}
+@container (max-width: 640px) {
+  /* Status and a menu share the line under the text. Labelled buttons get their own. */
+  .need > .list-row.compact {
+    row-gap: 8px;
+  }
+  .need-row > .row-lead {
+    grid-row: 1 / span 2;
+  }
+  .need-row > .row-main {
+    grid-column: main / -1;
+  }
+  .need-row > .row-status {
+    align-self: center;
+  }
+  .need-row > .row-actions {
+    grid-row: 2;
+    grid-column: end;
+    align-self: center;
+    justify-self: end;
+  }
+  .need-row > .row-actions:has(.p-button) {
+    grid-row: auto;
+    grid-column: main / -1;
+    justify-self: start;
+  }
+}
 /* Clickable run rows with file shortcuts */
 .clickable-row {
   cursor: pointer;
@@ -3319,15 +3345,6 @@ summary.run-step-row::-webkit-details-marker {
   outline-offset: 3px;
   border-radius: 2px;
 }
-.need-row {
-  grid-template-columns: 32px minmax(0, 1fr) 140px 176px;
-}
-.need-row > .status-pill {
-  justify-self: start;
-}
-.need-row > .need-actions {
-  flex-wrap: nowrap;
-}
 .need-primary > span,
 .need-primary > small {
   overflow-wrap: anywhere;
@@ -3557,39 +3574,6 @@ summary.run-step-row::-webkit-details-marker {
   .need-setup-footer {
     align-items: stretch;
     flex-direction: column;
-  }
-  /* The status and the actions share one line under the text, actions on the right. */
-  .need-row {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    align-items: center;
-    row-gap: 8px;
-  }
-  .need-row > .row-glyph {
-    grid-row: 1 / span 2;
-    align-self: start;
-  }
-  .need-row > .need-primary {
-    grid-column: 2 / -1;
-  }
-  .need-row > .status-pill {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: start;
-  }
-  .need-row > .need-actions {
-    grid-column: 3;
-    grid-row: 2;
-    justify-self: end;
-    flex-wrap: wrap;
-  }
-  /* Labelled buttons do not fit beside the status, so they get their own line. */
-  .need-row > .need-actions:has(> .p-button) {
-    grid-column: 2 / -1;
-    grid-row: 3;
-    justify-self: start;
-  }
-  .need-row > .row-glyph:has(~ .need-actions > .p-button) {
-    grid-row: 1 / span 3;
   }
 }
 /* Run limits on the settings and job pages */
