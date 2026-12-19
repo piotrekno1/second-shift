@@ -28,7 +28,7 @@ const { role, line, time } = Astro.props;
   .scene { position: relative; display: grid; grid-template-columns: 1fr 52%; align-items: center; max-width: 440px; margin: -20px 0 12px; }
   img { width: 100%; height: auto; display: block; }
   time { display: block; width: fit-content; color: #17151b; background: #ffb13e; padding: 3px 10px; transform: rotate(-4deg); font: 500 1.125rem var(--font-mono); }
-  :global(.beat:nth-child(even)) time { background: #dbb8fa; transform: rotate(3deg); }
+  :global(.beat:nth-child(odd)) time { background: #dbb8fa; transform: rotate(3deg); }
   .quip { position: relative; display: block; width: fit-content; max-width: 15ch; margin: 20px 0 0 auto; padding: .8em 1.1em; background: #fff1d2; color: #24151d; border-radius: 54% 46% 52% 48% / 50% 53% 47% 50%; text-align: center; text-wrap: balance; font: 760 clamp(.93rem, 1.5vw, 1.25rem)/1.1 var(--font-sans); transform: rotate(-6deg); }
   .quip::after { content: ''; position: absolute; right: -9%; top: 44%; width: 20%; height: 24%; background: inherit; clip-path: polygon(0 0,100% 0,0 100%); }
   .escape { position: absolute; width: 13%; bottom: 0; right: 2%; }
