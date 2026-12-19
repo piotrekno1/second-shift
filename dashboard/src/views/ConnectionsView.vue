@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import ListRow from '../components/ListRow.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -677,10 +678,9 @@ onMounted(async () => {
       </Button>
     </PageHeader>
 
-    <p v-if="pageNotice" class="page-notice" :class="{ error: !pageNotice.ok }" role="status">
-      <AppIcon :name="pageNotice.ok ? 'check-circle-outline' : 'alert-circle-outline'" />
-      {{ pageNotice.text }}
-    </p>
+    <PageNotice v-if="pageNotice" :tone="pageNotice.ok ? 'success' : 'error'">{{
+      pageNotice.text
+    }}</PageNotice>
 
     <section v-if="isOpen({ mode: 'add' })" class="panel add-connection-panel">
       <ConnectionForm

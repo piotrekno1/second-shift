@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -298,7 +299,7 @@ onMounted(async () => {
       :text="error ?? undefined"
     />
     <template v-else>
-      <p v-if="error" class="page-error">{{ error }}</p>
+      <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
       <section v-if="!repository.enabled" class="panel repository-alert warning" role="status">
         <AppIcon name="pause" />
         <div>

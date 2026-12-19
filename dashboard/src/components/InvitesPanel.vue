@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
 import ListRow from './ListRow.vue'
 import AppIcon from './AppIcon.vue'
 import { onMounted, ref, watch } from 'vue'
@@ -124,7 +125,7 @@ onMounted(load)
       </Button>
     </div>
 
-    <p v-if="error" class="page-error">{{ error }}</p>
+    <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
 
     <div v-if="invites.length" class="data-list inset member-list side-actions">
       <ListRow v-for="invite in invites" :key="invite.id" compact>

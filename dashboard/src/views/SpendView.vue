@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListRow from '../components/ListRow.vue'
@@ -102,9 +103,7 @@ onMounted(async () => {
         />
       </section>
 
-      <p v-if="atLimitsNote(report)" class="page-warning">
-        <AppIcon name="alert-outline" /><span>{{ atLimitsNote(report) }}</span>
-      </p>
+      <PageNotice v-if="atLimitsNote(report)" tone="warning">{{ atLimitsNote(report) }}</PageNotice>
 
       <section v-if="hasSpend" class="panel spend-section">
         <PanelHeader title="Day by day" :description="chartNote" />

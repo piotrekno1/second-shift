@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -249,22 +250,18 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
       :text="error ?? undefined"
     />
     <template v-else>
-      <p v-if="error" class="page-error">{{ error }}</p>
+      <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
       <ExecutionWarning />
-      <p v-if="job.environment_problem && !job.removed_at" class="page-warning">
-        <AppIcon name="alert-outline" />
-        <span>{{ job.environment_problem }}</span>
-      </p>
+      <PageNotice v-if="job.environment_problem && !job.removed_at" tone="warning">{{
+        job.environment_problem
+      }}</PageNotice>
 
-      <p v-if="raisedSchedule && forecast && !job.removed_at" class="page-warning">
-        <AppIcon name="alert-outline" />
-        <span
-          >The repository changed this job's schedule {{ raisedSchedule.when }}, from
-          {{ scheduleInSentence(describeCron(forecast.previous_cron)) }} to
-          {{ scheduleInSentence(describeCron(job.cron)) }}. It now costs
-          {{ raisedSchedule.after }} a month, up from {{ raisedSchedule.before }}.</span
-        >
-      </p>
+      <PageNotice v-if="raisedSchedule && forecast && !job.removed_at" tone="warning"
+        >The repository changed this job's schedule {{ raisedSchedule.when }}, from
+        {{ scheduleInSentence(describeCron(forecast.previous_cron)) }} to
+        {{ scheduleInSentence(describeCron(job.cron)) }}. It now costs {{ raisedSchedule.after }} a
+        month, up from {{ raisedSchedule.before }}.</PageNotice
+      >
 
       <section class="panel job-status-strip" :class="{ disabled: !job.enabled }">
         <StatusPill :status="jobState(job)" :label="jobStateLabel(jobState(job))" />

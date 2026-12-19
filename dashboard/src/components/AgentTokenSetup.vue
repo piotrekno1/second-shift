@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
 import AppIcon from './AppIcon.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import Button from 'primevue/button'
@@ -236,10 +237,12 @@ onMounted(load)
       Try asking: <span class="agent-prompt">“List my SecondShift jobs.”</span>
     </p>
   </div>
-  <p v-if="error" class="page-error" role="alert">
+  <PageNotice v-if="error" tone="error">
     {{ error }}
-    <Button v-if="!loaded" label="Try again" severity="secondary" text size="small" @click="load" />
-  </p>
+    <template v-if="!loaded" #actions>
+      <Button label="Try again" severity="secondary" text size="small" @click="load" />
+    </template>
+  </PageNotice>
   <div class="agent-help">
     <span
       >Streamable HTTP · <code>{{ mcpUrl }}</code></span

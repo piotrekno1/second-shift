@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, watch } from 'vue'
 import Button from 'primevue/button'
@@ -146,7 +147,7 @@ useLiveRefresh(load, () => Boolean(counts.value.queued || counts.value.running))
         @update:model-value="list.update({ period: $event })"
       />
     </div>
-    <p v-if="runs.error" class="page-error">{{ runs.error }}</p>
+    <PageNotice v-if="runs.error" tone="error">{{ runs.error }}</PageNotice>
     <section class="panel table-panel" :aria-busy="runs.loading">
       <div v-if="filtered || total > 0" class="list-head">
         <FilterChips

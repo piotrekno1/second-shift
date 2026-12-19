@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -73,7 +74,7 @@ onMounted(async () => {
   <div class="page">
     <PageHeader compact title="Settings" :description="subtitle" />
 
-    <p v-if="error" class="page-error">{{ error }}</p>
+    <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
     <template v-else-if="data">
       <section class="panel settings-members">
         <PanelHeader title="Members" description="People join with an invite link." />

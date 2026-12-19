@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
 import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
 import { onMounted, ref } from 'vue'
@@ -273,6 +274,6 @@ defineExpose({ load })
       </div>
       <p v-else-if="trigger.enabled" class="job-trigger-note">No requests yet.</p>
     </div>
-    <p v-if="error" class="page-error">{{ error }}</p>
+    <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
   </section>
 </template>

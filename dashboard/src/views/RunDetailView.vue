@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -421,7 +422,7 @@ onUnmounted(stopPolling)
       :text="error ?? undefined"
     />
     <template v-else>
-      <p v-if="error" class="page-error">{{ error }}</p>
+      <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
 
       <section class="panel run-status-panel" :class="run.status" aria-live="polite">
         <div class="run-status-line">

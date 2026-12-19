@@ -944,15 +944,6 @@ body .account-menu {
   color: var(--muted);
   font-size: var(--text-xs);
 } /* Rows share the list's columns, so schedules and pills line up. */
-.page-error {
-  margin: 0 0 16px;
-  padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--white-3);
-  color: var(--ink);
-  font-size: var(--text-xs);
-}
 .table-panel {
   overflow: hidden;
 }
@@ -1977,34 +1968,41 @@ body .p-select-overlay .p-select-header .p-inputtext {
   }
 }
 
-/* Run detail */
-.page-notice {
+/* Notices: an error, a warning or a confirmation about the page. The tone colours the
+   border and the icon. */
+.notice {
+  --tone: var(--mint);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 12px;
   margin: 0 0 16px;
   padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--mint) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
   border-radius: var(--radius-md);
   background: var(--white-3);
   color: var(--ink);
   font-size: var(--text-sm);
 }
-.page-notice > .app-icon {
-  color: var(--mint);
+.notice.error {
+  --tone: var(--danger);
+}
+.notice.warning {
+  --tone: var(--amber);
+}
+.notice > .app-icon {
+  color: var(--tone);
   font-size: 16px;
 }
-.page-notice.error {
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+.notice > .app-icon {
+  flex: none;
 }
-.page-notice.error > .app-icon {
-  color: var(--danger);
-}
-.page-notice > span {
-  flex: 1;
+/* Narrow enough to stay beside the icon on a phone. Actions wrap under it. */
+.notice > span {
+  flex: 1 1 12rem;
   min-width: 0;
 }
-.page-notice-close {
+.notice-close {
   display: grid;
   place-items: center;
   width: 26px;
@@ -2016,29 +2014,30 @@ body .p-select-overlay .p-select-header .p-inputtext {
   color: var(--muted);
   cursor: pointer;
 }
-.page-notice-close:hover {
+.notice-close:hover {
   color: var(--ink);
   background: var(--white-8);
 }
 /* A notice over the page, so the rows under the reader's pointer stay put. */
-.page-notice.floating {
+.notice.floating {
   position: fixed;
   right: 24px;
   bottom: 24px;
   z-index: 30;
+  flex-wrap: nowrap;
   max-width: min(440px, calc(100vw - 32px));
   margin: 0;
   background: var(--raised);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 @media (max-width: 800px) {
-  .page-notice.floating {
+  .notice.floating {
     right: 16px;
     bottom: 16px;
     left: 16px;
     max-width: none;
   }
-  .page-notice.floating .page-notice-close {
+  .notice.floating .notice-close {
     width: 40px;
     height: 40px;
   }
@@ -3491,25 +3490,6 @@ summary.run-step-row::-webkit-details-marker {
 }
 .job-review-heading > .p-button {
   flex-shrink: 0;
-}
-.page-warning {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin: 0 0 16px;
-  padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--white-3);
-  color: var(--ink);
-  font-size: var(--text-sm);
-}
-.page-warning > .app-icon {
-  color: var(--amber);
-}
-.page-warning > span {
-  flex: 1 1 240px;
 }
 .capability-review-row {
   grid-template-columns: minmax(0, 1fr) minmax(180px, 260px) auto auto;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
 import ListRow from './ListRow.vue'
 import { onMounted, ref } from 'vue'
 import Button from 'primevue/button'
@@ -56,7 +57,7 @@ onMounted(load)
 </script>
 
 <template>
-  <p v-if="error" class="page-error">{{ error }}</p>
+  <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
   <div class="data-list inset member-list">
     <ListRow v-for="member in members" :key="member.id" compact>
       <template #lead>

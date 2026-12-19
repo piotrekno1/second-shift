@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
 // Job rows with their access review and Run button. The Jobs page and a
 // repository's page both use it, so a job looks and acts the same in both.
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -106,18 +107,27 @@ async function runNow(jobId: number): Promise<void> {
 </script>
 
 <template>
-  <p v-if="error" class="page-error">{{ error }}</p>
-  <p v-if="startedRun" class="page-notice floating" role="status">
-    <AppIcon name="play-circle-outline" />
-    <span v-if="startedRun.started">Run #{{ startedRun.id }} of {{ startedRun.job }} started.</span>
-    <span v-else>Run #{{ startedRun.id }} of {{ startedRun.job }} is still in progress.</span>
-    <RouterLink :to="`/runs/${startedRun.id}`" class="detail-link"
-      >View run <AppIcon name="arrow-right"
-    /></RouterLink>
-    <button type="button" class="page-notice-close" aria-label="Dismiss" @click="startedRun = null">
-      <AppIcon name="close" />
-    </button>
-  </p>
+  <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
+  <PageNotice
+    v-if="startedRun"
+    tone="success"
+    icon="play-circle-outline"
+    floating
+    dismissible
+    @close="startedRun = null"
+  >
+    <template v-if="startedRun.started"
+      >Run #{{ startedRun.id }} of {{ startedRun.job }} started.</template
+    >
+    <template v-else
+      >Run #{{ startedRun.id }} of {{ startedRun.job }} is still in progress.</template
+    >
+    <template #actions>
+      <RouterLink :to="`/runs/${startedRun.id}`" class="detail-link"
+        >View run <AppIcon name="arrow-right"
+      /></RouterLink>
+    </template>
+  </PageNotice>
   <div class="data-list">
     <template v-for="group in jobGroups" :key="group.id">
       <div v-if="group.name" class="job-group-head">

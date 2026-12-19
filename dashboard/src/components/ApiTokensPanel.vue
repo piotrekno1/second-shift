@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
 import ListRow from './ListRow.vue'
 import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
@@ -122,6 +123,6 @@ onMounted(load)
       No API tokens yet. Create a token to give your agent access to SecondShift.
     </p>
 
-    <p v-if="error" class="page-error">{{ error }}</p>
+    <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
   </section>
 </template>

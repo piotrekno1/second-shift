@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageNotice from './PageNotice.vue'
 import AppIcon from './AppIcon.vue'
 import { ref } from 'vue'
 import Button from 'primevue/button'
@@ -43,6 +44,6 @@ async function create(): Promise<void> {
         <template #icon><AppIcon name="plus" /></template>
       </Button>
     </div>
-    <p v-if="error" class="page-error">{{ error }}</p>
+    <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
   </form>
 </template>
