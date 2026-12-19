@@ -102,7 +102,7 @@ const allRuns = Object.values(runs)
 
       <GallerySample
         title="Compact rows with actions"
-        note="Settings lists. Buttons and a menu sit at the end and go under the title on a phone."
+        note="Settings lists. A row without a menu keeps its place, so buttons line up. On a phone they go under the title."
       >
         <section class="panel services-panel">
           <PanelHeader title="Connections" :count="3" />
@@ -147,19 +147,22 @@ const allRuns = Object.values(runs)
                 </template>
               </ListRow>
             </article>
-            <article class="need unavailable">
+            <article class="need">
               <ListRow class="need-row" compact>
                 <template #lead>
-                  <div class="row-glyph"><AppIcon name="webhook" /></div>
+                  <div class="row-glyph"><AppIcon name="github" /></div>
                 </template>
                 <div class="need-primary">
-                  <strong class="connection-name">a-slack-workspace-with-a-long-name</strong>
-                  <span>Chat · Slack → #engineering-notifications-for-the-platform-team</span>
+                  <strong class="connection-name">GitHub tools</strong>
+                  <span
+                    >Let jobs read pull requests, commits and Actions runs. Each job reads only its
+                    own repository.</span
+                  >
                 </div>
-                <template #status><StatusPill status="unconfigured" label="Missing" /></template>
+                <template #status><StatusPill status="pending" label="Off" /></template>
                 <template #actions>
                   <div class="need-actions">
-                    <Button label="Connect" size="small" severity="secondary" />
+                    <Button label="Turn on" size="small" />
                   </div>
                 </template>
               </ListRow>

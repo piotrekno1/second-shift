@@ -2635,6 +2635,14 @@ summary.run-step-row::-webkit-details-marker {
   flex: 0 0 176px;
   justify-content: flex-end;
 }
+/* In a list where some rows end in a menu, a row without one keeps its place,
+   so every row's button ends at the same edge. */
+.need-list:has(.need-actions > .icon-action[aria-haspopup='menu'])
+  .need-actions:not(:has(> .icon-action[aria-haspopup='menu']))::after {
+  content: '';
+  flex: none;
+  width: 30px;
+}
 @container (max-width: 640px) {
   /* Status and a menu share the line under the text. Labelled buttons get their own. */
   .need > .list-row.compact {
