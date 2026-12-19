@@ -1948,9 +1948,13 @@ body .p-select-overlay .p-select-header .p-inputtext {
 .notice > .app-icon {
   flex: none;
 }
+/* An action link keeps its arrow beside its label. */
+.notice .detail-link {
+  white-space: nowrap;
+}
 /* Narrow enough to stay beside the icon on a phone. Actions wrap under it. */
 .notice > span {
-  flex: 1 1 12rem;
+  flex: 1 1 10rem;
   min-width: 0;
 }
 .notice-close {
