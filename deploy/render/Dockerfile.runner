@@ -1,0 +1,9 @@
+# Match the version pinned in deploy/hosted/compose.env.example and render.yaml.
+FROM ghcr.io/piotrekno1/second-shift:0.2.0rc3
+
+USER root
+# The runner settings read this packaged file from SECONDSHIFT_DATA_DIR.
+RUN python -c 'from secondshift.config.first_run import default_runner_images; from pathlib import Path; Path("/var/lib/secondshift/runner.env").write_text(default_runner_images())'
+
+# Initialize the mounted disk, then run the runner as the release image's user.
+CMD ["/bin/sh", "-ec", "install -d -m 0700 -o 10001 -g 10001 /var/lib/secondshift/runner; exec setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs gunicorn --config python:secondshift.config.gunicorn"]

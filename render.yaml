@@ -1,0 +1,203 @@
+services:
+  - name: secondshift-web
+    type: web
+    runtime: image
+    image: &secondshift_image
+      url: ghcr.io/piotrekno1/second-shift:0.2.0rc3
+    plan: starter
+    region: oregon
+    healthCheckPath: /-/health/up/
+    preDeployCommand: python manage.py migrate --noinput
+    dockerCommand: >-
+      /bin/sh -ec 'export SECONDSHIFT_RUNNER_SERVICE_URL="http://$SECOND_SHIFT_RUNNER_ADDRESS";
+      exec gunicorn --config python:secondshift.config.gunicorn'
+    envVars:
+      - fromGroup: secondshift-control-keys
+      - key: SECONDSHIFT_SERVICE
+        value: web
+      - key: SECONDSHIFT_HTTP_BIND
+        value: "0.0.0.0:8000"
+      - key: PORT
+        value: "8000"
+      - key: SECONDSHIFT_HTTP_TIMEOUT_SECONDS
+        value: "300"
+      - key: SECONDSHIFT_TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: SECONDSHIFT_PUBLIC_URL
+        fromService: &public_url
+          name: secondshift-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: SECONDSHIFT_DATABASE_URL
+        fromDatabase: &control_database
+          name: secondshift-control-db
+          property: connectionString
+      - key: SECOND_SHIFT_RUNNER_ADDRESS
+        fromService: &runner_address
+          name: secondshift-runner
+          type: pserv
+          property: hostport
+      - key: SECONDSHIFT_RUNNER_SERVICE_TOKEN
+        fromService: &runner_token
+          name: secondshift-runner
+          type: pserv
+          envVarKey: SECONDSHIFT_RUNNER_SERVICE_TOKEN
+      - &s3_storage
+        key: SECONDSHIFT_ARTIFACT_STORAGE
+        value: s3
+      - key: SECONDSHIFT_ARTIFACT_BUCKET
+        sync: false
+      - key: SECONDSHIFT_ARTIFACT_REGION
+        sync: false
+      - key: SECONDSHIFT_ARTIFACT_ENDPOINT_URL
+        sync: false
+      - key: SECONDSHIFT_ARTIFACT_ACCESS_KEY_ID
+        sync: false
+      - key: SECONDSHIFT_ARTIFACT_SECRET_ACCESS_KEY
+        sync: false
+      - &s3_addressing_style
+        key: SECONDSHIFT_ARTIFACT_ADDRESSING_STYLE
+        value: auto
+
+  - name: secondshift-gateway
+    type: pserv
+    runtime: image
+    image: *secondshift_image
+    plan: starter
+    region: oregon
+    dockerCommand: >-
+      /bin/sh -ec 'export SECONDSHIFT_RUNNER_SERVICE_URL="http://$SECOND_SHIFT_RUNNER_ADDRESS";
+      exec gunicorn --config python:secondshift.config.gunicorn'
+    envVars:
+      - fromGroup: secondshift-control-keys
+      - key: SECONDSHIFT_SERVICE
+        value: gateway
+      - key: SECONDSHIFT_HTTP_BIND
+        value: "0.0.0.0:8001"
+      - key: SECONDSHIFT_HTTP_GRACEFUL_TIMEOUT_SECONDS
+        value: "600"
+      - key: SECONDSHIFT_ALLOWED_HOSTS
+        fromService:
+          name: secondshift-gateway
+          type: pserv
+          property: host
+      - key: SECONDSHIFT_DATABASE_URL
+        fromDatabase: *control_database
+      - key: SECOND_SHIFT_RUNNER_ADDRESS
+        fromService: *runner_address
+      - key: SECONDSHIFT_RUNNER_SERVICE_TOKEN
+        fromService: *runner_token
+
+  - name: secondshift-worker
+    type: worker
+    runtime: image
+    image: *secondshift_image
+    plan: starter
+    region: oregon
+    dockerCommand: >-
+      /bin/sh -ec 'export SECONDSHIFT_RUNNER_SERVICE_URL="http://$SECOND_SHIFT_RUNNER_ADDRESS";
+      export SECONDSHIFT_MODEL_GATEWAY_URL="http://$SECOND_SHIFT_GATEWAY_ADDRESS";
+      exec python manage.py run_dbos_worker'
+    envVars:
+      - fromGroup: secondshift-control-keys
+      - key: SECONDSHIFT_SERVICE
+        value: worker
+      - key: SECONDSHIFT_PUBLIC_URL
+        fromService: *public_url
+      - key: SECONDSHIFT_DATABASE_URL
+        fromDatabase: *control_database
+      - key: SECOND_SHIFT_RUNNER_ADDRESS
+        fromService: *runner_address
+      - key: SECONDSHIFT_RUNNER_SERVICE_TOKEN
+        fromService: *runner_token
+      - key: SECOND_SHIFT_GATEWAY_ADDRESS
+        fromService:
+          name: secondshift-gateway
+          type: pserv
+          property: hostport
+      - *s3_storage
+      - key: SECONDSHIFT_ARTIFACT_BUCKET
+        fromService:
+          name: secondshift-web
+          type: web
+          envVarKey: SECONDSHIFT_ARTIFACT_BUCKET
+      - key: SECONDSHIFT_ARTIFACT_REGION
+        fromService:
+          name: secondshift-web
+          type: web
+          envVarKey: SECONDSHIFT_ARTIFACT_REGION
+      - key: SECONDSHIFT_ARTIFACT_ENDPOINT_URL
+        fromService:
+          name: secondshift-web
+          type: web
+          envVarKey: SECONDSHIFT_ARTIFACT_ENDPOINT_URL
+      - key: SECONDSHIFT_ARTIFACT_ACCESS_KEY_ID
+        fromService:
+          name: secondshift-web
+          type: web
+          envVarKey: SECONDSHIFT_ARTIFACT_ACCESS_KEY_ID
+      - key: SECONDSHIFT_ARTIFACT_SECRET_ACCESS_KEY
+        fromService:
+          name: secondshift-web
+          type: web
+          envVarKey: SECONDSHIFT_ARTIFACT_SECRET_ACCESS_KEY
+      - *s3_addressing_style
+
+  - name: secondshift-runner
+    type: pserv
+    runtime: docker
+    dockerfilePath: ./deploy/render/Dockerfile.runner
+    autoDeployTrigger: "off"
+    plan: starter
+    region: oregon
+    preDeployCommand: >-
+      setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs
+      python manage.py migrate --noinput --settings=secondshift.config.settings.runner
+    disk:
+      name: runner-data
+      mountPath: /var/lib/secondshift/runner
+      sizeGB: 1
+    envVars:
+      - key: SECONDSHIFT_SERVICE
+        value: runner
+      - key: SECONDSHIFT_HTTP_BIND
+        value: "0.0.0.0:8002"
+      - key: SECONDSHIFT_HTTP_PROCESSES
+        value: "1"
+      - key: SECONDSHIFT_HTTP_TIMEOUT_SECONDS
+        value: "180"
+      - key: SECONDSHIFT_RUNNER_ALLOWED_HOSTS
+        fromService:
+          name: secondshift-runner
+          type: pserv
+          property: host
+      - key: SECONDSHIFT_RUNNER_DATABASE_URL
+        fromDatabase:
+          name: secondshift-runner-db
+          property: connectionString
+      - key: SECONDSHIFT_RUNNER_SERVICE_TOKEN
+        generateValue: true
+      - key: SECONDSHIFT_RUNNER_SANDBOX_BACKEND
+        value: namespace
+      - key: SECONDSHIFT_RUNNER_NAMESPACE_TOKEN
+        sync: false
+
+databases:
+  - name: secondshift-control-db
+    plan: basic-256mb
+    region: oregon
+    postgresMajorVersion: "18"
+    ipAllowList: []
+  - name: secondshift-runner-db
+    plan: basic-256mb
+    region: oregon
+    postgresMajorVersion: "18"
+    ipAllowList: []
+
+envVarGroups:
+  - name: secondshift-control-keys
+    envVars:
+      - key: SECONDSHIFT_SECRET_KEY
+        generateValue: true
+      - key: SECONDSHIFT_ENCRYPTION_KEY
+        generateValue: true
