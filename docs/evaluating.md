@@ -71,22 +71,25 @@ The security model also lists the [remaining risks](security-model.md#remaining-
 The main one: an agent can misuse any tool an owner approved, within the
 restrictions set on it. Approve read-only tools where you can.
 
-## Spend is capped per run
+## See and limit model spend
 
-Each run has a limit on model calls, tool calls, tokens and time. Owners set
-defaults for the workspace and override them per job. The server operator sets
-the maximum for each. A run that uses its budget stops and keeps the work it
-has done so far.
+Runs on API-key models with known prices have a **$2 spend limit by default**.
+Owners can configure the limit for the workspace and override it per job, up
+to the server maximum. The request that crosses the limit can finish before
+the run stops. Subscription runs and models without known prices use the other
+[run limits](spend.md#run-limits) for model calls, tool calls, tokens and time.
 
-![A run that failed as Budget used up after 2.1M of a 2M token budget, with a link to change the job's limits](screenshots/control/run-budget-used-up.png)
+A job shows what a run typically costs, based on recent runs, and warns when
+a schedule change raises its projected monthly cost. The dashboard's **Spend**
+page shows model spend so far this month and forecasts the full month's spend,
+with a breakdown by repository and job.
+
+![The Spend page shows this month's model spend and forecast, a daily comparison with last month, and estimated costs by repository and job.](screenshots/control/spend-page.png)
 
 Webhook triggers have a cap on runs per hour, and subscription logins a cap on
-runs per day. The worker runs two runs at once by default.
-
-The Overview shows the last seven days of model spend, per job, against the
-week before. There is no workspace-wide budget per day or month, so also set a
-spending limit with your model provider. [Spend](spend.md) covers every
-setting.
+runs per day. The worker runs two runs at once by default. SecondShift has no
+daily or monthly workspace-wide dollar cap, so set a spending limit with your
+model provider as well. See [Spend](spend.md) for all settings.
 
 ## Who does what
 

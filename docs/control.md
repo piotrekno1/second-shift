@@ -8,9 +8,9 @@ What a job can reach, call and spend is set in four places:
   view, and what API tokens can do. Set by workspace owners.
 - **[Services](services.md)**: which tools a job may call, and with which
   arguments. Set by workspace owners.
-- **[Spend](spend.md)**: model calls, tool calls, tokens and time per run,
-  runs per hour and per day, and which models. Set by owners and admins,
-  within the server's maximums.
+- **[Spend](spend.md)**: limits on model calls, tool calls, tokens, time and
+  model spend per run, plus limits on run frequency and which models can be
+  used. Owners and admins set these within the server's maximums.
 - **[Sandbox and compute](sandbox.md)**: what a run's commands can reach, and
   the memory, CPU and images they get. Set by the server operator.
 
@@ -27,9 +27,13 @@ the next run. A run keeps the plan it started with.
    for connections that can change data.
 4. [Restrict the arguments](services.md#restrict-arguments) that pick a target,
    such as a project or channel.
-5. Run the job once with **Run now**. Read its timeline and its usage against
-   its [limits](spend.md#run-limits), and adjust them.
-6. Then turn on its schedule or trigger.
+5. Run the job once with **Run now**. Review its timeline, usage and any
+   measured cost against its [run limits](spend.md#run-limits), and adjust
+   the limits as needed.
+6. Use the job's [recent-run estimate](spend.md#before-a-run-starts) to gauge
+   what it will cost at your planned frequency. Then turn on the schedule or
+   trigger. See [Spend](spend.md#see-what-you-spend) for the monthly forecast
+   and schedule-change warnings.
 
 ## Stop a run
 
