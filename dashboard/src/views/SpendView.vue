@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import ListRow from '../components/ListRow.vue'
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -110,7 +111,7 @@ onMounted(async () => {
         <SpendChart :report="report" :month="month" :last-month="lastMonth" />
       </section>
 
-      <section class="panel spend-section">
+      <section class="panel list-panel spend-section">
         <PanelHeader
           title="By repository and job"
           description="Spent so far, plus the rest of the month at the recent pace."
@@ -121,54 +122,64 @@ onMounted(async () => {
           title="No jobs yet"
           text="Add a repository with jobs to see what they cost."
         />
-        <div v-if="hasJobs" class="forecast-row forecast-columns" aria-hidden="true">
-          <span>Job</span><span>Spent in {{ month }}</span
-          ><span>{{ month }} forecast</span>
-        </div>
-        <div v-for="repository in report.repositories" :key="repository.repository_id">
-          <div class="spend-group">
-            <RouterLink :to="`/repositories/${repository.repository_id}`">{{
-              repository.repository
-            }}</RouterLink>
+        <div v-if="hasJobs" class="data-list">
+          <!-- Column headings, laid out like the rows below them. -->
+          <div class="list-row forecast-columns" aria-hidden="true">
+            <span class="row-main">Job</span
+            ><span class="row-cell spent-cell">Spent in {{ month }}</span
+            ><span class="row-cell forecast-cell">{{ month }} forecast</span
+            ><span class="chevron-space" />
+          </div>
+          <template v-for="repository in report.repositories" :key="repository.repository_id">
+            <div class="job-group-head spend-group">
+              <RouterLink :to="`/repositories/${repository.repository_id}`">{{
+                repository.repository
+              }}</RouterLink>
+              <span
+                >{{ formatCost(repository.spend_usd) }} spent · about
+                {{ roughCost(repository.forecast_usd) }} forecast</span
+              >
+            </div>
+            <ListRow
+              v-for="job in repository.jobs"
+              :key="job.job_id"
+              compact
+              :to="`/jobs/${job.job_id}`"
+              :label="`Open ${job.job}`"
+            >
+              <span class="row-title">{{ job.job }}</span>
+              <template #cells>
+                <span class="row-cell spent-cell">
+                  <strong>{{ spentText(job).text }}</strong>
+                  <small>{{ spentText(job).detail }}</small>
+                </span>
+                <span class="row-cell forecast-cell">
+                  <strong>{{ forecastText(job).text }}</strong>
+                  <small :class="{ warn: forecastText(job).warn }">{{
+                    forecastText(job).detail
+                  }}</small>
+                  <small v-if="scheduleChange(job)" :class="{ warn: scheduleChange(job)?.raised }"
+                    >Schedule changed {{ scheduleChange(job)?.when }}. It was
+                    {{ scheduleChange(job)?.before }} a month</small
+                  >
+                </span>
+              </template>
+            </ListRow>
+          </template>
+          <div
+            v-if="report.ad_hoc_runs || report.ad_hoc_spend_usd"
+            class="job-group-head spend-group"
+          >
+            <span>Ad hoc runs, outside any job</span>
             <span
-              >{{ formatCost(repository.spend_usd) }} spent · about
-              {{ roughCost(repository.forecast_usd) }} forecast</span
+              >{{ formatCost(report.ad_hoc_spend_usd) }} spent ·
+              {{ countLabel(report.ad_hoc_runs, 'run') }}</span
             >
           </div>
-          <RouterLink
-            v-for="job in repository.jobs"
-            :key="job.job_id"
-            :to="`/jobs/${job.job_id}`"
-            class="forecast-row"
-          >
-            <strong class="forecast-name">{{ job.job }}</strong>
-            <span class="forecast-cell">
-              <strong>{{ spentText(job).text }}</strong>
-              <small>{{ spentText(job).detail }}</small>
-            </span>
-            <span class="forecast-cell">
-              <strong>{{ forecastText(job).text }}</strong>
-              <small :class="{ warn: forecastText(job).warn }">{{
-                forecastText(job).detail
-              }}</small>
-              <small v-if="scheduleChange(job)" :class="{ warn: scheduleChange(job)?.raised }"
-                >Schedule changed {{ scheduleChange(job)?.when }}. It was
-                {{ scheduleChange(job)?.before }} a month</small
-              >
-            </span>
-            <AppIcon name="chevron-right" class="row-chevron" />
-          </RouterLink>
-        </div>
-        <div v-if="report.ad_hoc_runs || report.ad_hoc_spend_usd" class="spend-group">
-          <span>Ad hoc runs, outside any job</span>
-          <span
-            >{{ formatCost(report.ad_hoc_spend_usd) }} spent ·
-            {{ countLabel(report.ad_hoc_runs, 'run') }}</span
-          >
         </div>
       </section>
 
-      <section class="panel spend-section">
+      <section class="panel list-panel spend-section">
         <PanelHeader
           title="By model"
           description="What each model provider and model cost this month."
@@ -179,21 +190,17 @@ onMounted(async () => {
           title="No model calls this month"
           text="Runs on a subscription login don't call a model provider directly."
         />
-        <div
-          v-for="row in report.models"
-          :key="`${row.connection_id}-${row.model}`"
-          class="forecast-row model-row"
-        >
-          <span class="forecast-cell">
-            <strong>{{ row.model }}</strong>
-            <small>{{ row.connection }}</small>
-          </span>
-          <span class="forecast-cell">
-            <small>{{ modelDetail(row) }}</small>
-          </span>
-          <strong class="forecast-value">{{
-            formatCost(row.spend_usd, row.unpriced_requests > 0)
-          }}</strong>
+        <div v-else class="data-list">
+          <ListRow v-for="row in report.models" :key="`${row.connection_id}-${row.model}`" compact>
+            <span class="row-title">{{ row.model }}</span>
+            <span class="row-meta">{{ row.connection }}</span>
+            <template #cells>
+              <small class="row-cell model-detail">{{ modelDetail(row) }}</small>
+              <strong class="row-cell model-cost">{{
+                formatCost(row.spend_usd, row.unpriced_requests > 0)
+              }}</strong>
+            </template>
+          </ListRow>
         </div>
       </section>
     </template>
@@ -209,6 +216,8 @@ onMounted(async () => {
 }
 .spend-section {
   margin-bottom: 16px;
+}
+.spend-section:not(.list-panel) {
   padding: 20px;
 }
 .spend-group {
@@ -216,66 +225,49 @@ onMounted(async () => {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 16px;
-  padding: 16px 4px 8px;
-  border-top: 1px solid var(--white-8);
-  color: var(--subtle);
-  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 .spend-group > a,
 .spend-group > span:first-child {
   color: var(--ink);
-  font-size: var(--text-sm);
   font-weight: 600;
 }
-.forecast-row {
-  display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) minmax(200px, 1.4fr) 18px;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 4px;
-  border-radius: var(--radius-md);
-  color: inherit;
-}
-a.forecast-row:hover {
-  background: var(--white-6);
-}
-a.forecast-row:hover .row-chevron {
-  color: var(--ink);
-}
 .forecast-columns {
-  padding-bottom: 8px;
+  padding-block: 0 8px;
   color: var(--subtle);
   font-size: var(--text-xs);
 }
-.model-row {
-  grid-template-columns: minmax(160px, 1.4fr) minmax(140px, 1fr) 90px;
-  border-top: 1px solid var(--white-8);
+.chevron-space {
+  flex: 0 0 16px;
 }
-.forecast-name {
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.spent-cell,
 .forecast-cell {
   display: flex;
   flex-direction: column;
-  min-width: 0;
   font-variant-numeric: tabular-nums;
 }
-.forecast-cell strong {
+.spent-cell {
+  flex: 1 1 0;
+}
+.forecast-cell {
+  flex: 1.4 1 0;
+}
+:is(.spent-cell, .forecast-cell) strong {
   font-size: var(--text-sm);
 }
-.forecast-cell small {
+:is(.spent-cell, .forecast-cell) small,
+.model-detail {
   color: var(--subtle);
   font-size: var(--text-xs);
 }
-.forecast-cell small.warn {
+:is(.spent-cell, .forecast-cell) small.warn {
   color: var(--amber);
 }
-.forecast-value {
+.model-detail {
+  flex: 1 1 0;
+}
+.model-cost {
+  flex: 0 0 90px;
   font-size: var(--text-sm);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -285,25 +277,13 @@ a.forecast-row:hover .row-chevron {
   .spend-stats.with-left-out {
     grid-template-columns: 1fr;
   }
-  .forecast-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 4px 16px;
-  }
-  .forecast-name {
-    grid-column: 1 / -1;
-  }
+}
+@container (max-width: 640px) {
   .forecast-columns {
     display: none;
   }
-  .forecast-row .row-chevron {
-    display: none;
-  }
-  .model-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .model-row > .forecast-cell:nth-child(2) {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  .model-cost {
+    text-align: left;
   }
 }
 </style>

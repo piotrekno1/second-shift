@@ -584,7 +584,7 @@ onMounted(async () => {
         </dl>
       </section>
 
-      <section class="panel repository-jobs-panel">
+      <section class="panel list-panel repository-jobs-panel">
         <PanelHeader title="Discovered jobs">
           <a v-if="manifestUrl" :href="manifestUrl" target="_blank" rel="noopener"
             >View {{ repository.config_path }}</a

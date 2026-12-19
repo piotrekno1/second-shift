@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import FilterChips from '../components/FilterChips.vue'
+import ListRow from '../components/ListRow.vue'
 import PageHeader from '../components/PageHeader.vue'
 import SearchInput from '../components/SearchInput.vue'
 import StatusPill from '../components/StatusPill.vue'
@@ -90,6 +91,10 @@ const repositoriesSubtitle = computed(() => {
   if (disabled) parts.push(`${disabled} paused`)
   return parts.join(' · ')
 })
+
+function jobCount(repository: Repository): string {
+  return repository.revision ? countLabel(repository.job_count, 'job') : 'No jobs'
+}
 </script>
 
 <template>
@@ -129,48 +134,55 @@ const repositoriesSubtitle = computed(() => {
     </div>
     <section v-if="visibleRepositories.length" class="panel table-panel">
       <div class="data-list">
-        <RouterLink
+        <ListRow
           v-for="repository in visibleRepositories"
           :key="repository.id"
-          :to="`/repositories/${repository.id}`"
           class="repository-row"
+          :to="`/repositories/${repository.id}`"
+          :label="`Open ${repository.display_name}`"
         >
-          <span class="row-glyph"
-            ><AppIcon :name="repository.source_type === 'local' ? 'folder-outline' : 'github'"
-          /></span>
+          <template #lead>
+            <span class="row-glyph"
+              ><AppIcon :name="repository.source_type === 'local' ? 'folder-outline' : 'github'"
+            /></span>
+          </template>
           <!-- The full path is long and shown on the repository page, so the row keeps it in a tooltip. -->
-          <div class="repository-row-main" :title="repository.local_path ?? undefined">
-            <strong>{{ repository.display_name }}</strong>
-            <span
-              >{{ repository.source_type === 'local' ? 'Local' : 'GitHub' }} ·
-              {{ repository.default_branch }}</span
-            >
-          </div>
-          <span v-if="!repository.revision" class="repository-row-jobs">No jobs</span>
-          <span v-else class="repository-row-jobs">{{
-            countLabel(repository.job_count, 'job')
-          }}</span>
-          <span
-            v-if="repository.last_synced_at"
-            class="repository-row-sync"
-            :title="`${formatDate(repository.last_synced_at)} · ${utcTitle(repository.last_synced_at)}`"
-            >Synced {{ formatRelative(repository.last_synced_at) }}</span
+          <RouterLink
+            :to="`/repositories/${repository.id}`"
+            class="row-title"
+            :title="repository.local_path ?? undefined"
+            >{{ repository.display_name }}</RouterLink
           >
-          <span v-else class="repository-row-sync">Not synced</span>
-          <!-- Active means little while no valid .secondshift.yaml has synced, so that comes first. -->
-          <StatusPill
-            v-if="repository.enabled && !repository.revision"
-            status="warning"
-            label="Needs config"
-            title="No valid .secondshift.yaml has synced yet"
-          />
-          <StatusPill
-            v-else
-            :status="repository.enabled ? 'enabled' : 'disabled'"
-            :label="repository.enabled ? 'Active' : 'Paused'"
-          />
-          <AppIcon name="chevron-right" class="row-chevron" />
-        </RouterLink>
+          <span class="row-meta"
+            >{{ repository.source_type === 'local' ? 'Local' : 'GitHub' }} ·
+            {{ repository.default_branch
+            }}<span class="repository-jobs-inline"> · {{ jobCount(repository) }}</span></span
+          >
+          <template #cells>
+            <span class="row-cell repository-jobs">{{ jobCount(repository) }}</span>
+            <span
+              v-if="repository.last_synced_at"
+              class="row-cell repository-sync"
+              :title="`${formatDate(repository.last_synced_at)} · ${utcTitle(repository.last_synced_at)}`"
+              >Synced {{ formatRelative(repository.last_synced_at) }}</span
+            >
+            <span v-else class="row-cell repository-sync">Not synced</span>
+          </template>
+          <template #status>
+            <!-- Active means little while no valid .secondshift.yaml has synced, so that comes first. -->
+            <StatusPill
+              v-if="repository.enabled && !repository.revision"
+              status="warning"
+              label="Needs config"
+              title="No valid .secondshift.yaml has synced yet"
+            />
+            <StatusPill
+              v-else
+              :status="repository.enabled ? 'enabled' : 'disabled'"
+              :label="repository.enabled ? 'Active' : 'Paused'"
+            />
+          </template>
+        </ListRow>
       </div>
     </section>
     <section v-else-if="app.repositories.length && filtered" class="card-grid">
@@ -196,3 +208,32 @@ const repositoriesSubtitle = computed(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+.repository-jobs,
+.repository-sync {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.repository-jobs {
+  flex: 0 0 72px;
+}
+.repository-sync {
+  flex: 0 0 140px;
+}
+.repository-jobs-inline {
+  display: none;
+}
+/* On a phone the job count joins the meta line and the sync time goes. */
+@container (max-width: 640px) {
+  .repository-jobs,
+  .repository-sync {
+    display: none;
+  }
+  .repository-jobs-inline {
+    display: inline;
+  }
+}
+</style>

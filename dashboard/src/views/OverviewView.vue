@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import ListRow from '../components/ListRow.vue'
 import AppIcon from '../components/AppIcon.vue'
 import Button from 'primevue/button'
 import { computed, ref, watch } from 'vue'
@@ -89,7 +90,8 @@ function closeAgentCard(): void {
 // Soonest first. Jobs without a next run (just enabled, not yet scheduled) go last.
 const upcoming = computed(() =>
   app.jobs
-    .filter((job) => job.enabled)
+    // Webhook and manual jobs have no next run, so they are not upcoming.
+    .filter((job) => job.enabled && job.next_run_at)
     .sort((a, b) => (a.next_run_at ?? '9999').localeCompare(b.next_run_at ?? '9999'))
     .slice(0, 5),
 )
@@ -203,27 +205,28 @@ const attentionDetail = computed(() => {
         />
       </section>
 
-      <section v-if="approvalJobs.length" class="panel approval-inbox">
+      <section v-if="approvalJobs.length" class="panel list-panel approval-inbox">
         <PanelHeader title="Needs approval">
           <RouterLink :to="{ path: '/jobs', query: { state: 'review' } }"
             >All jobs needing approval</RouterLink
           >
         </PanelHeader>
-        <div class="approval-list">
-          <RouterLink
+        <div class="data-list">
+          <ListRow
             v-for="job in approvalJobs"
             :key="job.id"
+            compact
             :to="{ path: '/jobs', query: { review: String(job.id) } }"
-            class="approval-row"
+            :label="`Review access for ${job.name}`"
           >
-            <div>
-              <strong>{{ job.name }}</strong><span
-                >{{ job.repository }} · needs <code>{{ bindingList(job) }}</code></span
-              >
-            </div>
-            <StatusPill :status="job.grant_status" :label="approvalLabel(job)" />
-            <AppIcon name="chevron-right" />
-          </RouterLink>
+            <span class="row-title">{{ job.name }}</span>
+            <span class="row-meta"
+              >{{ job.repository }} · needs <code>{{ bindingList(job) }}</code></span
+            >
+            <template #status>
+              <StatusPill :status="job.grant_status" :label="approvalLabel(job)" />
+            </template>
+          </ListRow>
         </div>
       </section>
 
@@ -253,7 +256,7 @@ const attentionDetail = computed(() => {
       </section>
 
       <section class="content-grid">
-        <article class="panel span-two recent-runs-panel">
+        <article class="panel list-panel span-two">
           <PanelHeader title="Recent runs">
             <RouterLink to="/runs">All runs</RouterLink>
           </PanelHeader>
@@ -268,32 +271,30 @@ const attentionDetail = computed(() => {
           />
         </article>
 
-        <article class="panel upcoming-panel">
+        <article class="panel list-panel">
           <PanelHeader title="Upcoming">
             <RouterLink to="/jobs">All jobs</RouterLink>
           </PanelHeader>
-          <div v-if="upcoming.length" class="upcoming-list">
-            <RouterLink
+          <div v-if="upcoming.length" class="data-list">
+            <ListRow
               v-for="job in upcoming"
               :key="job.id"
+              compact
               :to="`/jobs/${job.id}`"
-              class="upcoming-row"
+              :label="`Open ${job.name}`"
             >
-              <div class="upcoming-main">
-                <strong>{{ job.name }}</strong>
-                <span :title="utcTitle(job.next_run_at)">{{
-                  formatScheduled(job.next_run_at, job.timezone)
-                }}</span>
-                <small>{{ formatRelative(job.next_run_at) }} · {{ job.repository }}</small>
-              </div>
-              <AppIcon aria-hidden="true" name="chevron-right" class="row-chevron" />
-            </RouterLink>
+              <span class="row-title">{{ job.name }}</span>
+              <span class="row-meta" :title="utcTitle(job.next_run_at)"
+                >{{ formatScheduled(job.next_run_at, job.timezone) }} ·
+                {{ formatRelative(job.next_run_at) }} · {{ job.repository }}</span
+              >
+            </ListRow>
           </div>
           <EmptyState
             v-else
             icon="calendar-blank-outline"
-            title="No job enabled"
-            text="Enable a job to put it on the schedule."
+            title="Nothing scheduled"
+            text="Enabled jobs with a schedule appear here."
           />
         </article>
       </section>
@@ -302,15 +303,6 @@ const attentionDetail = computed(() => {
 </template>
 
 <style scoped>
-.recent-runs-panel {
-  padding: 0;
-  overflow: hidden;
-}
-.recent-runs-panel > .panel-heading {
-  margin: 0;
-  padding: 20px 20px 16px;
-}
-
 .activity-main > strong {
   display: flex;
   align-items: center;

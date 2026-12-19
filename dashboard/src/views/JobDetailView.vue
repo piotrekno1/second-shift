@@ -337,7 +337,7 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
         <div class="run-main">
           <RunOutcomes v-if="job.recent_runs.length" :runs="job.recent_runs" />
 
-          <section class="panel job-runs-panel">
+          <section class="panel list-panel job-runs-panel">
             <PanelHeader title="Recent runs">
               <RouterLink :to="{ path: '/runs', query: { job: job.id } }">All runs</RouterLink>
             </PanelHeader>
