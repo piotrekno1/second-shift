@@ -1,7 +1,19 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+
 // One sample in the component gallery, drawn twice: at the page's width and at 320 px.
 // Lists lay themselves out by their own width, so the narrow copy shows the phone layout.
+// The wide copy is at most as wide as a page's column in the app on a 1440 px screen,
+// and its label gives its width, since lists change layout at 640 and 1000 px.
 defineProps<{ title: string; note?: string }>()
+
+const frame = ref<HTMLElement | null>(null)
+const width = ref(0)
+const observer = new ResizeObserver(([entry]) => {
+  width.value = Math.round(entry.contentRect.width)
+})
+onMounted(() => frame.value && observer.observe(frame.value))
+onBeforeUnmount(() => observer.disconnect())
 </script>
 
 <template>
@@ -9,8 +21,8 @@ defineProps<{ title: string; note?: string }>()
     <h3>{{ title }}</h3>
     <p v-if="note">{{ note }}</p>
     <div class="gallery-frames">
-      <div class="gallery-frame">
-        <span class="gallery-width">Page width</span>
+      <div ref="frame" class="gallery-frame">
+        <span class="gallery-width">Page width · {{ width }} px</span>
         <slot />
       </div>
       <div class="gallery-frame phone">
@@ -41,8 +53,9 @@ p {
   align-items: flex-start;
   gap: 16px;
 }
+/* 1440 px, less the 248 px sidebar and the page's 64 px of padding. */
 .gallery-frame {
-  flex: 1 1 480px;
+  flex: 0 1 1128px;
   min-width: 0;
 }
 .gallery-frame.phone {

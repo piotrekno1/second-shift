@@ -95,7 +95,7 @@ and [MCP reference](docs/mcp.md). The HTTP routers are composed in
   to text, icons, dots, and borders. Pair status color with a label or icon.
 - Build lists, empty states, panel headings and notices from the shared
   components. `/dev/components` on the development server shows each one in
-  every state. Check it before writing new markup, and add a sample there
+  every state, with no backend or sign-in needed. Check it before writing new markup, and add a sample there
   when a component gains a state.
 - Check affected screens in a browser at desktop and narrow mobile widths,
   including 320 px. Check that content fits, navigation and primary actions

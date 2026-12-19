@@ -421,6 +421,10 @@ const allRuns = Object.values(runs)
 </template>
 
 <style scoped>
+/* Without the sidebar, room for a full page column and the phone copy beside it. */
+.gallery-page {
+  width: min(1528px, 100%);
+}
 .gallery-nav {
   display: flex;
   flex-wrap: wrap;

@@ -18,6 +18,13 @@ import SpendView from './views/SpendView.vue'
 import TryView from './views/TryView.vue'
 import ExploreView from './views/ExploreView.vue'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    // The page draws its own frame: no sidebar, and no session needed.
+    bare?: boolean
+  }
+}
+
 export default createRouter({
   history: createWebHistory(),
   routes: [
@@ -42,7 +49,13 @@ export default createRouter({
     { path: '/try', component: TryView },
     // The shared components in every state. Production builds leave the page out.
     ...(import.meta.env.DEV
-      ? [{ path: '/dev/components', component: () => import('./views/ComponentGalleryView.vue') }]
+      ? [
+          {
+            path: '/dev/components',
+            component: () => import('./views/ComponentGalleryView.vue'),
+            meta: { bare: true },
+          },
+        ]
       : []),
     // Ids are numbers, so /runs/abc lands here instead of asking the server.
     { path: '/:unknown(.*)*', component: NotFoundView },
