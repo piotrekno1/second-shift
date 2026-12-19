@@ -2598,8 +2598,11 @@ summary.run-step-row::-webkit-details-marker {
     grid-row: 1;
     grid-column: lead;
   }
+  /* A one-line title centres on its icon. Longer text starts at the top. */
   .list-row > .row-main {
     grid-row: 1;
+    align-self: stretch;
+    justify-content: center;
   }
   /* Status comes right under the title, then the rest. */
   .list-row > .row-status {
