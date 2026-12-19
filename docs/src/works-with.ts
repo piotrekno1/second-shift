@@ -1,4 +1,4 @@
-// The skills, models, tools, delivery targets and coding agents
+// The skills, models, tools, delivery targets, coding agents and sandbox backends
 // SecondShift works with, as the landing pages list them.
 import githubIcon from './assets/brands/github.svg';
 import sentryIcon from './assets/brands/sentry.svg';
@@ -50,5 +50,10 @@ export const stackRows = [
   { label: 'Agents', href: '/docs/mcp/', brands: [
     { name: 'Claude Code', icon: anthropicIcon.src, color: '#ededed' },
     { name: 'Codex', icon: openAiIcon.src, color: '#ededed' },
+  ] },
+  { label: 'Sandbox backends', href: '/docs/sandbox-backends/', brands: [
+    { name: 'Docker + gVisor' },
+    { name: 'Namespace' },
+    { name: 'E2B' },
   ] },
 ];

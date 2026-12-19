@@ -727,7 +727,6 @@ const footerColumns = [
               <a class="button" href={quickstart}>Try it locally →</a>
               <a class="secondary" href={deployment}>Deploy for your team →</a>
             </div>
-            <p class="install-note">Production sandboxes run on <a href="/docs/sandbox-backends/">Docker + gVisor, Namespace, or E2B</a>.</p>
             <div class="install">
               <pre>{installCommands.map((command) => <div><span>$ </span>{command}</div>)}</pre>
               <button class="install-copy" type="button" data-copy={installCommands.join('\n')} aria-label="Copy install commands" title="Copy">
