@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useQuery } from '@pinia/colada'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { fetchRuns } from '../services/runs'
-import { useAppStore } from '../stores/app'
+import { runsQuery } from '../queries/runs'
 import AppIcon from './AppIcon.vue'
 import { RAIL_QUERY, useMediaQuery } from '../composables/useMediaQuery'
 
@@ -11,45 +11,33 @@ import { RAIL_QUERY, useMediaQuery } from '../composables/useMediaQuery'
 const REFRESH_MS = 15_000
 const ACTIVE_REFRESH_MS = 3_000
 const route = useRoute()
-const app = useAppStore()
-const running = ref(0)
-const queued = ref(0)
-
-async function refresh(): Promise<void> {
-  try {
-    // One row is enough: the page carries counts for every status.
-    const page = await fetchRuns({ page_size: 1 })
-    running.value = page.status_counts.running ?? 0
-    queued.value = page.status_counts.queued ?? 0
-  } catch {
-    // Keep the last known count.
-  }
-}
+// One row is enough: the page carries counts for every status. A change to
+// runs refetches it, and a failed check keeps the last counts.
+const { data: page, refetch } = useQuery(runsQuery({ page_size: 1 }))
+const running = computed(() => page.value?.status_counts.running ?? 0)
+const queued = computed(() => page.value?.status_counts.queued ?? 0)
 
 let timer: number | undefined
 function schedule(): void {
   window.clearTimeout(timer)
   timer = window.setTimeout(
     async () => {
-      await refresh()
+      await refetch()
       schedule()
     },
     running.value + queued.value ? ACTIVE_REFRESH_MS : REFRESH_MS,
   )
 }
 async function refreshNow(): Promise<void> {
-  await refresh()
+  await refetch()
   schedule()
 }
-onMounted(() => void refreshNow())
+// Speed up or slow down as soon as the counts change.
+watch(() => running.value + queued.value > 0, schedule, { immediate: true })
 onBeforeUnmount(() => window.clearTimeout(timer))
-// Starting a run changes the page or reloads the store's runs. Check again then.
+// Starting a run changes the page. Check again then.
 watch(
   () => route.fullPath,
-  () => void refreshNow(),
-)
-watch(
-  () => app.runs,
   () => void refreshNow(),
 )
 

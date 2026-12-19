@@ -2,9 +2,11 @@
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListRow from '../components/ListRow.vue'
+import { useQueryCache } from '@pinia/colada'
+import { runsChanged, sharedListsChanged } from '../queries/changes'
 import AppIcon from '../components/AppIcon.vue'
 import Button from 'primevue/button'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useAgentConnectionStore } from '../stores/agentConnection'
 import ExecutionWarning from '../components/ExecutionWarning.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -14,7 +16,7 @@ import SetupChecklist from '../components/SetupChecklist.vue'
 import StatCard from '../components/StatCard.vue'
 import StatusPill from '../components/StatusPill.vue'
 import { useLiveRefresh } from '../composables/useLiveRefresh'
-import { isRunActive } from '../services/runs'
+import { isRunActive } from '../utils/runStatus'
 import { useAppStore } from '../stores/app'
 import { agentCardDismissed, dismissAgentCard } from '../utils/agentSetup'
 import { approvalLabel, waitingCapabilities } from '../utils/readiness'
@@ -43,10 +45,12 @@ const runActive = (): boolean => {
   )
 }
 const repositorySyncing = (): boolean => app.repositories.some((repository) => repository.syncing)
+const cache = useQueryCache()
+const refreshAll = () => sharedListsChanged(cache)
 useLiveRefresh(
-  () => (runActive() && !repositorySyncing() ? app.refreshRuns() : app.refresh()),
+  () => (runActive() && !repositorySyncing() ? runsChanged(cache) : refreshAll()),
   () => runActive() || repositorySyncing(),
-  () => app.refresh(),
+  refreshAll,
 )
 const approvalJobs = computed(() => app.jobs.filter((job) => awaitsApproval(job.grant_status)))
 // Approving cannot start before the binding has a connection, so that comes first.
@@ -57,13 +61,6 @@ const missingConnection = computed(
 const executionBlocked = computed(() => Boolean(app.overview?.execution?.problem))
 const failing = computed(() => app.overview?.failing_jobs ?? [])
 const setup = computed(() => app.setupChecklist)
-// A token made in the agent dialog takes the offer off the page.
-watch(
-  () => agentConnection.visible,
-  (visible) => {
-    if (!visible) void app.refresh()
-  },
-)
 // After setup the agent can run jobs and read reports, so the offer changes. Closing it is remembered here.
 const agentCardClosed = ref(false)
 const showAgentCard = computed(() => {

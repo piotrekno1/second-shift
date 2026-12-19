@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useQueryCache } from '@pinia/colada'
+import { connectionsChanged } from '../queries/changes'
 import DocsLink from './DocsLink.vue'
 import AppIcon from './AppIcon.vue'
 import { computed, ref, watch } from 'vue'
@@ -13,7 +15,7 @@ import {
   fetchWebhookSample,
   testConnection,
   updateWebhook,
-} from '../services/connections'
+} from '../queries/connections'
 import { useAppStore } from '../stores/app'
 import type { Connection, Notice, WebhookSample } from '../types'
 import { DocsPage } from '../utils/docs'
@@ -39,6 +41,7 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [notice: Notice, binding: string]; cancel: [] }>()
 
 const app = useAppStore()
+const cache = useQueryCache()
 // Editing keeps the connection's type. A new one starts on MCP from the
 // header, or on what the binding's jobs request.
 const type = ref<ConnectionType>(
@@ -175,11 +178,12 @@ async function submit(): Promise<void> {
     }
   } catch (submitError) {
     error.value = errorMessage(submitError, 'Unable to save the connection')
+    // A step after the save may have failed, so show what did change.
+    await connectionsChanged(cache)
   } finally {
-    // Refresh first so the parent can find a newly created connection.
-    await app.refresh()
     saving.value = false
   }
+  // The parent refetches. A refetch here could remove this form's row before it says so.
   if (outcome) emit('done', outcome.notice, outcome.binding)
 }
 </script>

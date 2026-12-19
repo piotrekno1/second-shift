@@ -3,6 +3,8 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import ListRow from '../components/ListRow.vue'
 import EmptyState from '../components/EmptyState.vue'
+import { useQueryCache } from '@pinia/colada'
+import { connectionsChanged } from '../queries/changes'
 import AppIcon from '../components/AppIcon.vue'
 import OAuthScopeWarning from '../components/OAuthScopeWarning.vue'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
@@ -24,7 +26,7 @@ import {
   revokeConnection,
   testConnection,
   updateAttribution,
-} from '../services/connections'
+} from '../queries/connections'
 import { useAppStore } from '../stores/app'
 import type { CapabilityNeed, Connection, Notice } from '../types'
 import { DocsPage } from '../utils/docs'
@@ -47,6 +49,7 @@ import { errorMessage } from '../services/api'
 type OpenForm = { mode: 'add' } | { mode: 'need'; binding: string } | { mode: 'edit'; id: number }
 
 const app = useAppStore()
+const cache = useQueryCache()
 // Adding, editing and reconnecting all open the same form.
 const canEdit = computed(() => app.can(Action.AddConnections) && app.can(Action.EditConnections))
 const canTest = computed(() => app.can(Action.TestConnections))
@@ -287,7 +290,7 @@ function turnOnGitHubTools(): Promise<void> {
         require_approval: false,
         auth: 'source',
       })
-      await app.refresh()
+      await connectionsChanged(cache)
       return `GitHub tools on. ${countLabel(connection.available_tools.length, 'tool')} for jobs that name github. Each job reads only its own repository.`
     },
     'Unable to turn on GitHub tools',
@@ -376,7 +379,7 @@ function replaceable(connection: Connection): boolean {
 
 async function tokenReplaced(connection: Connection): Promise<void> {
   openForm.value = null
-  await app.refresh()
+  await connectionsChanged(cache)
   notices[`connection-${connection.id}`] = {
     ok: true,
     text: 'Token replaced. Its repositories keep working.',
@@ -523,9 +526,18 @@ function pendingJobs(need: CapabilityNeed): number {
   ).length
 }
 
-function formDone(notice: Notice, binding: string): void {
+/** Forms save on their own. Refetch, then show the notice on the row it belongs to. */
+async function formDone(notice: Notice, binding: string): Promise<void> {
+  await connectionsChanged(cache)
   const connection = app.connections.find((item) => item.binding_key === binding)
-  const key = openForm.value?.mode === 'need' ? binding : `connection-${connection?.id ?? binding}`
+  // A need that is met leaves the list, so its notice moves to the connection.
+  const needListed = needGroups.value.some((group) =>
+    group.needs.some((need) => need.binding === binding),
+  )
+  const key =
+    openForm.value?.mode === 'need' && needListed
+      ? binding
+      : `connection-${connection?.id ?? binding}`
   notices[key] = notice
   openForm.value = null
 }
@@ -553,7 +565,7 @@ function setAttribution(connection: Connection, attribution: boolean): Promise<v
     `connection-${connection.id}`,
     async () => {
       await updateAttribution(connection.id, attribution)
-      await app.refresh()
+      await connectionsChanged(cache)
       return attribution
         ? 'Pull requests and issues now say SecondShift opened them.'
         : 'Pull requests and issues no longer mention SecondShift. Branches are named after the job.'
@@ -570,7 +582,7 @@ function approve(need: CapabilityNeed): Promise<void> {
       if (!need.connection) throw new Error('Connect this binding first.')
       const count = pendingJobs(need)
       await approveNeed(need, need.connection.id)
-      await app.refresh()
+      await connectionsChanged(cache)
       return `Approved for ${countLabel(count, 'job')}.`
     },
     'Unable to approve',
@@ -584,7 +596,7 @@ function sendTest(connection: Connection, noticeKey: string): Promise<void> {
     async () => {
       const result = await testConnection(connection.id)
       // Checks and deliveries are saved on the connection. Refresh so its pill reflects the result.
-      await app.refresh()
+      await connectionsChanged(cache)
       if (!result.ok) throw new Error(result.message)
       if (connection.provider !== 'webhook') return result.message
       return 'Test message delivered.'
@@ -601,7 +613,7 @@ async function disconnect(connection: Connection): Promise<void> {
     `connection-${connection.id}`,
     async () => {
       await revokeConnection(connection.id)
-      await app.refresh()
+      await connectionsChanged(cache)
       if (connection.auth === 'source')
         return 'GitHub tools off. Turn them on again from the GitHub card.'
       return 'Disconnected. Its stored URL or token was discarded; jobs using it are blocked until you reconnect.'
@@ -617,7 +629,7 @@ async function remove(connection: Connection): Promise<void> {
     `connection-${connection.id}`,
     async () => {
       await deleteConnection(connection.id)
-      await app.refresh()
+      await connectionsChanged(cache)
       return 'Deleted.'
     },
     'Unable to delete',
@@ -627,7 +639,7 @@ async function remove(connection: Connection): Promise<void> {
 async function checkAgain(): Promise<void> {
   busy.value = 'refresh'
   try {
-    await app.refresh()
+    await connectionsChanged(cache)
   } finally {
     busy.value = null
   }

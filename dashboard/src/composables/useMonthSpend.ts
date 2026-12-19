@@ -1,5 +1,6 @@
-import { onMounted, ref, type Ref } from 'vue'
-import { fetchSpend, type SpendScope } from '../services/spend'
+import { useQuery } from '@pinia/colada'
+import { computed, type Ref } from 'vue'
+import { spendQuery, type SpendScope } from '../queries/workspace'
 import type { SpendReport } from '../types'
 
 /**
@@ -7,13 +8,6 @@ import type { SpendReport } from '../types'
  * side note there, so a failed request just leaves it out.
  */
 export function useMonthSpend(scope: SpendScope): Ref<SpendReport | null> {
-  const report = ref<SpendReport | null>(null)
-  onMounted(async () => {
-    try {
-      report.value = await fetchSpend(scope)
-    } catch {
-      report.value = null
-    }
-  })
-  return report
+  const { data } = useQuery(spendQuery(scope))
+  return computed(() => data.value ?? null)
 }

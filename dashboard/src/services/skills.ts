@@ -1,4 +1,4 @@
-import { apiPost } from './api'
+import { api, data } from './api'
 import type { SkillInspection } from '../types'
 
 export interface SkillReference {
@@ -15,10 +15,14 @@ export function inspectSkill(
   reference: SkillReference,
   repositoryId?: number,
 ): Promise<SkillInspection> {
-  return apiPost<SkillInspection>('/skills/inspect', {
-    repository: reference.repository,
-    path: reference.path,
-    ref: reference.ref || null,
-    ...(repositoryId ? { repository_id: repositoryId } : {}),
-  })
+  return data(
+    api.POST('/api/skills/inspect', {
+      body: {
+        repository: reference.repository,
+        path: reference.path,
+        ref: reference.ref || null,
+        ...(repositoryId ? { repository_id: repositoryId } : {}),
+      },
+    }),
+  )
 }

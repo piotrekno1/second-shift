@@ -4,8 +4,8 @@ import AppIcon from './AppIcon.vue'
 import { ref } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-import { createWorkspace, openWorkspace } from '../services/workspaces'
-import { errorMessage } from '../services/api'
+import { openWorkspace } from '../queries/workspace'
+import { api, errorMessage } from '../services/api'
 
 const name = ref('')
 const busy = ref(false)
@@ -15,7 +15,8 @@ async function create(): Promise<void> {
   busy.value = true
   error.value = null
   try {
-    await createWorkspace(name.value)
+    // The server switches to the new workspace.
+    await api.POST('/api/workspaces', { body: { name: name.value } })
     openWorkspace()
   } catch (failure) {
     error.value = errorMessage(failure, 'Could not create the workspace')

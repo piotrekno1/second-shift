@@ -3,23 +3,25 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
-import { computed, onMounted, ref } from 'vue'
+import { useQuery, useQueryCache } from '@pinia/colada'
+import { computed, ref } from 'vue'
 import InvitesPanel from '../components/InvitesPanel.vue'
 import MembersPanel from '../components/MembersPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
 import RunLimitsPanel from '../components/RunLimitsPanel.vue'
 import RunnersPanel from '../components/RunnersPanel.vue'
-import { fetchSettings, saveWorkspaceLimits } from '../services/settings'
+import { settingsQuery } from '../queries/workspace'
 import { useAppStore } from '../stores/app'
-import type { RunLimitUpdate, WorkspaceSettings } from '../types'
+import type { RunLimitUpdate } from '../types'
 import { Action } from '../utils/permissions'
-import { errorMessage } from '../services/api'
+import { api, data as body, errorMessage } from '../services/api'
 
 const app = useAppStore()
 const canInvite = computed(() => app.can(Action.InvitePeople))
 const canManageMembers = computed(() => app.can(Action.ManageMembers))
-const data = ref<WorkspaceSettings | null>(null)
-const error = ref<string | null>(null)
+const cache = useQueryCache()
+const { data, error: loadError } = useQuery(settingsQuery)
+const error = computed(() => (loadError.value ? errorMessage(loadError.value) : null))
 const copied = ref<string | null>(null)
 const savingLimits = ref(false)
 const limitsError = ref<string | null>(null)
@@ -28,7 +30,10 @@ async function saveLimits(values: RunLimitUpdate): Promise<void> {
   savingLimits.value = true
   limitsError.value = null
   try {
-    data.value = await saveWorkspaceLimits(values)
+    cache.setQueryData(
+      settingsQuery.key,
+      await body(api.POST('/api/settings/limits', { body: values })),
+    )
   } catch (saveError) {
     limitsError.value = errorMessage(saveError, 'Unable to save the limits')
   } finally {
@@ -60,14 +65,6 @@ async function copy(env: string): Promise<void> {
     if (copied.value === env) copied.value = null
   }, 1600)
 }
-
-onMounted(async () => {
-  try {
-    data.value = await fetchSettings()
-  } catch (loadError) {
-    error.value = errorMessage(loadError, 'Unable to load settings')
-  }
-})
 </script>
 
 <template>

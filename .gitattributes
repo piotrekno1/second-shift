@@ -1,0 +1,2 @@
+# Collapsed in GitHub diffs. Regenerate with npm --prefix dashboard run generate:api-types.
+dashboard/src/generated/** linguist-generated=true

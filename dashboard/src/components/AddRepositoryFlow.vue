@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import EmptyState from './EmptyState.vue'
+import { useQueryCache } from '@pinia/colada'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -13,7 +14,8 @@ import LocalDirectoryPicker from './LocalDirectoryPicker.vue'
 import SearchInput from './SearchInput.vue'
 import { errorMessage } from '../services/api'
 import { GITHUB_TOKENS_URL } from '../services/githubRepositories'
-import { createLocalRepository } from '../services/repositories'
+import { connectionsChanged, repositoriesChanged } from '../queries/changes'
+import { addLocalRepository } from '../queries/repositories'
 import { useAppStore } from '../stores/app'
 import { useGitHubRepositoriesStore } from '../stores/githubRepositories'
 import type { GitHubSource } from '../types'
@@ -25,6 +27,7 @@ import { Action } from '../utils/permissions'
  * Connecting GitHub shows up only when no GitHub account is connected yet.
  */
 const app = useAppStore()
+const cache = useQueryCache()
 const route = useRoute()
 const router = useRouter()
 const github = useGitHubRepositoriesStore()
@@ -142,13 +145,13 @@ async function importSource(item: GitHubSource & { key: string }): Promise<void>
   const repository = await github.importRepository(item, name)
   importingRow.value = null
   if (!repository) return
-  await app.refresh()
+  await repositoriesChanged(cache)
   await showAdded(repository.id)
 }
 
 async function tokenConnected(): Promise<void> {
   connectingAnother.value = false
-  await app.refresh()
+  await connectionsChanged(cache)
   await github.load()
 }
 
@@ -167,8 +170,7 @@ async function addLocal(): Promise<void> {
   saving.value = true
   localError.value = null
   try {
-    const repository = await createLocalRepository(localPath.value)
-    await app.refresh()
+    const repository = await addLocalRepository(cache, localPath.value)
     await showAdded(repository.id)
   } catch (error) {
     localError.value = errorMessage(error, 'Unable to add repository')

@@ -11,7 +11,7 @@ import {
   rotateTriggerSecret,
   setTriggerEnabled,
   setTriggerRunsPerHour,
-} from '../services/triggers'
+} from '../queries/triggers'
 import type { JobTrigger, TriggerChange } from '../types'
 import { formatDate, formatRelative } from '../utils/format'
 import {

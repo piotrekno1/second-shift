@@ -4,6 +4,7 @@ import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FailureLabel from '../components/FailureLabel.vue'
+import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
@@ -12,22 +13,21 @@ import RunTimeline from '../components/RunTimeline.vue'
 import StatusPill from '../components/StatusPill.vue'
 import DocsLink from '../components/DocsLink.vue'
 import { DocsPage } from '../utils/docs'
+import { useAction } from '../composables/useAction'
+import { runsChanged } from '../queries/changes'
+import { runQuery } from '../queries/runs'
+import { api, data } from '../services/api'
 import {
-  fetchRun,
-  isDeliveryInProgress,
-  isRunActive,
-  retryDelivery,
   runChangesUrl,
   runFileUrl,
   runTaskAgain,
-  stopRun,
   savedFileUrl,
-  scheduleSkill,
-  type ScheduledSkill,
   startJobRun,
 } from '../services/runs'
 import { useAppStore } from '../stores/app'
-import type { RunDelivery, RunDetail } from '../types'
+import type { components } from '../generated/api'
+import type { RunDelivery } from '../types'
+import { isDeliveryInProgress, isRunActive } from '../utils/runStatus'
 import { Action } from '../utils/permissions'
 import { countLabel, formatBytes, formatDate, runStats, utcTitle, zoneName } from '../utils/format'
 import { renderMarkdown } from '../utils/markdown'
@@ -55,18 +55,25 @@ const POLL_MS = 2000
 const app = useAppStore()
 const route = useRoute()
 const router = useRouter()
-const run = ref<RunDetail | null>(null)
-const loading = ref(true)
-const error = ref<string | null>(null)
-const rerunning = ref(false)
-const stopping = ref(false)
+const cache = useQueryCache()
 const confirmingStop = ref(false)
-const retrying = ref<number | null>(null)
 const now = ref(Date.now())
 let pollTimer: number | null = null
-let requestSerial = 0
 
 const runId = computed(() => Number(route.params.id))
+const {
+  data: run,
+  error: loadError,
+  isPending: loading,
+  refetch,
+} = useQuery(() => runQuery(runId.value))
+const { running: action, error: actionError, run: act } = useAction()
+const error = computed(
+  () => actionError.value ?? (loadError.value ? errorMessage(loadError.value) : null),
+)
+const stopping = computed(() => action.value === 'stop')
+const rerunning = computed(() => action.value === 'again')
+const retrying = computed(() => Number(action.value?.match(/^retry-(\d+)$/)?.[1]) || null)
 const active = computed(() => (run.value ? isRunActive(run.value.status) : false))
 // A delivery being retried can still change after the run has finished.
 // Why Run again would be refused. The job may be gone from the list, and then the server decides.
@@ -150,31 +157,25 @@ function askToStop(): void {
 }
 
 async function stop(): Promise<void> {
-  if (!run.value) return
-  stopping.value = true
-  try {
-    await stopRun(run.value.id)
-    await load()
-    await app.refreshRuns()
-  } catch (cause) {
-    error.value = errorMessage(cause, 'Unable to stop this run')
-  } finally {
-    stopping.value = false
-    confirmingStop.value = false
-  }
+  const runId = run.value?.id
+  if (!runId) return
+  await act('stop', async () => {
+    await api.POST('/api/runs/{run_id}/stop', { params: { path: { run_id: runId } } })
+    // This page is one of the runs, so it refetches too.
+    await runsChanged(cache)
+  })
+  confirmingStop.value = false
 }
 
 async function retry(delivery: RunDelivery): Promise<void> {
-  if (!run.value) return
-  retrying.value = delivery.id
-  try {
-    await retryDelivery(run.value.id, delivery.id)
-    await load()
-  } catch (cause) {
-    error.value = errorMessage(cause, 'Unable to retry this delivery')
-  } finally {
-    retrying.value = null
-  }
+  const runId = run.value?.id
+  if (!runId) return
+  await act(`retry-${delivery.id}`, async () => {
+    await api.POST('/api/runs/{run_id}/deliveries/{delivery_id}/retry', {
+      params: { path: { run_id: runId, delivery_id: delivery.id } },
+    })
+    await refetch()
+  })
 }
 
 const reportElement = ref<HTMLElement | null>(null)
@@ -190,22 +191,6 @@ watch(
   { immediate: true },
 )
 
-async function load(): Promise<void> {
-  const serial = ++requestSerial
-  try {
-    const loaded = await fetchRun(runId.value)
-    // A slower, older response must not overwrite a newer one.
-    if (serial !== requestSerial) return
-    run.value = loaded
-    error.value = null
-  } catch (loadError) {
-    if (serial !== requestSerial) return
-    error.value = errorMessage(loadError, 'Unable to load run')
-  } finally {
-    if (serial === requestSerial) loading.value = false
-  }
-}
-
 function stopPolling(): void {
   if (pollTimer !== null) window.clearInterval(pollTimer)
   pollTimer = null
@@ -215,7 +200,7 @@ function startPolling(): void {
   stopPolling()
   pollTimer = window.setInterval(() => {
     now.value = Date.now()
-    if (!document.hidden) void load()
+    if (!document.hidden) void refetch()
   }, POLL_MS)
 }
 
@@ -297,7 +282,7 @@ const schedulesByPullRequest = computed(
 const proposing = ref(false)
 const scheduleError = ref('')
 // Kept per run, so reopening the dialog shows the draft instead of offering another.
-const proposed = ref<ScheduledSkill | null>(null)
+const proposed = ref<components['schemas']['ScheduledSkillSchema'] | null>(null)
 watch(
   () => run.value?.id,
   () => {
@@ -310,14 +295,19 @@ async function proposeSchedule(): Promise<void> {
   proposing.value = true
   scheduleError.value = ''
   try {
-    proposed.value = await scheduleSkill(run.value.id, {
-      name: scheduleName.value.trim(),
-      schedule: scheduleCron.value,
-      timezone,
-      notify: notifyChoice.value,
-      open_pull_request: offersPullRequest.value && pullRequestChoice.value,
-      open_issues: offersIssues.value && issuesChoice.value,
-    })
+    proposed.value = await data(
+      api.POST('/api/runs/{run_id}/schedule', {
+        params: { path: { run_id: run.value.id } },
+        body: {
+          name: scheduleName.value.trim(),
+          schedule: scheduleCron.value,
+          timezone,
+          notify: notifyChoice.value,
+          open_pull_request: offersPullRequest.value && pullRequestChoice.value,
+          open_issues: offersIssues.value && issuesChoice.value,
+        },
+      }),
+    )
   } catch (caught) {
     scheduleError.value = errorMessage(caught)
   } finally {
@@ -341,34 +331,22 @@ async function copySchedule(): Promise<void> {
 let againKey = crypto.randomUUID()
 
 async function runAgain(): Promise<void> {
-  if (!run.value) return
-  rerunning.value = true
-  error.value = null
-  try {
+  const current = run.value
+  if (!current) return
+  await act('again', async () => {
     const started =
-      run.value.job_id === null
-        ? await runTaskAgain(run.value.id, againKey)
-        : await startJobRun(run.value.job_id)
+      current.job_id === null
+        ? await runTaskAgain(current.id, againKey)
+        : await startJobRun(current.job_id)
     againKey = crypto.randomUUID()
-    if (run.value.job_id === null) void app.refreshRuns().catch(() => undefined)
+    void runsChanged(cache)
     await router.push(`/runs/${started.id}`)
-  } catch (runError) {
-    error.value = errorMessage(runError, 'Unable to start a new run')
-  } finally {
-    rerunning.value = false
-  }
+  })
 }
 
-watch(
-  runId,
-  () => {
-    run.value = null
-    reportExpanded.value = false
-    loading.value = true
-    void load()
-  },
-  { immediate: true },
-)
+watch(runId, () => {
+  reportExpanded.value = false
+})
 
 // Poll only while the run or one of its deliveries can still change.
 watch(changing, (isChanging) => (isChanging ? startPolling() : stopPolling()))

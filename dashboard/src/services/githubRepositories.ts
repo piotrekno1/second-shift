@@ -1,6 +1,3 @@
-import { apiGet, apiPost } from './api'
-import type { Connection, GitHubAppStatus, GitHubSource, Repository } from '../types'
-
 /** Where an owner creates or edits a fine-grained token. */
 export const GITHUB_TOKENS_URL = 'https://github.com/settings/personal-access-tokens'
 
@@ -30,33 +27,4 @@ export function newTokenUrl(drafts: boolean = false): string {
     ...(drafts ? WRITE_PERMISSIONS : READ_PERMISSIONS),
   })
   return `${GITHUB_TOKENS_URL}/new?${params}`
-}
-
-export function githubRepositories(): Promise<GitHubAppStatus> {
-  return apiGet<GitHubAppStatus>('/repositories/github/available')
-}
-
-export function importGitHubRepository(source: GitHubSource, branch: string): Promise<Repository> {
-  return apiPost<Repository>('/repositories/github', {
-    connection_id: source.connection_id,
-    repository_id: source.repository_id,
-    branch,
-  })
-}
-
-export function githubBranches(source: GitHubSource): Promise<string[]> {
-  return apiGet<string[]>(
-    `/repositories/github/${source.connection_id}/${source.repository_id}/branches`,
-  )
-}
-
-/** Reach repositories with a fine-grained personal access token, or replace a connection's token. */
-export function connectGitHubToken(
-  token: string,
-  connectionId: number | null = null,
-): Promise<Connection> {
-  return apiPost<Connection>(
-    '/connections/github-token',
-    connectionId === null ? { token } : { token, connection_id: connectionId },
-  )
 }

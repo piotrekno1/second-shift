@@ -1,41 +1,52 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import {
-  isDeliveryInProgress,
-  isRunActive,
-  retryDelivery,
-  runChangesUrl,
-  runFileUrl,
-  runQueryString,
-  savedFileUrl,
-  startJobRun,
-} from '../src/services/runs'
+import { runParams } from '../src/queries/runs'
+import { runChangesUrl, runFileUrl, savedFileUrl, startJobRun } from '../src/services/runs'
 import type { RunDelivery } from '../src/types'
+import { isDeliveryInProgress, isRunActive } from '../src/utils/runStatus'
 
-test('runQueryString omits empty filters and the first page', () => {
-  assert.equal(runQueryString({}), '')
-  assert.equal(
-    runQueryString({ q: '  ', status: '', job_id: null, period: null, sort: 'newest', page: 1 }),
-    '',
+const empty = {
+  q: undefined,
+  status: undefined,
+  job_id: undefined,
+  repository_id: undefined,
+  period: undefined,
+  sort: undefined,
+  page: undefined,
+  page_size: undefined,
+}
+
+test('runParams leaves out empty filters, the default sort and the first page', () => {
+  assert.deepEqual(runParams({}), empty)
+  assert.deepEqual(
+    runParams({ q: '  ', status: '', job_id: null, period: null, sort: 'newest', page: 1 }),
+    empty,
   )
 })
 
-test('runQueryString adds the period and a non-default sort', () => {
-  assert.equal(runQueryString({ period: '7d', sort: 'cost' }), '?period=7d&sort=cost')
-})
-
-test('runQueryString encodes search, filters and paging', () => {
-  assert.equal(
-    runQueryString({
-      q: 'health #4',
+test('runParams keeps search, filters, sort and paging', () => {
+  assert.deepEqual(
+    runParams({
+      q: ' health #4 ',
       status: 'failed',
       job_id: 3,
       repository_id: 7,
+      period: '7d',
+      sort: 'cost',
       page: 2,
       page_size: 25,
     }),
-    '?q=health+%234&status=failed&job_id=3&repository_id=7&page=2&page_size=25',
+    {
+      q: 'health #4',
+      status: ['failed'],
+      job_id: 3,
+      repository_id: 7,
+      period: '7d',
+      sort: 'cost',
+      page: 2,
+      page_size: 25,
+    },
   )
 })
 
@@ -104,12 +115,6 @@ test('isDeliveryInProgress is true while a delivery waits to be sent or retried'
     ),
     [true, true, false, false, false],
   )
-})
-
-test('retryDelivery reports why a delivery cannot be retried', async () => {
-  await withResponse(409, { detail: 'Only a failed delivery can be retried.' }, async () => {
-    await assert.rejects(retryDelivery(4, 9), { message: 'Only a failed delivery can be retried.' })
-  })
 })
 
 test('savedFileUrl keeps folders and encodes each part of the name', () => {

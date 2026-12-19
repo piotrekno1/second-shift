@@ -3,6 +3,7 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
+import { useQuery } from '@pinia/colada'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useMonthSpend } from '../composables/useMonthSpend'
 import { limitsNote, scheduleChange, scheduleInSentence } from '../utils/forecast'
@@ -18,12 +19,12 @@ import RunLimitsPanel from '../components/RunLimitsPanel.vue'
 import RunRow from '../components/RunRow.vue'
 import StatusPill from '../components/StatusPill.vue'
 import { errorMessage } from '../services/api'
-import { fetchJob, setJobEnabled } from '../services/jobs'
 import { useLiveRefresh } from '../composables/useLiveRefresh'
-import { isRunActive, startJobRun } from '../services/runs'
-import { saveJobLimits } from '../services/settings'
+import { jobQuery, useSaveJobLimits, useSetJobEnabled } from '../queries/jobs'
+import { useStartJobRun } from '../queries/runs'
+import { isRunActive } from '../utils/runStatus'
 import { useAppStore } from '../stores/app'
-import type { JobDetail, RunLimitUpdate } from '../types'
+import type { JobDetail } from '../types'
 import { DocsPage } from '../utils/docs'
 import { Action } from '../utils/permissions'
 import { REMOVED_JOB, enableBlocker, runBlocker } from '../utils/readiness'
@@ -55,7 +56,23 @@ import {
 const route = useRoute()
 const router = useRouter()
 const app = useAppStore()
-const job = ref<JobDetail | null>(null)
+const jobId = Number(route.params.id)
+const {
+  data: job,
+  error: loadError,
+  isPending: loading,
+  refetch,
+  refresh,
+} = useQuery(jobQuery(jobId))
+const { mutate: setEnabled, isLoading: toggling, error: toggleError } = useSetJobEnabled()
+const { mutateAsync: startRun, isLoading: starting, error: startError } = useStartJobRun()
+const { mutate: saveLimits, isLoading: savingLimits, error: saveLimitsError } = useSaveJobLimits()
+// A refetch that fails keeps the job on screen with the error above it.
+const error = computed(() => {
+  if (toggleError.value) return errorMessage(toggleError.value, 'Unable to change job state')
+  if (startError.value) return errorMessage(startError.value, 'Unable to run job')
+  return loadError.value ? errorMessage(loadError.value, 'Unable to load job') : null
+})
 const ceiling = computed(() =>
   job.value?.spend_ceiling ? ceilingText(job.value.spend_ceiling) : null,
 )
@@ -74,10 +91,6 @@ function runNowTitle(item: JobDetail): string {
     .filter(Boolean)
     .join(' ')
 }
-const loading = ref(true)
-const action = ref<string | null>(null)
-const error = ref<string | null>(null)
-const jobId = Number(route.params.id)
 // This job's month, for Run limits and a schedule change that raised it.
 const monthSpend = useMonthSpend({ job_id: jobId })
 const forecast = computed(() => monthSpend.value?.repositories[0]?.jobs[0] ?? null)
@@ -93,8 +106,9 @@ const spendNote = computed(() =>
     .filter(Boolean)
     .join(' '),
 )
-const savingLimits = ref(false)
-const limitsError = ref<string | null>(null)
+const limitsError = computed(() =>
+  saveLimitsError.value ? errorMessage(saveLimitsError.value, 'Unable to save the limits') : null,
+)
 
 const requiredCapabilities = computed(
   () => job.value?.capabilities.filter((capability) => capability.required) ?? [],
@@ -131,31 +145,8 @@ watch(
 const skill = computed(() => splitFrontmatter(job.value?.skill_text ?? ''))
 const renderedSkill = computed(() => renderMarkdown(skill.value.body))
 
-async function loadJob(): Promise<void> {
-  try {
-    job.value = await fetchJob(jobId)
-    error.value = null
-  } catch (loadError) {
-    error.value = errorMessage(loadError, 'Unable to load job')
-  } finally {
-    loading.value = false
-  }
-}
-
-async function saveLimits(values: RunLimitUpdate): Promise<void> {
-  savingLimits.value = true
-  limitsError.value = null
-  try {
-    job.value = await saveJobLimits(jobId, values)
-  } catch (saveError) {
-    limitsError.value = errorMessage(saveError, 'Unable to save the limits')
-  } finally {
-    savingLimits.value = false
-  }
-}
-
 async function openFromLink(): Promise<void> {
-  await loadJob()
+  await refresh()
   // Panels exist only after the job loads, so the router cannot scroll to them.
   if (['#access', '#limits', '#skill', '#triggers'].includes(route.hash)) {
     await nextTick()
@@ -165,38 +156,18 @@ async function openFromLink(): Promise<void> {
   }
 }
 
-async function toggleJob(): Promise<void> {
-  if (!job.value) return
-  action.value = 'toggle'
-  error.value = null
-  try {
-    await setJobEnabled(jobId, !job.value.enabled)
-    await Promise.all([loadJob(), app.refresh()])
-  } catch (toggleError) {
-    error.value = errorMessage(toggleError, 'Unable to change job state')
-  } finally {
-    action.value = null
-  }
-}
-
 async function runNow(): Promise<void> {
-  action.value = 'run'
-  error.value = null
-  try {
-    const run = await startJobRun(jobId)
-    // Starting a run from its job means "show me this run". While one is
-    // still in progress, that is the run to show.
-    await router.push(`/runs/${run.id}`)
-    void app.refreshRuns()
-  } catch (runError) {
-    error.value = errorMessage(runError, 'Unable to run job')
-  } finally {
-    action.value = null
-  }
+  const started = await startRun(jobId).catch(() => null)
+  // Starting a run from its job means "show me this run". While one is
+  // still in progress, that is the run to show.
+  if (started) await router.push(`/runs/${started.id}`)
 }
 
 onMounted(openFromLink)
-useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRunActive(run.status)))
+useLiveRefresh(
+  () => refetch(),
+  () => (job.value?.recent_runs ?? []).some((item) => isRunActive(item.status)),
+)
 </script>
 
 <template>
@@ -218,8 +189,8 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
           (job.enabled ? undefined : ceilingSentence(job.spend_ceiling, 'Each run')) ||
           undefined
         "
-        :loading="action === 'toggle'"
-        @click="toggleJob"
+        :loading="toggling"
+        @click="setEnabled({ jobId, enabled: !job.enabled })"
       >
         <template #icon><AppIcon :name="job.enabled ? 'pause' : 'play'" /></template>
       </Button>
@@ -234,7 +205,7 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
           runBlocker(job, job.repository_enabled, app.overview?.execution, app.connections) ||
           runNowTitle(job)
         "
-        :loading="action === 'run'"
+        :loading="starting"
         @click="runNow"
       >
         <template #icon><AppIcon name="play" /></template>
@@ -455,7 +426,6 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
               v-if="app.can(Action.ReviewCapabilities)"
               :job="job"
               :heading="false"
-              @reviewed="loadJob"
             />
             <div v-else class="job-capability-details">
               <div
@@ -501,7 +471,7 @@ useLiveRefresh(loadJob, () => (job.value?.recent_runs ?? []).some((run) => isRun
             :notes="{ max_spend_cents: spendNote }"
             :saving="savingLimits"
             :error="limitsError"
-            @save="saveLimits"
+            @save="(values) => saveLimits({ jobId, values })"
           />
         </div>
 

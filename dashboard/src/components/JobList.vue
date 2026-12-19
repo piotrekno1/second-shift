@@ -7,8 +7,8 @@ import AppIcon from './AppIcon.vue'
 import JobAccessReview from './JobAccessReview.vue'
 import ListRow from './ListRow.vue'
 import StatusPill from './StatusPill.vue'
-import { errorMessage } from '../services/api'
-import { startJobRun } from '../services/runs'
+import { useAction } from '../composables/useAction'
+import { useStartJobRun } from '../queries/runs'
 import { useAppStore } from '../stores/app'
 import type { Job } from '../types'
 import { Action } from '../utils/permissions'
@@ -40,8 +40,8 @@ const props = withDefaults(
 
 const app = useAppStore()
 const expandedJobId = ref<number | null>(props.review)
-const action = ref<string | null>(null)
-const error = ref<string | null>(null)
+const { running: action, error, run } = useAction()
+const { mutateAsync: startRun } = useStartJobRun()
 const startedRun = ref<{ id: number; job: string; started: boolean } | null>(null)
 
 const jobGroups = computed(() => {
@@ -83,26 +83,19 @@ let noticeTimer: number | undefined
 onBeforeUnmount(() => window.clearTimeout(noticeTimer))
 
 async function runNow(jobId: number): Promise<void> {
-  action.value = `run-${jobId}`
-  error.value = null
   startedRun.value = null
-  try {
-    const run = await startJobRun(jobId)
+  await run(`run-${jobId}`, async () => {
+    const started = await startRun(jobId)
     // Stay on the list so several jobs can be started. Link to the run, which
     // is the one still in progress when the job already had one.
     const job = app.jobs.find((item) => item.id === jobId)?.name ?? 'the job'
-    startedRun.value = { id: run.id, job, started: run.started }
+    startedRun.value = { id: started.id, job, started: started.started }
     // The notice covers part of the page, so it goes away on its own.
     window.clearTimeout(noticeTimer)
     noticeTimer = window.setTimeout(() => {
       startedRun.value = null
     }, NOTICE_MS)
-    await app.refresh()
-  } catch (runError) {
-    error.value = errorMessage(runError, 'Unable to run job')
-  } finally {
-    action.value = null
-  }
+  })
 }
 </script>
 

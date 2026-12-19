@@ -1,26 +1,30 @@
 <script setup lang="ts">
 import PageNotice from './PageNotice.vue'
 import AppIcon from './AppIcon.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { useQuery, useQueryCache } from '@pinia/colada'
+import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import { agentClients, agentSetup, type AgentClient } from '../utils/agentSetup'
 import { DocsPage, docsUrl } from '../utils/docs'
-import { createApiToken, fetchApiTokens } from '../services/apiTokens'
+import { Root } from '../queries/changes'
+import { apiTokensQuery } from '../queries/workspace'
 import type { ApiTokenScope, NewApiToken, TokenWorkspace } from '../types'
 import { defaultExpiry, expiryOptions } from '../utils/apiTokens'
 import { formatRelative } from '../utils/format'
-import { errorMessage } from '../services/api'
+import { api, data, errorMessage } from '../services/api'
 
 const emit = defineEmits<{ busy: [value: boolean] }>()
 
 const NAME_LIMIT = 160
 const mcpUrl = `${window.location.origin}/mcp`
 
-const workspaces = ref<TokenWorkspace[]>([])
-const maxDays = ref(90)
-const loaded = ref(false)
+const cache = useQueryCache()
+const { data: listed, error: loadError, refetch: load } = useQuery(apiTokensQuery)
+const workspaces = computed<TokenWorkspace[]>(() => listed.value?.workspaces ?? [])
+const maxDays = computed(() => listed.value?.max_days ?? 90)
+const loaded = computed(() => Boolean(listed.value))
 
 const name = ref('')
 const workspaceId = ref<number | null>(null)
@@ -65,22 +69,20 @@ watch([name, workspaceId, scope, days], () => {
   error.value = null
 })
 
-async function load(): Promise<void> {
-  error.value = null
-  try {
-    const data = await fetchApiTokens()
-    workspaces.value = data.workspaces
-    if (!loaded.value) {
-      maxDays.value = data.max_days
-      days.value = defaultExpiry(data.max_days)
-      workspaceId.value =
-        (data.workspaces.find((item) => item.current) ?? data.workspaces[0])?.id ?? null
-    }
-    loaded.value = true
-  } catch (failure) {
-    error.value = errorMessage(failure)
-  }
-}
+// The form starts on the current workspace and the usual expiry, once the list arrives.
+watch(
+  listed,
+  (value, previous) => {
+    if (!value || previous) return
+    days.value = defaultExpiry(value.max_days)
+    workspaceId.value =
+      (value.workspaces.find((item) => item.current) ?? value.workspaces[0])?.id ?? null
+  },
+  { immediate: true },
+)
+watch(loadError, (failure) => {
+  if (failure) error.value = errorMessage(failure)
+})
 
 async function create(): Promise<void> {
   if (busy.value || workspaceId.value === null) return
@@ -93,13 +95,20 @@ async function create(): Promise<void> {
   error.value = null
   copied.value = false
   try {
-    created.value = await createApiToken({
-      workspace_id: workspaceId.value,
-      name: name.value.trim(),
-      scope: scope.value,
-      expires_in_days: days.value,
-    })
+    created.value = await data(
+      api.POST('/api/account/api-tokens', {
+        body: {
+          workspace_id: workspaceId.value,
+          name: name.value.trim(),
+          scope: scope.value,
+          expires_in_days: days.value,
+        },
+      }),
+    )
     name.value = ''
+    // A token takes the agent offer off Overview.
+    void cache.invalidateQueries({ key: [Root.apiTokens] })
+    void cache.invalidateQueries({ key: [Root.overview] })
   } catch (failure) {
     error.value = errorMessage(failure)
   } finally {
@@ -118,8 +127,6 @@ async function copyCommand(): Promise<void> {
     error.value = 'Could not copy. Select and copy the setup text below.'
   }
 }
-
-onMounted(load)
 </script>
 
 <template>
@@ -240,7 +247,7 @@ onMounted(load)
   <PageNotice v-if="error" tone="error">
     {{ error }}
     <template v-if="!loaded" #actions>
-      <Button label="Try again" severity="secondary" text size="small" @click="load" />
+      <Button label="Try again" severity="secondary" text size="small" @click="load()" />
     </template>
   </PageNotice>
   <div class="agent-help">

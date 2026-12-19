@@ -3,14 +3,14 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListRow from '../components/ListRow.vue'
-import { computed, onMounted, ref } from 'vue'
+import { useQuery } from '@pinia/colada'
+import { computed } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
 import SpendChart from '../components/SpendChart.vue'
 import StatCard from '../components/StatCard.vue'
 import { errorMessage } from '../services/api'
-import { fetchSpend } from '../services/spend'
-import type { SpendReport } from '../types'
+import { spendQuery } from '../queries/workspace'
 import { countLabel, formatCost } from '../utils/format'
 import { monthCurves } from '../utils/spendChart'
 import {
@@ -25,9 +25,9 @@ import {
   spentText,
 } from '../utils/forecast'
 
-const report = ref<SpendReport | null>(null)
-const loading = ref(true)
-const error = ref<string | null>(null)
+const { data, error: loadError, isLoading: loading } = useQuery(spendQuery({}))
+const report = computed(() => data.value ?? null)
+const error = computed(() => (loadError.value ? errorMessage(loadError.value) : null))
 
 const month = computed(() => (report.value ? monthName(report.value) : ''))
 const lastMonth = computed(() => (report.value ? lastMonthName(report.value) : ''))
@@ -47,16 +47,6 @@ const leftOutRuns = computed(() =>
   report.value ? report.value.unpriced_runs + report.value.subscription_runs : 0,
 )
 const expensiveRuns = { path: '/runs', query: { period: '30d', sort: 'cost' } }
-
-onMounted(async () => {
-  try {
-    report.value = await fetchSpend()
-  } catch (loadError) {
-    error.value = errorMessage(loadError, 'Unable to load spend')
-  } finally {
-    loading.value = false
-  }
-})
 </script>
 
 <template>

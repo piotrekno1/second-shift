@@ -11,7 +11,7 @@ import DocsLink from './DocsLink.vue'
 import StatusPill from './StatusPill.vue'
 import ToolRulesEditor from './ToolRulesEditor.vue'
 import { errorMessage } from '../services/api'
-import { reviewGrant } from '../services/jobs'
+import { useReviewGrant } from '../queries/jobs'
 import { useAppStore } from '../stores/app'
 import type { Capability, Connection, Job, ToolRules } from '../types'
 import { DocsPage } from '../utils/docs'
@@ -28,7 +28,7 @@ const props = withDefaults(
   }>(),
   { heading: true },
 )
-const emit = defineEmits<{ reviewed: [] }>()
+const { mutateAsync: reviewGrant } = useReviewGrant()
 
 const app = useAppStore()
 const connectionSelections = reactive<Record<number, number>>({})
@@ -90,15 +90,17 @@ async function reviewCapability(
   action.value = `${decision}-${capability.id}`
   error.value = null
   try {
-    await reviewGrant(props.job.id, capability.id, {
-      decision,
-      connection_id: connectionId,
-      allowed_tools: capability.requested_tools,
-      ...(decision === 'approved' ? { tool_rules: draftRules(capability) } : {}),
+    await reviewGrant({
+      jobId: props.job.id,
+      capabilityId: capability.id,
+      review: {
+        decision,
+        connection_id: connectionId,
+        allowed_tools: capability.requested_tools,
+        ...(decision === 'approved' ? { tool_rules: draftRules(capability) } : {}),
+      },
     })
     delete ruleDrafts[capability.id]
-    await app.refresh()
-    emit('reviewed')
   } catch (reviewError) {
     error.value = errorMessage(reviewError, 'Unable to save the review')
   } finally {

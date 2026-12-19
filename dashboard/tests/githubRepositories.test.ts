@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPinia, setActivePinia } from 'pinia'
+import { requestBody, settled } from './fetch'
+import { freshPinia } from './pinia'
 import { useGitHubRepositoriesStore } from '../src/stores/githubRepositories'
 import { newTokenUrl } from '../src/services/githubRepositories'
 
@@ -12,7 +13,7 @@ const source = {
 }
 
 test('changing repository ignores an earlier branch response', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useGitHubRepositoriesStore()
   const originalFetch = globalThis.fetch
   const responses: ((response: Response) => void)[] = []
@@ -23,6 +24,7 @@ test('changing repository ignores an earlier branch response', async () => {
   try {
     const old = store.loadBranches(source)
     const current = store.loadBranches({ ...source, repository_id: 8 })
+    await settled()
     responses[1]!(Response.json(['main', 'release']))
     await current
     responses[0]!(Response.json(['stale-branch']))
@@ -35,7 +37,7 @@ test('changing repository ignores an earlier branch response', async () => {
 })
 
 test('branch loading failures can be retried and clearing selection cancels a pending response', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useGitHubRepositoriesStore()
   const originalFetch = globalThis.fetch
   try {
@@ -54,6 +56,7 @@ test('branch loading failures can be retried and clearing selection cancels a pe
         finish = resolve
       })
     const pending = store.loadBranches(source)
+    await settled()
     await store.loadBranches(null)
     finish(Response.json(['main']))
     await pending
@@ -65,15 +68,15 @@ test('branch loading failures can be retried and clearing selection cancels a pe
 })
 
 test("a refused token shows GitHub's reason and is not kept", async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useGitHubRepositoriesStore()
   const originalFetch = globalThis.fetch
   const originalDocument = globalThis.document
   Object.defineProperty(globalThis, 'document', { value: { cookie: '' }, configurable: true })
-  const bodies: string[] = []
+  const bodies: unknown[] = []
   try {
-    globalThis.fetch = async (_url, init) => {
-      bodies.push(String(init?.body))
+    globalThis.fetch = async (input) => {
+      bodies.push(await requestBody(input))
       return Response.json(
         { detail: 'GitHub refused this token. It may have expired.' },
         { status: 422 },
@@ -82,7 +85,7 @@ test("a refused token shows GitHub's reason and is not kept", async () => {
     assert.equal(await store.connectToken('  github_pat_secret  '), false)
     assert.equal(store.tokenError, 'GitHub refused this token. It may have expired.')
     assert.equal(store.connecting, false)
-    assert.deepEqual(JSON.parse(bodies[0]!), { token: 'github_pat_secret' })
+    assert.deepEqual(bodies[0], { token: 'github_pat_secret' })
     globalThis.fetch = async () => Response.json({ id: 1, kind: 'source', auth: 'token' })
     assert.equal(await store.connectToken('github_pat_secret'), true)
     assert.equal(store.tokenError, null)
@@ -109,19 +112,19 @@ test('the new-token link fills in read-only permissions unless drafts need write
 })
 
 test('replacing a token names the connection it replaces', async () => {
-  setActivePinia(createPinia())
+  freshPinia()
   const store = useGitHubRepositoriesStore()
   const originalFetch = globalThis.fetch
   const originalDocument = globalThis.document
   Object.defineProperty(globalThis, 'document', { value: { cookie: '' }, configurable: true })
-  const bodies: string[] = []
+  const bodies: unknown[] = []
   try {
-    globalThis.fetch = async (_url, init) => {
-      bodies.push(String(init?.body))
+    globalThis.fetch = async (input) => {
+      bodies.push(await requestBody(input))
       return Response.json({ id: 3 })
     }
     assert.equal(await store.connectToken(' github_pat_x ', 3), true)
-    assert.deepEqual(JSON.parse(bodies[0]!), { token: 'github_pat_x', connection_id: 3 })
+    assert.deepEqual(bodies[0], { token: 'github_pat_x', connection_id: 3 })
   } finally {
     globalThis.fetch = originalFetch
     Object.defineProperty(globalThis, 'document', { value: originalDocument, configurable: true })
