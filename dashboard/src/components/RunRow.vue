@@ -132,8 +132,12 @@ const whenTitle = computed(
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* The label is no taller than the repository line it replaces, so every compact row has one height. */
 .run-links .run-failure {
   margin-top: 2px;
+}
+.run-links .failure-label {
+  padding-block: 0;
 }
 /* Keep the failure badge red rather than the meta line's muted text. */
 .run-links .run-failure .failure-label {
@@ -161,7 +165,7 @@ const whenTitle = computed(
 }
 /* File chips keep one width, so the chevrons line up whether a run has files or not. */
 .run-row:not(.compact) :deep(.row-actions) {
-  flex: 0 0 140px;
+  flex: 0 0 152px;
   justify-content: flex-end;
 }
 /* Without room for a column of its own, the time goes. The run page has it. */
