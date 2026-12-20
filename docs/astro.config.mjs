@@ -1,4 +1,4 @@
-import { description, shareImageAlt } from './src/positioning.js';
+import { description, shareImageAlt, shareVideo } from './src/positioning.js';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLlmsTxt from 'starlight-llms-txt';
@@ -32,6 +32,7 @@ export default defineConfig({
       { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
       { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://second-shift.app/og.png' } },
       { tag: 'meta', attrs: { property: 'og:image:alt', content: shareImageAlt } },
+      ...shareVideo.map((attrs) => ({ tag: 'meta', attrs })),
       { tag: 'meta', attrs: { name: 'twitter:image:alt', content: shareImageAlt } },
       { tag: 'meta', attrs: { property: 'og:image:type', content: 'image/png' } },
       { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
