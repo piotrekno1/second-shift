@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "export:share": "node ../scripts/demo_video/render.mjs --share",
     "prepare:content": "node scripts/prepare-content.mjs",
     "dev": "npm run prepare:content && ASTRO_TELEMETRY_DISABLED=1 astro dev --ignore-lock --host 127.0.0.1 --port 4321",
     "build": "npm run prepare:content && ASTRO_TELEMETRY_DISABLED=1 astro build",
