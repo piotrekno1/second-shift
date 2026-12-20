@@ -41,9 +41,10 @@ By default, the runner uses the direct SSH gateway. If outbound TCP port 22
 times out, a runner built with WebSocket support can use Namespace's managed
 SSH service over HTTPS (port 443). The original control token is still required.
 
-Create a separate, short-lived token in the dedicated SecondShift workspace.
+Create a separate ingress token in the dedicated SecondShift workspace.
 The [ingress access grant](https://namespace.so/docs/security/permissions)
-covers exposed services on **every instance in that workspace**.
+covers exposed services on **every instance in that workspace**. This example
+creates a token that expires after seven days.
 
 ```sh
 nsc token create --name secondshift-ingress --expires_in 7d \
@@ -52,8 +53,9 @@ nsc token create --name secondshift-ingress --expires_in 7d \
 ```
 
 Store the result as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on the runner
-only. Seal it in the hosting service and redeploy the runner. Replace the
-credential before it expires or remove it to return to direct SSH.
+only. Seal it in the hosting service and redeploy the runner. For a deployment
+you keep running, replace the token before it expires and redeploy again.
+You can remove the token to return to direct SSH.
 
 The runner uses the VM-specific endpoint returned by Namespace, verifies TLS,
 and pins the guest SSH host key obtained over that authenticated connection.
@@ -62,15 +64,9 @@ command sandbox network access.
 
 ## Railway
 
-On a verified Railway trial, the runner reached the Namespace API but
-outbound SSH on port 22 timed out. With the managed WebSocket transport,
-a read-only task ran inside a Namespace VM, reported the correct README
-byte count and saved its report to a private bucket. The dashboard retrieved
-the complete report and Namespace destroyed the VM.
-
-The trial test used a runner built from source. WebSocket support is
-included starting with 0.2.0rc4. Follow the [Railway guide](../.railway/README.md)
-for the image pin, ingress token and first-run steps.
+The [Railway guide](../.railway/README.md) uses WebSockets because direct SSH
+timed out during our trial. It covers deployment and how to verify the setup
+by running a task and opening its report.
 
 ## A new server
 
