@@ -9,6 +9,8 @@ token. This example targets one
 dedicated server and has downtime during updates. It does not provide high
 availability.
 
+Prefer to skip server setup? [Deploy on Railway](railway.md) with Namespace VMs.
+
 ## Prepare
 
 Install Docker Engine with the Compose plugin, Git, and gVisor's

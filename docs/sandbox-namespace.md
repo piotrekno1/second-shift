@@ -64,7 +64,7 @@ command sandbox network access.
 
 ## Railway
 
-The [Railway guide](../.railway/README.md) uses WebSockets because direct SSH
+The [Railway guide](railway.md) uses WebSockets because direct SSH
 timed out during our trial. It covers deployment and how to verify the setup
 by running a task and opening its report.
 
