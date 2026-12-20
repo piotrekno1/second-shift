@@ -22,10 +22,24 @@ from secondshift.jobs.models import Job
 from secondshift.runs.artifacts import read_text
 from secondshift.runs.constants import RunStart
 from secondshift.runs.models import Run
+from secondshift.runs.runners import agents_offered
 from secondshift.runs.services import start_run
 
 
+def wait_for_agent_runner() -> None:
+    """Wait until a runner has said it runs Claude Code and Codex.
+
+    A run can register the runner before the worker first checks it, and the
+    runner says it runs agents only at that check, once a minute.
+    """
+    deadline = time.monotonic() + 90
+    while not agents_offered():
+        assert time.monotonic() < deadline, "No runner said it runs agents in 90 s"
+        time.sleep(1)
+
+
 def main() -> None:
+    wait_for_agent_runner()
     job = Job.objects.select_related("workspace", "repository").get(key="smoke-report")
     workspace = job.workspace
     model = workspace.default_model_connection
