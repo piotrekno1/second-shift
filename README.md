@@ -1,7 +1,7 @@
 <h1 align="center">
   <a href="https://second-shift.app/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/readme-header-dark.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/piotrekno1/second-shift/main/docs/src/assets/readme-header-dark.svg">
       <img src="https://raw.githubusercontent.com/piotrekno1/second-shift/main/docs/src/assets/readme-header-light.svg" width="360" alt="SecondShift">
     </picture>
   </a>
