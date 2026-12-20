@@ -41,7 +41,10 @@ By default, the runner uses the direct SSH gateway. If outbound TCP port 22
 times out, a runner built with WebSocket support can use Namespace's managed
 SSH service over HTTPS (port 443). The original control token is still required.
 
-Create a separate ingress token in the dedicated SecondShift workspace.
+On [Railway](railway.md#create-a-namespace-token), the runner start command
+uses one token with both VM and ingress permissions. For other deployments,
+you can set both token variables to that same value or create a separate
+ingress token in the dedicated SecondShift workspace.
 The [ingress access grant](https://namespace.so/docs/security/permissions)
 covers exposed services on **every instance in that workspace**. This example
 creates a token that expires after seven days.
@@ -52,10 +55,10 @@ nsc token create --name secondshift-ingress --expires_in 7d \
   -o token
 ```
 
-Store the result as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on the runner
-only. Seal it in the hosting service and redeploy the runner. For a deployment
+Store the `bearer_token` value as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN`
+on the runner only. Seal it in the hosting service and redeploy the runner. For a deployment
 you keep running, replace the token before it expires and redeploy again.
-You can remove the token to return to direct SSH.
+Outside Railway, unset the ingress variable to return to direct SSH.
 
 The runner uses the VM-specific endpoint returned by Namespace, verifies TLS,
 and pins the guest SSH host key obtained over that authenticated connection.

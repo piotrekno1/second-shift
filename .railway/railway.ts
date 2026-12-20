@@ -69,10 +69,13 @@ export default defineRailway(() => {
   const artifacts = bucket("artifacts", { region });
   const runnerData = volume("runner-data", volumeConfig);
 
+  // The published runner selects WebSockets when the ingress variable is set.
+  // Resolve it inside the container so Railway only needs one sealed credential.
+  const ingress = 'export SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN=${SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN:-$SECONDSHIFT_RUNNER_NAMESPACE_TOKEN}';
   const runner = service("runner", {
     source: releaseImage,
     // Railway mounts volumes as root. Fix ownership before dropping privileges.
-    start: `/bin/sh -ec "install -d -m 0700 -o 10001 -g 10001 ${runnerDataPath}; exec ${asSecondShift} ${gunicorn}"`,
+    start: `/bin/sh -ec "install -d -m 0700 -o 10001 -g 10001 ${runnerDataPath}; ${ingress}; exec ${asSecondShift} ${gunicorn}"`,
     preDeploy: `${asSecondShift} ${migrate(
       "SECONDSHIFT_RUNNER_DATABASE_URL",
       " --settings=secondshift.config.settings.runner",
@@ -168,6 +171,7 @@ export default defineRailway(() => {
     variables: {
       ignore: [
         "runner/SECONDSHIFT_RUNNER_NAMESPACE_TOKEN",
+        // Preserve a separate credential on existing deployments.
         "runner/SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN",
       ],
     },
