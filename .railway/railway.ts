@@ -87,6 +87,7 @@ export default defineRailway(() => {
       SECONDSHIFT_HTTP_PROCESSES: "1",
       SECONDSHIFT_HTTP_TIMEOUT_SECONDS: "180",
       SECONDSHIFT_RUNNER_SANDBOX_BACKEND: "namespace",
+      SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT: "websocket",
       SECONDSHIFT_RUNNER_ALLOWED_HOSTS: "${{RAILWAY_PRIVATE_DOMAIN}}",
       SECONDSHIFT_RUNNER_DATABASE_URL: database.env.RUNNER_DATABASE_URL,
       SECONDSHIFT_RUNNER_SERVICE_TOKEN: { generator: "${{secret(64)}}", isSealed: true },
@@ -166,10 +167,7 @@ export default defineRailway(() => {
 
   return project("secondshift", {
     variables: {
-      ignore: [
-        "runner/SECONDSHIFT_RUNNER_NAMESPACE_TOKEN",
-        "runner/SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN",
-      ],
+      ignore: ["runner/SECONDSHIFT_RUNNER_NAMESPACE_TOKEN"],
     },
     resources: [web, gateway, worker, runner, database, postgresData, artifacts, runnerData],
   });

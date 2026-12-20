@@ -7,7 +7,6 @@ deadline deletes it even if the runner never does.
 import asyncio
 import base64
 import math
-import os
 import shlex
 import shutil
 import subprocess
@@ -24,12 +23,13 @@ import asyncssh
 import httpx
 from django.conf import settings
 
+from secondshift.config.constants import NamespaceTransport
 from secondshift.docker.commands import DEFAULT_TIMEOUT_SECONDS, DockerError
 from secondshift.runner.backends.base import (
     RunnerConfigurationError,
     session_lifetime_seconds,
 )
-from secondshift.runner.backends.namespace_ssh import INGRESS_TOKEN, valid_endpoint
+from secondshift.runner.backends.namespace_ssh import valid_endpoint
 from secondshift.runner.backends.vm import (
     CHECK_LABEL,
     CHECK_VM_SECONDS,
@@ -484,7 +484,9 @@ class NamespaceHosts(VmHosts):
         access = self.access_root() / vm
         if not (access / "config").is_file():
             endpoint = (
-                self.api.ssh_endpoint(vm) if os.environ.get(INGRESS_TOKEN) else ""
+                self.api.ssh_endpoint(vm)
+                if settings.RUNNER_NAMESPACE_TRANSPORT == NamespaceTransport.WEBSOCKET
+                else ""
             )
             write_access(access, self.api.ssh_access(vm), vm, endpoint)
         return NamespaceHost(vm, access)

@@ -274,6 +274,26 @@ def test_a_server_runner_on_docker_requires_gvisor(tmp_path: Path) -> None:
     assert local.returncode == 0, local.stderr
 
 
+@pytest.mark.parametrize("transport", [None, "websocket", "invalid"])
+def test_namespace_transport_is_explicit(tmp_path: Path, transport: str | None) -> None:
+    options = {"SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT": transport} if transport else {}
+    result = load_settings(
+        "secondshift.config.settings.runner",
+        tmp_path,
+        script="print(s.RUNNER_NAMESPACE_TRANSPORT)",
+        SECONDSHIFT_RUNNER_SANDBOX_BACKEND="namespace",
+        SECONDSHIFT_RUNNER_NAMESPACE_TOKEN="ns-token",
+        **SANDBOX,
+        **options,
+    )
+    if transport == "invalid":
+        assert result.returncode != 0
+        assert "SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT must be one of" in result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == (transport or "ssh")
+
+
 def test_a_namespace_runner_needs_a_token_and_no_gvisor(tmp_path: Path) -> None:
     namespace = {
         **SANDBOX,

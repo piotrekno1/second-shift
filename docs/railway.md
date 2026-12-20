@@ -13,13 +13,11 @@ separately.
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/tETDuG?utm_medium=integration&utm_source=button&utm_campaign=secondshift)
 
-1. Create a [Namespace runner token](sandbox-namespace.md#set-it-up)
-   and a separate [ingress token](sandbox-namespace.md#ssh-over-secure-websockets).
-2. Click **Configure** under **runner** and enter the two tokens. Click
-   **Save Config**, then **Deploy**. The template uses the published
-   `0.2.0rc4` image and provisions the five services, two volumes, and a
-   private report bucket.
-3. Wait for all five services to come online. Seal both Namespace variables
+1. [Create a Namespace token](#create-a-namespace-token) for this deployment.
+2. Click **Configure** under **runner**. Paste the `bearer_token` value into
+   `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN`. Click **Save Config**, then **Deploy**.
+   Railway provisions five services, two volumes and a private report bucket.
+3. Wait for all five services to come online. Seal the Namespace token
    on the runner in Railway, then apply the changes.
 4. Open `/-/health/` on the web service's public URL. Create your first owner
    invite from an authenticated [Railway SSH session](https://docs.railway.com/cli/ssh).
@@ -30,6 +28,27 @@ separately.
    ```
 
    Open the private invite URL and finish signup. Then follow [First run](#first-run).
+
+## Create a Namespace token
+
+Use a dedicated Namespace workspace for SecondShift. The runner uses one
+token to manage VMs and connect over secure WebSockets. The
+[ingress grant](https://namespace.so/docs/security/permissions) allows access
+to exposed ports on **every VM in the workspace**.
+
+In that workspace, run the following command with Namespace’s CLI:
+
+```sh
+nsc token create --name secondshift-railway --expires_in 365d \
+  --grant '{"resource_type":"instance","resource_id":"*","actions":["create","destroy","get","list","ssh"]}' \
+  --grant '{"resource_type":"tenant","resource_id":"*","actions":["get"]}' \
+  --grant '{"resource_type":"ingress","resource_id":"*","actions":["access"]}' \
+  -o token
+```
+
+Copy only the `bearer_token` value from the JSON output. Keep it on the runner
+only. Before it expires, create a replacement under a new name, update the
+sealed variable and redeploy the runner.
 
 ## How the template works
 
@@ -45,7 +64,11 @@ two Postgres instances.
 
 ## Deploy with the Railway CLI
 
-1. Get a [Namespace runner token](sandbox-namespace.md#set-it-up).
+Use a release checkout whose runner image supports
+`SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT=websocket`. The CLI configuration
+reads the image from `deploy/hosted/compose.env.example`.
+
+1. Get a [Namespace token](#create-a-namespace-token).
    Install a recent [Railway CLI](https://docs.railway.com/cli) with `railway
    config` support and sign in. Create an empty Railway project for this test.
    With Node.js 22 or later, install the TypeScript SDK from the checkout root.
@@ -66,9 +89,7 @@ two Postgres instances.
    ```
 
    In the Railway dashboard, add `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` to
-   `runner`, seal it and click **Deploy Changes**. Add and seal the
-   [ingress token](sandbox-namespace.md#ssh-over-secure-websockets)
-   as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on `runner` only.
+   `runner`, seal it and click **Deploy Changes**.
 
 3. Preview and apply the configuration. Railway generates the application
    keys, runner service token and three independent database passwords. It
@@ -124,13 +145,23 @@ connection from that runner to a Namespace VM.
 
 ## What we verified
 
-We deployed the template from scratch on a Railway trial using the published
+We tested the original two-token template on a Railway trial with the
 `0.2.0rc4` image. A read-only task ran over WebSockets in a fresh Namespace VM
 and reported `/workspace` and a README size of 4,714 bytes, which matched Git.
 The dashboard's report endpoint returned the stored report from the private
 Railway bucket, and its checksum matched the run record.
 
+We also tested a single token against a live Namespace VM. The runner created
+the VM, connected over WebSockets, ran setup and commands, collected a report
+and changes, and deleted the VM.
+
 ## Upgrades
+
+If you previously used two tokens, replace the runner token with a
+[combined token](#create-a-namespace-token), set
+`SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT=websocket` and remove the separate
+ingress credential when upgrading the runner. Verify a task before revoking
+the old tokens.
 
 Subscription agents that read webhook payloads need a separate read-only
 bucket key on the gateway.

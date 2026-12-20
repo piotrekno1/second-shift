@@ -37,25 +37,16 @@ away. Before the token expires, create a new one and replace it.
 
 ## SSH over secure WebSockets
 
-By default, the runner uses the direct SSH gateway. If outbound TCP port 22
-times out, a runner built with WebSocket support can use Namespace's managed
-SSH service over HTTPS (port 443). The original control token is still required.
+The runner uses direct SSH on port 22 by default. If outbound port 22 is
+blocked, use Namespace’s managed SSH service over HTTPS on port 443.
 
-Create a separate ingress token in the dedicated SecondShift workspace.
-The [ingress access grant](https://namespace.so/docs/security/permissions)
-covers exposed services on **every instance in that workspace**. This example
-creates a token that expires after seven days.
-
-```sh
-nsc token create --name secondshift-ingress --expires_in 7d \
-  --grant '{"resource_type":"ingress","resource_id":"*","actions":["access"]}' \
-  -o token
-```
-
-Store the result as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on the runner
-only. Seal it in the hosting service and redeploy the runner. For a deployment
-you keep running, replace the token before it expires and redeploy again.
-You can remove the token to return to direct SSH.
+1. [Create one token with VM and ingress permissions](railway.md#create-a-namespace-token).
+   Use a dedicated workspace because ingress access covers exposed ports on
+   every VM in that workspace.
+2. Set `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` to the new `bearer_token` value
+   and `SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT=websocket` on the runner.
+3. Restart the runner. To return to direct SSH, set the transport to `ssh`
+   and use the narrower [direct SSH token](#set-it-up).
 
 The runner uses the VM-specific endpoint returned by Namespace, verifies TLS,
 and pins the guest SSH host key obtained over that authenticated connection.
@@ -154,4 +145,5 @@ Set these in the runner's `runner.env`.
 | --- | --- | --- |
 | `SECONDSHIFT_RUNNER_SANDBOX_BACKEND` | `docker` | `namespace` for this backend |
 | `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` | Unset | Required. A token that can create, reach and destroy instances. See [Set it up](#set-it-up). It stays on the runner |
+| `SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT` | `ssh` | Direct SSH or [`websocket`](#ssh-over-secure-websockets) over port 443 |
 | `SECONDSHIFT_RUNNER_NAMESPACE_REGION` | `us` | The region for the API and the VMs |
