@@ -8,7 +8,7 @@ from typing import Any, NamedTuple
 from asgiref.sync import sync_to_async
 from django.db import connection as database
 from django.db import transaction
-from django.db.models import Count, F, Max, Q, QuerySet, Sum
+from django.db.models import Count, F, Max, OuterRef, Q, QuerySet, Subquery, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
@@ -58,18 +58,39 @@ def revoke_run_tokens(run_id: int) -> int:
 
 
 def active_tokens(token_hash: str) -> QuerySet[RunToken]:
-    """Live tokens with this hash, for a connected model.
+    """Live tokens with this hash, for a connected model, with their run's
+    usage so far.
 
-    A run's tokens are revoked when it finishes, in the same transaction.
+    A run's tokens are revoked when it finishes, in the same transaction. A
+    run also gets a new token for each model request, so the totals count
+    every token the run has had, revoked ones included.
     """
-    return RunToken.objects.select_related(
-        "connection", "run__job", "run__task__repository"
-    ).filter(
-        token_hash=token_hash,
-        revoked_at__isnull=True,
-        expires_at__gt=timezone.now(),
-        connection__status=Connection.Status.CONNECTED,
-        connection__kind=Connection.Kind.MODEL,
+    return (
+        RunToken.objects.select_related(
+            "connection", "run__job", "run__task__repository"
+        )
+        .filter(
+            token_hash=token_hash,
+            revoked_at__isnull=True,
+            expires_at__gt=timezone.now(),
+            connection__status=Connection.Status.CONNECTED,
+            connection__kind=Connection.Kind.MODEL,
+        )
+        .annotate(
+            run_used_tokens=run_total("used_tokens"),
+            run_spent_usd=run_total("spent_usd"),
+        )
+    )
+
+
+def run_total(field: str) -> Subquery:
+    """The sum of one counter over every token of the outer token's run."""
+    return Subquery(
+        RunToken.objects.filter(run_id=OuterRef("run_id"))
+        .order_by()
+        .values("run_id")
+        .annotate(total=Sum(field))
+        .values("total")
     )
 
 
@@ -90,7 +111,7 @@ def record_model_usage(
     cost_usd: Decimal | None,
     budget_tokens: int,
 ) -> ModelUsage:
-    """Record one model request and count it against the token's budgets.
+    """Record one model request and count it on the token, toward its run's budgets.
 
     The writes commit together, so a failure between them cannot leave a
     usage row the budgets never counted. `tokens` holds input_tokens,
