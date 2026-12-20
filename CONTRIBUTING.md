@@ -101,7 +101,8 @@ beta, `v0.1.0rc1` for a release candidate, or `v0.1.0` for a stable release.
    `deploy/production/compose.env.example`,
    `deploy/runner/compose.env.example` and
    `deploy/hosted/compose.env.example`. Merge them into `main` with the
-   release notes. No other file names the version.
+   release notes. Railway reads the image pin from the hosted Compose
+   example. Keep deployment guides current when the minimum release changes.
 2. Run the **Release smoke test** workflow on `main` from the Actions tab. It
    is the same test the release runs, so a problem shows up before you tag.
 3. Tag that commit and push the tag, for example:
