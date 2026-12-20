@@ -35,6 +35,44 @@ SECONDSHIFT_RUNNER_NAMESPACE_TOKEN=...
 The runner checks the token when it starts, so a wrong one shows up right
 away. Before the token expires, create a new one and replace it.
 
+## SSH over secure WebSockets
+
+By default, the runner uses the direct SSH gateway. If outbound TCP port 22
+times out, a runner built with WebSocket support can use Namespace's managed
+SSH service over HTTPS (port 443). The original control token is still required.
+
+Create a separate, short-lived token in the dedicated SecondShift workspace.
+The [ingress access grant](https://namespace.so/docs/security/permissions)
+covers exposed services on **every instance in that workspace**.
+
+```sh
+nsc token create --name secondshift-ingress --expires_in 7d \
+  --grant '{"resource_type":"ingress","resource_id":"*","actions":["access"]}' \
+  -o token
+```
+
+Store the result as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on the runner
+only. Seal it in the hosting service and redeploy the runner. Replace the
+credential before it expires or remove it to return to direct SSH.
+
+The runner uses the VM-specific endpoint returned by Namespace, verifies TLS,
+and pins the guest SSH host key obtained over that authenticated connection.
+The direct gateway has a different host key. Neither transport grants the
+command sandbox network access.
+
+## Railway
+
+On a verified Railway trial, the runner reached the Namespace API but
+outbound SSH on port 22 timed out. With the managed WebSocket transport,
+a read-only task ran inside a Namespace VM, reported the correct README
+byte count and saved its report to a private bucket. The dashboard retrieved
+the complete report and Namespace destroyed the VM.
+
+We tested a runner built from source. The published 0.2.0rc3 image only
+supports direct SSH. To repeat the test with published images, use the
+[Railway guide](../.railway/README.md) once the recipe pins the next release
+candidate with WebSocket support.
+
 ## A new server
 
 [`compose.hosted.yaml`](../compose.hosted.yaml) runs SecondShift on one host

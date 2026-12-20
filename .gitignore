@@ -20,6 +20,7 @@ __pycache__/
 db.sqlite3
 staticfiles/
 secondshift/web/
+/node_modules/
 dashboard/node_modules/
 docs/node_modules/
 docs/dist/

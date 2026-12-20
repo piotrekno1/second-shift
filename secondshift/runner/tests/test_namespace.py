@@ -435,3 +435,68 @@ def test_setup_on_a_vm_goes_through_a_proxy_on_that_vm(
     assert create[-2:] == ("/proxy/egress.py", "--allow-registries")
     copied = Path(record.workspace_path).parent / "proxy" / "egress.py"
     assert copied.read_bytes() == Path(egress.__file__).read_bytes()
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "ws://gate.iad3-a.nscluster.cloud/vm1/22",
+        "wss://gate.iad3-a.nscluster.cloud.evil.example/vm1/22",
+        "wss://gate.iad3-a.nscluster.cloud/vm2/22",
+        "wss://gate.iad3-a.nscluster.cloud/vm1/22?other=1",
+        "wss://gate.iad3-a.nscluster.cloud/vm1/22\nProxyCommand evil",
+    ],
+)
+def test_namespace_ingress_rejects_other_destinations(endpoint: str) -> None:
+    assert not namespace.valid_endpoint(endpoint, "vm1")
+
+
+def test_namespace_service_pins_guest_key_without_exposing_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    endpoint = "wss://gate.iad3-a.nscluster.cloud/vm1/22"
+    monkeypatch.setenv(namespace.INGRESS_TOKEN, TOKEN)
+
+    async def guest_key(command: list[str]) -> str:
+        assert command[-2:] == ["vm1", endpoint]
+        assert TOKEN not in " ".join(command)
+        return "ssh-rsa guest"
+
+    monkeypatch.setattr(namespace, "service_host_key", guest_key)
+    write_access(
+        tmp_path,
+        SshAccess("vm1", "gateway", 22, b"KEY", ("ssh-rsa direct",)),
+        "vm1",
+        endpoint,
+    )
+    config = (tmp_path / "config").read_text()
+    assert "StrictHostKeyChecking yes" in config
+    assert "ProxyCommand " in config
+    assert TOKEN not in config
+    assert (tmp_path / "known_hosts").read_text() == "gateway ssh-rsa guest\n"
+    command = NamespaceHost("vm1", tmp_path).ssh(
+        "docker", "exec", "box", "echo", "ProxyCommand evil"
+    )
+    assert shlex.split(command[-1])[-1] == "ProxyCommand evil"
+    assert "evil" not in config
+
+
+def test_namespace_uses_only_the_requested_vms_managed_ssh_service() -> None:
+    endpoint = "wss://gate.iad3-a.nscluster.cloud/vm1/22"
+    service = {
+        "name": "ssh",
+        "endpointKind": "PROXY_OVER_SECURE_WEBSOCKET",
+        "endpoint": endpoint,
+    }
+    services = [dict(service, name="docker"), dict(service, endpointKind="HTTPS")]
+
+    def describe(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/DescribeInstance")
+        assert json.loads(request.content) == {"instanceId": "vm1"}
+        return httpx.Response(200, json={"metadata": {"services": services}})
+
+    api = NamespaceApi(TOKEN, "us", transport=httpx.MockTransport(describe))
+    with pytest.raises(RunnerProtocolError, match="no secure SSH service"):
+        api.ssh_endpoint("vm1")
+    services.append(service)
+    assert api.ssh_endpoint("vm1") == endpoint
