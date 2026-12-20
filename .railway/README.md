@@ -5,7 +5,7 @@ Only `web` needs a public HTTPS domain. Reports live in a private bucket.
 Namespace provides a fresh VM for each run.
 
 The five services fit on a
-[Railway Full Trial](https://docs.railway.com/pricing/free-plan). The regular
+[Railway trial](https://docs.railway.com/pricing/free-plan). The regular
 Free plan allows three services. Namespace and model usage are billed
 separately.
 
@@ -19,7 +19,29 @@ receives the administrator password. Use a fresh project for this test.
 This configuration does not migrate data from an existing deployment with
 two Postgres instances.
 
-## Deploy the five services
+## Deploy from the Railway template
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/tETDuG?utm_medium=integration&utm_source=button&utm_campaign=secondshift)
+
+1. Create a [Namespace runner token](../docs/sandbox-namespace.md#set-it-up)
+   and a separate [ingress token](../docs/sandbox-namespace.md#ssh-over-secure-websockets).
+2. Click **Configure** under **runner** and enter the two tokens. Click
+   **Save Config**, then **Deploy**. The template uses the published
+   `0.2.0rc4` image and provisions the five services, two volumes, and a
+   private report bucket.
+3. Wait for all five services to come online. Seal both Namespace variables
+   on the runner in Railway, then apply the changes.
+4. Open `/-/health/` on the web service's public URL. Create your first owner
+   invite from an authenticated [Railway SSH session](https://docs.railway.com/cli/ssh).
+
+   ```sh
+   railway link
+   railway ssh --service web python manage.py create_workspace SecondShift
+   ```
+
+   Open the private invite URL and finish signup. Then follow [First run](#first-run).
+
+## Deploy with the Railway CLI
 
 1. Get a [Namespace runner token](../docs/sandbox-namespace.md#set-it-up).
    Install a recent [Railway CLI](https://docs.railway.com/cli) with `railway
@@ -100,11 +122,11 @@ connection from that runner to a Namespace VM.
 
 ## What we verified
 
-On a Railway Full Trial, a runner built from source ran a read-only task
-over WebSockets in a fresh Namespace VM. The task reported `/workspace`
-and a README size of 4,714 bytes, which matched Git. We opened the report
-from the private Railway bucket in the dashboard and confirmed that
-Namespace destroyed the VM after the run.
+We deployed the template from scratch on a Railway trial using the published
+`0.2.0rc4` image. A read-only task ran over WebSockets in a fresh Namespace VM
+and reported `/workspace` and a README size of 4,714 bytes, which matched Git.
+The dashboard's report endpoint returned the stored report from the private
+Railway bucket, and its checksum matched the run record.
 
 ## Upgrades
 

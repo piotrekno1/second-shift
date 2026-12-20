@@ -101,8 +101,10 @@ triggers, requested tools, and delivery.
 The [production deployment guide](docs/production-deployment.md) covers
 Docker Compose, PostgreSQL, gVisor, and backups.
 
-The [Railway deployment guide](.railway/README.md) covers Namespace sandboxes.
-The tested WebSocket setup requires the next release candidate.
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/tETDuG?utm_medium=integration&utm_source=button&utm_campaign=secondshift)
+
+The [Railway deployment guide](.railway/README.md) covers the Namespace
+credentials and your first run.
 
 [Architecture](docs/architecture.md) · [Release notes](docs/releases/) ·
 [Contributing](CONTRIBUTING.md)
