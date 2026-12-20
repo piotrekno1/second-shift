@@ -9,13 +9,10 @@ We verified the [end-to-end test](#verified-trial-run) on a
 paid upgrade. The regular Free plan allows only three services. Namespace
 and model usage are billed separately.
 
-**The tested setup requires the next release candidate (RC).** The recipe
-currently pins 0.2.0rc3 through the [hosted Compose defaults](../deploy/hosted/compose.env.example).
-That image only supports direct SSH to Namespace on TCP port 22, which timed
-out on our trial. We tested the runner code in this PR using SSH over secure
-WebSockets on port 443. To reproduce the test with published images, wait
-until the shared image pin points to the next RC with this fix. Setting the
-ingress token alone has no effect on 0.2.0rc3.
+Use a release checkout at `v0.2.0rc4` or later. Railway reads its image
+version from the [hosted Compose defaults](../deploy/hosted/compose.env.example).
+The instructions below use SSH over secure WebSockets on port 443 because
+direct SSH on port 22 timed out on our trial.
 
 Postgres runs the [Compose initialization script](../deploy/production/init-postgres.sql)
 on its first start. The control plane uses `secondshift` and the runner uses
@@ -47,11 +44,11 @@ two Postgres instances.
    ```
 
    In the Railway dashboard, add `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` to
-   `runner`, seal it and click **Deploy Changes**. For WebSockets, also add
-   and seal the [ingress token](../docs/sandbox-namespace.md#ssh-over-secure-websockets)
+   `runner`, seal it and click **Deploy Changes**. Add and seal the
+   [ingress token](../docs/sandbox-namespace.md#ssh-over-secure-websockets)
    as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on `runner` only. Rotate
-   it before its seven-day expiry. The grant covers exposed services on all
-   instances in the dedicated Namespace workspace.
+   a seven-day test token before it expires. The grant covers exposed
+   services on all instances in the dedicated Namespace workspace.
 
 3. Preview and apply the configuration. Railway generates the application
    keys, runner service token and three independent database passwords. It
@@ -119,11 +116,10 @@ and the authenticated report request. Namespace confirmed VM destruction.
 
 ## Scope and upgrades
 
-We tested the CLI deployment with a pre-release runner build. After the
-next RC is published, update the shared image pin and repeat the first run
-using the published image. A one-click Railway template still needs to be
-created and tested in a fresh project. Subscription agents that read webhook
-payloads need a separate read-only bucket key on the gateway.
+The trial run used the CLI recipe with a runner built from source.
+Verification with the published RC4 image is pending. Subscription agents
+that read webhook payloads need a separate read-only bucket key on the
+gateway.
 
 When upgrading, preview the plan from the matching release checkout. The
 configuration reads the image pin from the hosted Compose example and the

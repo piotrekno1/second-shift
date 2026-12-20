@@ -68,10 +68,9 @@ a read-only task ran inside a Namespace VM, reported the correct README
 byte count and saved its report to a private bucket. The dashboard retrieved
 the complete report and Namespace destroyed the VM.
 
-We tested a runner built from source. The published 0.2.0rc3 image only
-supports direct SSH. To repeat the test with published images, use the
-[Railway guide](../.railway/README.md) once the recipe pins the next release
-candidate with WebSocket support.
+The trial test used a runner built from source. WebSocket support is
+included starting with 0.2.0rc4. Follow the [Railway guide](../.railway/README.md)
+for the image pin, ingress token and first-run steps.
 
 ## A new server
 
