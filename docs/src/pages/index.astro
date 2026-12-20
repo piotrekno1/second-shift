@@ -179,6 +179,7 @@ const footerColumns = [
       .prompt-copy[data-copied] .prompt-copy-done { display: inline; color: var(--amber); }
       .install-note { margin: 10px 0 0; color: #8f8f8f; font-size: 13px; }
       .install-note a { color: #b5b5b5; text-decoration: underline; text-decoration-color: #555; text-underline-offset: 3px; }
+      .hero .install-note a { color: #dbc0ff; text-decoration-color: currentColor; }
 
       /* The lead's phone, on its nightstand. */
       .phone { position: relative; width: 340px; height: 690px; margin: 0 auto; padding: 14px; border: 2px solid #2e2f36; border-radius: 54px; background: #050507; box-shadow: 0 40px 100px rgb(0 0 0 / .6), inset 0 0 0 6px #111217; }
@@ -476,6 +477,7 @@ const footerColumns = [
                 <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
               </button>
             </div>
+            <p class="install-note">Or <a href="/docs/railway/">deploy on Railway →</a></p>
             <div role="status" class="copy-status"></div>
             <textarea hidden readonly aria-label="Select and copy manually" rows="5"></textarea>
             </div>

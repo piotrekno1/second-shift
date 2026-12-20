@@ -63,7 +63,10 @@ export default defineConfig({
       ] },
       { label: 'Operate', items: [
           { label: 'Run locally', slug: 'docs/running-locally', attrs: { 'data-icon': 'terminal' } },
-          { label: 'Deploy', slug: 'docs/production-deployment', attrs: { 'data-icon': 'server' } },
+          { label: 'Deploy', items: [
+              { label: 'Railway', slug: 'docs/railway' },
+              { label: 'Docker Compose', slug: 'docs/production-deployment' },
+          ] },
           { label: 'Configure', slug: 'docs/server-configuration', attrs: { 'data-icon': 'drive' } },
           { label: 'Runners', slug: 'docs/runners', attrs: { 'data-icon': 'cpu' } },
           { label: 'Backends', collapsed: true, items: [
