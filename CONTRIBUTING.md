@@ -121,6 +121,13 @@ beta, `v0.1.0rc1` for a release candidate, or `v0.1.0` for a stable release.
    git push origin v0.1.0a1
    ```
 
+4. After the container image is published, update the
+   [Railway template](https://railway.com/new/template/tETDuG). Set the new
+   image on each SecondShift service. If the release changes the runner's
+   startup command or settings, update them in the template too. Deploy
+   the template once to check it. The repository doesn't store the template,
+   so a release never updates it.
+
 The Release workflow rejects tags outside `main` or versions that do not match
 `pyproject.toml`. It runs backend and frontend checks, builds the dashboard and
 wheel, verifies bundled assets, and runs the release smoke test. It then
