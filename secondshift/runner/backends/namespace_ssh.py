@@ -8,11 +8,11 @@ import threading
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import ClientConnection, connect
 
-INGRESS_TOKEN = "SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN"
+from secondshift.config.constants import AppEnv
 
 
 def valid_endpoint(endpoint: str, instance: str) -> bool:
-    # Only send the runner's ingress credential to Namespace gateways.
+    # Only send the runner token to Namespace gateways.
     return instance.isalnum() and bool(
         re.fullmatch(
             r"wss://gate\.[a-z0-9-]+\.nscluster\.cloud(?::443)?/"
@@ -40,7 +40,7 @@ def main() -> None:
     with connect(
         endpoint,
         additional_headers={
-            "x-nsc-ingress-auth": "Bearer " + os.environ[INGRESS_TOKEN]
+            "x-nsc-ingress-auth": "Bearer " + os.environ[AppEnv.RUNNER_NAMESPACE_TOKEN]
         },
         proxy=None,
         compression=None,

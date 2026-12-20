@@ -18,6 +18,7 @@ from secondshift.config.constants import (
     MIN_SERVICE_TOKEN_LENGTH,
     AppEnv,
     Environment,
+    NamespaceTransport,
     SandboxBackend,
     SandboxRuntime,
     Service,
@@ -112,7 +113,12 @@ RUNNER_SANDBOX_BACKEND = env_choice(
 RUNNER_RUNTIME = env_choice(
     AppEnv.RUNNER_RUNTIME, SandboxRuntime, default=SandboxRuntime.GVISOR
 )
-RUNNER_NAMESPACE_TOKEN = env.str("SECONDSHIFT_RUNNER_NAMESPACE_TOKEN", default="")
+RUNNER_NAMESPACE_TOKEN = env.str(AppEnv.RUNNER_NAMESPACE_TOKEN, default="")
+RUNNER_NAMESPACE_TRANSPORT = env_choice(
+    AppEnv.RUNNER_NAMESPACE_TRANSPORT,
+    NamespaceTransport,
+    default=NamespaceTransport.SSH,
+)
 RUNNER_NAMESPACE_REGION = env_match(
     "SECONDSHIFT_RUNNER_NAMESPACE_REGION",
     default="us",
@@ -173,7 +179,7 @@ refuse_problems(
         (
             RUNNER_SANDBOX_BACKEND == SandboxBackend.NAMESPACE
             and not RUNNER_NAMESPACE_TOKEN,
-            "SECONDSHIFT_RUNNER_NAMESPACE_TOKEN must be set to run sandboxes on "
+            f"{AppEnv.RUNNER_NAMESPACE_TOKEN} must be set to run sandboxes on "
             "Namespace",
         ),
         (

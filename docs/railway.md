@@ -15,10 +15,8 @@ separately.
 
 1. [Create a Namespace token](#create-a-namespace-token) for this deployment.
 2. Click **Configure** under **runner**. Paste the `bearer_token` value into
-   `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN`. Click
-   **Save Config**, then **Deploy**. The template uses the published
-   `0.2.0rc4` image and provisions the five services, two volumes, and a
-   private report bucket.
+   `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN`. Click **Save Config**, then **Deploy**.
+   Railway provisions five services, two volumes and a private report bucket.
 3. Wait for all five services to come online. Seal the Namespace token
    on the runner in Railway, then apply the changes.
 4. Open `/-/health/` on the web service's public URL. Create your first owner
@@ -65,6 +63,10 @@ This configuration does not migrate data from an existing deployment with
 two Postgres instances.
 
 ## Deploy with the Railway CLI
+
+Use a release checkout whose runner image supports
+`SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT=websocket`. The CLI configuration
+reads the image from `deploy/hosted/compose.env.example`.
 
 1. Get a [Namespace token](#create-a-namespace-token).
    Install a recent [Railway CLI](https://docs.railway.com/cli) with `railway
@@ -155,11 +157,10 @@ and changes, and deleted the VM.
 
 ## Upgrades
 
-Existing deployments can keep both tokens. To switch, first apply the updated
-runner start command from the CLI configuration. Replace the runner token with
-a [combined token](#create-a-namespace-token) and remove
-`SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` in the same deployment.
-An explicit ingress token takes precedence. Verify a task before revoking
+If you previously used two tokens, replace the runner token with a
+[combined token](#create-a-namespace-token), set
+`SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT=websocket` and remove the separate
+ingress credential when upgrading the runner. Verify a task before revoking
 the old tokens.
 
 Subscription agents that read webhook payloads need a separate read-only

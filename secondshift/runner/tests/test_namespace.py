@@ -16,6 +16,7 @@ import pytest
 
 from secondshift.agent.image import egress
 from secondshift.agent.image.egress import REGISTRY_HOSTS
+from secondshift.config.constants import AppEnv, NamespaceTransport
 from secondshift.runner import setup
 from secondshift.runner.backends import namespace
 from secondshift.runner.backends import vm as vm_backend
@@ -452,10 +453,12 @@ def test_namespace_ingress_rejects_other_destinations(endpoint: str) -> None:
 
 
 def test_namespace_service_pins_guest_key_without_exposing_token(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: Any
 ) -> None:
     endpoint = "wss://gate.iad3-a.nscluster.cloud/vm1/22"
-    monkeypatch.setenv(namespace.INGRESS_TOKEN, TOKEN)
+    monkeypatch.setenv(AppEnv.RUNNER_NAMESPACE_TOKEN, TOKEN)
+    settings.RUNNER_WORK_ROOT = tmp_path
+    settings.RUNNER_NAMESPACE_TRANSPORT = NamespaceTransport.WEBSOCKET
 
     async def guest_key(command: list[str]) -> str:
         assert command[-2:] == ["vm1", endpoint]
@@ -463,20 +466,20 @@ def test_namespace_service_pins_guest_key_without_exposing_token(
         return "ssh-rsa guest"
 
     monkeypatch.setattr(namespace, "service_host_key", guest_key)
-    write_access(
-        tmp_path,
-        SshAccess("vm1", "gateway", 22, b"KEY", ("ssh-rsa direct",)),
-        "vm1",
-        endpoint,
+    api = FakeNamespace().api()
+    monkeypatch.setattr(api, "ssh_endpoint", lambda vm: endpoint)
+    monkeypatch.setattr(
+        api,
+        "ssh_access",
+        lambda vm: SshAccess(vm, "gateway", 22, b"KEY", ("ssh-rsa direct",)),
     )
-    config = (tmp_path / "config").read_text()
+    host = NamespaceHosts(api).connect("vm1")
+    config = (host.access / "config").read_text()
     assert "StrictHostKeyChecking yes" in config
     assert "ProxyCommand " in config
     assert TOKEN not in config
-    assert (tmp_path / "known_hosts").read_text() == "gateway ssh-rsa guest\n"
-    command = NamespaceHost("vm1", tmp_path).ssh(
-        "docker", "exec", "box", "echo", "ProxyCommand evil"
-    )
+    assert (host.access / "known_hosts").read_text() == "gateway ssh-rsa guest\n"
+    command = host.ssh("docker", "exec", "box", "echo", "ProxyCommand evil")
     assert shlex.split(command[-1])[-1] == "ProxyCommand evil"
     assert "evil" not in config
 

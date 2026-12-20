@@ -1,7 +1,8 @@
 """One whole session on a real Namespace VM. Skipped unless asked for.
 
 It creates one small VM with a 15 minute deadline and destroys it at the end.
-Run it with a token file, such as one from `nsc auth generate-dev-token`:
+Set SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT=websocket for a token with ingress
+access. Run it with a token file, such as one from `nsc auth generate-dev-token`:
 
     SECONDSHIFT_NAMESPACE_LIVE_TOKEN_FILE=/path/to/token \
         uv run pytest secondshift/runner/tests/test_namespace_live.py -s
@@ -20,6 +21,7 @@ from typing import Any
 import httpx
 import pytest
 
+from secondshift.config.constants import AppEnv, NamespaceTransport
 from secondshift.runner.backends import namespace
 from secondshift.runner.backends.namespace import (
     API_URL,
@@ -70,6 +72,10 @@ def test_a_whole_session_runs_on_its_own_vm(
     settings.RUNNER_WORK_ROOT = tmp_path
     settings.RUNNER_SANDBOX_BACKEND = "namespace"
     settings.RUNNER_NAMESPACE_TOKEN = token
+    settings.RUNNER_NAMESPACE_TRANSPORT = NamespaceTransport(
+        os.environ.get(AppEnv.RUNNER_NAMESPACE_TRANSPORT, NamespaceTransport.SSH)
+    )
+    monkeypatch.setenv(AppEnv.RUNNER_NAMESPACE_TOKEN, token)
     settings.RUNNER_ENVIRONMENTS = sandboxes("python:3.13-slim")
     sha256, payload = source()
     receive_source(sha256, io.BytesIO(payload), len(payload))

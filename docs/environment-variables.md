@@ -105,7 +105,7 @@ Put these in `runner.env` unless the table names other services:
 | `SECONDSHIFT_RUNNER_SANDBOX_BACKEND` | Where sandboxes run: `docker`, the runner's own Docker, or `namespace` or `e2b`, a fresh Namespace or E2B VM for each session. Default `docker`. See [Sandbox backends](sandbox-backends.md). |
 | `SECONDSHIFT_RUNNER_RUNTIME` | With the `docker` backend, the Docker runtime for sandboxes. Default `runsc`, which a server requires. `docker` only on one machine. See [Docker and gVisor](sandbox-docker.md). |
 | `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` | Required with the `namespace` backend. A Namespace token that can create, reach and destroy instances. It stays on the runner. See [Namespace](sandbox-namespace.md#set-it-up) for the command that creates it. |
-| `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` | Optional runner-only credential for [SSH over secure WebSockets](sandbox-namespace.md#ssh-over-secure-websockets) when outbound TCP port 22 is unavailable. The [Railway template](railway.md#create-a-namespace-token) defaults it to the combined runner token. |
+| `SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT` | `ssh` (default) or [`websocket`](sandbox-namespace.md#ssh-over-secure-websockets) over port 443. WebSockets require the ingress grant on the same Namespace token. |
 | `SECONDSHIFT_RUNNER_NAMESPACE_REGION` | Namespace region for the API and VMs. Default `us`. |
 | `SECONDSHIFT_RUNNER_E2B_API_KEY` | Required with the `e2b` backend. An API key for the E2B team the sandboxes run in. It stays on the runner. See [E2B](sandbox-e2b.md#set-it-up). |
 | `SECONDSHIFT_RUNNER_E2B_TEMPLATE` | The E2B template that the runner's `e2b_template` command builds and sessions start from. Default `secondshift-sandbox`. |

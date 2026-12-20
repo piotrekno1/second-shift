@@ -2,7 +2,11 @@
 import os
 import tempfile
 
-from secondshift.config.constants import ENVIRONMENT_VAR, Environment
+from secondshift.config.constants import (
+    ENVIRONMENT_VAR,
+    Environment,
+    NamespaceTransport,
+)
 
 # Tests use production defaults, whatever SECONDSHIFT_ENV the shell exports.
 os.environ[ENVIRONMENT_VAR] = Environment.TEST
@@ -57,6 +61,7 @@ RUNNER_SETUP_MANAGED_PROXY = False
 RUNNER_SETUP_TIMEOUT_SECONDS = 600
 RUNNER_SANDBOX_BACKEND = "docker"
 RUNNER_NAMESPACE_TOKEN = ""
+RUNNER_NAMESPACE_TRANSPORT = NamespaceTransport.SSH
 RUNNER_NAMESPACE_REGION = "us"
 RUNNER_E2B_API_KEY = ""
 RUNNER_E2B_TEMPLATE = "secondshift-sandbox"
