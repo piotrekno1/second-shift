@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import models
 
 from secondshift.connections.models import Connection
@@ -29,10 +31,21 @@ class RunToken(models.Model):
     def __str__(self) -> str:
         return f"Run {self.run_id} gateway token"
 
+    # The run's usage across all of its tokens, from dao.active_tokens. Each
+    # model request gets a new token, so the budgets are checked against these,
+    # never against one token's counters.
+    run_used_tokens: int
+    run_spent_usd: Decimal
+
+    @property
+    def token_budget_reached(self) -> bool:
+        return self.run_used_tokens >= self.budget_tokens
+
     @property
     def spend_cap_reached(self) -> bool:
         return (
-            self.budget_cents is not None and self.spent_usd * 100 >= self.budget_cents
+            self.budget_cents is not None
+            and self.run_spent_usd * 100 >= self.budget_cents
         )
 
 

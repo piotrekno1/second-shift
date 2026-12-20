@@ -247,7 +247,7 @@ def check_request(
         return model, metered
     # A request in flight is priced when it ends, so the last one can go over.
     message = ""
-    if run_token.used_tokens >= run_token.budget_tokens:
+    if run_token.token_budget_reached:
         message = TOKEN_BUDGET_MESSAGE
     elif run_token.spend_cap_reached:
         message = SPEND_CAP_MESSAGE

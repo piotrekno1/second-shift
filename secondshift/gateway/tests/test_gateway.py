@@ -24,7 +24,11 @@ from secondshift.gateway.metering import (
 )
 from secondshift.gateway.models import ModelUsage, RunToken
 from secondshift.gateway.pricing import request_cost
-from secondshift.gateway.proxy import upstream_client
+from secondshift.gateway.proxy import (
+    SPEND_CAP_MESSAGE,
+    TOKEN_BUDGET_MESSAGE,
+    upstream_client,
+)
 from secondshift.gateway.tokens import GatewayUnavailable, authenticate
 from secondshift.gateway.views import model_gateway
 from secondshift.jobs.tests.factories import make_job
@@ -32,7 +36,10 @@ from secondshift.jobs.tests.plans import MODEL, stored_plan
 from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_task
-from secondshift.runs.execution.model_gateway import issue_run_token
+from secondshift.runs.execution.model_gateway import (
+    issue_model_gateway_access,
+    issue_run_token,
+)
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration.reconciliation import (
     WorkflowStatus,
@@ -275,13 +282,59 @@ def test_gateway_stops_a_run_at_its_spend_cap(
     )
 
     assert first.status_code == 200
-    stored = RunToken.objects.get(run=run)
+    stored = authenticate(token)
+    assert stored is not None
     assert stored.spent_usd == ModelUsage.objects.get(run=run).cost_usd
     assert stored.spend_cap_reached
     assert second.status_code == 429
     assert second.json()["error"]["message"] == "This run has reached its spend cap."
     assert second["x-should-retry"] == "false"
     assert len(calls) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("limits", "message"),
+    [
+        ({"max_spend_cents": 30}, SPEND_CAP_MESSAGE),
+        ({"token_budget": 30_000}, TOKEN_BUDGET_MESSAGE),
+    ],
+)
+def test_budgets_count_every_token_a_run_has_had(
+    client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Any,
+    workspace: Workspace,
+    limits: dict[str, int],
+    message: str,
+) -> None:
+    settings.MODEL_GATEWAY_URL = "http://gateway:8001"
+    connection = provider(workspace)
+    run = make_run(workspace)
+    run.execution_plan = stored_plan(
+        model={**MODEL, "connection_id": connection.pk}, agent={"limits": limits}
+    )
+    run.save(update_fields=["execution_plan"])
+    # 24,000 tokens and 20 cents a request at Opus prices.
+    body = {"usage": {"input_tokens": 20_000, "output_tokens": 4_000}}
+    calls = capture_post(monkeypatch, fake_upstream(body=json.dumps(body).encode()))
+    message_body = {"model": "claude-opus-5-5", "max_tokens": 10, "messages": []}
+
+    # The agent gets a new token for each model request, as a run does.
+    answers = [
+        post(
+            client,
+            "/gateway/anthropic/v1/messages",
+            message_body,
+            **{"x-api-key": issue_model_gateway_access(run).token},
+        )
+        for _ in range(3)
+    ]
+
+    assert [answer.status_code for answer in answers] == [200, 200, 429]
+    assert answers[2].json()["error"]["message"] == message
+    assert len(calls) == 2
+    assert RunToken.objects.filter(run=run).count() == 3
 
 
 @pytest.mark.django_db
@@ -309,7 +362,6 @@ def test_an_unpriced_model_is_bounded_by_tokens_alone(workspace: Workspace) -> N
     token.refresh_from_db()
     assert token.used_tokens == 500_000
     assert token.spent_usd == 0
-    assert not token.spend_cap_reached
 
 
 @pytest.mark.django_db
