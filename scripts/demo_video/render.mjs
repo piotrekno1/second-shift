@@ -2,6 +2,7 @@
 //
 //   node render.mjs STAGE_URL OUT_DIR [FROM_SECONDS] [TO_SECONDS]
 //   node render.mjs --still PAGE_URL OUT.png WIDTH HEIGHT
+//   node render.mjs --share
 //
 // Opens the stage at 1920×1080, then for each frame calls stage.render(t)
 // and saves OUT_DIR/00001.jpg onwards, and the on-screen text with its times
@@ -78,6 +79,17 @@ const evaluate = async (expression) => {
     throw new Error(result.exceptionDetails.exception?.description ?? expression)
   }
   return result.result?.value
+}
+
+if (process.argv[2] === '--share') {
+  try {
+    const { exportShare } = await import('./share.mjs')
+    await exportShare(evaluate)
+  } finally {
+    socket.close()
+    chrome.kill()
+  }
+  process.exit(0)
 }
 
 await send('Page.enable')

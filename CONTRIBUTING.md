@@ -66,6 +66,13 @@ The Markdown files in `docs/` are the source for the published guides. Restart
 the docs dev server after editing one of those files so it regenerates the pages.
 Run `npm --prefix docs run build` to check the production site.
 
+After changing the hero animation, the moon artwork or the static share card,
+run `npm --prefix docs run export:share` and commit the regenerated
+`docs/src/assets/og.mp4`. This renders the first three seconds of the hero's
+`paintMoon` animation over `og.png` at 24 fps. It needs Chrome or Chromium
+(set `CHROME` to the executable if needed) and FFmpeg with libx264 on your
+PATH. No running site is required. The docs build copies the checked-in clip.
+
 The dashboard screenshots in `docs/screenshots/control` and
 `docs/screenshots/use` come from `scripts/docs_screenshots/run.sh`. It seeds a
 throwaway database with the Acme workspace and photographs it in headless
