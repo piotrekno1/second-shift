@@ -10,7 +10,7 @@ import alarm from '../assets/alarm.webp';
 import MoonScene from '../components/MoonScene.astro';
 import ShiftBug from '../components/ShiftBug.astro';
 import bedtime from '../assets/bedtime.webp';
-import nightShift from '../assets/night-shift.webp';
+import HeroMoon from '../components/HeroMoon.astro';
 import '../styles/type.css';
 import { github, docsLink, siteLinks } from '../site-nav';
 import { stackRows } from '../works-with';
@@ -153,7 +153,6 @@ const footerColumns = [
 
       /* 18:00, the hero. */
       .hero { display: grid; grid-template-columns: 58% 42%; align-items: center; padding: clamp(48px, 6vw, 100px) 0; }
-      .mascot { display: block; width: 100%; height: auto; }
       .walkthrough { display: grid; grid-template-columns: minmax(0, 1fr) 42%; align-items: center; padding: 56px 0; border-top: 1px solid rgb(255 255 255 / .12); }
       .night-title { position: relative; max-width: 600px; margin-bottom: 36px; }
       .night-title h2 { width: 72%; transform: rotate(-3deg) skewX(-5deg); }
@@ -396,7 +395,6 @@ const footerColumns = [
         .dawn h2 { margin: 24px 0; }
         .run-step { grid-template-columns: 1fr; gap: 6px; padding: 10px 12px; }
         h1 { margin-bottom: 12px; }
-        .mascot { grid-row: 2; width: min(74%, 340px); margin: 0 auto; }
         .lead { max-width: 100%; font-size: 1.0625rem; margin-top: 16px; }
         .actions { gap: 14px; margin-top: 18px; }
         .button { padding-inline: 15px; font-size: .9375rem; }
@@ -482,7 +480,7 @@ const footerColumns = [
             <textarea hidden readonly aria-label="Select and copy manually" rows="5"></textarea>
             </div>
           </div>
-          <Image class="mascot" src={nightShift} widths={[360, 640, 960, 1200]} sizes="(max-width: 760px) min(74vw, 340px), min(42vw, 504px)" priority alt="A crescent moon in headphones typing away at a computer" />
+          <HeroMoon />
         </section>
 
         <section class="walkthrough" aria-labelledby="t-night">

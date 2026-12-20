@@ -4,18 +4,13 @@ Railway hosts the web, gateway, worker, runner and PostgreSQL services.
 Only `web` needs a public HTTPS domain. Reports live in a private bucket.
 Namespace provides a fresh VM for each run.
 
-We verified the [end-to-end test](#verified-trial-run) on a
-[Railway Full Trial](https://docs.railway.com/pricing/free-plan) without a
-paid upgrade. The regular Free plan allows only three services. Namespace
-and model usage are billed separately.
+The five services fit on a
+[Railway Full Trial](https://docs.railway.com/pricing/free-plan). The regular
+Free plan allows three services. Namespace and model usage are billed
+separately.
 
-**The tested setup requires the next release candidate (RC).** The recipe
-currently pins 0.2.0rc3 through the [hosted Compose defaults](../deploy/hosted/compose.env.example).
-That image only supports direct SSH to Namespace on TCP port 22, which timed
-out on our trial. We tested the runner code in this PR using SSH over secure
-WebSockets on port 443. To reproduce the test with published images, wait
-until the shared image pin points to the next RC with this fix. Setting the
-ingress token alone has no effect on 0.2.0rc3.
+This setup uses SSH over secure WebSockets on port 443 because direct SSH
+on port 22 timed out during our trial.
 
 Postgres runs the [Compose initialization script](../deploy/production/init-postgres.sql)
 on its first start. The control plane uses `secondshift` and the runner uses
@@ -47,11 +42,9 @@ two Postgres instances.
    ```
 
    In the Railway dashboard, add `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` to
-   `runner`, seal it and click **Deploy Changes**. For WebSockets, also add
-   and seal the [ingress token](../docs/sandbox-namespace.md#ssh-over-secure-websockets)
-   as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on `runner` only. Rotate
-   it before its seven-day expiry. The grant covers exposed services on all
-   instances in the dedicated Namespace workspace.
+   `runner`, seal it and click **Deploy Changes**. Add and seal the
+   [ingress token](../docs/sandbox-namespace.md#ssh-over-secure-websockets)
+   as `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` on `runner` only.
 
 3. Preview and apply the configuration. Railway generates the application
    keys, runner service token and three independent database passwords. It
@@ -105,25 +98,18 @@ connection from that runner to a Namespace VM.
    `git cat-file -s <commit>:README.md` in a checkout of the same repository.
    Use the run's commit because the branch may have moved.
 
-## Verified trial run
+## What we verified
 
-On December 19, 2026 (UTC), the built-in agent ran a read-only shell command
-on a fresh Namespace VM using the WebSocket runner. It reported `/workspace`
-and **4,714 bytes** for [README.md at commit 71bc506e79](https://github.com/piotrekno1/second-shift/blob/71bc506e79d04efd846c1296cd23ac0fa8c67b82/README.md).
-The byte count matched Git. The sandbox had no network access.
+On a Railway Full Trial, a runner built from source ran a read-only task
+over WebSockets in a fresh Namespace VM. The task reported `/workspace`
+and a README size of 4,714 bytes, which matched Git. We opened the report
+from the private Railway bucket in the dashboard and confirmed that
+Namespace destroyed the VM after the run.
 
-The worker saved the report in the private Railway bucket. The web service
-read back all 253 bytes and the SHA-256 checksum matched the run record.
-Opening the report in Safari returned HTTP 200 for both the dashboard page
-and the authenticated report request. Namespace confirmed VM destruction.
+## Upgrades
 
-## Scope and upgrades
-
-We tested the CLI deployment with a pre-release runner build. After the
-next RC is published, update the shared image pin and repeat the first run
-using the published image. A one-click Railway template still needs to be
-created and tested in a fresh project. Subscription agents that read webhook
-payloads need a separate read-only bucket key on the gateway.
+Subscription agents that read webhook payloads need a separate read-only
+bucket key on the gateway.
 
 When upgrading, preview the plan from the matching release checkout. The
 configuration reads the image pin from the hosted Compose example and the
