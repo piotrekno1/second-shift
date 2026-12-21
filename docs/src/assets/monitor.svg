@@ -27,8 +27,6 @@
       <path d="M-71 1082 L-66 1136 L28 1165 L32 1100Z" fill="#271c2e"/>
       <use href="#case" fill="url(#shade)"/>
       <use href="#case" fill="url(#dots)" opacity=".72"/>
-      <path d="M-113 696 Q-76 646 26 630 Q-75 654 -113 696" fill="#dbabe5" stroke="none"/>
-      <path d="M-112 705 Q-124 744 -117 854" stroke="#e0b0ef" stroke-width="5" fill="none"/>
     </g>
   </g>
 </svg>
