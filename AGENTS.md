@@ -207,4 +207,5 @@ and [MCP reference](docs/mcp.md). The HTTP routers are composed in
   `## Unreleased` in [CHANGELOG.md](CHANGELOG.md), in the same PR. Put it
   under `### New` as what people can now do, or under `### Fixed` as what
   used to go wrong. One change per line, in a sentence or two, with no
-  internals. Add upgrade steps when an operator has to act.
+  internals. End the line with a link to the PR, and to the issue it closes.
+  Add upgrade steps when an operator has to act.

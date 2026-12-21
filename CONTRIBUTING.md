@@ -126,6 +126,7 @@ beta, `v0.1.0rc1` for a release candidate, or `v0.1.0` for a stable release.
 A PR that changes what people using SecondShift see adds its notes under
 `## Unreleased` in `CHANGELOG.md`. List what people can now do under
 `### New` and what used to go wrong under `### Fixed`, one change per line.
+End each line with a link to its PR, and to the issue it closes, if any.
 The release only renames that section.
 
 1. Update `project.version` in `pyproject.toml`, run `uv lock`, and set the
