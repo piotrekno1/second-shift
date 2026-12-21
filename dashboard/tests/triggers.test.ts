@@ -44,6 +44,9 @@ test('describes each trigger state', () => {
   assert.match(triggerState(trigger({ enabled: false })), /turn it back on/)
   assert.match(triggerState(trigger({ set_up: false, enabled: false })), /get a URL/)
   assert.match(triggerState(trigger({ declared: false })), /Removed/)
+  const github = trigger({ kind: 'github_pull_request' })
+  assert.equal(triggerState(github), 'On. Uses the GitHub App webhook.')
+  assert.equal(triggerState({ ...github, set_up: false, enabled: false }), 'Off.')
 })
 
 test('builds the Authorization header', () => {

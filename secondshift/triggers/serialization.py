@@ -52,20 +52,18 @@ def serialize_trigger(
     job: Job, kind: TriggerKind, trigger: JobTrigger | None
 ) -> TriggerSchema:
     events = grouped_events(trigger) if trigger else []
-    webhook = (
-        job.webhook_settings if kind == TriggerKind.WEBHOOK else None
-    ) or WebhookManifest()
+    uses_job_secret = kind == TriggerKind.WEBHOOK
+    webhook_trigger = trigger if uses_job_secret else None
+    webhook = (job.webhook_settings if uses_job_secret else None) or WebhookManifest()
     return TriggerSchema(
         kind=kind,
         declared=kind in job.triggers,
         set_up=trigger is not None,
         enabled=bool(trigger and trigger.enabled),
-        url=trigger_url(trigger) if trigger and kind == TriggerKind.WEBHOOK else None,
-        secret_rotated_at=(
-            trigger.secret_rotated_at
-            if trigger and kind == TriggerKind.WEBHOOK
-            else None
-        ),
+        url=trigger_url(webhook_trigger) if webhook_trigger else None,
+        secret_rotated_at=webhook_trigger.secret_rotated_at
+        if webhook_trigger
+        else None,
         events=events,
         runs_per_hour=runs_per_hour(trigger),
         custom_runs_per_hour=trigger.max_runs_per_hour if trigger else None,

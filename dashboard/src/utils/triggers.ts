@@ -1,4 +1,22 @@
-import type { JobTrigger, RunStart, TriggerEvent } from '../types'
+import type { JobTrigger, RunStart, TriggerEvent, TriggerKind } from '../types'
+
+export const TRIGGER_DISPLAY: Record<
+  TriggerKind,
+  { title: string; usesJobSecret: boolean; enabledDescription: string; requestRule?: string }
+> = {
+  webhook: {
+    title: 'Webhook trigger',
+    usesJobSecret: true,
+    enabledDescription: 'On. A request with the secret starts a run when the job is ready.',
+  },
+  github_pull_request: {
+    title: 'GitHub pull requests',
+    usesJobSecret: false,
+    enabledDescription: 'On. Uses the GitHub App webhook.',
+    requestRule:
+      'Starts a review when a pull request in this repository is opened, reopened, marked ready, or updated on the followed branch.',
+  },
+}
 
 const STARTED_BY: Record<RunStart, string> = {
   schedule: 'Schedule',
@@ -17,11 +35,10 @@ export function startedByLabel(startedBy: RunStart, person: string | null = null
 /** One line on the trigger's state, for the panel heading. */
 export function triggerState(trigger: JobTrigger): string {
   if (!trigger.declared) return 'Removed from the configuration. Requests are refused.'
-  if (trigger.kind === 'github_pull_request')
-    return trigger.enabled ? 'On. Uses the GitHub App webhook.' : 'Off.'
-  if (!trigger.set_up) return 'Off. Turn it on to get a URL and a secret.'
-  if (!trigger.enabled) return 'Off. Requests are refused until you turn it back on.'
-  return 'On. A request with the secret starts a run when the job is ready.'
+  const display = TRIGGER_DISPLAY[trigger.kind]
+  if (display.usesJobSecret && !trigger.set_up) return 'Off. Turn it on to get a URL and a secret.'
+  if (trigger.enabled) return display.enabledDescription
+  return display.usesJobSecret ? 'Off. Requests are refused until you turn it back on.' : 'Off.'
 }
 
 /** The Authorization header value a sender should send. */
