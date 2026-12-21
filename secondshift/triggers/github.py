@@ -4,9 +4,14 @@ import hashlib
 from collections.abc import Callable, Mapping
 
 from django.conf import settings
-from pydantic import ValidationError
 
 from secondshift.github.authors import BOT_SUFFIX
+from secondshift.github.webhooks import (
+    GitHubPullRequestEvent,
+    InvalidPullRequestEvent,
+    InvalidWebhookSignature,
+    parse_pull_request_webhook,
+)
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.runs.dao import run_for_github_delivery
 from secondshift.runs.services import RunRefused
@@ -16,16 +21,11 @@ from secondshift.triggers.dao import (
 )
 from secondshift.triggers.models import JobTrigger
 from secondshift.triggers.schemas import (
-    GitHubPullRequestEvent,
     GitHubReviewPayload,
     GitHubWebhookReceivedSchema,
 )
 from secondshift.triggers.services import RepeatedEvent, check_hourly_limit, start
-from secondshift.triggers.verification import SIGNATURE_PREFIX, same, signature
 
-EVENT_HEADER = "X-GitHub-Event"
-SIGNATURE_HEADER = "X-Hub-Signature-256"
-PULL_REQUEST_EVENT = "pull_request"
 REVIEW_ACTIONS = frozenset({"opened", "reopened", "ready_for_review", "synchronize"})
 
 
@@ -56,21 +56,17 @@ def admission(
 def receive_github(
     headers: Mapping[str, str], body: bytes
 ) -> tuple[int, GitHubWebhookReceivedSchema]:
-    secret = settings.GITHUB_APP_WEBHOOK_SECRET
-    given = headers.get(SIGNATURE_HEADER, "")
-    if not secret or not same(given, SIGNATURE_PREFIX + signature(secret, body, None)):
-        return 401, GitHubWebhookReceivedSchema(
-            detail="Invalid GitHub webhook signature."
-        )
-    ignored = GitHubWebhookReceivedSchema(detail="No review runs started.")
-    if headers.get(EVENT_HEADER) != PULL_REQUEST_EVENT:
-        return 200, ignored
     try:
-        event = GitHubPullRequestEvent.model_validate_json(body)
-    except ValidationError:
-        return 400, GitHubWebhookReceivedSchema(
-            detail="Invalid GitHub pull request event."
+        event = parse_pull_request_webhook(
+            headers, body, secret=settings.GITHUB_APP_WEBHOOK_SECRET
         )
+    except InvalidWebhookSignature as error:
+        return 401, GitHubWebhookReceivedSchema(detail=str(error))
+    except InvalidPullRequestEvent as error:
+        return 400, GitHubWebhookReceivedSchema(detail=str(error))
+    ignored = GitHubWebhookReceivedSchema(detail="No review runs started.")
+    if event is None:
+        return 200, ignored
 
     own_bot = f"{settings.GITHUB_APP_SLUG}{BOT_SUFFIX}".casefold()
     pull_request = event.pull_request

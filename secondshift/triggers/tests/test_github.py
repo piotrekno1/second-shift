@@ -108,6 +108,7 @@ def send(
     *,
     secret: str = WEBHOOK_SECRET,
     delivery: str = "first-delivery",
+    event_name: str = "pull_request",
 ) -> HttpResponse:
     body = json.dumps(event).encode()
     digest = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
@@ -116,7 +117,7 @@ def send(
         body,
         content_type="application/json",
         headers={
-            "X-GitHub-Event": "pull_request",
+            "X-GitHub-Event": event_name,
             "X-GitHub-Delivery": delivery,
             "X-Hub-Signature-256": f"sha256={digest}",
         },
@@ -197,6 +198,21 @@ def test_github_rejects_an_invalid_signature(
 ) -> None:
     assert send(client, event, secret="wrong").status_code == 401
     assert not Run.objects.exists()
+    assert queued == []
+
+
+@pytest.mark.parametrize(
+    ("event_name", "status"), [("pull_request", 400), ("ping", 200)]
+)
+def test_github_validates_only_pull_request_payloads(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    queued: list[int],
+    event_name: str,
+    status: int,
+) -> None:
+    response = send(client, {}, event_name=event_name)
+    assert response.status_code == status
     assert queued == []
 
 

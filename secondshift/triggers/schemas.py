@@ -1,9 +1,9 @@
 from datetime import datetime
-from typing import Annotated
 
 from ninja import Schema
-from pydantic import AliasPath, BaseModel, Field
+from pydantic import BaseModel, Field
 
+from secondshift.github.webhooks import GitHubCommit, GitHubId
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.triggers.models import TriggerEvent
 
@@ -63,32 +63,6 @@ class TriggerReceivedSchema(Schema):
 class GitHubWebhookReceivedSchema(Schema):
     detail: str
     run_ids: list[int] = Field(default_factory=list)
-
-
-GitHubId = Annotated[int, Field(gt=0, strict=True)]
-GitHubCommit = Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
-
-
-class GitHubPullRequest(BaseModel):
-    author: str = Field(validation_alias=AliasPath("user", "login"))
-    draft: bool = Field(strict=True)
-    state: str
-    branch: str = Field(validation_alias=AliasPath("base", "ref"))
-    base_repository: GitHubId = Field(validation_alias=AliasPath("base", "repo", "id"))
-    head_repository: GitHubId | None = Field(
-        default=None, validation_alias=AliasPath("head", "repo", "id")
-    )
-    base_sha: GitHubCommit = Field(validation_alias=AliasPath("base", "sha"))
-    head_sha: GitHubCommit = Field(validation_alias=AliasPath("head", "sha"))
-
-
-class GitHubPullRequestEvent(BaseModel):
-    action: str
-    installation_id: GitHubId = Field(validation_alias=AliasPath("installation", "id"))
-    repository_id: GitHubId = Field(validation_alias=AliasPath("repository", "id"))
-    sender: str = Field(validation_alias=AliasPath("sender", "login"))
-    number: GitHubId
-    pull_request: GitHubPullRequest
 
 
 class GitHubReviewPayload(BaseModel):
