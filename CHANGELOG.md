@@ -11,7 +11,7 @@ also hold the notes for alphas, betas and release candidates.
 
 - Start jobs from GitHub App pull request events and read the pull request
   number and revision SHAs in the run. Configure the App webhook and
-  enable the trigger on the job. ([#656](https://github.com/piotrekno1/second-shift/issues/656))
+  enable the trigger on the job. ([#675](https://github.com/piotrekno1/second-shift/pull/675), [#656](https://github.com/piotrekno1/second-shift/issues/656))
 
 ### Fixed
 
