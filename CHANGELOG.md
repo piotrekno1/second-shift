@@ -13,29 +13,33 @@ also hold the notes for alphas, betas and release candidates.
 
 - Deploy on Railway from a template. It sets up the web, gateway, worker,
   runner and PostgreSQL services, and runs each skill in a Namespace VM. See
-  the [Railway guide](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/railway.md).
+  the [Railway guide](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/railway.md). ([#640](https://github.com/piotrekno1/second-shift/pull/640), [#650](https://github.com/piotrekno1/second-shift/pull/650), [#651](https://github.com/piotrekno1/second-shift/pull/651))
 - Run each skill in a fresh [Namespace](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/sandbox-namespace.md) or
   [E2B](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/sandbox-e2b.md) VM, with no Docker or gVisor on your server.
+  ([#601](https://github.com/piotrekno1/second-shift/pull/601), [#609](https://github.com/piotrekno1/second-shift/pull/609), [#615](https://github.com/piotrekno1/second-shift/pull/615))
 - Stop a queued or running task or job from the dashboard, the API or MCP.
+  ([#602](https://github.com/piotrekno1/second-shift/pull/602))
 - Cap the spend of each run on a priced API-key model, and see a monthly
-  forecast on the Spend page.
+  forecast on the Spend page. ([#623](https://github.com/piotrekno1/second-shift/pull/623), [#624](https://github.com/piotrekno1/second-shift/pull/624), [#630](https://github.com/piotrekno1/second-shift/pull/630))
 - Run Claude Code and Codex without building an agent image. SecondShift
-  pulls the images Docker publishes.
-- Open a failed run to read its full error.
+  pulls the images Docker publishes. ([#590](https://github.com/piotrekno1/second-shift/pull/590))
+- Open a failed run to read its full error. ([#636](https://github.com/piotrekno1/second-shift/pull/636))
 
 ### Fixed
 
+- A run's token budget now stops a run on an API key. It used to start from
+  zero on every model request. ([#653](https://github.com/piotrekno1/second-shift/pull/653))
 - A slow repository sync no longer delays runs and schedules
-  ([#429](https://github.com/piotrekno1/second-shift/issues/429)).
+  ([#429](https://github.com/piotrekno1/second-shift/issues/429), [#618](https://github.com/piotrekno1/second-shift/pull/618)).
 - A skill from the run's own repository can read the whole repository, not
-  only its own folder.
-- A connection revoked during an OAuth refresh stays revoked.
+  only its own folder. ([#595](https://github.com/piotrekno1/second-shift/pull/595))
+- A connection revoked during an OAuth refresh stays revoked. ([#596](https://github.com/piotrekno1/second-shift/pull/596))
 - Stopping a run while its sandbox starts no longer leaves the sandbox
-  running.
+  running. ([#596](https://github.com/piotrekno1/second-shift/pull/596))
 - An expired session asks you to sign in again when you save, not only when
-  you load a page.
+  you load a page. ([#635](https://github.com/piotrekno1/second-shift/pull/635))
 - Repository, Runs, reports, Overview and Add repository fit on a 320 px
-  screen.
+  screen. ([#607](https://github.com/piotrekno1/second-shift/pull/607))
 
 ### Upgrade from 0.1.0
 
