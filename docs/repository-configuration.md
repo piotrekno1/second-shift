@@ -47,7 +47,7 @@ This page is the reference for every field.
 | `jobs.<key>.environment` | No | The name of a sandbox environment the server defines, such as `node`. Never an image. Defaults to the server's default image. See [environments](#environments). |
 | `jobs.<key>.setup` | No | Up to 10 shell commands that install dependencies before the agent starts, such as `npm ci --ignore-scripts`. They reach package registries only. The server must allow setup. See [setup commands](#setup-commands). |
 | `jobs.<key>.notify` | No | Webhook notification bindings requested by this job. |
-| `jobs.<key>.triggers` | No | Events that can start the job. Only `webhook` is supported. An owner or admin turns it on. See [webhook triggers](#webhook-triggers). |
+| `jobs.<key>.triggers` | No | Events that can start the job. Supports `webhook` and `github_pull_request`. An owner or admin turns each trigger on. See [webhook triggers](#webhook-triggers) and [GitHub pull request triggers](#github-pull-request-triggers). |
 | `jobs.<key>.webhook` | No | Which webhook requests start a run: `skip_when`, `repeat_key` and `repeat_window`. Needs `triggers: [webhook]`. See [ignore requests and repeats](#ignore-requests-and-repeats). |
 | `jobs.<key>.open_pull_request` | No | Set to `true` to open a draft pull request with each run's changes. An owner must allow pull requests for the repository. See [draft pull requests](#draft-pull-requests). |
 | `jobs.<key>.open_issues` | No | Set to `true`, or to `labels` and `max`, to let the agent propose GitHub issues. They open after each successful run. An owner must allow issues for the repository. See [GitHub issues](#github-issues). |
@@ -442,6 +442,32 @@ cap or prevent a retry with the same repeat key.
 The job page lists recent requests and what happened to each. It keeps the
 newest 100 of each outcome. A failed sign-in is listed at most once a minute.
 Turning the trigger off or rotating the secret applies from the next request.
+
+## GitHub pull request triggers
+
+Declare the trigger on a job in the followed branch:
+
+```yaml
+version: 1
+jobs:
+  product-review:
+    name: Product decision review
+    skill: .agents/skills/product-review/SKILL.md
+    triggers: [github_pull_request]
+```
+
+Connect the repository through the [GitHub App webhook setup](github-app.md#receive-pull-request-events),
+then turn on **GitHub pull requests** on the job page. A signed event can
+start a run when a same-repository pull request targeting the followed
+branch is opened, reopened, marked ready, or updated with new commits.
+Drafts, forks, and the App's own activity are ignored.
+
+The run uses the synced job, skill, and approvals from the followed
+branch. The `trigger_payload` tool gives the skill untrusted event data
+with `number`, `base_sha`, and `head_sha`. The trigger provides revision
+metadata only. It does not fetch a diff or post a review comment.
+The hourly cap and one-active-run limit apply. Redelivery of an event
+with an existing run is ignored.
 
 ## Deliver reports to a webhook
 

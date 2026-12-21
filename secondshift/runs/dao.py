@@ -305,6 +305,13 @@ def run_for_repeat_key(job: Job, key: str, finished_since: datetime) -> Run | No
     )
 
 
+def run_for_github_delivery(job: Job, key: str) -> Run | None:
+    """Find a run for the same signed delivery, including finished runs."""
+    return Run.objects.filter(
+        job=job, started_by=RunStart.GITHUB_PR, input_snapshot__repeat_key=key
+    ).first()
+
+
 def started_run_count(job: Job, started_by: str, since: datetime) -> int:
     """How many runs this source started for the job since then."""
     return (

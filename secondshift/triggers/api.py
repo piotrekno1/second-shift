@@ -9,7 +9,9 @@ from ninja.security import django_auth
 from secondshift.jobs.access import job_for_request
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.triggers.dao import trigger_for_url
+from secondshift.triggers.github import GITHUB_WEBHOOK_PATH, receive_github
 from secondshift.triggers.schemas import (
+    GitHubWebhookReceivedSchema,
     TriggerChangeSchema,
     TriggerEnabledSchema,
     TriggerLimitSchema,
@@ -75,6 +77,31 @@ def set_limit(
     except TriggerError as error:
         raise HttpError(409, str(error)) from error
     return serialize_trigger(job, kind, trigger)
+
+
+@router.post(
+    GITHUB_WEBHOOK_PATH,
+    auth=None,
+    response={
+        frozenset({200, 202, 400, 401, 409, 413, 429, 503}): GitHubWebhookReceivedSchema
+    },
+    include_in_schema=False,
+)
+def receive_github_webhook(request: HttpRequest) -> Status[GitHubWebhookReceivedSchema]:
+    if (
+        int(request.headers.get("Content-Length") or 0)
+        > settings.TRIGGER_MAX_BODY_BYTES
+    ):
+        return Status(
+            413, GitHubWebhookReceivedSchema(detail="The request body is too large.")
+        )
+    body = request.body
+    if len(body) > settings.TRIGGER_MAX_BODY_BYTES:
+        return Status(
+            413, GitHubWebhookReceivedSchema(detail="The request body is too large.")
+        )
+    status, result = receive_github(request.headers, body)
+    return Status(status, result)
 
 
 @router.post(

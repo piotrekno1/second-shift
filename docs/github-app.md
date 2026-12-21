@@ -18,7 +18,8 @@ Developer settings → GitHub Apps → New GitHub App**.
 - Callback URL: `https://secondshift.example.com/github/callback/`.
 - Enable **Request user authorization (OAuth) during installation**.
 - Leave the setup URL empty. Installation uses the authorization callback.
-- Disable webhooks for now. The worker polls for changes instead.
+- Leave webhooks disabled unless you want to [receive pull request events](#receive-pull-request-events).
+  Repository sync still uses polling.
 - Repository permissions: **Contents: Read-only**. GitHub includes metadata read
   access automatically. No organization or account permissions are needed.
   For draft pull requests, see [below](#draft-pull-requests). For GitHub tools
@@ -82,6 +83,19 @@ sync turned on are checked every 300 seconds by the worker. Set
 disable polling. Changed capabilities continue through the existing approval
 process. A failed sync preserves the last good revision and appears in repository
 validation. It does not silently replace a working job definition.
+
+## Receive pull request events
+
+1. In the GitHub App settings, grant **Pull requests: Read-only** (or keep
+   **Read and write** if already granted). Subscribe to **Pull request**
+   events and approve the permission change on existing installations.
+2. Enable the App webhook with URL
+   `https://secondshift.example.com/api/triggers/github`. Set a webhook
+   secret and set the same value as
+   `SECONDSHIFT_GITHUB_APP_WEBHOOK_SECRET` on the SecondShift web process.
+   Restart the web process after changing the setting.
+3. Declare and enable a [GitHub pull request trigger](repository-configuration.md#github-pull-request-triggers)
+   for each job that should run.
 
 ## Check access
 

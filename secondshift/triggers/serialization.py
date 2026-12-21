@@ -60,8 +60,12 @@ def serialize_trigger(
         declared=kind in job.triggers,
         set_up=trigger is not None,
         enabled=bool(trigger and trigger.enabled),
-        url=trigger_url(trigger) if trigger else None,
-        secret_rotated_at=trigger.secret_rotated_at if trigger else None,
+        url=trigger_url(trigger) if trigger and kind == TriggerKind.WEBHOOK else None,
+        secret_rotated_at=(
+            trigger.secret_rotated_at
+            if trigger and kind == TriggerKind.WEBHOOK
+            else None
+        ),
         events=events,
         runs_per_hour=runs_per_hour(trigger),
         custom_runs_per_hour=trigger.max_runs_per_hour if trigger else None,

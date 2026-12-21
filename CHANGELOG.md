@@ -7,6 +7,12 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+### New
+
+- Start jobs from GitHub App pull request events and read the pull request
+  number and revision SHAs in the run. Configure the App webhook and
+  enable the trigger on the job. ([#656](https://github.com/piotrekno1/second-shift/issues/656))
+
 ### Fixed
 
 - The dashboard opens the workspace you used last, also after you sign out

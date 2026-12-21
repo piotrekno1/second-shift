@@ -4,6 +4,7 @@ const STARTED_BY: Record<RunStart, string> = {
   schedule: 'Schedule',
   manual: 'Manual',
   webhook: 'Webhook',
+  github_pr: 'GitHub pull request',
   mcp: 'MCP client',
 }
 
@@ -16,6 +17,8 @@ export function startedByLabel(startedBy: RunStart, person: string | null = null
 /** One line on the trigger's state, for the panel heading. */
 export function triggerState(trigger: JobTrigger): string {
   if (!trigger.declared) return 'Removed from the configuration. Requests are refused.'
+  if (trigger.kind === 'github_pull_request')
+    return trigger.enabled ? 'On. Uses the GitHub App webhook.' : 'Off.'
   if (!trigger.set_up) return 'Off. Turn it on to get a URL and a secret.'
   if (!trigger.enabled) return 'Off. Requests are refused until you turn it back on.'
   return 'On. A request with the secret starts a run when the job is ready.'

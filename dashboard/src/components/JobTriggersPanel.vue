@@ -135,9 +135,12 @@ defineExpose({ load })
 <template>
   <section v-if="loaded && triggers.length" id="triggers" class="panel job-triggers-panel">
     <div v-for="trigger in triggers" :key="trigger.kind" class="job-trigger">
-      <PanelHeader title="Webhook trigger" :description="triggerState(trigger)">
+      <PanelHeader
+        :title="trigger.kind === 'github_pull_request' ? 'GitHub pull requests' : 'Webhook trigger'"
+        :description="triggerState(trigger)"
+      >
         <div v-if="canManage" class="job-trigger-actions">
-          <template v-if="trigger.set_up && trigger.declared">
+          <template v-if="trigger.kind === 'webhook' && trigger.set_up && trigger.declared">
             <span v-if="confirmingRotate" class="invite-confirm">
               <Button
                 label="Keep"
@@ -196,7 +199,7 @@ defineExpose({ load })
         }}</span>. Rotate it if it was lost.
       </p>
 
-      <div v-if="secret" class="invite-link" role="status">
+      <div v-if="trigger.kind === 'webhook' && secret" class="invite-link" role="status">
         <span>
           Copy the secret now. It is not shown again. Send it in the Authorization header, or use it
           to sign requests with HMAC-SHA256.
@@ -216,7 +219,11 @@ defineExpose({ load })
 
       <div class="job-trigger-rules">
         <h3>Which requests start a run</h3>
-        <ul v-if="triggerRules(trigger).length">
+        <p v-if="trigger.kind === 'github_pull_request'">
+          Starts a review when a pull request in this repository is opened, reopened, marked ready,
+          or updated on the followed branch.
+        </p>
+        <ul v-else-if="triggerRules(trigger).length">
           <li v-for="rule in triggerRules(trigger)" :key="rule">{{ rule }}</li>
         </ul>
         <p v-else>

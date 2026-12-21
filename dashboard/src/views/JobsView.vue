@@ -40,7 +40,7 @@ const JOB_STATES: { value: JobState; label: string; matches: (job: Job) => boole
   {
     value: 'webhook',
     label: 'Webhook',
-    matches: (job) => !job.removed_at && job.triggers.includes('webhook'),
+    matches: (job) => !job.removed_at && job.triggers.length > 0,
   },
   // Manual jobs have no schedule to switch on and no webhook, so they are their own group.
   { value: 'manual', label: 'Manual', matches: (job) => jobState(job) === 'manual' },
