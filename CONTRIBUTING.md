@@ -123,12 +123,16 @@ Releases are created by pushing a version tag on a commit that belongs to
 `main`. Use Python version notation: `v0.1.0a1` for an alpha, `v0.1.0b1` for a
 beta, `v0.1.0rc1` for a release candidate, or `v0.1.0` for a stable release.
 
+A PR that changes what people using SecondShift see adds its notes under
+`## Unreleased` in `CHANGELOG.md`. The release only renames that section.
+
 1. Update `project.version` in `pyproject.toml`, run `uv lock`, and set the
    same version in `SECONDSHIFT_IMAGE` in
    `deploy/production/compose.env.example`,
    `deploy/runner/compose.env.example` and
-   `deploy/hosted/compose.env.example`. Merge them into `main` with the
-   release notes. Railway reads the image pin from the hosted Compose
+   `deploy/hosted/compose.env.example`. In `CHANGELOG.md`, rename
+   `## Unreleased` to the version and add an empty `## Unreleased` above it.
+   Merge them into `main`. Railway reads the image pin from the hosted Compose
    example. Keep deployment guides current when the minimum release changes.
 2. Run the **Release smoke test** workflow on `main` from the Actions tab. It
    is the same test the release runs, so a problem shows up before you tag.
@@ -151,7 +155,8 @@ beta, `v0.1.0rc1` for a release candidate, or `v0.1.0` for a stable release.
 The Release workflow rejects tags outside `main` or versions that do not match
 `pyproject.toml`. It runs backend and frontend checks, builds the dashboard and
 wheel, verifies bundled assets, and runs the release smoke test. It then
-publishes the wheel and installation instructions to a GitHub release. Alpha, beta and release candidate tags become prereleases.
+publishes the wheel, installation instructions and the version's
+`CHANGELOG.md` section to a GitHub release. Alpha, beta and release candidate tags become prereleases.
 Use a new version and tag for each build. Do not move published tags.
 
 For a stable version, the release then moves the `site` branch to the tag,

@@ -203,3 +203,6 @@ and [MCP reference](docs/mcp.md). The HTTP routers are composed in
 - [GitHub workflows](.github/workflows/) define CI and release checks. Follow
   [Releasing a build](CONTRIBUTING.md#releasing-a-build) for versioning,
   release smoke tests, and publishing wheels and container images.
+- A change people using SecondShift would notice adds a line under
+  `## Unreleased` in [CHANGELOG.md](CHANGELOG.md), in the same PR. Include
+  upgrade steps when an operator has to act.
