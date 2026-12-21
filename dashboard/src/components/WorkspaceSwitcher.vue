@@ -6,10 +6,9 @@ import Dialog from 'primevue/dialog'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import CreateWorkspaceForm from './CreateWorkspaceForm.vue'
-import { openWorkspace, workspacesQuery } from '../queries/workspace'
-import { api } from '../services/api'
+import { workspacesQuery } from '../queries/workspace'
+import { workspacePath } from '../services/workspace'
 import { useAppStore } from '../stores/app'
-import type { WorkspaceChoice } from '../types'
 import { statusLabel } from '../utils/format'
 
 const app = useAppStore()
@@ -31,7 +30,8 @@ const items = computed<MenuItem[]>(() => {
     initials: workspace.name.slice(0, 1).toUpperCase(),
     current: workspace.current,
     class: workspace.current ? 'current' : undefined,
-    command: () => switchTo(workspace),
+    // A link, so only this tab switches, and another workspace can open in a new tab.
+    url: workspace.current ? undefined : workspacePath('/', workspace.slug),
   }))
   if (!canCreate.value) return choices
   return [
@@ -48,12 +48,6 @@ const items = computed<MenuItem[]>(() => {
 })
 
 const roleLabel = computed(() => (app.user?.role ? statusLabel(app.user.role) : ''))
-
-async function switchTo(workspace: WorkspaceChoice): Promise<void> {
-  if (workspace.current) return
-  await api.POST('/api/workspaces/current', { body: { workspace_id: workspace.id } })
-  openWorkspace()
-}
 </script>
 
 <template>
@@ -75,7 +69,7 @@ async function switchTo(workspace: WorkspaceChoice): Promise<void> {
   </button>
   <RouterLink
     v-else
-    to="/"
+    :to="workspacePath('/')"
     class="workspace-switcher static"
     :title="
       roleLabel
@@ -99,6 +93,7 @@ async function switchTo(workspace: WorkspaceChoice): Promise<void> {
     <template #item="{ item, props }">
       <a
         v-bind="props.action"
+        :href="item.url"
         class="row-menu-item workspace-option"
         :aria-current="item.current ? 'true' : undefined"
       >

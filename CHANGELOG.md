@@ -7,6 +7,14 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+### New
+
+- Dashboard addresses include the workspace, as in `/w/acme/runs/12`, so a
+  link opens in the right workspace. Each browser tab works in its own
+  workspace: switching in one tab no longer moves the others. Run links in
+  notifications and on GitHub include it too. Old links still work and open
+  in the workspace you used last.
+
 ### Fixed
 
 - The dashboard opens the workspace you used last, also after you sign out

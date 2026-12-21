@@ -177,6 +177,7 @@ def test_callback_adds_to_the_workspace_the_flow_started_in(
     result = owner_client.get("/github/callback/", {"state": state, "code": "code"})
 
     assert result.status_code == 302
+    assert result.url == "/w/other/repositories/new?source=github"
     assert Connection.objects.get().workspace == other
 
 
@@ -731,11 +732,13 @@ def test_autosync_checks_token_repositories_and_skips_app_ones_without_the_app(
     assert not Repository.objects.exclude(last_sync_error="").exists()
 
 
-def test_unconfigured_app_opens_token_setup(owner_client: Any, settings: Any) -> None:
+def test_unconfigured_app_opens_token_setup(
+    owner_client: Any, workspace: Any, settings: Any
+) -> None:
     settings.GITHUB_APP_ID = ""
     response = owner_client.get("/github/connect/")
     assert response.status_code == 302
-    assert response.url == "/repositories/new?source=github"
+    assert response.url == f"/w/{workspace.slug}/repositories/new?source=github"
     assert STATE_KEY not in owner_client.session
 
 

@@ -42,6 +42,7 @@ from secondshift.connections.schemas import (
 from secondshift.connections.services import ConnectionConflict
 from secondshift.jobs.automatic_grants import approve_waiting_for
 from secondshift.workspaces.access import Action, require
+from secondshift.workspaces.links import workspace_url
 
 router = Router(auth=django_auth, tags=["connections"])
 
@@ -183,7 +184,10 @@ def start_mcp_sign_in(
 
 @router.get("/connections/oauth/callback", auth=None, include_in_schema=False)
 def finish_mcp_sign_in(request: HttpRequest) -> HttpResponseRedirect:
-    """The browser lands here from the sign-in page. Always redirect back."""
+    """The browser lands here from the sign-in page. Always redirect back.
+
+    Only the connection names its workspace, so an error before it is known
+    goes back to Connections in the workspace used last."""
     back = f"{settings.FRONTEND_URL.rstrip('/')}/connections"
     if not request.user.is_authenticated:
         return HttpResponseRedirect(f"{back}?{urlencode({'oauth': 'invalid'})}")
@@ -203,4 +207,5 @@ def finish_mcp_sign_in(request: HttpRequest) -> HttpResponseRedirect:
         return HttpResponseRedirect(f"{back}?{urlencode({'oauth': 'failed'})}")
     approve_waiting_for(connection)
     query = {"oauth": "connected", "capability": connection.binding_key}
+    back = workspace_url(connection.workspace.slug, "/connections")
     return HttpResponseRedirect(f"{back}?{urlencode(query)}")

@@ -187,34 +187,12 @@ def test_a_person_works_in_one_workspace_at_a_time(client: Client) -> None:
         ("second", "member", False),
     ]
 
-    chosen = post(client, "/api/workspaces/current", {"workspace_id": second.pk})
-
-    assert chosen.status_code == 200
-    assert (chosen.json()["slug"], chosen.json()["current"]) == ("second", True)
-    me = client.get("/api/me").json()
-    assert (me["workspace_slug"], me["role"], me["permissions"]) == (
-        "second",
-        "member",
-        [],
-    )
-    assert [repo["full_name"] for repo in client.get("/api/repositories").json()] == [
-        "local/second"
+    # The list marks the workspace the request names.
+    choices = client.get("/api/workspaces", headers={WORKSPACE_HEADER: "second"})
+    assert [(item["slug"], item["current"]) for item in choices.json()] == [
+        ("first", False),
+        ("second", True),
     ]
-    # The role follows the workspace: the person owns First but not Second.
-    assert post(client, "/api/settings/limits", {"max_turns": 5}).status_code == 403
-
-
-@pytest.mark.django_db
-def test_only_members_can_choose_a_workspace(client: Client) -> None:
-    person = make_user("person")
-    create_workspace("Mine", "mine", person)
-    theirs = create_workspace("Theirs", "theirs", make_user("stranger"))
-    client.force_login(person)
-
-    response = post(client, "/api/workspaces/current", {"workspace_id": theirs.pk})
-
-    assert response.status_code == 404
-    assert client.get("/api/me").json()["workspace_slug"] == "mine"
 
 
 @pytest.fixture
@@ -339,13 +317,16 @@ def test_a_token_works_only_in_its_own_workspace(
 
 
 @pytest.mark.django_db
-def test_leaving_the_chosen_workspace_falls_back_to_the_first(client: Client) -> None:
+def test_leaving_the_last_used_workspace_falls_back_to_the_first(
+    client: Client,
+) -> None:
     person = make_user("person")
     create_workspace("Mine", "mine", person)
     other = create_workspace("Other", "other", make_user("other"))
     other.memberships.create(user=person, role=Role.ADMIN)
     client.force_login(person)
-    post(client, "/api/workspaces/current", {"workspace_id": other.pk})
+    client.get("/api/me", headers={WORKSPACE_HEADER: "other"})
+    assert client.get("/api/me").json()["workspace_slug"] == "other"
 
     WorkspaceMembership.objects.filter(workspace=other, user=person).delete()
 

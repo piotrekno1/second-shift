@@ -6,10 +6,11 @@ from urllib.parse import urlsplit
 from django.conf import settings
 
 from secondshift.runs.models import Run
+from secondshift.workspaces.links import workspace_url
 
 
-def run_url(run_id: int) -> str:
-    return f"{settings.FRONTEND_URL.rstrip('/')}/runs/{run_id}"
+def run_url(run: Run) -> str:
+    return workspace_url(run.task.repository.workspace.slug, f"/runs/{run.pk}")
 
 
 def reachable_from_github() -> bool:
@@ -27,7 +28,7 @@ def reachable_from_github() -> bool:
 def run_reference(run: Run) -> str:
     """The run as GitHub Markdown. Never "#N", which GitHub links to an issue."""
     name = f"run {run.pk}"
-    return f"[{name}]({run_url(run.pk)})" if reachable_from_github() else name
+    return f"[{name}]({run_url(run)})" if reachable_from_github() else name
 
 
 def attribution_footer(action: str, run: Run) -> str:

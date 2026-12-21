@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import AppIcon from './AppIcon.vue'
 import FailureLabel from './FailureLabel.vue'
 import ListRow from './ListRow.vue'
@@ -27,7 +28,7 @@ const whenTitle = computed(
   <ListRow
     class="run-row"
     :class="{ 'without-job': !showJob, compact }"
-    :to="`/runs/${run.id}`"
+    :to="workspacePath(`/runs/${run.id}`)"
     :label="`Open run #${run.id}`"
   >
     <template #lead>
@@ -35,7 +36,11 @@ const whenTitle = computed(
     </template>
     <div v-if="showJob" class="run-links">
       <RouterLink
-        :to="run.job_id === null ? `/runs/${run.id}` : `/jobs/${run.job_id}`"
+        :to="
+          run.job_id === null
+            ? workspacePath(`/runs/${run.id}`)
+            : workspacePath(`/jobs/${run.job_id}`)
+        "
         :title="run.job"
         class="row-title"
         ><strong>{{ run.job }}</strong></RouterLink
@@ -49,7 +54,7 @@ const whenTitle = computed(
         <FailureLabel :label="run.failure.label" :canceled="run.status === 'canceled'" />
         <span class="failure-reason">{{ run.failure.reason }}</span>
       </div>
-      <RouterLink v-else :to="`/repositories/${run.repository_id}`" class="row-meta"
+      <RouterLink v-else :to="workspacePath(`/repositories/${run.repository_id}`)" class="row-meta"
         ><span class="run-id-inline">#{{ run.id }} ·</span
         ><AppIcon name="source-repository" /><span>{{ run.repository }}</span></RouterLink
       >
@@ -90,14 +95,14 @@ const whenTitle = computed(
     <template v-if="!compact" #actions>
       <RouterLink
         v-if="run.has_input"
-        :to="`/runs/${run.id}/files/input`"
+        :to="workspacePath(`/runs/${run.id}/files/input`)"
         class="file-chip"
         title="View input"
         ><AppIcon name="file-import-outline" /> Input</RouterLink
       >
       <RouterLink
         v-if="run.has_output"
-        :to="`/runs/${run.id}/files/output`"
+        :to="workspacePath(`/runs/${run.id}/files/output`)"
         class="file-chip"
         title="View output"
         ><AppIcon name="file-export-outline" /> Output</RouterLink

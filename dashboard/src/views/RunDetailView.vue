@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -340,7 +341,7 @@ async function runAgain(): Promise<void> {
         : await startJobRun(current.job_id)
     againKey = crypto.randomUUID()
     void runsChanged(cache)
-    await router.push(`/runs/${started.id}`)
+    await router.push(workspacePath(`/runs/${started.id}`))
   })
 }
 
@@ -360,7 +361,7 @@ onUnmounted(stopPolling)
       compact
       :title="`Run #${runId}`"
       :description="subtitle"
-      :parent="{ label: 'Runs', to: '/runs' }"
+      :parent="{ label: 'Runs', to: workspacePath('/runs') }"
     >
       <Button
         v-if="active && app.can(Action.RunJobs)"
@@ -425,7 +426,7 @@ onUnmounted(stopPolling)
           <span>{{ run.failure.reason }}</span>
           <RouterLink
             v-if="run.failure.limit && run.job_id !== null"
-            :to="{ path: `/jobs/${run.job_id}`, hash: '#limits' }"
+            :to="{ path: workspacePath(`/jobs/${run.job_id}`), hash: '#limits' }"
             class="detail-link"
             >Change this job's limits <AppIcon name="arrow-right"
           /></RouterLink>
@@ -434,13 +435,16 @@ onUnmounted(stopPolling)
           {{ run.failure.next_step }}
           <RouterLink
             v-if="run.failure.connection_id"
-            :to="{ path: '/models', query: { connection: String(run.failure.connection_id) } }"
+            :to="{
+              path: workspacePath('/models'),
+              query: { connection: String(run.failure.connection_id) },
+            }"
             class="primary-action"
             >Fix the provider <AppIcon name="arrow-right"
           /></RouterLink>
           <RouterLink
             v-else-if="run.failure.login_id"
-            :to="{ path: '/models', query: { login: String(run.failure.login_id) } }"
+            :to="{ path: workspacePath('/models'), query: { login: String(run.failure.login_id) } }"
             class="primary-action"
             >Fix the subscription <AppIcon name="arrow-right"
           /></RouterLink>
@@ -503,8 +507,9 @@ onUnmounted(stopPolling)
             </ul>
             <p class="run-details-muted run-access-next">
               Connect a service in
-              <RouterLink to="/connections" class="detail-link">Connections</RouterLink>, then run
-              it again. Tasks can use a connection when it does not require approval.
+              <RouterLink :to="workspacePath('/connections')" class="detail-link"
+                >Connections</RouterLink
+              >, then run it again. Tasks can use a connection when it does not require approval.
             </p>
           </section>
           <section
@@ -566,7 +571,7 @@ onUnmounted(stopPolling)
               :description="excerptOnly ? 'Showing the end of the report.' : undefined"
             >
               <div v-if="outputFile" class="run-report-actions">
-                <RouterLink :to="`/runs/${run.id}/files/output`" class="detail-link"
+                <RouterLink :to="workspacePath(`/runs/${run.id}/files/output`)" class="detail-link"
                   >Open <AppIcon name="arrow-top-right"
                 /></RouterLink>
                 <a :href="runFileUrl(run.id, 'output', true)" class="detail-link" download
@@ -680,7 +685,7 @@ onUnmounted(stopPolling)
               <dd>
                 <RouterLink
                   v-if="run.job_id !== null"
-                  :to="`/jobs/${run.job_id}`"
+                  :to="workspacePath(`/jobs/${run.job_id}`)"
                   class="detail-link"
                   >{{ run.job }}</RouterLink><span v-else>{{ run.job }}</span>
               </dd>
@@ -688,9 +693,11 @@ onUnmounted(stopPolling)
             <div>
               <dt>Repository</dt>
               <dd>
-                <RouterLink :to="`/repositories/${run.repository_id}`" class="detail-link">{{
-                  run.repository
-                }}</RouterLink>
+                <RouterLink
+                  :to="workspacePath(`/repositories/${run.repository_id}`)"
+                  class="detail-link"
+                  >{{ run.repository }}</RouterLink
+                >
               </dd>
             </div>
             <div>
@@ -755,7 +762,8 @@ onUnmounted(stopPolling)
             <div>
               <dt>Agent input</dt>
               <dd v-if="inputFile">
-                <RouterLink :to="`/runs/${run.id}/files/input`" class="detail-link">Open</RouterLink
+                <RouterLink :to="workspacePath(`/runs/${run.id}/files/input`)" class="detail-link"
+                  >Open</RouterLink
                 ><span class="run-details-muted"> · {{ formatBytes(inputFile.size_bytes) }}</span>
               </dd>
               <dd v-else class="run-details-muted">
@@ -902,7 +910,9 @@ onUnmounted(stopPolling)
             </label>
             <small v-if="!notifyOptions.length"
               >To send it to Slack or email too,
-              <RouterLink to="/connections" class="schedule-link">add a webhook</RouterLink>.</small
+              <RouterLink :to="workspacePath('/connections')" class="schedule-link"
+                >add a webhook</RouterLink
+              >.</small
             >
           </div>
         </div>
