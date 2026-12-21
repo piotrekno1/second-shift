@@ -25,6 +25,9 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@v10.4.2'
         - 'pypa/gh-action-pypi-publish@v1.14.3'
+    '.github/workflows/site.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-node@v7.2.0'
     '.github/workflows/smoke.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
