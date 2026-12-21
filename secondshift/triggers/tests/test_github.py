@@ -200,6 +200,23 @@ def test_github_rejects_an_invalid_signature(
     assert queued == []
 
 
+def test_github_rejects_an_oversized_webhook_body(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    settings: LazySettings,
+) -> None:
+    settings.TRIGGER_MAX_BODY_BYTES = 1
+    response = send(client, event)
+    assert response.status_code == 413
+    assert response.json() == {
+        "detail": "The request body is too large.",
+        "run_ids": [],
+    }
+    assert queued == []
+
+
 def test_github_trigger_cannot_be_called_through_the_generic_webhook(
     client: Client,
     enabled_trigger: JobTrigger,

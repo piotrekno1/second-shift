@@ -17,12 +17,12 @@ from secondshift.triggers.dao import (
 from secondshift.triggers.models import JobTrigger
 from secondshift.triggers.schemas import (
     GitHubPullRequestEvent,
+    GitHubReviewPayload,
     GitHubWebhookReceivedSchema,
 )
 from secondshift.triggers.services import RepeatedEvent, check_hourly_limit, start
 from secondshift.triggers.verification import SIGNATURE_PREFIX, same, signature
 
-GITHUB_WEBHOOK_PATH = "/triggers/github"
 EVENT_HEADER = "X-GitHub-Event"
 SIGNATURE_HEADER = "X-Hub-Signature-256"
 PULL_REQUEST_EVENT = "pull_request"
@@ -30,14 +30,17 @@ REVIEW_ACTIONS = frozenset({"opened", "reopened", "ready_for_review", "synchroni
 
 
 def admission(
-    trigger: JobTrigger, event: GitHubPullRequestEvent, key: str
+    trigger: JobTrigger, event: GitHubPullRequestEvent, delivery_key: str
 ) -> Callable[[], None]:
     def admit() -> None:
         # start_run repeats this after taking the job lock.
-        if earlier := run_for_github_delivery(trigger.job, key):
+        if earlier := run_for_github_delivery(trigger.job, delivery_key):
             raise RepeatedEvent(earlier)
         if not github_pull_request_trigger_is_enabled(
-            trigger.pk, event.installation_id, event.repository_id, event.branch
+            trigger.pk,
+            event.installation_id,
+            event.repository_id,
+            event.pull_request.branch,
         ):
             raise RunRefused("This GitHub pull request trigger is no longer enabled.")
         trigger.job.refresh_from_db()
@@ -70,23 +73,32 @@ def receive_github(
         )
 
     own_bot = f"{settings.GITHUB_APP_SLUG}{BOT_SUFFIX}".casefold()
+    pull_request = event.pull_request
     if (
         event.action not in REVIEW_ACTIONS
-        or event.draft
-        or event.state != "open"
-        or event.base_repository != event.repository_id
-        or event.head_repository != event.repository_id
-        or own_bot in {event.sender.casefold(), event.author.casefold()}
+        or pull_request.draft
+        or pull_request.state != "open"
+        or pull_request.base_repository != event.repository_id
+        or pull_request.head_repository != event.repository_id
+        or own_bot in {event.sender.casefold(), pull_request.author.casefold()}
     ):
         return 200, ignored
 
     # GitHub signs the body. An unsigned delivery header cannot change this key.
-    key = hashlib.sha256(body).hexdigest()
-    payload = event.model_dump_json(include={"number", "base_sha", "head_sha"}).encode()
+    delivery_key = hashlib.sha256(body).hexdigest()
+    payload = (
+        GitHubReviewPayload(
+            number=event.number,
+            base_sha=pull_request.base_sha,
+            head_sha=pull_request.head_sha,
+        )
+        .model_dump_json()
+        .encode()
+    )
     results = [
-        start(trigger, payload, key, admission(trigger, event, key))
+        start(trigger, payload, delivery_key, admission(trigger, event, delivery_key))
         for trigger in github_pull_request_triggers(
-            event.installation_id, event.repository_id, event.branch
+            event.installation_id, event.repository_id, pull_request.branch
         )
         if TriggerKind.GITHUB_PULL_REQUEST in trigger.job.triggers
     ]

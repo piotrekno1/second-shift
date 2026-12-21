@@ -294,10 +294,14 @@ def active_workflows(after_id: int, limit: int) -> list[tuple[int, str]]:
     )
 
 
+def runs_with_repeat_key(job: Job, key: str) -> QuerySet[Run]:
+    return Run.objects.filter(job=job, input_snapshot__repeat_key=key)
+
+
 def run_for_repeat_key(job: Job, key: str, finished_since: datetime) -> Run | None:
     """The job's newest run for this event that is active or finished since then."""
     return (
-        Run.objects.filter(job=job, input_snapshot__repeat_key=key)
+        runs_with_repeat_key(job, key)
         .filter(Q(status__in=Run.ACTIVE_STATUSES) | Q(finished_at__gte=finished_since))
         .exclude(ENQUEUE_FAILED)
         .order_by("-pk")
@@ -305,11 +309,13 @@ def run_for_repeat_key(job: Job, key: str, finished_since: datetime) -> Run | No
     )
 
 
-def run_for_github_delivery(job: Job, key: str) -> Run | None:
+def run_for_github_delivery(job: Job, delivery_key: str) -> Run | None:
     """Find a run for the same signed delivery, including finished runs."""
-    return Run.objects.filter(
-        job=job, started_by=RunStart.GITHUB_PR, input_snapshot__repeat_key=key
-    ).first()
+    return (
+        runs_with_repeat_key(job, delivery_key)
+        .filter(started_by=RunStart.GITHUB_PR)
+        .first()
+    )
 
 
 def started_run_count(job: Job, started_by: str, since: datetime) -> int:
