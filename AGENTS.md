@@ -136,6 +136,8 @@ and [MCP reference](docs/mcp.md). The HTTP routers are composed in
   `examples/README.md`.
 - Follow [the site setup in CONTRIBUTING](CONTRIBUTING.md#landing-page-and-documentation)
   to preview changes. Run `npm --prefix docs run build` to verify them.
+- second-shift.app serves the `site` branch, which follows the newest stable
+  release. Docs changes on `main` publish with the next release.
 
 ## Local Setup
 

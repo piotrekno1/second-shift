@@ -170,3 +170,30 @@ jobs:
     uses: ./.github/workflows/production-smoke.yml
     with:
       tag: ${{ github.ref_name }}
+
+  # Publishes second-shift.app for this release once it is on PyPI. Cloudflare
+  # Pages serves the site branch, so this points it at the tagged commit.
+  # Prereleases leave the site where it is.
+  site:
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Point the site branch at the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          if [[ "$RELEASE_TAG" =~ (a|b|rc)[0-9]+$ ]]; then
+            echo "$RELEASE_TAG is a prerelease. Leaving the site where it is."
+            exit 0
+          fi
+          if gh api "repos/$GH_REPO/git/ref/heads/site" --silent 2>/dev/null; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/heads/site" -f sha="$COMMIT" -F force=true --silent
+          else
+            gh api -X POST "repos/$GH_REPO/git/refs" -f ref=refs/heads/site -f sha="$COMMIT" --silent
+          fi
+          echo "The site branch now points at $RELEASE_TAG ($COMMIT)."

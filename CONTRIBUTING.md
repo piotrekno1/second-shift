@@ -66,6 +66,26 @@ The Markdown files in `docs/` are the source for the published guides. Restart
 the docs dev server after editing one of those files so it regenerates the pages.
 Run `npm --prefix docs run build` to check the production site.
 
+second-shift.app shows the newest stable release, not `main`. Cloudflare Pages
+serves it from the `site` branch and builds every other branch as a preview.
+The `main` preview shows the docs for the next release. After a stable
+version reaches PyPI, the release moves `site` to its tag. Prereleases leave
+it where it is.
+
+To fix the published docs before the next release, merge the fix into `main`
+first. Then cherry-pick it onto `site`:
+
+```bash
+git fetch origin
+git switch -c site-fix origin/site
+git cherry-pick <commit>
+git push origin site-fix:site
+```
+
+The next release replaces `site` with its tag, and the fix is already there.
+To roll back, push an older stable tag:
+`git push --force origin v0.2.0^{commit}:refs/heads/site`.
+
 After changing the hero animation, the moon artwork or the static share card,
 run `npm --prefix docs run export:share` and commit the regenerated
 `docs/src/assets/og.mp4`. This renders the first three seconds of the hero's
@@ -133,6 +153,10 @@ The Release workflow rejects tags outside `main` or versions that do not match
 wheel, verifies bundled assets, and runs the release smoke test. It then
 publishes the wheel and installation instructions to a GitHub release. Alpha, beta and release candidate tags become prereleases.
 Use a new version and tag for each build. Do not move published tags.
+
+For a stable version, the release then moves the `site` branch to the tag,
+which publishes second-shift.app. See
+[Landing page and documentation](#landing-page-and-documentation).
 
 After publishing the wheel release, the release workflow calls **Publish container
 image**. It builds the exact tagged commit on native amd64 and arm64 runners,
