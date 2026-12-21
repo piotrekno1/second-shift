@@ -5,7 +5,7 @@ export UV_LOCKED = 1
 
 BENCHMARKS = uv run pytest secondshift/benchmarks -o python_files='bench_*.py'
 
-.PHONY: check check-backend check-frontend check-api-types fix
+.PHONY: check check-backend check-frontend check-api-types fix release
 
 check: check-backend check-frontend check-api-types
 
@@ -31,3 +31,7 @@ fix:
 	uv run ruff format .
 	npm --prefix dashboard run lint -- --fix
 	npm --prefix dashboard run format
+
+# Opens the pull request that releases VERSION. Merging it publishes the release.
+release:
+	uv run --no-project python scripts/release.py $(VERSION)
