@@ -17,7 +17,8 @@ async function prepareCard(moduleUrl, cardUrl, moonUrl) {
   await Promise.all([card.decode(), moon.decode()])
 
   const layer = document.createElement('canvas')
-  layer.width = layer.height = 1008
+  layer.width = moon.naturalWidth
+  layer.height = moon.naturalHeight
   const context = layer.getContext('2d')
   const output = document.createElement('canvas')
   output.width = 800
@@ -31,7 +32,8 @@ async function prepareCard(moduleUrl, cardUrl, moonUrl) {
     paintMoon(context, moon, seconds)
     frame.fillStyle = '#17151b'
     frame.fillRect(460, 50, 320, 320)
-    frame.drawImage(layer, 460, 50, 320, 320)
+    // Fit the completed silhouette into the original share card rectangle.
+    frame.drawImage(layer, 460, 60, 320, 320 * layer.height / layer.width)
     return output.toDataURL().split(',')[1]
   }
 }

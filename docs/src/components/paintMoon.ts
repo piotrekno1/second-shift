@@ -38,10 +38,17 @@ function ease(value: number) {
 export function paintMoon(ctx: CanvasRenderingContext2D, image: HTMLImageElement, seconds: number) {
   const t = seconds % 13;
   const phase = t * Math.PI * 2 / 13;
-  const scale = ctx.canvas.width / 1008;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.clearRect(0, 0, 1008, 1008);
-  const draw = () => ctx.drawImage(image, 0, 0, 1008, 1008);
+  // The original 1254px square starts 200px into the completed WebP.
+  // Map the whole image into the same units as the traced paths.
+  const unit = 1008 / 1254;
+  const left = 200 * unit;
+  const width = 1454 * unit;
+  const height = 1354 * unit;
+  const scaleX = ctx.canvas.width / width;
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.setTransform(scaleX, 0, 0, ctx.canvas.height / height, left * scaleX, 0);
+  const draw = () => ctx.drawImage(image, -left, 0, width, height);
   draw();
 
   const activity = typeOnKeyboard(ctx, draw, t);
