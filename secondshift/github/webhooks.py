@@ -28,6 +28,8 @@ class InvalidPullRequestEvent(GitHubError):
 class GitHubPullRequest(BaseModel):
     author: str = Field(validation_alias=AliasPath("user", "login"))
     draft: bool = Field(strict=True)
+    title: str
+    body: str | None = None
     state: str
     updated_at: AwareDatetime
     branch: str = Field(validation_alias=AliasPath("base", "ref"))

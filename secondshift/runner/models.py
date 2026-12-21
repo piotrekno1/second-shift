@@ -17,6 +17,7 @@ class RunnerSession(models.Model):
     collect_changes = models.BooleanField(default=False)
     history_sha256 = models.CharField(max_length=64, blank=True)
     skill_sha256 = models.CharField(max_length=64, blank=True)
+    pull_request_sha256 = models.CharField(max_length=64, blank=True, default="")
     # The setup commands the spec names, run before the agent.
     setup = models.JSONField(default=list, blank=True)
     # Set when the agent's first command or run starts. Setup, which has

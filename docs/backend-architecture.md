@@ -49,7 +49,7 @@ any other way.
 
 A session's files stay on the runner. Before the sandbox starts, the runner
 copies to its host only the folders the sandbox mounts: the workspace,
-outputs, history and skill. The baseline that changes are compared with never
+outputs, history, skill and pull request. The baseline that changes are compared with never
 leaves the runner. When setup ends, and again at collection once the sandbox
 has stopped, the runner copies the files back and compares them itself.
 On `LocalHost` the sandbox mounts the runner's folders, so nothing is copied.

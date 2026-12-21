@@ -15,6 +15,7 @@ from secondshift.runner_protocol.sandbox import (
     COMMIT_SHA_PATTERN,
     SANDBOX_HISTORY_DIR,
     SANDBOX_OUTPUTS_DIR,
+    SANDBOX_PULL_REQUEST_DIR,
     SANDBOX_SKILL_DIR,
     SANDBOX_WORKSPACE_DIR,
 )
@@ -44,7 +45,12 @@ ENVIRONMENT_NAME = re.compile(ENVIRONMENT_NAME_PATTERN)
 SOURCE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 # Folders beside the repository where a command may start. Their mounts, and
 # whether they are writable, stay fixed by the runner.
-COMMAND_FOLDERS = (SANDBOX_SKILL_DIR, SANDBOX_HISTORY_DIR, SANDBOX_OUTPUTS_DIR)
+COMMAND_FOLDERS = (
+    SANDBOX_SKILL_DIR,
+    SANDBOX_HISTORY_DIR,
+    SANDBOX_PULL_REQUEST_DIR,
+    SANDBOX_OUTPUTS_DIR,
+)
 # Setup commands install a job's dependencies before the agent starts.
 MAX_SETUP_COMMANDS = 10
 MAX_SETUP_COMMAND_CHARS = 1000
@@ -101,6 +107,9 @@ class RunnerSessionSpec:
     # none. The control plane builds it, so the skill's repository never
     # chooses where it goes or how it is mounted.
     skill_sha256: str = ""
+    # An uploaded archive of the pull request the run reviews, mounted
+    # read-only. Empty when no pull request started the run.
+    pull_request_sha256: str = ""
     # Shell commands from the job's merged configuration, such as npm ci. The
     # runner runs each one before the agent, with access to package
     # registries only. The network and its allow-list stay server-owned.
@@ -133,10 +142,10 @@ class RunnerSessionSpec:
             raise ValueError("environment must be an environment name")
         if not SOURCE_SHA256.fullmatch(self.source_sha256):
             raise ValueError("source_sha256 must be a lowercase SHA-256")
-        if self.history_sha256 and not SOURCE_SHA256.fullmatch(self.history_sha256):
-            raise ValueError("history_sha256 must be empty or a lowercase SHA-256")
-        if self.skill_sha256 and not SOURCE_SHA256.fullmatch(self.skill_sha256):
-            raise ValueError("skill_sha256 must be empty or a lowercase SHA-256")
+        for name in ("history_sha256", "skill_sha256", "pull_request_sha256"):
+            sha256 = getattr(self, name)
+            if sha256 and not SOURCE_SHA256.fullmatch(sha256):
+                raise ValueError(f"{name} must be empty or a lowercase SHA-256")
 
     @property
     def session_id(self) -> str:

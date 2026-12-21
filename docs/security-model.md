@@ -349,6 +349,10 @@ requests and issues use short-lived tokens.
   cap of runs, 10 by default. Turn a trigger off or rotate its secret
   if it may have leaked. A request signed without a timestamp header can be
   sent again later, so set the timestamp header when signing.
+- **A pull request under review is untrusted text.** Its title, description and
+  code can try to steer the agent, such as asking it to report no problems. The
+  skill, setup commands and approvals come from the followed branch, so a pull
+  request cannot change them. Give a review job only the tools it needs.
 - **A trigger payload is stored with its run.** Anyone who can view the run
   can read it in the **Agent input**, and the model provider sees it. Keep
   secrets out of what the sender sends, such as alert labels and annotations.

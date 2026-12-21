@@ -13,6 +13,7 @@ from secondshift.github.webhooks import (
 )
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.runs.dao import run_for_review
+from secondshift.runs.inputs import PullRequestPayload
 from secondshift.runs.services import RunRefused
 from secondshift.triggers.dao import (
     github_pull_request_trigger_is_enabled,
@@ -20,10 +21,7 @@ from secondshift.triggers.dao import (
     waiting_request,
 )
 from secondshift.triggers.models import JobTrigger, TriggerEvent
-from secondshift.triggers.schemas import (
-    GitHubReviewPayload,
-    GitHubWebhookReceivedSchema,
-)
+from secondshift.triggers.schemas import GitHubWebhookReceivedSchema
 from secondshift.triggers.services import (
     Received,
     RepeatedEvent,
@@ -37,6 +35,11 @@ REVIEW_ACTIONS = frozenset({"opened", "reopened", "ready_for_review", "synchroni
 # A review that still waits is no longer wanted after these.
 WITHDRAW_ACTIONS = frozenset({"closed", "converted_to_draft"})
 NO_RUNS_STARTED = "No review runs started."
+# Keeps the whole payload under TRIGGER_PAYLOAD_MAX_BYTES, even when every
+# character is escaped in JSON.
+MAX_TITLE_CHARS = 256
+MAX_DESCRIPTION_CHARS = 10_000
+DESCRIPTION_CUT = "\n[... description cut by SecondShift ...]"
 
 
 def should_review(event: GitHubPullRequestEvent) -> bool:
@@ -58,11 +61,19 @@ def review_key(event: GitHubPullRequestEvent) -> str:
     return f"pull/{event.number}@{event.pull_request.head_sha}"
 
 
+def shortened(description: str) -> str:
+    if len(description) <= MAX_DESCRIPTION_CHARS:
+        return description
+    return description[:MAX_DESCRIPTION_CHARS] + DESCRIPTION_CUT
+
+
 def review_request(event: GitHubPullRequestEvent) -> TriggerRequest:
     """What a run gets, and how the queue knows the pull request and its commit."""
     pull_request = event.pull_request
-    payload = GitHubReviewPayload(
+    payload = PullRequestPayload(
         number=event.number,
+        title=pull_request.title[:MAX_TITLE_CHARS],
+        description=shortened(pull_request.body or ""),
         base_sha=pull_request.base_sha,
         head_sha=pull_request.head_sha,
     )

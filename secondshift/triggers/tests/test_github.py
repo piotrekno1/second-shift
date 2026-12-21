@@ -20,6 +20,7 @@ from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.artifacts import artifact_storage
 from secondshift.runs.constants import RunStart
 from secondshift.runs.models import Run, Task
+from secondshift.runs.pull_request import reviewed_pull_request
 from secondshift.runs.services import RunInProgress, start_run
 from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.triggers.waiting import start_waiting_requests
@@ -91,7 +92,8 @@ def event() -> dict[str, Any]:
             "updated_at": "2026-12-21T10:00:00Z",
             "base": {"ref": "main", "repo": {"id": 123}, "sha": BASE_SHA},
             "head": {"ref": "proposal", "repo": {"id": 123}, "sha": HEAD_SHA},
-            "body": "The original webhook text is not needed by the run.",
+            "title": "Raise the price",
+            "body": "Costs went up.",
         },
     }
 
@@ -145,6 +147,8 @@ def test_github_pr_starts_one_review_and_ignores_replay(
     with artifact_storage().open(run.inputs.payload.path) as stored:
         assert json.load(stored) == {
             "number": 7,
+            "title": "Raise the price",
+            "description": "Costs went up.",
             "base_sha": BASE_SHA,
             "head_sha": HEAD_SHA,
         }
@@ -488,3 +492,22 @@ def test_github_trigger_says_why_it_cannot_be_turned_on(
     assert response.status_code == 409
     assert reason in response.json()["detail"]
     assert not JobTrigger.objects.exists()
+
+
+@pytest.mark.parametrize("description", [None, "\x00" * 60_000, "\U0001f600" * 60_000])
+def test_any_description_leaves_a_readable_payload(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    description: str | None,
+) -> None:
+    event["pull_request"]["body"] = description
+
+    [run_id] = send(client, event).json()["run_ids"]
+
+    pull_request = reviewed_pull_request(Run.objects.get(pk=run_id))
+    assert pull_request is not None
+    assert pull_request.head_sha == HEAD_SHA
+    assert pull_request.description.startswith((description or "")[:10_000])
+    assert ("cut by SecondShift" in pull_request.description) == bool(description)

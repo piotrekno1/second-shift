@@ -104,6 +104,7 @@ def test_container_flags_are_server_owned(settings, tmp_path: Path) -> None:
         f"--mount=type=bind,src={tmp_path / 'outputs'},dst=/outputs",
         f"--mount=type=bind,src={tmp_path / 'history'},dst=/history,readonly",
         f"--mount=type=bind,src={tmp_path / 'skill'},dst=/skill,readonly",
+        f"--mount=type=bind,src={tmp_path / 'pull_request'},dst=/pull_request,readonly",
     ]
     assert not any(part.startswith("--env-file") for part in command)
     assert [part for part in command if part.startswith("--env")] == [
@@ -668,8 +669,12 @@ def test_the_baseline_is_recorded_only_when_the_spec_asks(
 
 
 @pytest.mark.django_db
-def test_earlier_files_are_unpacked_beside_the_workspace(
-    settings, monkeypatch, tmp_path: Path
+@pytest.mark.parametrize(
+    ("field", "folder"),
+    [("history_sha256", "history"), ("pull_request_sha256", "pull_request")],
+)
+def test_read_only_files_are_unpacked_beside_the_workspace(
+    settings, monkeypatch, tmp_path: Path, field: str, folder: str
 ) -> None:
     settings.RUNNER_WORK_ROOT = tmp_path
     settings.RUNNER_ENVIRONMENTS = sandboxes("secondshift-runner:test")
@@ -689,16 +694,16 @@ def test_earlier_files_are_unpacked_beside_the_workspace(
         commit_sha="a" * 40,
         environment="default",
         source_sha256="d" * 64,
-        history_sha256="e" * 64,
+        **{field: "e" * 64},
     )
 
     DockerRunnerService().start(spec)
 
     root = tmp_path / "sessions" / spec.session_id
-    assert unpacked == [("d" * 64, root / "workspace"), ("e" * 64, root / "history")]
+    assert unpacked == [("d" * 64, root / "workspace"), ("e" * 64, root / folder)]
     session = RunnerSession.objects.get(session_id=spec.session_id)
-    assert session.history_sha256 == "e" * 64
-    other = RunnerSessionSpec(**{**spec.__dict__, "history_sha256": "f" * 64})
+    assert getattr(session, field) == "e" * 64
+    other = RunnerSessionSpec(**{**spec.__dict__, field: "f" * 64})
     with pytest.raises(RunnerProtocolError, match="different session spec"):
         DockerRunnerService().start(other)
 

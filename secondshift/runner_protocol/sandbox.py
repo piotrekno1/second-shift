@@ -23,3 +23,5 @@ SANDBOX_OUTPUTS_DIR = "/outputs"
 SANDBOX_HISTORY_DIR = "/history"
 # Where a sandbox finds a skill from another repository. Read-only.
 SANDBOX_SKILL_DIR = "/skill"
+# Where a sandbox finds the changes of the pull request it reviews. Read-only.
+SANDBOX_PULL_REQUEST_DIR = "/pull_request"
