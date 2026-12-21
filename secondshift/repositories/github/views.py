@@ -22,6 +22,8 @@ from secondshift.workspaces.access import (
     require,
     select_workspace,
 )
+from secondshift.workspaces.links import workspace_path
+from secondshift.workspaces.models import Workspace
 
 STATE_KEY = "secondshift.github_installation"
 
@@ -37,7 +39,7 @@ def github_start(request: HttpRequest) -> HttpResponse:
     except AccessDenied as error:
         raise PermissionDenied(str(error)) from error
     if not configured():
-        return redirect("/repositories/new?source=github")
+        return redirect(added_from_github(workspace))
     state = secrets.token_urlsafe(32)
     request.session[STATE_KEY] = {
         "state": state,
@@ -93,7 +95,12 @@ def github_callback(request: HttpRequest) -> HttpResponse:
             return redirect(installations.installation_url(state))
     except GitHubError as error:
         return HttpResponseBadRequest(str(error))
-    return redirect("/repositories/new?source=github")
+    return redirect(added_from_github(workspace))
+
+
+def added_from_github(workspace: Workspace) -> str:
+    """The dashboard's Add repository page, back in the workspace."""
+    return workspace_path(workspace.slug, "/repositories/new?source=github")
 
 
 def callback_url() -> str:

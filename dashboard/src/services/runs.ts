@@ -1,3 +1,4 @@
+import { withWorkspace } from './workspace'
 import { api, ApiError, data } from './api'
 import type { RunFileName } from '../types'
 
@@ -36,14 +37,16 @@ export async function runTaskAgain(runId: number, idempotencyKey: string): Promi
 }
 
 export function runFileUrl(runId: number, name: RunFileName, download = false): string {
-  return `/api/runs/${runId}/files/${name}${download ? '?download=true' : ''}`
+  return withWorkspace(`/api/runs/${runId}/files/${name}${download ? '?download=true' : ''}`)
 }
 
 export function runChangesUrl(runId: number, download = false): string {
-  return `/api/runs/${runId}/changes${download ? '?download=true' : ''}`
+  return withWorkspace(`/api/runs/${runId}/changes${download ? '?download=true' : ''}`)
 }
 
 /** Saved files always download, since the agent chose their content. */
 export function savedFileUrl(runId: number, name: string): string {
-  return `/api/runs/${runId}/saved-files/${name.split('/').map(encodeURIComponent).join('/')}`
+  return withWorkspace(
+    `/api/runs/${runId}/saved-files/${name.split('/').map(encodeURIComponent).join('/')}`,
+  )
 }

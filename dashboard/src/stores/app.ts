@@ -2,7 +2,7 @@ import { useQuery } from '@pinia/colada'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { api, AuthenticationRequired, data, errorMessage } from '../services/api'
+import { api, ApiError, AuthenticationRequired, data, errorMessage } from '../services/api'
 import { signInUrl } from '../utils/signIn'
 import { awaitsApproval } from '../utils/format'
 import { setupSteps, type SetupStep } from '../utils/readiness'
@@ -25,6 +25,8 @@ export const useAppStore = defineStore('app', () => {
   const user = ref<User | null>(null)
   /** An invite link this browser opened, until the person joins or dismisses it. */
   const pendingInvite = ref<PendingInvite | null>(null)
+  /** The address names a workspace the person is not in, or one that does not exist. */
+  const workspaceMissing = ref(false)
 
   // Without a workspace there is nothing to load but an invite to join one.
   const inWorkspace = (): boolean => Boolean(user.value?.workspace_slug)
@@ -130,6 +132,8 @@ export const useAppStore = defineStore('app', () => {
         const { pathname, search } = window.location
         window.location.replace(signInUrl(pathname + search))
       } else {
+        workspaceMissing.value =
+          initializeError instanceof ApiError && initializeError.status === 404
         error.value = errorMessage(initializeError, 'Unable to start SecondShift')
       }
     } finally {
@@ -143,6 +147,7 @@ export const useAppStore = defineStore('app', () => {
     error,
     user,
     pendingInvite,
+    workspaceMissing,
     overview,
     repositories,
     jobs,

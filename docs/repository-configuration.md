@@ -485,7 +485,7 @@ After each run, the server sends one `POST` with a JSON body like this:
 ```json
 {
   "event": "run.finished",
-  "text": "✅ Weekly review succeeded · acme/web\n\nFound 2 stale setup steps in README.md. Details are in the report.\n\n1 saved file\n\n<https://secondshift.example.com/runs/128|Open run #128>",
+  "text": "✅ Weekly review succeeded · acme/web\n\nFound 2 stale setup steps in README.md. Details are in the report.\n\n1 saved file\n\n<https://secondshift.example.com/w/acme/runs/128|Open run #128>",
   "run": {
     "id": 128,
     "status": "succeeded",
@@ -493,7 +493,7 @@ After each run, the server sends one `POST` with a JSON body like this:
     "commit_sha": "8f3c9d28f3c9d28f3c9d28f3c9d28f3c9d28f3c9",
     "scheduled_for": "2026-10-26T09:00:00+00:00",
     "finished_at": "2026-10-26T09:04:00+00:00",
-    "url": "https://secondshift.example.com/runs/128"
+    "url": "https://secondshift.example.com/w/acme/runs/128"
   },
   "job": { "key": "weekly-review", "name": "Weekly review" },
   "repository": { "full_name": "acme/web" },

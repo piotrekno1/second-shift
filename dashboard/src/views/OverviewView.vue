@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListRow from '../components/ListRow.vue'
@@ -139,19 +140,19 @@ const attentionDetail = computed(() => {
            While nothing can run jobs, the warning below carries the step instead. -->
       <RouterLink
         v-if="!executionBlocked && missingConnection && app.can(Action.AddConnections)"
-        :to="{ path: '/connections', query: { binding: missingConnection.binding } }"
+        :to="{ path: workspacePath('/connections'), query: { binding: missingConnection.binding } }"
         class="primary-action"
         ><AppIcon name="link-plus" /> Connect {{ missingConnection.binding }}</RouterLink
       >
       <RouterLink
         v-else-if="!executionBlocked && approvalJobs[0] && app.can(Action.ReviewCapabilities)"
-        :to="{ path: '/jobs', query: { review: String(approvalJobs[0].id) } }"
+        :to="{ path: workspacePath('/jobs'), query: { review: String(approvalJobs[0].id) } }"
         class="primary-action"
         ><AppIcon name="shield-key-outline" /> Review access</RouterLink
       >
       <RouterLink
         v-else-if="!executionBlocked && !app.repositories.length && app.canAddLocalRepositories"
-        to="/repositories/new"
+        :to="workspacePath('/repositories/new')"
         class="primary-action"
         ><AppIcon name="plus" /> Add repository</RouterLink
       >
@@ -177,14 +178,18 @@ const attentionDetail = computed(() => {
           :value="failing.length"
           :detail="attentionDetail"
           :tone="failing.length ? 'danger' : undefined"
-          :to="failing.length ? { path: '/jobs', query: { state: 'failing' } } : undefined"
+          :to="
+            failing.length
+              ? { path: workspacePath('/jobs'), query: { state: 'failing' } }
+              : undefined
+          "
         />
         <StatCard
           label="Runs"
           :value="app.overview?.runs_7d ?? 0"
           :delta="runs.delta"
           :detail="runs.detail"
-          :to="{ path: '/runs', query: { period: '7d' } }"
+          :to="{ path: workspacePath('/runs'), query: { period: '7d' } }"
         />
         <StatCard
           label="Model spend"
@@ -192,19 +197,19 @@ const attentionDetail = computed(() => {
           :delta="spend.delta"
           :good="spend.good"
           :detail="spend.detail"
-          :to="'/spend'"
+          :to="workspacePath('/spend')"
         />
         <StatCard
           label="Enabled jobs"
           :value="app.overview?.enabled_jobs ?? 0"
           :detail="`Across ${countLabel(app.overview?.repositories ?? 0, 'repository', 'repositories')}`"
-          :to="{ path: '/jobs', query: { state: 'enabled' } }"
+          :to="{ path: workspacePath('/jobs'), query: { state: 'enabled' } }"
         />
       </section>
 
       <section v-if="approvalJobs.length" class="panel list-panel approval-inbox">
         <PanelHeader title="Needs approval">
-          <RouterLink :to="{ path: '/jobs', query: { state: 'review' } }"
+          <RouterLink :to="{ path: workspacePath('/jobs'), query: { state: 'review' } }"
             >All jobs needing approval</RouterLink
           >
         </PanelHeader>
@@ -213,7 +218,7 @@ const attentionDetail = computed(() => {
             v-for="job in approvalJobs"
             :key="job.id"
             compact
-            :to="{ path: '/jobs', query: { review: String(job.id) } }"
+            :to="{ path: workspacePath('/jobs'), query: { review: String(job.id) } }"
             :label="`Review access for ${job.name}`"
           >
             <span class="row-title">{{ job.name }}</span>
@@ -247,7 +252,9 @@ const attentionDetail = computed(() => {
       </div>
       <section v-if="hasFinishedRuns" class="panel runs-panel">
         <PanelHeader title="Finished runs">
-          <RouterLink :to="{ path: '/runs', query: { period: '7d' } }">All runs</RouterLink>
+          <RouterLink :to="{ path: workspacePath('/runs'), query: { period: '7d' } }"
+            >All runs</RouterLink
+          >
         </PanelHeader>
         <RunsChart :days="runDays" />
       </section>
@@ -255,7 +262,7 @@ const attentionDetail = computed(() => {
       <section class="content-grid">
         <article class="panel list-panel span-two">
           <PanelHeader title="Recent runs">
-            <RouterLink to="/runs">All runs</RouterLink>
+            <RouterLink :to="workspacePath('/runs')">All runs</RouterLink>
           </PanelHeader>
           <div v-if="app.runs.length" class="data-list">
             <RunRow v-for="run in app.runs.slice(0, 6)" :key="run.id" :run="run" compact />
@@ -270,14 +277,14 @@ const attentionDetail = computed(() => {
 
         <article class="panel list-panel">
           <PanelHeader title="Upcoming">
-            <RouterLink to="/jobs">All jobs</RouterLink>
+            <RouterLink :to="workspacePath('/jobs')">All jobs</RouterLink>
           </PanelHeader>
           <div v-if="upcoming.length" class="data-list">
             <ListRow
               v-for="job in upcoming"
               :key="job.id"
               compact
-              :to="`/jobs/${job.id}`"
+              :to="workspacePath(`/jobs/${job.id}`)"
               :label="`Open ${job.name}`"
             >
               <span class="row-title">{{ job.name }}</span>

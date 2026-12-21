@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -46,7 +47,7 @@ const hasJobs = computed(() =>
 const leftOutRuns = computed(() =>
   report.value ? report.value.unpriced_runs + report.value.subscription_runs : 0,
 )
-const expensiveRuns = { path: '/runs', query: { period: '30d', sort: 'cost' } }
+const expensiveRuns = { path: workspacePath('/runs'), query: { period: '30d', sort: 'cost' } }
 </script>
 
 <template>
@@ -121,7 +122,7 @@ const expensiveRuns = { path: '/runs', query: { period: '30d', sort: 'cost' } }
           </div>
           <template v-for="repository in report.repositories" :key="repository.repository_id">
             <div class="job-group-head spend-group">
-              <RouterLink :to="`/repositories/${repository.repository_id}`">{{
+              <RouterLink :to="workspacePath(`/repositories/${repository.repository_id}`)">{{
                 repository.repository
               }}</RouterLink>
               <span
@@ -133,7 +134,7 @@ const expensiveRuns = { path: '/runs', query: { period: '30d', sort: 'cost' } }
               v-for="job in repository.jobs"
               :key="job.job_id"
               compact
-              :to="`/jobs/${job.job_id}`"
+              :to="workspacePath(`/jobs/${job.job_id}`)"
               :label="`Open ${job.job}`"
             >
               <span class="row-title">{{ job.job }}</span>

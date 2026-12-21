@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PageNotice from './PageNotice.vue'
 // Job rows with their access review and Run button. The Jobs page and a
 // repository's page both use it, so a job looks and acts the same in both.
@@ -116,7 +117,7 @@ async function runNow(jobId: number): Promise<void> {
       >Run #{{ startedRun.id }} of {{ startedRun.job }} is still in progress.</template
     >
     <template #actions>
-      <RouterLink :to="`/runs/${startedRun.id}`" class="detail-link"
+      <RouterLink :to="workspacePath(`/runs/${startedRun.id}`)" class="detail-link"
         >View run <AppIcon name="arrow-right"
       /></RouterLink>
     </template>
@@ -124,13 +125,13 @@ async function runNow(jobId: number): Promise<void> {
   <div class="data-list">
     <template v-for="group in jobGroups" :key="group.id">
       <div v-if="group.name" class="job-group-head">
-        <RouterLink :to="`/repositories/${group.id}`">{{ group.name }}</RouterLink>
+        <RouterLink :to="workspacePath(`/repositories/${group.id}`)">{{ group.name }}</RouterLink>
       </div>
       <template v-for="job in group.jobs" :key="job.id">
-        <ListRow class="job-row" :to="`/jobs/${job.id}`" :label="`Open ${job.name}`">
+        <ListRow class="job-row" :to="workspacePath(`/jobs/${job.id}`)" :label="`Open ${job.name}`">
           <!-- Long names are cut short, and the skill name often repeats the job name, so both sit in the tooltip. -->
           <RouterLink
-            :to="`/jobs/${job.id}`"
+            :to="workspacePath(`/jobs/${job.id}`)"
             class="row-title job-name"
             :title="`${job.name} · skill ${skillName(job.skill_path)}`"
             ><strong>{{ job.name }}</strong></RouterLink
@@ -155,7 +156,7 @@ async function runNow(jobId: number): Promise<void> {
                 >
                 <RouterLink
                   v-if="job.last_run"
-                  :to="`/runs/${job.last_run.id}`"
+                  :to="workspacePath(`/runs/${job.last_run.id}`)"
                   class="last-run"
                   :class="job.last_run.status"
                   :title="`${formatDate(job.last_run.at)} · ${utcTitle(job.last_run.at)}`"

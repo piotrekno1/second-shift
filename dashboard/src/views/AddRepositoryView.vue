@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import EmptyState from '../components/EmptyState.vue'
 import AddRepositoryFlow from '../components/AddRepositoryFlow.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -14,7 +15,7 @@ const app = useAppStore()
       compact
       title="Add repository"
       description="Jobs come from the repository's .secondshift.yaml."
-      :parent="{ label: 'Repositories', to: '/repositories' }"
+      :parent="{ label: 'Repositories', to: workspacePath('/repositories') }"
     />
     <AddRepositoryFlow
       v-if="app.canAddLocalRepositories || app.can(Action.AddGitHubRepositories)"

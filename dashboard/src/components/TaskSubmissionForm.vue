@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
@@ -198,7 +199,7 @@ async function submit(): Promise<void> {
       ...(pullRequest.value ? { pull_request: true } : {}),
       idempotency_key: submissionKey.value,
     })
-    await router.push(`/runs/${result.run.id}`)
+    await router.push(workspacePath(`/runs/${result.run.id}`))
   } catch {
     // The store keeps the failure, and the form retains the retry key and input.
     // The error sits below a long form, so bring it into view.

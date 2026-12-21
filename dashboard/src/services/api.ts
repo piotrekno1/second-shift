@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch'
 
 import type { paths } from '../generated/api'
+import { currentWorkspace, WORKSPACE_HEADER } from './workspace'
 
 export class AuthenticationRequired extends Error {}
 
@@ -96,6 +97,8 @@ export const api = createClient<paths>({
 api.use({
   onRequest({ request }) {
     if (request.method !== 'GET') request.headers.set('X-CSRFToken', csrfToken())
+    const workspace = currentWorkspace()
+    if (workspace) request.headers.set(WORKSPACE_HEADER, workspace)
     return request
   },
   async onResponse({ response }) {

@@ -1,3 +1,4 @@
+import { workspacePath } from '../services/workspace'
 import type { RouteLocationRaw } from 'vue-router'
 import type { Capability, Connection, ExecutionStatus, Job, OnboardingRun } from '../types'
 
@@ -123,27 +124,30 @@ export function executionFix(execution: ExecutionStatus | null | undefined): Exe
     return {
       text: 'Nothing can run jobs yet. Add a model API key or connect a Claude Code or Codex subscription.',
       action: 'Choose what runs jobs',
-      to: { path: '/models' },
+      to: { path: workspacePath('/models') },
     }
   }
   if (!execution.chosen) {
     return {
       text: `Runs will fail. ${execution.problem}`,
       action: 'Choose what runs jobs',
-      to: { path: '/models' },
+      to: { path: workspacePath('/models') },
     }
   }
   if (execution.fix_connection_id !== null) {
     return {
       text: `Runs will fail. ${execution.problem}`,
       action: 'Fix the provider',
-      to: { path: '/models', query: { connection: String(execution.fix_connection_id) } },
+      to: {
+        path: workspacePath('/models'),
+        query: { connection: String(execution.fix_connection_id) },
+      },
     }
   }
   return {
     text: `Runs will fail. ${execution.problem}`,
     action: 'Open models',
-    to: { path: '/models' },
+    to: { path: workspacePath('/models') },
   }
 }
 
@@ -214,7 +218,7 @@ function codeStep(state: SetupState): SetupStep {
     if (state.canConnect)
       step.actions.push({
         label: 'Check access',
-        to: { path: '/connections' },
+        to: { path: workspacePath('/connections') },
         icon: 'shield-key-outline',
       })
     else step.detail += ' Ask a workspace owner to fix it.'
@@ -238,7 +242,7 @@ function codeStep(state: SetupState): SetupStep {
     step.agentHint = { lead: 'No .secondshift.yaml yet?', link: 'Let your coding agent write one' }
   const github = {
     label: 'Connect GitHub',
-    to: { path: '/repositories/new', query: { source: 'github' } },
+    to: { path: workspacePath('/repositories/new'), query: { source: 'github' } },
     icon: 'github',
   }
   if (state.canAddLocal) {
@@ -247,7 +251,7 @@ function codeStep(state: SetupState): SetupStep {
       'Pick a Git repository. It needs no .secondshift.yaml to try a skill. Connect GitHub instead if jobs should open draft pull requests.'
     step.actions.push({
       label: 'Add local repository',
-      to: { path: '/repositories/new', query: { source: 'local' } },
+      to: { path: workspacePath('/repositories/new'), query: { source: 'local' } },
       icon: 'folder-open-outline',
     })
     if (state.canAddGitHub) step.actions.push(github)
@@ -286,7 +290,7 @@ function runnerStep(state: SetupState): SetupStep {
         : [
             {
               label: nothingSaved ? 'Set up a model' : 'Choose a model',
-              to: { path: '/models' },
+              to: { path: workspacePath('/models') },
               icon: 'creation-outline',
             },
           ],
@@ -321,7 +325,7 @@ function jobStep(state: SetupState): SetupStep {
       actions: [
         {
           label: 'View run',
-          to: { path: `/runs/${attempt.id}` },
+          to: { path: workspacePath(`/runs/${attempt.id}`) },
           icon: 'arrow-right',
         },
       ],
@@ -337,7 +341,7 @@ function jobStep(state: SetupState): SetupStep {
       'Try a skill on your repository once. To schedule it, add a job to .secondshift.yaml.'
     step.actions.push(EXPLORE_ACTION, {
       label: 'Open repositories',
-      to: { path: '/repositories' },
+      to: { path: workspacePath('/repositories') },
       icon: 'arrow-right',
     })
     if (state.offerAgent) step.agentHint = { lead: '', link: 'Let your coding agent write a job' }
@@ -349,7 +353,7 @@ function jobStep(state: SetupState): SetupStep {
       ? 'A job is scheduled. Open Jobs to check when it runs or run it now.'
       : 'Run a job or a one-off task.'
   step.actions.push(
-    { label: 'Open jobs', to: { path: '/jobs' }, icon: 'arrow-right' },
+    { label: 'Open jobs', to: { path: workspacePath('/jobs') }, icon: 'arrow-right' },
     EXPLORE_ACTION,
   )
   return step

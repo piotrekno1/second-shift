@@ -45,7 +45,6 @@ from secondshift.workspaces.schemas import (
     RunLimitsUpdateSchema,
     WorkspaceChoiceSchema,
     WorkspaceCreateSchema,
-    WorkspaceSelectSchema,
     WorkspaceSettingsSchema,
 )
 from secondshift.workspaces.serialization import (
@@ -110,17 +109,6 @@ def new_workspace(
     membership = select_workspace(request, workspace.pk)
     assert membership is not None
     return serialize_choice(membership, workspace.pk)
-
-
-@router.post("/workspaces/current", response=WorkspaceChoiceSchema)
-def choose_workspace(
-    request: HttpRequest, payload: WorkspaceSelectSchema
-) -> WorkspaceChoiceSchema:
-    """Work in another workspace for the rest of this session."""
-    membership = select_workspace(request, payload.workspace_id)
-    if membership is None:
-        raise HttpError(404, "Not found")
-    return serialize_choice(membership, membership.workspace_id)
 
 
 @router.get("/invites/pending", response=PendingInviteSchema | None)

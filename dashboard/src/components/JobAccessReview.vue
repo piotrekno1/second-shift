@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PageNotice from './PageNotice.vue'
 // The access review of one job: pick a connection for each binding, then
 // approve or deny it. The Jobs list opens it under a row, and the job page
@@ -117,7 +118,7 @@ async function reviewCapability(
         <p>
           This job asks for these bindings. Choose a connection for each binding, then approve it.
           <span class="review-links"
-            ><RouterLink :to="`/jobs/${job.id}#skill`" class="review-skill-link"
+            ><RouterLink :to="workspacePath(`/jobs/${job.id}#skill`)" class="review-skill-link"
               >Read the skill first</RouterLink
             >
             ·
@@ -153,7 +154,10 @@ async function reviewCapability(
       <div v-else-if="!matchingConnections(capability).length" class="connection-required">
         <RouterLink
           v-if="app.can(Action.AddConnections)"
-          :to="{ path: '/connections', query: connectionSetupQuery(job, capability) }"
+          :to="{
+            path: workspacePath('/connections'),
+            query: connectionSetupQuery(job, capability),
+          }"
           class="secondary-action connection-setup-action"
           :title="`Create ${withArticle(kindLabel(capability.kind))} connection named ${capability.binding}`"
         >
