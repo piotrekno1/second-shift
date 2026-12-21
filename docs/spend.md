@@ -147,7 +147,8 @@ under **Recent requests**.
 ![A webhook trigger capped at 6 runs per hour, with a refused request listed under Recent requests](screenshots/control/webhook-runs-per-hour.png)
 
 Turn a trigger off, or rotate its secret, if the secret may have leaked.
-Schedules can't pile up: a tick is skipped while the job still has a run going.
+Requests that arrive during a run wait in a queue of at most 20 for each job, and
+the cap still applies when they start. Schedules can't pile up: a tick is skipped while the job still has a run going.
 
 ## Models and subscriptions
 

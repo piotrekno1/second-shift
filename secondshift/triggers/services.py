@@ -4,6 +4,7 @@ The repository names the trigger. Turning on a webhook trigger creates its URL
 and secret. GitHub pull request triggers share the GitHub App's webhook.
 """
 
+import logging
 import secrets
 import time
 from collections.abc import Callable, Mapping
@@ -11,22 +12,37 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from secondshift.connections.github import usable_source
 from secondshift.connections.models import Connection
+from secondshift.jobs.dao import lock_job
 from secondshift.jobs.manifest import TriggerKind, WebhookManifest, duration_seconds
 from secondshift.jobs.models import JOB_REMOVED, Job
 from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import run_for_repeat_key, started_run_count
+from secondshift.runs.dao import (
+    active_run_about,
+    active_subjects,
+    run_for_repeat_key,
+    started_run_count,
+)
+from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration.dispatch import RunEnqueueFailed
 from secondshift.runs.services import RunInProgress, RunNotReady, RunRefused, start_run
+from secondshift.runs.stopping import cancel_run
 from secondshift.triggers.dao import (
     add_event,
+    add_waiting_request,
     create_trigger,
     has_recent_event,
     job_trigger,
+    settle_waiting_request,
+    trigger_waiting_requests,
+    waiting_request,
+    waiting_request_count,
+    waiting_subjects,
 )
 from secondshift.triggers.filters import (
     parse_body,
@@ -36,6 +52,8 @@ from secondshift.triggers.filters import (
 from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.triggers.verification import verify
 
+logger = logging.getLogger(__name__)
+
 # A failed sign-in is recorded at most this often, so guessing cannot flood
 # the log.
 UNAUTHORIZED_RECORD_SECONDS = 60
@@ -44,6 +62,8 @@ UNAUTHORIZED_RECORD_SECONDS = 60
 SECRET_PREFIX = "sst_"
 
 ENQUEUE_RETRY_SECONDS = 60
+
+TRIGGER_OFF = "This trigger is turned off."
 
 
 class TriggerError(Exception):
@@ -55,6 +75,19 @@ class TriggerChange:
     trigger: JobTrigger
     # Only when a secret was just created or rotated. It is shown once.
     secret: str | None = None
+
+
+@dataclass(frozen=True)
+class TriggerRequest(RunRequest):
+    """An accepted request, ready to start a run or wait for one."""
+
+    # What people see the subject called on the job page.
+    name: str = ""
+    # Whether it makes a run about the same subject pointless, so that run stops.
+    replaces_run: bool = False
+
+    def describe(self, text: str) -> str:
+        return f"{self.name}: {text}" if self.name else text
 
 
 @dataclass(frozen=True)
@@ -118,8 +151,12 @@ def set_trigger_enabled(job: Job, kind: TriggerKind, enabled: bool) -> TriggerCh
         secret = new_secret() if kind == TriggerKind.WEBHOOK else None
         trigger = create_trigger(job, kind, secret or "", timezone.now())
         return TriggerChange(trigger, secret)
-    trigger.enabled = enabled
-    trigger.save(update_fields=["enabled", "updated_at"])
+    with transaction.atomic():
+        trigger.enabled = enabled
+        trigger.save(update_fields=["enabled", "updated_at"])
+        if not enabled:
+            for event in trigger_waiting_requests(trigger):
+                settle(event, TriggerEvent.Outcome.REFUSED, TRIGGER_OFF)
     return TriggerChange(trigger)
 
 
@@ -160,6 +197,15 @@ def record(
     add_event(trigger, outcome, reason[:500], run, settings.TRIGGER_EVENTS_KEPT)
 
 
+def settle(
+    event: TriggerEvent, outcome: str, reason: str = "", run: Run | None = None
+) -> None:
+    """Take a waiting request out of the queue and record what became of it."""
+    settle_waiting_request(
+        event, outcome, reason[:500], run, settings.TRIGGER_EVENTS_KEPT
+    )
+
+
 def refuse(trigger: JobTrigger, status: int, reason: str) -> Received:
     record(trigger, TriggerEvent.Outcome.REFUSED, reason)
     return Received(status, reason)
@@ -196,25 +242,25 @@ def repeat_reason(run: Run) -> str:
     return f"Repeat of the event that started run #{run.pk}."
 
 
-def not_ready_reason(error: RunNotReady) -> str:
-    return "The job is not ready: " + " ".join(error.problems)
+def refused_reason(error: RunRefused) -> str:
+    if isinstance(error, RunNotReady):
+        return "The job is not ready: " + " ".join(error.problems)
+    return str(error)
 
 
-def refusal(trigger: JobTrigger) -> Received | None:
-    """Why the trigger itself cannot start a run, before the body is read."""
-    if not trigger.enabled:
-        return refuse(trigger, 409, "This trigger is turned off.")
+def trigger_problem(trigger: JobTrigger) -> str | None:
+    """Why the trigger itself cannot start a run, whatever the request says."""
     job = trigger.job
+    if not trigger.enabled:
+        return TRIGGER_OFF
     if job.repository.removed_at is not None:
-        return refuse(trigger, 409, "The job's repository was removed.")
+        return "The job's repository was removed."
     if job.removed_at is not None:
-        return refuse(trigger, 409, JOB_REMOVED)
+        return JOB_REMOVED
     if trigger.kind not in job.triggers:
-        return refuse(
-            trigger,
-            409,
-            f"The job's configuration no longer names a {trigger.kind} trigger.",
-        )
+        return f"The job's configuration no longer names a {trigger.kind} trigger."
+    if trigger.kind == TriggerKind.GITHUB_PULL_REQUEST:
+        return github_trigger_problem(job)
     return None
 
 
@@ -228,6 +274,10 @@ class RepeatedEvent(RunRefused):
 
 class HourlyLimitReached(RunRefused):
     """The trigger already started as many runs as it may this hour."""
+
+
+class RequestsWaiting(RunRefused):
+    """Earlier requests wait for the job, so a new one goes behind them."""
 
 
 def run_source(trigger: JobTrigger) -> RunStart:
@@ -267,28 +317,86 @@ def admission(
     return admit
 
 
+def repeat_or_older(
+    request: TriggerRequest, active: Run | None, waiting: TriggerEvent | None
+) -> str | None:
+    """Why the active run or the waiting request already covers this one."""
+    key = request.repeat_key
+    if active and key and active.inputs.repeat_key == key:
+        return repeat_reason(active)
+    if waiting and key and waiting.repeat_key == key:
+        return "Repeat of a request that is already waiting."
+    known = [active and active.inputs.occurred_at, waiting and waiting.occurred_at]
+    if request.occurred_at and any(at and at > request.occurred_at for at in known):
+        return request.describe("A newer event arrived first.")
+    return None
+
+
+def stop_replaced_run(run: Run) -> None:
+    message = "Stopped because a newer commit replaced it."
+    try:
+        cancel_run(run, message, summary=message)
+    except RunRefused:
+        # It finished meanwhile.
+        logger.info("run %s finished before it could be replaced", run.pk)
+
+
+@transaction.atomic
+def queue_request(trigger: JobTrigger, request: TriggerRequest) -> Received:
+    """Keep the request until the job is free. See waiting.start_waiting_requests."""
+    lock_job(trigger.job)
+    active = active_run_about(trigger.job, request.subject)
+    waiting = waiting_request(trigger, request.subject)
+    if reason := repeat_or_older(request, active, waiting):
+        return ignore(trigger, reason)
+    if waiting:
+        reason = request.describe("Replaced by a newer request.")
+        settle(waiting, TriggerEvent.Outcome.SUPERSEDED, reason)
+    elif waiting_request_count(trigger.job) >= settings.TRIGGER_MAX_WAITING:
+        reason = f"{settings.TRIGGER_MAX_WAITING} requests already wait for this job."
+        return refuse(trigger, 409, request.describe(reason))
+    if active and request.replaces_run:
+        stop_replaced_run(active)
+    reason = request.describe("Waiting until the job is free.")
+    add_waiting_request(trigger, reason, request)
+    return Received(202, reason)
+
+
+def replaces_earlier(trigger: JobTrigger, request: TriggerRequest) -> bool:
+    """Whether the request takes the place of a waiting one or of a run."""
+    if waiting_request(trigger, request.subject):
+        return True
+    return request.replaces_run and bool(active_run_about(trigger.job, request.subject))
+
+
 def start(
-    trigger: JobTrigger, body: bytes, key: str | None, admit: Callable[[], None]
+    trigger: JobTrigger, request: TriggerRequest, admit: Callable[[], None]
 ) -> Received:
+    """Start a run for the request, or queue it while the job is busy."""
+    job = trigger.job
+
+    def admit_in_turn() -> None:
+        admit()
+        # Requests that only wait for a run about the same thing are not ahead.
+        if waiting_subjects(job) - active_subjects(job):
+            raise RequestsWaiting
+
     try:
         # Checked first without the lock, so a repeat or a capped trigger
         # answers before the job's state is looked at.
-        admit()
-        run = start_run(trigger.job, run_source(trigger), body, key, admit=admit)
+        admit_in_turn()
+        run = start_run(job, run_source(trigger), request, admit=admit_in_turn)
     except RepeatedEvent as error:
         return ignore(trigger, str(error))
     except HourlyLimitReached as error:
+        # Refusing would leave outdated work to run instead.
+        if replaces_earlier(trigger, request):
+            return queue_request(trigger, request)
         return refuse(trigger, 429, str(error))
-    except RunInProgress as error:
-        if key is not None and error.run.inputs.repeat_key == key:
-            return ignore(trigger, repeat_reason(error.run))
-        return refuse(
-            trigger, 409, f"Run #{error.run.pk} of this job has not finished."
-        )
-    except RunNotReady as error:
-        return refuse(trigger, 409, not_ready_reason(error))
+    except (RunInProgress, RequestsWaiting):
+        return queue_request(trigger, request)
     except RunRefused as error:
-        return refuse(trigger, 409, str(error))
+        return refuse(trigger, 409, refused_reason(error))
     except RunEnqueueFailed as error:
         reason = "The run could not be queued."
         record(trigger, TriggerEvent.Outcome.REFUSED, reason, run=error.run)
@@ -312,12 +420,15 @@ def receive(trigger: JobTrigger, headers: Mapping[str, str], body: bytes) -> Rec
     )
     if not verdict.ok:
         return refuse_unauthorized(trigger, verdict.reason)
-    if refused := refusal(trigger):
-        return refused
+    if problem := trigger_problem(trigger):
+        return refuse(trigger, 409, problem)
     declared = trigger.job.webhook_settings
     data = parse_body(body) if declared else None
     webhook = declared or WebhookManifest()
     if reason := skip_reason(data, webhook.skip_when):
         return ignore(trigger, reason)
     key = repeat_key(data, webhook.repeat_key)
-    return start(trigger, body, key, admission(trigger, key, webhook))
+    # Different events run and wait separately. Without a key they cannot be
+    # told apart, so one runs at a time and only the newest waits.
+    request = TriggerRequest(body, repeat_key=key, subject=key or "")
+    return start(trigger, request, admission(trigger, key, webhook))

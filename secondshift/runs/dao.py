@@ -206,6 +206,21 @@ def latest_active_run(job: Job) -> Run | None:
     return active_runs().filter(job=job).order_by("-pk").first()
 
 
+def active_run_about(job: Job, subject: str) -> Run | None:
+    """The job's unfinished run that a request about this subject started."""
+    return active_runs().filter(job=job, input_snapshot__subject=subject).first()
+
+
+def active_subjects(job: Job) -> set[str]:
+    """What the job's unfinished runs that triggers started are about."""
+    runs = active_runs().filter(job=job, input_snapshot__has_key="subject")
+    return set(runs.values_list("input_snapshot__subject", flat=True))
+
+
+def active_run_count(job: Job) -> int:
+    return active_runs().filter(job=job).count()
+
+
 def active_tasks(repository_id: int) -> QuerySet[Run]:
     """Unfinished ad hoc task runs in the repository."""
     return active_runs().filter(job__isnull=True, task__repository_id=repository_id)
@@ -309,16 +324,16 @@ def run_for_repeat_key(job: Job, key: str, finished_since: datetime) -> Run | No
     )
 
 
-def run_for_github_delivery(job: Job, delivery_key: str) -> Run | None:
-    """Find a run for the same signed delivery, including finished runs.
+def run_for_review(job: Job, key: str) -> Run | None:
+    """The run that reviewed this pull request commit, or is reviewing it.
 
-    A run that never reached the queue does not count, so GitHub can redeliver
-    the event.
+    A failed or canceled run does not count, so another event for the commit
+    can try again.
     """
     return (
-        runs_with_repeat_key(job, delivery_key)
+        runs_with_repeat_key(job, key)
         .filter(started_by=RunStart.GITHUB_PULL_REQUEST)
-        .exclude(ENQUEUE_FAILED)
+        .exclude(status__in=(Run.Status.FAILED, Run.Status.CANCELED))
         .first()
     )
 

@@ -1,6 +1,5 @@
 """Admit signed GitHub App pull request events as runs of approved jobs."""
 
-import hashlib
 from collections.abc import Callable, Mapping
 
 from django.conf import settings
@@ -13,13 +12,14 @@ from secondshift.github.webhooks import (
     parse_pull_request_webhook,
 )
 from secondshift.jobs.manifest import TriggerKind
-from secondshift.runs.dao import run_for_github_delivery
+from secondshift.runs.dao import run_for_review
 from secondshift.runs.services import RunRefused
 from secondshift.triggers.dao import (
     github_pull_request_trigger_is_enabled,
     github_pull_request_triggers,
+    waiting_request,
 )
-from secondshift.triggers.models import JobTrigger
+from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.triggers.schemas import (
     GitHubReviewPayload,
     GitHubWebhookReceivedSchema,
@@ -27,11 +27,15 @@ from secondshift.triggers.schemas import (
 from secondshift.triggers.services import (
     Received,
     RepeatedEvent,
+    TriggerRequest,
     check_hourly_limit,
+    settle,
     start,
 )
 
 REVIEW_ACTIONS = frozenset({"opened", "reopened", "ready_for_review", "synchronize"})
+# A review that still waits is no longer wanted after these.
+WITHDRAW_ACTIONS = frozenset({"closed", "converted_to_draft"})
 NO_RUNS_STARTED = "No review runs started."
 
 
@@ -49,12 +53,40 @@ def should_review(event: GitHubPullRequestEvent) -> bool:
     )
 
 
-def admission(
-    trigger: JobTrigger, event: GitHubPullRequestEvent, delivery_key: str
-) -> Callable[[], None]:
+def review_key(event: GitHubPullRequestEvent) -> str:
+    """One commit of a pull request, however many events report it."""
+    return f"pull/{event.number}@{event.pull_request.head_sha}"
+
+
+def review_request(event: GitHubPullRequestEvent) -> TriggerRequest:
+    """What a run gets, and how the queue knows the pull request and its commit."""
+    pull_request = event.pull_request
+    payload = GitHubReviewPayload(
+        number=event.number,
+        base_sha=pull_request.base_sha,
+        head_sha=pull_request.head_sha,
+    )
+    return TriggerRequest(
+        payload.model_dump_json().encode(),
+        repeat_key=review_key(event),
+        subject=f"pull/{event.number}",
+        occurred_at=pull_request.updated_at,
+        name=f"Pull request #{event.number}",
+        replaces_run=True,
+    )
+
+
+def withdraw(trigger: JobTrigger, request: TriggerRequest) -> None:
+    """Drop the pull request's waiting review, if it has one."""
+    if waiting := waiting_request(trigger, request.subject):
+        reason = request.describe("Closed or made a draft before its review started.")
+        settle(waiting, TriggerEvent.Outcome.IGNORED, reason)
+
+
+def admission(trigger: JobTrigger, event: GitHubPullRequestEvent) -> Callable[[], None]:
     def admit() -> None:
         # start_run repeats this after taking the job lock.
-        if earlier := run_for_github_delivery(trigger.job, delivery_key):
+        if earlier := run_for_review(trigger.job, review_key(event)):
             raise RepeatedEvent(earlier)
         if not github_pull_request_trigger_is_enabled(
             trigger.pk,
@@ -79,7 +111,7 @@ def combined_response(
     """One answer for every job the event reached.
 
     A run that could not be queued comes first, so GitHub shows the delivery as
-    failed. Then any started run, then the first refusal.
+    failed. Then any started run, then a queued review, then the first refusal.
     """
     run_ids = [
         result.run.pk for result in results if result.status == 202 and result.run
@@ -90,6 +122,8 @@ def combined_response(
         return 202, GitHubWebhookReceivedSchema(
             detail="Review runs started.", run_ids=run_ids
         )
+    if waiting := next((result for result in results if result.status == 202), None):
+        return 202, GitHubWebhookReceivedSchema(detail=waiting.detail)
     if refused := next((result for result in results if result.status != 200), None):
         return refused.status, GitHubWebhookReceivedSchema(detail=refused.detail)
     return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
@@ -98,7 +132,7 @@ def combined_response(
 def receive_github(
     headers: Mapping[str, str], body: bytes
 ) -> tuple[int, GitHubWebhookReceivedSchema]:
-    """Check one App delivery and start each job whose trigger it matches."""
+    """Check one App delivery and start or queue each job whose trigger it matches."""
     try:
         event = parse_pull_request_webhook(
             headers, body, secret=settings.GITHUB_APP_WEBHOOK_SECRET
@@ -107,26 +141,21 @@ def receive_github(
         return 401, GitHubWebhookReceivedSchema(detail=str(error))
     except InvalidPullRequestEvent as error:
         return 400, GitHubWebhookReceivedSchema(detail=str(error))
-    if event is None or not should_review(event):
+    if event is None:
         return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
 
-    # GitHub signs the body. An unsigned delivery header cannot change this key.
-    delivery_key = hashlib.sha256(body).hexdigest()
-    pull_request = event.pull_request
-    payload = GitHubReviewPayload(
-        number=event.number,
-        base_sha=pull_request.base_sha,
-        head_sha=pull_request.head_sha,
-    )
-    content = payload.model_dump_json().encode()
+    request = review_request(event)
     triggers = github_pull_request_triggers(
-        event.installation_id, event.repository_id, pull_request.branch
+        event.installation_id, event.repository_id, event.pull_request.branch
     )
+    if event.action in WITHDRAW_ACTIONS:
+        for trigger in triggers:
+            withdraw(trigger, request)
+    if not should_review(event):
+        return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
     return combined_response(
         [
-            start(
-                trigger, content, delivery_key, admission(trigger, event, delivery_key)
-            )
+            start(trigger, request, admission(trigger, event))
             for trigger in triggers
             if TriggerKind.GITHUB_PULL_REQUEST in trigger.job.triggers
         ]

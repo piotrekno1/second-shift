@@ -15,6 +15,8 @@ from secondshift.jobs.readiness import execution_problems
 from secondshift.runs.artifacts import store_run_payload
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import (
+    active_run_about,
+    active_run_count,
     add_event,
     create_run_record,
     create_task,
@@ -23,7 +25,7 @@ from secondshift.runs.dao import (
     latest_active_run,
 )
 from secondshift.runs.history import previous_run_ids
-from secondshift.runs.inputs import RunInput
+from secondshift.runs.inputs import RunInput, RunRequest
 from secondshift.runs.issue_delivery import record_pending_issues
 from secondshift.runs.models import Run, Task
 from secondshift.runs.orchestration.dispatch import enqueue_run
@@ -102,24 +104,34 @@ class RunNotReady(RunRefused):
         self.problems = problems
 
 
-def start_run(
+def blocking_run(job: Job, request: RunRequest | None) -> Run | None:
+    """The unfinished run that keeps this one from starting, or None.
+
+    Trigger requests about different things may run side by side, up to the
+    job's max_parallel_runs. Any other start needs the job to be idle.
+    """
+    if request is None or active_run_count(job) >= job.max_parallel_runs:
+        return latest_active_run(job)
+    return active_run_about(job, request.subject)
+
+
+def admit_run(
     job: Job,
     started_by: RunStart,
-    payload: bytes | None = None,
-    repeat_key: str | None = None,
+    request: RunRequest | None = None,
     *,
     submitted_by: User | None = None,
     admit: Callable[[], None] | None = None,
 ) -> Run:
-    """Start a job now. Refuses while another run of the job has not finished.
+    """Create a run to start now. The caller hands it to the execution queue.
 
-    One run at a time per job also stops a client stuck in a loop from
-    queuing runs faster than they finish. A trigger passes the request body as
-    payload. The run keeps it with its input. repeat_key lets later requests
-    for the same event find this run. admit runs under the job's lock, after
-    the active-run check, and raises RunRefused to stop the start. Checks
-    that count earlier runs belong there, so a run that started and finished
-    while this request waited for the lock still counts.
+    Refuses while blocking_run finds one in the way. That limit also stops a
+    client stuck in a loop from queuing runs faster than they finish. A trigger
+    passes the request it received, and the run keeps it with its input. admit
+    runs under the job's lock, after the active-run check, and raises
+    RunRefused to stop the start. Checks that count earlier runs belong there,
+    so a run that started and finished while this request waited for the lock
+    still counts.
     """
     # Starting now does not need the schedule. It still needs the repository.
     if job.removed_at is not None:
@@ -127,11 +139,10 @@ def start_run(
     if not job.repository.accepts_runs:
         raise RunRefused("Enable the repository before running its jobs.")
     with transaction.atomic():
-        # Two starts at the same moment wait here, so only one creates a run.
+        # Starts at the same moment wait here, so they never pass the limit.
         lock_job(job)
-        active = latest_active_run(job)
-        if active is not None:
-            raise RunInProgress(active)
+        if blocking := blocking_run(job, request):
+            raise RunInProgress(blocking)
         if admit is not None:
             admit()
         execution_plan = build_execution_plan(job)
@@ -144,14 +155,34 @@ def start_run(
             execution_plan=execution_plan,
             submitted_by=submitted_by,
         )
-        if payload is not None or repeat_key is not None:
-            stored = store_run_payload(run, payload) if payload is not None else None
+        if request is not None:
             inputs = run.inputs.model_copy(
-                update={"payload": stored, "repeat_key": repeat_key}
+                update={
+                    "payload": store_run_payload(run, request.body),
+                    "repeat_key": request.repeat_key,
+                    "subject": request.subject,
+                    "occurred_at": request.occurred_at,
+                }
             )
             run.input_snapshot = inputs.stored()
             run.save(update_fields=["input_snapshot"])
             del run.inputs
+    return run
+
+
+def start_run(
+    job: Job,
+    started_by: RunStart,
+    request: RunRequest | None = None,
+    *,
+    submitted_by: User | None = None,
+    admit: Callable[[], None] | None = None,
+) -> Run:
+    """Start a job now, for someone waiting for the answer. See admit_run.
+
+    A run the queue does not take is marked failed, so they can try again.
+    """
+    run = admit_run(job, started_by, request, submitted_by=submitted_by, admit=admit)
     enqueue_run(run)
     return run
 

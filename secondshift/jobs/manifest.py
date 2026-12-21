@@ -222,6 +222,8 @@ class JobManifest(BaseModel):
     history: int = Field(default=0, ge=0)
     # How many sub-agents one run may start. They share the run's limits.
     subagents: int = Field(default=0, ge=0)
+    # How many runs of the job its triggers may have going at once.
+    max_parallel_runs: int = Field(default=1, ge=1, le=20)
     # A sandbox environment the server defines, such as node. Only its name:
     # the server chooses the image. Left out, the job runs on the default.
     environment: str | None = Field(default=None, max_length=200)

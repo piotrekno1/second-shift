@@ -12,6 +12,10 @@ also hold the notes for alphas, betas and release candidates.
 - Start jobs from GitHub App pull request events and read the pull request
   number and revision SHAs in the run. Configure the App webhook and
   enable the trigger on the job. ([#675](https://github.com/piotrekno1/second-shift/pull/675), [#656](https://github.com/piotrekno1/second-shift/issues/656))
+- A trigger request that arrives while its job is running now waits and starts
+  when the job is free, instead of being refused. Each pull request waits with
+  its latest commit, and a push stops the review of the commit before it. Set
+  `max_parallel_runs` on a job to let its triggers run several at once. ([#163](https://github.com/piotrekno1/second-shift/issues/163), [#656](https://github.com/piotrekno1/second-shift/issues/656))
 - Dashboard addresses include the workspace, as in `/w/acme/runs/12`, so a
   link opens in the right workspace. Each browser tab works in its own
   workspace: switching in one tab no longer moves the others. Run links in

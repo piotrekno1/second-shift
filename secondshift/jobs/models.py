@@ -45,6 +45,9 @@ class Job(RunLimitOverrides):
     schedule_changed_at = models.DateTimeField(null=True, blank=True)
     # How many of its own earlier reports each run starts with.
     history = models.PositiveSmallIntegerField(default=0)
+    # Only triggers start runs side by side. A schedule or Run now needs the
+    # job to be idle.
+    max_parallel_runs = models.PositiveSmallIntegerField(default=1)
     # How many sub-agents one run may start.
     subagents = models.PositiveSmallIntegerField(default=0)
     # The sandbox environment the manifest names. Empty means the default.

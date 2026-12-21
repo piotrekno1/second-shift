@@ -41,6 +41,7 @@ from secondshift.runs.runner_health import (
     stop_sessions_of_stopped_runs,
 )
 from secondshift.runs.runners import sync_configured_runner
+from secondshift.triggers.waiting import start_waiting_requests
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,11 @@ def worker_tasks(client: DBOSClient, every_pass: float) -> list[PeriodicTask]:
         ),
         PeriodicTask(
             "queue unqueued runs", every=every_pass, run=recover_unqueued_runs
+        ),
+        PeriodicTask(
+            "start waiting trigger requests",
+            every=every_pass,
+            run=start_waiting_requests,
         ),
         PeriodicTask("sync schedules", every=every_pass, run=schedules),
         PeriodicTask("prune runs", every=PRUNE_INTERVAL_SECONDS, run=prune),
