@@ -44,7 +44,7 @@ export async function exportShare(evaluate) {
   const urls = [
     'data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(renderer)).toString('base64'),
     'data:image/png;base64,' + readFileSync(join(assets, 'og.png'), 'base64'),
-    'data:image/webp;base64,' + readFileSync(join(assets, 'night-shift-complete.webp'), 'base64'),
+    'data:image/webp;base64,' + readFileSync(join(assets, 'night-shift.webp'), 'base64'),
   ]
   await evaluate(`(${prepareCard})(...${JSON.stringify(urls)})`)
 

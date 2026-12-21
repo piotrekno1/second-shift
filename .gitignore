@@ -25,7 +25,6 @@ dashboard/node_modules/
 docs/node_modules/
 docs/dist/
 docs/.astro/
-docs/src/assets/night-shift-complete.webp
 docs/public/
 docs/src/content/docs/docs/*.md
 !docs/src/content/docs/docs/overview.md
