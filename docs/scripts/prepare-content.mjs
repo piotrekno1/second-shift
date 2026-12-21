@@ -1,3 +1,4 @@
+import './prepare-moon.mjs';
 import { readFile, readdir, mkdir, writeFile, copyFile, cp } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);

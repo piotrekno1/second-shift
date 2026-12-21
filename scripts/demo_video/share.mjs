@@ -8,18 +8,17 @@ const source = fileURLToPath(new URL('../../docs/src/', import.meta.url))
 const fps = 24
 
 // Runs in Chrome, with the same transparent canvas and renderer as HeroMoon.
-async function prepareCard(moduleUrl, cardUrl, moonUrl, monitorUrl) {
+async function prepareCard(moduleUrl, cardUrl, moonUrl) {
   const { paintMoon } = await import(moduleUrl)
   const card = new Image()
   const moon = new Image()
-  const monitor = new Image()
-  monitor.src = monitorUrl
   card.src = cardUrl
   moon.src = moonUrl
-  await Promise.all([card.decode(), moon.decode(), monitor.decode()])
+  await Promise.all([card.decode(), moon.decode()])
 
   const layer = document.createElement('canvas')
-  layer.width = layer.height = 1008
+  layer.width = moon.naturalWidth
+  layer.height = moon.naturalHeight
   const context = layer.getContext('2d')
   const output = document.createElement('canvas')
   output.width = 800
@@ -34,9 +33,7 @@ async function prepareCard(moduleUrl, cardUrl, moonUrl, monitorUrl) {
     frame.fillStyle = '#17151b'
     frame.fillRect(460, 50, 320, 320)
     // Fit the completed silhouette into the original share card rectangle.
-    const size = 320 * 1254 / 1454
-    frame.drawImage(layer, 780 - size, 60, size, size)
-    frame.drawImage(monitor, 460, 60, 320, 320 * 1354 / 1454)
+    frame.drawImage(layer, 460, 60, 320, 320 * layer.height / layer.width)
     return output.toDataURL().split(',')[1]
   }
 }
@@ -47,8 +44,7 @@ export async function exportShare(evaluate) {
   const urls = [
     'data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(renderer)).toString('base64'),
     'data:image/png;base64,' + readFileSync(join(assets, 'og.png'), 'base64'),
-    'data:image/webp;base64,' + readFileSync(join(assets, 'night-shift.webp'), 'base64'),
-    'data:image/svg+xml;base64,' + readFileSync(join(assets, 'monitor.svg'), 'base64'),
+    'data:image/webp;base64,' + readFileSync(join(assets, 'night-shift-complete.webp'), 'base64'),
   ]
   await evaluate(`(${prepareCard})(...${JSON.stringify(urls)})`)
 
