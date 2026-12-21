@@ -143,12 +143,12 @@ The release only renames that section.
    changelog as it is. Railway reads the image pin from the hosted Compose
    example. Keep deployment guides current when the minimum release changes.
 2. Review and merge the PR. Merging it starts the release.
-3. After the container image is published, update the
-   [Railway template](https://railway.com/new/template/tETDuG). Set the new
-   image on each SecondShift service. If the release changes the runner's
-   startup command or settings, update them in the template too. Deploy
-   the template once to check it. The repository doesn't store the template,
-   so a release never updates it.
+
+The [Railway template](https://railway.com/new/template/tETDuG) uses the
+`latest` image, which only stable releases move, so a release needs no
+template change. If a release changes a service's settings, such as the
+runner's startup command, update the template by hand. The repository
+doesn't store it.
 
 The **Release** workflow runs when a push to `main` changes `pyproject.toml`.
 If `v` plus the project version is already a tag, it stops there, so other

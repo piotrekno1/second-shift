@@ -17,6 +17,7 @@ separately.
 2. Click **Configure** under **runner**. Paste the `bearer_token` value into
    `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN`. Click **Save Config**, then **Deploy**.
    Railway provisions five services, two volumes and a private report bucket.
+   The services run the newest stable release, from the `latest` image.
 3. Wait for all five services to come online. Seal the Namespace token
    on the runner in Railway, then apply the changes.
 4. Open `/-/health/` on the web service's public URL. Create your first owner
@@ -160,9 +161,11 @@ version. Leave PostgreSQL on its existing image.
 
 If you deployed with the CLI, preview the plan from the matching release
 checkout. If the plan proposes replacing a volume, service, or bucket, stop
-and update the four image pins in the Railway dashboard instead. For projects
-created with the deploy button, update the image pins in the dashboard and
-apply the staged changes together.
+and update the four image pins in the Railway dashboard instead. Projects
+created with the deploy button use the `latest` image, and Railway can pull a
+newer one whenever a service redeploys. After a new release, redeploy all
+four services together. To choose when you upgrade, set the four image pins
+to a version and apply the staged changes together.
 
 If you previously used two tokens, edit the runner in the same rollout:
 
