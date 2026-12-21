@@ -6,6 +6,7 @@ name: Site
 on:
   pull_request:
     paths:
+      - 'CHANGELOG.md'
       - 'docs/**'
       - 'dashboard/public/**'
       - 'examples/README.md'
@@ -13,6 +14,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'CHANGELOG.md'
       - 'docs/**'
       - 'dashboard/public/**'
       - 'examples/README.md'

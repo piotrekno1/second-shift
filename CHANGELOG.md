@@ -1,0 +1,115 @@
+# Changelog
+
+What changed in each stable SecondShift release, newest first. Each
+release's wheel and install steps are on
+[GitHub releases](https://github.com/piotrekno1/second-shift/releases), which
+also hold the notes for alphas, betas and release candidates.
+
+## Unreleased
+
+## 0.2.0
+
+### New
+
+- Deploy on Railway from a template. It sets up the web, gateway, worker,
+  runner and PostgreSQL services, and runs each skill in a Namespace VM. See
+  the [Railway guide](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/railway.md). ([#640](https://github.com/piotrekno1/second-shift/pull/640), [#650](https://github.com/piotrekno1/second-shift/pull/650), [#651](https://github.com/piotrekno1/second-shift/pull/651))
+- Run each skill in a fresh [Namespace](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/sandbox-namespace.md) or
+  [E2B](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/sandbox-e2b.md) VM, with no Docker or gVisor on your server.
+  ([#601](https://github.com/piotrekno1/second-shift/pull/601), [#609](https://github.com/piotrekno1/second-shift/pull/609), [#615](https://github.com/piotrekno1/second-shift/pull/615))
+- Stop a queued or running task or job from the dashboard, the API or MCP.
+  ([#602](https://github.com/piotrekno1/second-shift/pull/602))
+- Cap the spend of each run on a priced API-key model, and see a monthly
+  forecast on the Spend page. ([#623](https://github.com/piotrekno1/second-shift/pull/623), [#624](https://github.com/piotrekno1/second-shift/pull/624), [#630](https://github.com/piotrekno1/second-shift/pull/630))
+- Run Claude Code and Codex without building an agent image. SecondShift
+  pulls the images Docker publishes. ([#590](https://github.com/piotrekno1/second-shift/pull/590))
+- Open a failed run to read its full error. ([#636](https://github.com/piotrekno1/second-shift/pull/636))
+
+### Fixed
+
+- A run's token budget now stops a run on an API key. It used to start from
+  zero on every model request. ([#653](https://github.com/piotrekno1/second-shift/pull/653))
+- A slow repository sync no longer delays runs and schedules
+  ([#429](https://github.com/piotrekno1/second-shift/issues/429), [#618](https://github.com/piotrekno1/second-shift/pull/618)).
+- A skill from the run's own repository can read the whole repository, not
+  only its own folder. ([#595](https://github.com/piotrekno1/second-shift/pull/595))
+- A connection revoked during an OAuth refresh stays revoked. ([#596](https://github.com/piotrekno1/second-shift/pull/596))
+- Stopping a run while its sandbox starts no longer leaves the sandbox
+  running. ([#596](https://github.com/piotrekno1/second-shift/pull/596))
+- An expired session asks you to sign in again when you save, not only when
+  you load a page. ([#635](https://github.com/piotrekno1/second-shift/pull/635))
+- Repository, Runs, reports, Overview and Add repository fit on a 320 px
+  screen. ([#607](https://github.com/piotrekno1/second-shift/pull/607))
+
+### Upgrade from 0.1.0
+
+**Local installation.** Run `uv tool install --force 'secondshift==0.2.0'`
+and start SecondShift with the existing data directory.
+
+**Production Compose.** Follow [Update and back up](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/production-deployment.md#update-and-back-up).
+Back up both databases, artifacts, and private configuration before replacing
+the Compose files with their `v0.2.0` copies. Keep the existing Compose
+project name, volumes, environment files, and encryption key. Pin the
+control plane and any separate runners to `0.2.0`, then run both migration
+commands in the guide before bringing application services back up.
+
+- Control-plane migrations add connection check state, spend accounting,
+  job schedule history, and run sandbox metadata. The runner migration
+  adds sandbox host-instance metadata. Keep application services stopped
+  during the migration. If you need to roll back, restore the pre-upgrade
+  backup with the release that created it.
+- Replace `compose.production.yaml` and, on separate runner hosts,
+  `compose.runner.yaml`. The updated files no longer use `AGENT_IMAGE`.
+  Docker runners configured for subscription agents pull the Claude Code
+  and Codex images at startup. Allow about 7 GB for the images and time for
+  the first pull.
+- Use at least 32 characters for `SECONDSHIFT_RUNNER_SERVICE_TOKEN`. If
+  you need to replace a shorter token, update the runner and every service
+  that uses it together. Set valid `SECONDSHIFT_RUNNER_CPUS` and
+  `SECONDSHIFT_RUNNER_MEMORY` values on Docker runners.
+- Priced API-key runs inherit a $2 per-run spend cap by default. Review
+  workspace and job limits for runs that typically cost more.
+- After starting the updated services, check health, open an earlier
+  report, confirm existing schedules, and run a read-only task with a saved
+  model connection.
+
+**API and MCP clients.** Change `POST /api/runs/{id}/cancel` to
+`POST /api/runs/{id}/stop`, and the MCP tool `cancel_task` to `stop_run`.
+
+### Upgrade an existing 0.2.0 candidate deployment
+
+For Compose, use the same backup and migration procedure and pin all
+application images to `0.2.0`. RC6 already has the stable release's
+migrations. If you moved to hosted sandboxes during the RC series, use
+`compose.hosted.yaml` with the existing project name and the environment
+files under `deploy/hosted`. Set `SANDBOX_BACKEND` to the backend you use.
+
+For Railway, follow [Upgrades](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/railway.md#upgrades). Projects on the
+two-token setup must switch the runner to the combined token and WebSocket
+transport. Projects already using the combined token can update the four
+SecondShift image pins together.
+
+## 0.1.0
+
+The first stable release. It ships the same code as
+[0.1.0rc7](https://github.com/piotrekno1/second-shift/releases/tag/v0.1.0rc7).
+From here on, every upgrade migrates your database in place.
+
+### Upgrade from rc7
+
+- Take a backup and follow the usual
+  [update steps](https://github.com/piotrekno1/second-shift/blob/main/docs/production-deployment.md#update-and-back-up).
+  There are no database migrations or changes to the Compose files.
+- For a local install from PyPI, run
+  `uv tool install --force 'secondshift==0.1.0'`.
+- If you are on a beta older than
+  [0.1.0b17](https://github.com/piotrekno1/second-shift/releases/tag/v0.1.0b17),
+  upgrade to beta 17 and run `migrate` before upgrading to 0.1.0. See the
+  [rc1 upgrade notes](https://github.com/piotrekno1/second-shift/releases/tag/v0.1.0rc1).
+- The container image now also updates `latest`.
+
+### Known limitations
+
+- A slow repository sync can delay task dispatch and schedule updates until
+  the sync completes ([#429](https://github.com/piotrekno1/second-shift/issues/429)).
+
