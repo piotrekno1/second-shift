@@ -279,7 +279,10 @@ fresh control-plane and runner databases; do not use `--fake-initial` to reuse
 the old schema. For development, `dev_reset_db --yes` recreates the configured
 development database. Reset a separately configured runner database as well.
 
-Keep new schema changes incremental with generated migrations. Test fresh
+Keep new schema changes incremental with generated migrations. A migration is
+final once a release ships it, prereleases included, because people have
+already applied it. Change the schema with a new migration instead of
+regenerating a released one. Test fresh
 migrations on PostgreSQL as well as SQLite, since SQLite can miss dependency
 ordering problems. See [database migrations](docs/backend-architecture.md#database-migrations)
 for the reset's compatibility boundary.

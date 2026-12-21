@@ -44,7 +44,8 @@ ephemeral sandbox, and delivers results to connected services.
   lives in `secondshift/runner_protocol`. An env var read in one settings
   module is written inline there.
 - Every Python function has type hints.
-- Use generated migrations. Do not hand-edit migration files.
+- Use generated migrations. Do not hand-edit migration files. A migration in
+  any release, prereleases included, is final. Add a new one instead.
 
 ### Django transactions and async
 
