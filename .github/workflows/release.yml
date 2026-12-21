@@ -123,10 +123,18 @@ jobs:
           secondshift up
           \`\`\`
           EOF
-          # Take this version's section of CHANGELOG.md. Links within the
-          # changelog and to repository files point at the tagged copy.
+          # Take this version's section of CHANGELOG.md. The changelog lists
+          # stable releases only, so a prerelease takes the Unreleased section.
+          # Links within the changelog and to repository files point at the
+          # tagged copy.
+          section="${RELEASE_TAG#v}"
+          flags=()
+          if [[ "$RELEASE_TAG" =~ (a|b|rc)[0-9]+$ ]]; then
+            section=Unreleased
+            flags+=(--prerelease --latest=false)
+          fi
           blob="https://github.com/$GH_REPO/blob/$RELEASE_TAG"
-          awk -v heading="## ${RELEASE_TAG#v}" '
+          awk -v heading="## $section" '
             $0 == heading { found = 1; next }
             found && /^## / { exit }
             found
@@ -138,11 +146,7 @@ jobs:
             printf '\n' >> release-notes.md
             cat version-notes.md >> release-notes.md
           else
-            echo "::warning::CHANGELOG.md has no notes for ${RELEASE_TAG#v}."
-          fi
-          flags=()
-          if [[ "$RELEASE_TAG" =~ (a|b|rc)[0-9]+$ ]]; then
-            flags+=(--prerelease --latest=false)
+            echo "::warning::CHANGELOG.md has no notes under ## $section."
           fi
           gh release create "$RELEASE_TAG" dist/*.whl \
             --verify-tag --title "SecondShift $RELEASE_TAG" \
