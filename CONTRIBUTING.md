@@ -162,7 +162,9 @@ backend and frontend checks, builds the dashboard and wheel, verifies bundled
 assets, and runs the release smoke test. It then tags the commit and
 publishes the wheel, installation instructions and the version's
 `CHANGELOG.md` section to a GitHub release. A prerelease gets the Unreleased
-section, so its notes cover everything since the last stable version. Alpha,
+section, so its notes cover everything since the last stable version.
+GitHub adds the list of merged PRs. For a stable version it starts at the
+previous stable release, and for a prerelease at the previous release. Alpha,
 beta and release candidate versions become prereleases. Use a new version for
 each build. Do not move published tags.
 

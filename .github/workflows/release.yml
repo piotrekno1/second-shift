@@ -155,6 +155,12 @@ jobs:
           if [[ "$RELEASE_TAG" =~ (a|b|rc)[0-9]+$ ]]; then
             section=Unreleased
             flags+=(--prerelease --latest=false)
+          else
+            # GitHub's list of merged PRs starts at the previous stable
+            # release, like the changelog section, not at the last candidate.
+            previous=$(gh release list --exclude-drafts --exclude-pre-releases \
+              --limit 1 --json tagName --jq '.[0].tagName // empty')
+            if [[ -n "$previous" ]]; then flags+=(--notes-start-tag "$previous"); fi
           fi
           blob="https://github.com/$GH_REPO/blob/$RELEASE_TAG"
           awk -v heading="## $section" '
