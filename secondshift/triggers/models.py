@@ -21,7 +21,7 @@ class JobTrigger(models.Model):
 
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="job_triggers")
     kind = models.CharField(
-        max_length=16,
+        max_length=32,
         choices=[(item.value, item.value.title()) for item in TriggerKind],
     )
     # The last part of the trigger's URL. Random, so it reveals nothing.

@@ -54,6 +54,7 @@ class RunStart(StrEnum):
     SCHEDULE = "schedule"
     MANUAL = "manual"
     WEBHOOK = "webhook"
+    GITHUB_PULL_REQUEST = "github_pull_request"
     MCP = "mcp"
 
 

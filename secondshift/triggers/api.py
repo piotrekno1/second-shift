@@ -9,7 +9,9 @@ from ninja.security import django_auth
 from secondshift.jobs.access import job_for_request
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.triggers.dao import trigger_for_url
+from secondshift.triggers.github import receive_github
 from secondshift.triggers.schemas import (
+    GitHubWebhookReceivedSchema,
     TriggerChangeSchema,
     TriggerEnabledSchema,
     TriggerLimitSchema,
@@ -33,6 +35,7 @@ from secondshift.workspaces.access import Action, require
 logger = logging.getLogger(__name__)
 
 router = Router(auth=django_auth, tags=["triggers"])
+WEBHOOK_BODY_TOO_LARGE = "The request body is too large."
 
 
 @router.get("/jobs/{job_id}/triggers", response=list[TriggerSchema])
@@ -77,6 +80,30 @@ def set_limit(
     return serialize_trigger(job, kind, trigger)
 
 
+def webhook_body(request: HttpRequest) -> bytes | None:
+    limit = settings.TRIGGER_MAX_BODY_BYTES
+    if int(request.headers.get("Content-Length") or 0) > limit:
+        return None
+    body = request.body
+    return body if len(body) <= limit else None
+
+
+@router.post(
+    "/triggers/github",
+    auth=None,
+    response={
+        frozenset({200, 202, 400, 401, 409, 413, 429, 503}): GitHubWebhookReceivedSchema
+    },
+    include_in_schema=False,
+)
+def receive_github_webhook(request: HttpRequest) -> Status[GitHubWebhookReceivedSchema]:
+    body = webhook_body(request)
+    if body is None:
+        return Status(413, GitHubWebhookReceivedSchema(detail=WEBHOOK_BODY_TOO_LARGE))
+    status, result = receive_github(request.headers, body)
+    return Status(status, result)
+
+
 @router.post(
     "/triggers/{public_id}",
     auth=None,
@@ -92,16 +119,9 @@ def receive_trigger(
     trigger = trigger_for_url(public_id)
     if trigger is None:
         raise HttpError(404, "Not found.")
-    length = int(request.headers.get("Content-Length") or 0)
-    if length > settings.TRIGGER_MAX_BODY_BYTES:
-        return Status(
-            413, TriggerReceivedSchema(detail="The request body is too large.")
-        )
-    body = request.body
-    if len(body) > settings.TRIGGER_MAX_BODY_BYTES:
-        return Status(
-            413, TriggerReceivedSchema(detail="The request body is too large.")
-        )
+    body = webhook_body(request)
+    if body is None:
+        return Status(413, TriggerReceivedSchema(detail=WEBHOOK_BODY_TOO_LARGE))
     received = receive(trigger, request.headers, body)
     if received.status != 202:
         logger.info("trigger %s did not start a run: %s", trigger.pk, received.detail)

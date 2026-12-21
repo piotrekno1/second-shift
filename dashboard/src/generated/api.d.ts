@@ -2056,7 +2056,7 @@ export interface components {
      * @description Events a repository may ask to start a job. Never a URL or a secret.
      * @enum {string}
      */
-    TriggerKind: 'webhook'
+    TriggerKind: 'webhook' | 'github_pull_request'
     /** JobDetailSchema */
     JobDetailSchema: {
       /** Id */
@@ -2275,7 +2275,7 @@ export interface components {
      * @description What started a run.
      * @enum {string}
      */
-    RunStart: 'schedule' | 'manual' | 'webhook' | 'mcp'
+    RunStart: 'schedule' | 'manual' | 'webhook' | 'github_pull_request' | 'mcp'
     /**
      * SpendEstimateSchema
      * @description The typical and the highest of a job's recent runs, priced now.
@@ -4389,7 +4389,7 @@ export interface operations {
       path: {
         job_id: number
         /** @description Events a repository may ask to start a job. Never a URL or a secret. */
-        kind: 'webhook'
+        kind: 'webhook' | 'github_pull_request'
       }
       cookie?: never
     }
@@ -4417,7 +4417,7 @@ export interface operations {
       path: {
         job_id: number
         /** @description Events a repository may ask to start a job. Never a URL or a secret. */
-        kind: 'webhook'
+        kind: 'webhook' | 'github_pull_request'
       }
       cookie?: never
     }
@@ -4441,7 +4441,7 @@ export interface operations {
       path: {
         job_id: number
         /** @description Events a repository may ask to start a job. Never a URL or a secret. */
-        kind: 'webhook'
+        kind: 'webhook' | 'github_pull_request'
       }
       cookie?: never
     }

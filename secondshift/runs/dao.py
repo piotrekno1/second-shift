@@ -294,13 +294,31 @@ def active_workflows(after_id: int, limit: int) -> list[tuple[int, str]]:
     )
 
 
+def runs_with_repeat_key(job: Job, key: str) -> QuerySet[Run]:
+    return Run.objects.filter(job=job, input_snapshot__repeat_key=key)
+
+
 def run_for_repeat_key(job: Job, key: str, finished_since: datetime) -> Run | None:
     """The job's newest run for this event that is active or finished since then."""
     return (
-        Run.objects.filter(job=job, input_snapshot__repeat_key=key)
+        runs_with_repeat_key(job, key)
         .filter(Q(status__in=Run.ACTIVE_STATUSES) | Q(finished_at__gte=finished_since))
         .exclude(ENQUEUE_FAILED)
         .order_by("-pk")
+        .first()
+    )
+
+
+def run_for_github_delivery(job: Job, delivery_key: str) -> Run | None:
+    """Find a run for the same signed delivery, including finished runs.
+
+    A run that never reached the queue does not count, so GitHub can redeliver
+    the event.
+    """
+    return (
+        runs_with_repeat_key(job, delivery_key)
+        .filter(started_by=RunStart.GITHUB_PULL_REQUEST)
+        .exclude(ENQUEUE_FAILED)
         .first()
     )
 

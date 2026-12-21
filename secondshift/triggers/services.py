@@ -1,6 +1,7 @@
 """Turn job triggers on and off, and start runs from the requests they receive.
 
-The repository names the trigger. Turning it on creates its URL and secret.
+The repository names the trigger. Turning on a webhook trigger creates its URL
+and secret. GitHub pull request triggers share the GitHub App's webhook.
 """
 
 import secrets
@@ -12,6 +13,8 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
+from secondshift.connections.github import usable_source
+from secondshift.connections.models import Connection
 from secondshift.jobs.manifest import TriggerKind, WebhookManifest, duration_seconds
 from secondshift.jobs.models import JOB_REMOVED, Job
 from secondshift.runs.constants import RunStart
@@ -68,19 +71,52 @@ def new_secret() -> str:
     return SECRET_PREFIX + secrets.token_urlsafe(32)
 
 
+def github_trigger_problem(job: Job) -> str | None:
+    """Why GitHub pull request events cannot reach this job, or None if they can."""
+    connection = job.repository.github_connection
+    if not job.repository.is_github or connection is None:
+        return "GitHub pull request triggers need a repository connected to GitHub."
+    if connection.auth_strategy == Connection.AuthStrategy.API_KEY:
+        return (
+            "This repository uses a personal access token. "
+            "GitHub pull request triggers need the GitHub App."
+        )
+    if (
+        connection.auth_strategy != Connection.AuthStrategy.MANAGED
+        or connection.workspace_id != job.workspace_id
+        or not usable_source(connection)
+    ):
+        return "The repository's GitHub App connection is disconnected. Reconnect it."
+    if not settings.GITHUB_APP_WEBHOOK_SECRET:
+        return (
+            "This server has no GitHub App webhook secret. "
+            "Set SECONDSHIFT_GITHUB_APP_WEBHOOK_SECRET."
+        )
+    return None
+
+
 def set_trigger_enabled(job: Job, kind: TriggerKind, enabled: bool) -> TriggerChange:
-    """Turn a trigger on or off. The first time on creates its URL and secret."""
+    """Turn a trigger on or off.
+
+    The first time on creates it, with a URL and secret for a webhook trigger.
+    """
     trigger = job_trigger(job, kind)
     if enabled and kind not in job.triggers:
         raise TriggerError(
             f"The job's configuration does not name a {kind} trigger. "
             f"Add triggers: [{kind}] to the job in .secondshift.yaml."
         )
+    if (
+        enabled
+        and kind == TriggerKind.GITHUB_PULL_REQUEST
+        and (problem := github_trigger_problem(job))
+    ):
+        raise TriggerError(problem)
     if trigger is None:
         if not enabled:
             raise TriggerError("This trigger is not set up.")
-        secret = new_secret()
-        trigger = create_trigger(job, kind, secret, timezone.now())
+        secret = new_secret() if kind == TriggerKind.WEBHOOK else None
+        trigger = create_trigger(job, kind, secret or "", timezone.now())
         return TriggerChange(trigger, secret)
     trigger.enabled = enabled
     trigger.save(update_fields=["enabled", "updated_at"])
@@ -89,6 +125,8 @@ def set_trigger_enabled(job: Job, kind: TriggerKind, enabled: bool) -> TriggerCh
 
 def rotate_secret(job: Job, kind: TriggerKind) -> TriggerChange:
     """Replace the secret. Requests signed with the old one are refused."""
+    if kind != TriggerKind.WEBHOOK:
+        raise TriggerError("The GitHub App webhook secret is managed by the server.")
     trigger = job_trigger(job, kind)
     if trigger is None:
         raise TriggerError("This trigger is not set up.")
@@ -192,11 +230,17 @@ class HourlyLimitReached(RunRefused):
     """The trigger already started as many runs as it may this hour."""
 
 
+def run_source(trigger: JobTrigger) -> RunStart:
+    if trigger.kind == TriggerKind.GITHUB_PULL_REQUEST:
+        return RunStart.GITHUB_PULL_REQUEST
+    return RunStart.WEBHOOK
+
+
 def check_hourly_limit(trigger: JobTrigger) -> None:
     limit = runs_per_hour(trigger)
     started = started_run_count(
         trigger.job,
-        RunStart.WEBHOOK,
+        run_source(trigger),
         timezone.now() - timedelta(hours=1),
     )
     if started >= limit:
@@ -230,7 +274,7 @@ def start(
         # Checked first without the lock, so a repeat or a capped trigger
         # answers before the job's state is looked at.
         admit()
-        run = start_run(trigger.job, RunStart.WEBHOOK, body, key, admit=admit)
+        run = start_run(trigger.job, run_source(trigger), body, key, admit=admit)
     except RepeatedEvent as error:
         return ignore(trigger, str(error))
     except HourlyLimitReached as error:

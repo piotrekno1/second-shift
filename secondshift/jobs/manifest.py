@@ -51,6 +51,7 @@ class TriggerKind(StrEnum):
     """Events a repository may ask to start a job. Never a URL or a secret."""
 
     WEBHOOK = "webhook"
+    GITHUB_PULL_REQUEST = "github_pull_request"
 
 
 class CapabilityManifest(BaseModel):

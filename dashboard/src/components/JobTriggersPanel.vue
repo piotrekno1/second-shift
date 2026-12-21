@@ -3,7 +3,7 @@ import { workspacePath } from '../services/workspace'
 import PageNotice from './PageNotice.vue'
 import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import StatusPill from './StatusPill.vue'
@@ -19,6 +19,7 @@ import {
   authorizationHeader,
   eventOutcome,
   parseRunsPerHour,
+  TRIGGER_DISPLAY,
   triggerRules,
   triggerState,
 } from '../utils/triggers'
@@ -27,6 +28,13 @@ import { errorMessage } from '../services/api'
 const props = defineProps<{ jobId: number; canManage: boolean }>()
 
 const triggers = ref<JobTrigger[]>([])
+const triggerRows = computed(() =>
+  triggers.value.map((trigger) => ({
+    trigger,
+    display: TRIGGER_DISPLAY[trigger.kind],
+    rules: triggerRules(trigger),
+  })),
+)
 const loaded = ref(false)
 const busy = ref<string | null>(null)
 const error = ref<string | null>(null)
@@ -135,10 +143,10 @@ defineExpose({ load })
 
 <template>
   <section v-if="loaded && triggers.length" id="triggers" class="panel job-triggers-panel">
-    <div v-for="trigger in triggers" :key="trigger.kind" class="job-trigger">
-      <PanelHeader title="Webhook trigger" :description="triggerState(trigger)">
+    <div v-for="{ trigger, display, rules } in triggerRows" :key="trigger.kind" class="job-trigger">
+      <PanelHeader :title="display.title" :description="triggerState(trigger)">
         <div v-if="canManage" class="job-trigger-actions">
-          <template v-if="trigger.set_up && trigger.declared">
+          <template v-if="display.usesJobSecret && trigger.set_up && trigger.declared">
             <span v-if="confirmingRotate" class="invite-confirm">
               <Button
                 label="Keep"
@@ -197,7 +205,7 @@ defineExpose({ load })
         }}</span>. Rotate it if it was lost.
       </p>
 
-      <div v-if="secret" class="invite-link" role="status">
+      <div v-if="display.usesJobSecret && secret" class="invite-link" role="status">
         <span>
           Copy the secret now. It is not shown again. Send it in the Authorization header, or use it
           to sign requests with HMAC-SHA256.
@@ -217,8 +225,9 @@ defineExpose({ load })
 
       <div class="job-trigger-rules">
         <h3>Which requests start a run</h3>
-        <ul v-if="triggerRules(trigger).length">
-          <li v-for="rule in triggerRules(trigger)" :key="rule">{{ rule }}</li>
+        <p v-if="display.requestRule">{{ display.requestRule }}</p>
+        <ul v-else-if="rules.length">
+          <li v-for="rule in rules" :key="rule">{{ rule }}</li>
         </ul>
         <p v-else>
           Every request with the secret can start a run. Add a <code>webhook</code> block to the job

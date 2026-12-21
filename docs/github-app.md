@@ -18,7 +18,8 @@ Developer settings → GitHub Apps → New GitHub App**.
 - Callback URL: `https://secondshift.example.com/github/callback/`.
 - Enable **Request user authorization (OAuth) during installation**.
 - Leave the setup URL empty. Installation uses the authorization callback.
-- Disable webhooks for now. The worker polls for changes instead.
+- Leave webhooks disabled unless you want to [receive pull request events](#receive-pull-request-events).
+  Repository sync still uses polling.
 - Repository permissions: **Contents: Read-only**. GitHub includes metadata read
   access automatically. No organization or account permissions are needed.
   For draft pull requests, see [below](#draft-pull-requests). For GitHub tools
@@ -82,6 +83,22 @@ sync turned on are checked every 300 seconds by the worker. Set
 disable polling. Changed capabilities continue through the existing approval
 process. A failed sync preserves the last good revision and appears in repository
 validation. It does not silently replace a working job definition.
+
+## Receive pull request events
+
+This needs the GitHub App. Repositories connected with a personal access token
+cannot start jobs from pull request events.
+
+1. In the GitHub App settings, grant **Pull requests: Read-only** (or keep
+   **Read and write** if already granted). Subscribe to **Pull request**
+   events and approve the permission change on existing installations.
+2. Enable the App webhook with URL
+   `https://secondshift.example.com/api/triggers/github`. Set a webhook
+   secret and set the same value as
+   `SECONDSHIFT_GITHUB_APP_WEBHOOK_SECRET` on the SecondShift web process.
+   Restart the web process after changing the setting.
+3. Declare and enable a [GitHub pull request trigger](repository-configuration.md#github-pull-request-triggers)
+   for each job that should run.
 
 ## Check access
 
@@ -208,6 +225,8 @@ SecondShift keep working.
 
 A token works differently from the App:
 
+- [GitHub pull request triggers](#receive-pull-request-events) do not work with a
+  token.
 - One token does everything it was given. SecondShift cannot narrow it per
   step, so a token that can write is also the one used to read.
 - Pushes, draft pull requests and issues appear as the token's owner, and GitHub does
@@ -240,7 +259,7 @@ person. To change it, open the connection's menu on **Connections** and choose
   such as `weekly-docs-review-42`. The description is the report alone, and the
   commit message is the job's name.
 
-This first version uses polling, not webhooks. Each sync fetches only new
+Repository sync uses polling, not webhooks. Each sync fetches only new
 commits into a mirror kept by SecondShift. A run's files may be up to 64 MiB
 compressed, 1 GiB unpacked and 200,000 files. Git LFS objects and submodule
 contents are not downloaded. Repository renames require a new import so
