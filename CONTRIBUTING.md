@@ -119,9 +119,9 @@ with the development artifact access key and secret above.
 
 ### Releasing a build
 
-Releases are created by pushing a version tag on a commit that belongs to
-`main`. Use Python version notation: `v0.1.0a1` for an alpha, `v0.1.0b1` for a
-beta, `v0.1.0rc1` for a release candidate, or `v0.1.0` for a stable release.
+A release is a new version on `main`. Use Python version notation: `0.1.0a1`
+for an alpha, `0.1.0b1` for a beta, `0.1.0rc1` for a release candidate, or
+`0.1.0` for a stable release.
 
 A PR that changes what people using SecondShift see adds its notes under
 `## Unreleased` in `CHANGELOG.md`. List what people can now do under
@@ -129,40 +129,42 @@ A PR that changes what people using SecondShift see adds its notes under
 End each line with a link to its PR, and to the issue it closes, if any.
 The release only renames that section.
 
-1. Update `project.version` in `pyproject.toml`, run `uv lock`, and set the
-   same version in `SECONDSHIFT_IMAGE` in
-   `deploy/production/compose.env.example`,
-   `deploy/runner/compose.env.example` and
-   `deploy/hosted/compose.env.example`. For a stable version, rename
-   `## Unreleased` in `CHANGELOG.md` to the version and add an empty
-   `## Unreleased` above it. A prerelease leaves the changelog as it is.
-   Merge them into `main`. Railway reads the image pin from the hosted Compose
-   example. Keep deployment guides current when the minimum release changes.
-2. Run the **Release smoke test** workflow on `main` from the Actions tab. It
-   is the same test the release runs, so a problem shows up before you tag.
-3. Tag that commit and push the tag, for example:
+1. From a clean checkout, run:
 
    ```bash
-   git switch main
-   git pull --ff-only
-   git tag -a v0.1.0a1 -m "SecondShift 0.1.0a1"
-   git push origin v0.1.0a1
+   make release VERSION=0.1.0
    ```
 
-4. After the container image is published, update the
-   [Railway template](https://railway.com/new/template/tETDuG). Set the new
-   image on each SecondShift service. If the release changes the runner's
-   startup command or settings, update them in the template too. Deploy
-   the template once to check it. The repository doesn't store the template,
-   so a release never updates it.
+   It opens a PR from `release-0.1.0` that sets the version in
+   `pyproject.toml`, `uv.lock` and the three `deploy/*/compose.env.example`
+   files. For a stable version it also renames `## Unreleased` in
+   `CHANGELOG.md` to the version and adds an empty `## Unreleased` above it,
+   and stops if there are no notes to release. A prerelease leaves the
+   changelog as it is. Railway reads the image pin from the hosted Compose
+   example. Keep deployment guides current when the minimum release changes.
+2. Review and merge the PR. Merging it starts the release.
 
-The Release workflow rejects tags outside `main` or versions that do not match
-`pyproject.toml`. It runs backend and frontend checks, builds the dashboard and
-wheel, verifies bundled assets, and runs the release smoke test. It then
+The [Railway template](https://railway.com/new/template/tETDuG) uses the
+`latest` image, which only stable releases move, so a release needs no
+template change. If a release changes a service's settings, such as the
+runner's startup command, update the template by hand. The repository
+doesn't store it.
+
+The **Release** workflow runs when a push to `main` changes `pyproject.toml`.
+If `v` plus the project version is already a tag, it stops there, so other
+changes to that file release nothing. Otherwise it releases that commit. If
+it fails before the GitHub release is published, merge the fix and run
+**Release** on `main` from the Actions tab. A failure after that needs a new
+version.
+
+The workflow rejects versions outside Python version notation. It runs
+backend and frontend checks, builds the dashboard and wheel, verifies bundled
+assets, and runs the release smoke test. It then tags the commit and
 publishes the wheel, installation instructions and the version's
 `CHANGELOG.md` section to a GitHub release. A prerelease gets the Unreleased
-section, so its notes cover everything since the last stable version. Alpha, beta and release candidate tags become prereleases.
-Use a new version and tag for each build. Do not move published tags.
+section, so its notes cover everything since the last stable version. Alpha,
+beta and release candidate versions become prereleases. Use a new version for
+each build. Do not move published tags.
 
 For a stable version, the release then moves the `site` branch to the tag,
 which publishes second-shift.app. See
