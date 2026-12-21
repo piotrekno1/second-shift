@@ -108,5 +108,5 @@ Docker Compose, PostgreSQL, gVisor, and backups.
 The [Railway deployment guide](docs/railway.md) covers the Namespace
 token and your first run.
 
-[Architecture](docs/architecture.md) · [Release notes](docs/releases/) ·
+[Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md) ·
 [Contributing](CONTRIBUTING.md)
