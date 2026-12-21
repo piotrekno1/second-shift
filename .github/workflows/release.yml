@@ -1,9 +1,15 @@
 name: Release
 
+# A release is a new version in pyproject.toml on main. Merging the PR that
+# `make release` opens starts it. The workflow tags the commit when it
+# publishes the GitHub release. A push that keeps a released version does
+# nothing.
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+    paths: [pyproject.toml]
+  # Retries the release of the version on main, if it isn't out yet.
+  workflow_dispatch:
 
 env:
   UV_LOCKED: "1"
@@ -16,7 +22,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find the version to release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" --silent 2>/dev/null; then
+            echo "$tag is already released."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: version
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -34,21 +67,10 @@ jobs:
           enable-cache: false
       - name: Validate release version
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
         run: |
-          uv run --no-project python - <<'PY'
-          import os
-          import re
-          import tomllib
-          from pathlib import Path
-
-          tag = os.environ['RELEASE_TAG']
-          if not re.fullmatch(r'v\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?', tag):
-              raise SystemExit('Use vX.Y.Z, vX.Y.ZaN, vX.Y.ZbN or vX.Y.ZrcN')
-          version = tomllib.loads(Path('pyproject.toml').read_text())['project']['version']
-          if tag != f'v{version}':
-              raise SystemExit(f'Tag {tag} must match project version {version}')
-          PY
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]] \
+            || { echo "::error::Use X.Y.Z, X.Y.ZaN, X.Y.ZbN or X.Y.ZrcN in pyproject.toml."; exit 1; }
       - run: uv sync --locked
       - uses: actions/setup-node@v7.2.0
         with:
@@ -90,7 +112,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -106,7 +128,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          COMMIT: ${{ github.sha }}
         run: |
           wheel=$(basename dist/*.whl)
           cat > release-notes.md <<EOF
@@ -148,8 +171,9 @@ jobs:
           else
             echo "::warning::CHANGELOG.md has no notes under ## $section."
           fi
-          gh release create "$RELEASE_TAG" dist/*.whl \
-            --verify-tag --title "SecondShift $RELEASE_TAG" \
+          # Creates the tag on the released commit.
+          gh release create "$RELEASE_TAG" dist/*.whl --target "$COMMIT" \
+            --title "SecondShift $RELEASE_TAG" \
             --notes-file release-notes.md --generate-notes "${flags[@]}"
 
   # Uploads the same wheel to PyPI with trusted publishing. PyPI never takes a
@@ -171,27 +195,27 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@v1.14.3
 
   container:
-    needs: publish
+    needs: [version, publish]
     permissions:
       contents: read
       packages: write
     uses: ./.github/workflows/container.yml
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ needs.version.outputs.tag }}
 
   production-smoke:
-    needs: container
+    needs: [version, container]
     permissions:
       contents: read
     uses: ./.github/workflows/production-smoke.yml
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ needs.version.outputs.tag }}
 
   # Publishes second-shift.app for this release once it is on PyPI. Cloudflare
   # Pages serves the site branch, so this points it at the tagged commit.
   # Prereleases leave the site where it is.
   site:
-    needs: pypi
+    needs: [version, pypi]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -200,7 +224,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
           COMMIT: ${{ github.sha }}
         run: |
           if [[ "$RELEASE_TAG" =~ (a|b|rc)[0-9]+$ ]]; then
