@@ -9,15 +9,33 @@ also hold the notes for alphas, betas and release candidates.
 
 ## 0.2.0
 
-- Run repository skills in fresh [Namespace](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/sandbox-namespace.md) or
-  [E2B](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/sandbox-e2b.md) sandboxes. [Railway](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/railway.md) uses one
-  Namespace token and SSH over secure WebSockets.
-- Stop queued and running tasks and jobs from the dashboard, API, or MCP.
-- Set per-run spend limits for priced API-key models and review monthly
-  forecasts. The gateway counts usage across all model requests in a run.
-- Run Claude Code and Codex from Docker's published agent images.
-- Explore skills, try them in a sandbox, and review their findings in the
-  dashboard.
+### New
+
+- Deploy on Railway from a template. It sets up the web, gateway, worker,
+  runner and PostgreSQL services, and runs each skill in a Namespace VM. See
+  the [Railway guide](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/railway.md).
+- Run each skill in a fresh [Namespace](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/sandbox-namespace.md) or
+  [E2B](https://github.com/piotrekno1/second-shift/blob/v0.2.0/docs/sandbox-e2b.md) VM, with no Docker or gVisor on your server.
+- Stop a queued or running task or job from the dashboard, the API or MCP.
+- Cap the spend of each run on a priced API-key model, and see a monthly
+  forecast on the Spend page.
+- Run Claude Code and Codex without building an agent image. SecondShift
+  pulls the images Docker publishes.
+- Open a failed run to read its full error.
+
+### Fixed
+
+- A slow repository sync no longer delays runs and schedules
+  ([#429](https://github.com/piotrekno1/second-shift/issues/429)).
+- A skill from the run's own repository can read the whole repository, not
+  only its own folder.
+- A connection revoked during an OAuth refresh stays revoked.
+- Stopping a run while its sandbox starts no longer leaves the sandbox
+  running.
+- An expired session asks you to sign in again when you save, not only when
+  you load a page.
+- Repository, Runs, reports, Overview and Add repository fit on a 320 px
+  screen.
 
 ### Upgrade from 0.1.0
 
