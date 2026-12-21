@@ -484,6 +484,8 @@ TOOL_CALL_TIMEOUT_SECONDS = 30
 TRIGGER_MAX_BODY_BYTES = 1024 * 1024
 TRIGGER_SIGNATURE_MAX_AGE_SECONDS = 300
 TRIGGER_EVENTS_KEPT = 100
+# Requests that may wait for one job while it is busy, over all its triggers.
+TRIGGER_MAX_WAITING = 20
 # A run keeps this much of the body that started it. The rest is cut.
 TRIGGER_PAYLOAD_MAX_BYTES = 64 * 1024
 # Runs one trigger may start per hour. An owner can change it per trigger, up

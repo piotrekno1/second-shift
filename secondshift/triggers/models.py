@@ -48,13 +48,20 @@ class JobTrigger(models.Model):
 
 
 class TriggerEvent(models.Model):
-    """One request a trigger received, and what SecondShift did with it."""
+    """One request a trigger received, and what SecondShift did with it.
+
+    The waiting ones are the job's queue. The worker starts the oldest when the
+    job is free, and the same row then says what became of the request.
+    """
 
     class Outcome(models.TextChoices):
+        WAITING = "waiting", "Waiting"
         STARTED = "started", "Started a run"
         # Not a run, by the job's own settings: a skipped or repeated event.
         IGNORED = "ignored", "Ignored"
         REFUSED = "refused", "Refused"
+        # A newer request about the same thing took its place in the queue.
+        SUPERSEDED = "superseded", "Superseded"
 
     trigger = models.ForeignKey(
         JobTrigger, on_delete=models.CASCADE, related_name="events"
@@ -70,9 +77,22 @@ class TriggerEvent(models.Model):
         related_name="trigger_events",
     )
     received_at = models.DateTimeField(auto_now_add=True)
+    # The RunRequest, only while it waits. Each subject has one waiting request,
+    # the newest.
+    subject = models.CharField(max_length=100, blank=True, default="")
+    repeat_key = models.CharField(max_length=100, blank=True, default="")
+    occurred_at = models.DateTimeField(null=True, blank=True)
+    body = models.BinaryField(null=True, blank=True)
 
     class Meta:
         ordering = ["-received_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["trigger", "subject"],
+                condition=models.Q(outcome="waiting"),
+                name="one_waiting_request_per_subject",
+            )
+        ]
         indexes = [
             models.Index(
                 fields=["trigger", "received_at"], name="trigger_event_received_idx"

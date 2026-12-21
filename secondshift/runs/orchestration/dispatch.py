@@ -137,6 +137,20 @@ def dispatch_waiting_tasks() -> int:
     return sum(bool(enqueue_task(run)) for run in waiting)
 
 
+def hand_off(run: Run) -> bool:
+    """Queue a saved job run from the worker. False when the queue refuses.
+
+    The run then stays queued without a workflow, and recover_unqueued_runs
+    tries again.
+    """
+    try:
+        record_workflow(run, queue_workflow(run))
+    except Exception:
+        logger.warning("Could not queue run %s yet", run.pk, exc_info=True)
+        return False
+    return True
+
+
 def recover_unqueued_runs() -> int:
     """Hand the queue job runs that a stopped process saved but never queued.
 
@@ -145,12 +159,4 @@ def recover_unqueued_runs() -> int:
     instead of a second one.
     """
     created_before = timezone.now() - timedelta(seconds=UNQUEUED_GRACE_SECONDS)
-    recovered = 0
-    for run in unqueued_job_runs(created_before, 500):
-        try:
-            record_workflow(run, queue_workflow(run))
-        except Exception:
-            logger.warning("Could not queue run %s yet", run.pk, exc_info=True)
-            continue
-        recovered += 1
-    return recovered
+    return sum(hand_off(run) for run in unqueued_job_runs(created_before, 500))

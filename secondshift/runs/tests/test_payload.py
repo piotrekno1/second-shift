@@ -15,6 +15,7 @@ from secondshift.runs.constants import RunStart
 from secondshift.runs.execution.payload import payload_tool, read_payload
 from secondshift.runs.execution.run import fenced, render_run_input, run_prompt
 from secondshift.runs.execution.workspace_tools import WorkspaceToolDeps
+from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run
 from secondshift.runs.services import start_run
 from secondshift.workspaces.tests.factories import make_workspace
@@ -58,7 +59,7 @@ def context(deps: WorkspaceToolDeps) -> RunContext[WorkspaceToolDeps]:
 
 
 def test_webhook_run_keeps_the_body(job: Job) -> None:
-    run = start_run(job, RunStart.WEBHOOK, ALERT)
+    run = start_run(job, RunStart.WEBHOOK, RunRequest(ALERT))
 
     payload = Run.objects.get(pk=run.pk).input_snapshot["payload"]
     assert payload["size_bytes"] == len(ALERT)
@@ -77,7 +78,7 @@ def test_run_now_has_no_payload(job: Job) -> None:
 
 
 def test_agent_reads_the_body_as_untrusted_data(job: Job) -> None:
-    run = start_run(job, RunStart.WEBHOOK, ALERT)
+    run = start_run(job, RunStart.WEBHOOK, RunRequest(ALERT))
 
     assert "Call trigger_payload" in run_prompt(run)
     definition = anyio.run(payload_tool().prepare_tool_def, context(deps_for(run)))
@@ -90,14 +91,14 @@ def test_agent_reads_the_body_as_untrusted_data(job: Job) -> None:
 
 def test_large_body_is_cut_and_the_run_says_so(job: Job, settings) -> None:
     settings.TRIGGER_PAYLOAD_MAX_BYTES = 10
-    run = start_run(job, RunStart.WEBHOOK, ALERT)
+    run = start_run(job, RunStart.WEBHOOK, RunRequest(ALERT))
 
     assert read_payload(context(deps_for(run)))["body"] == ALERT[:10].decode()
     assert f"The body was {len(ALERT)} bytes. Only the first 10" in run_prompt(run)
 
 
 def test_tool_output_limit_also_marks_the_body_cut(job: Job) -> None:
-    run = start_run(job, RunStart.WEBHOOK, ALERT)
+    run = start_run(job, RunStart.WEBHOOK, RunRequest(ALERT))
 
     result = read_payload(context(deps_for(run, max_output_chars=60)))
 
@@ -106,7 +107,7 @@ def test_tool_output_limit_also_marks_the_body_cut(job: Job) -> None:
 
 
 def test_input_tab_shows_the_body_in_a_safe_fence(job: Job) -> None:
-    run = start_run(job, RunStart.WEBHOOK, ALERT)
+    run = start_run(job, RunStart.WEBHOOK, RunRequest(ALERT))
 
     rendered = render_run_input(run, None)
 
@@ -118,7 +119,7 @@ def test_input_tab_shows_the_body_in_a_safe_fence(job: Job) -> None:
 def test_deleting_the_run_deletes_the_body(
     job: Job, django_capture_on_commit_callbacks
 ) -> None:
-    run = start_run(job, RunStart.WEBHOOK, ALERT)
+    run = start_run(job, RunStart.WEBHOOK, RunRequest(ALERT))
     payload = run_payload(run)
     assert payload is not None
     path = payload.path

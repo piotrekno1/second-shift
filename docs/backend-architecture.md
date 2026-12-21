@@ -146,9 +146,18 @@ needed with `report_missing_access`. Those land in `RunAccessNeed`.
 
 ## Starting and queueing runs
 
-`runs.services.start_run` starts a job run now or from a webhook. It refuses
-while the job has a run in progress and checks readiness first. Cron goes
+`runs.services.start_run` starts a job run now or from a trigger. It checks
+readiness and refuses while `blocking_run` finds a run in the way. Triggers may
+start up to the job's `max_parallel_runs`, one for each `RunRequest.subject`.
+Any other start needs the job to be idle. Cron goes
 through `create_scheduled_run`, which skips the tick while a run is active.
+
+A trigger request that finds the job busy becomes a waiting `TriggerEvent`. All
+triggers of a job share this queue. `triggers.waiting.start_waiting_requests`
+runs on each worker pass and starts the oldest requests that fit through
+`runs.services.admit_run`. A pull request event also stops the run reviewing an
+older commit of the same pull request. The run and the request change in one transaction. If
+DBOS refuses the run, it stays queued and the worker hands it over again later.
 
 `runs.submissions.submit_skill` accepts an ad hoc task over HTTP or MCP. It
 resolves the source, plans it and creates the task and its run in one

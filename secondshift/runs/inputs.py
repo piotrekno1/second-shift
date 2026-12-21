@@ -1,5 +1,7 @@
 """What a run was given beyond its plan, as stored in Run.input_snapshot."""
 
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -16,6 +18,20 @@ class Payload(Record):
     size_bytes: int
     kept_bytes: int
     truncated: bool
+
+
+@dataclass(frozen=True)
+class RunRequest:
+    """What a trigger received, and how to tell it from other requests."""
+
+    body: bytes
+    # Requests with the same key are the same event.
+    repeat_key: str | None = None
+    # What the request is about, such as one pull request. A job has at most
+    # one run going and one request waiting for each subject.
+    subject: str = ""
+    # When it happened, if the sender says. Deliveries can arrive out of order.
+    occurred_at: datetime | None = None
 
 
 class HistoryFile(Record):
@@ -38,6 +54,9 @@ class RunInput(Record):
     payload: Payload | None = None
     # The sender's key, so a repeated delivery finds this run.
     repeat_key: str | None = None
+    # The other fields of the RunRequest. None when no trigger started the run.
+    subject: str | None = None
+    occurred_at: datetime | None = None
     # An ad hoc task's name, definition, input and requested revision.
     name: str = ""
     definition: dict[str, Any] | None = None
@@ -45,5 +64,5 @@ class RunInput(Record):
     requested_revision: str | None = None
 
     def stored(self) -> dict[str, Any]:
-        """The JSON saved on the run. Queries read repeat_key and name."""
+        """The JSON saved on the run. Queries read repeat_key, subject and name."""
         return self.model_dump(mode="json", exclude_defaults=True)

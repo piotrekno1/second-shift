@@ -167,6 +167,7 @@ class JobDetailSchema(JobSchema):
     key: str
     config_hash: str
     history: int
+    max_parallel_runs: int
     subagents: int
     # The sandbox environment the configuration names, or "default".
     environment: str

@@ -13,7 +13,7 @@ from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.plans import stored_plan
 from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.constants import RunStart
-from secondshift.runs.inputs import Payload
+from secondshift.runs.inputs import Payload, RunRequest
 from secondshift.runs.models import Run, RunFailure, Task
 from secondshift.runs.orchestration import dispatch
 from secondshift.runs.retention import prune_runs
@@ -72,7 +72,7 @@ def test_a_webhook_run_has_no_submitter_and_keeps_its_repeat_key(job: Job) -> No
             path="payload.json", size_bytes=2, kept_bytes=2, truncated=False
         ),
     ):
-        run = start_run(job, RunStart.WEBHOOK, b"{}", "event-1")
+        run = start_run(job, RunStart.WEBHOOK, RunRequest(b"{}", "event-1"))
 
     assert run.started_by == RunStart.WEBHOOK
     assert run.task.submitted_by is None
@@ -125,7 +125,7 @@ def test_payload_failure_rolls_back_task_and_run(job: Job) -> None:
         ),
         pytest.raises(OSError, match="storage unavailable"),
     ):
-        start_run(job, RunStart.WEBHOOK, b"{}")
+        start_run(job, RunStart.WEBHOOK, RunRequest(b"{}"))
     assert not Task.objects.exists()
     assert not Run.objects.exists()
 

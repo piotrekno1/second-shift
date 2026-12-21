@@ -2,10 +2,12 @@ import hashlib
 import hmac
 import json
 import time
+from collections.abc import Callable
 from datetime import timedelta
 from unittest.mock import Mock
 
 import pytest
+from django.conf import LazySettings
 from django.contrib.auth.models import AbstractUser
 from django.db import connection as database
 from django.test import Client
@@ -16,17 +18,23 @@ from secondshift.jobs.models import JOB_REMOVED, CapabilityRequest, Job
 from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.models import Repository
 from secondshift.repositories.tests.factories import make_repository
+from secondshift.runs.artifacts import artifact_storage
 from secondshift.runs.constants import RunStart
+from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run, Task
+from secondshift.runs.orchestration.dispatch import recover_unqueued_runs
 from secondshift.runs.services import start_run
 from secondshift.triggers import services as trigger_services
+from secondshift.triggers import waiting
 from secondshift.triggers.filters import repeat_key
 from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.triggers.verification import SIGNATURE_HEADER, TIMESTAMP_HEADER
+from secondshift.triggers.waiting import start_waiting_requests
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import WorkspaceMembership
 from secondshift.workspaces.tests.factories import make_user
 
+QUEUE_WORKFLOW = "secondshift.runs.orchestration.dispatch.queue_workflow"
 ALERT = {"status": "firing", "alerts": [{"fingerprint": "abc"}]}
 
 
@@ -50,6 +58,25 @@ def queued(monkeypatch: pytest.MonkeyPatch) -> list[int]:
         "secondshift.runs.services.enqueue_run", lambda run: started.append(run.pk)
     )
     return started
+
+
+@pytest.fixture
+def handed_off(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The runs the worker gave the execution queue."""
+    runs: list[int] = []
+
+    def queue_workflow(run: Run) -> str:
+        runs.append(run.pk)
+        return f"workflow-{run.pk}"
+
+    monkeypatch.setattr(QUEUE_WORKFLOW, queue_workflow)
+    return runs
+
+
+def outcomes(job: Job) -> list[str]:
+    """What happened to each request, in the order they arrived."""
+    events = TriggerEvent.objects.filter(trigger__job=job).order_by("pk")
+    return list(events.values_list("outcome", flat=True))
 
 
 def turn_on(client: Client, owner: AbstractUser, job: Job) -> dict[str, object]:
@@ -203,17 +230,43 @@ def test_job_that_is_not_ready_refuses_with_the_reason(
     assert queued == []
 
 
-def test_second_request_while_a_run_is_active_is_refused(
-    client: Client, owner: AbstractUser, job: Job, queued: list[int]
+def test_request_during_a_run_waits_and_the_newest_one_starts_next(
+    client: Client,
+    owner: AbstractUser,
+    job: Job,
+    queued: list[int],
+    handed_off: list[int],
 ) -> None:
     change = turn_on(client, owner, job)
     first = send(client, path_of(change), str(change["secret"])).json()
 
     response = send(client, path_of(change), str(change["secret"]))
 
-    assert response.status_code == 409
-    assert f"Run #{first['run_id']}" in response.json()["detail"]
-    assert len(queued) == 1
+    assert response.status_code == 202
+    assert response.json() == {
+        "detail": "Waiting until the job is free.",
+        "run_id": None,
+    }
+    newest = {"status": "newest"}
+    assert send(client, path_of(change), str(change["secret"]), newest).status_code == (
+        202
+    )
+    assert outcomes(job) == ["started", "superseded", "waiting"]
+    assert start_waiting_requests() == 0
+
+    finish(first["run_id"], timedelta())
+    assert start_waiting_requests() == 1
+    assert start_waiting_requests() == 0
+
+    assert outcomes(job) == ["started", "superseded", "started"]
+    run = job.runs.order_by("-pk")[0]
+    assert run.started_by == RunStart.WEBHOOK
+    assert run.inputs.payload is not None
+    with artifact_storage().open(run.inputs.payload.path) as stored:
+        assert json.load(stored) == newest
+    event = TriggerEvent.objects.get(run=run)
+    assert (event.subject, event.repeat_key, event.body) == ("", "", None)
+    assert handed_off == [run.pk]
 
 
 def test_trigger_the_configuration_dropped_is_refused(
@@ -277,7 +330,7 @@ def test_only_the_newest_events_of_each_outcome_are_kept(
         send(client, path_of(change), secret)
 
     outcomes = list(TriggerEvent.objects.values_list("outcome", flat=True))
-    assert sorted(outcomes) == ["refused", "refused", "refused", "started"]
+    assert sorted(outcomes) == ["started", *["superseded"] * 3, "waiting"]
 
 
 def test_failed_sign_ins_are_recorded_once_a_minute(
@@ -386,7 +439,7 @@ def test_repeat_of_a_running_event_is_ignored(
 
     assert len(queued) == 1
     other = send(client, path_of(change), secret, {**FIRING, "groupKey": "b"})
-    assert other.status_code == 409
+    assert other.status_code == 202
     task = Task.objects.get()
     assert task.runs.get().started_by == "webhook"
     assert task.submitted_by is None
@@ -494,7 +547,7 @@ def race_for_the_lock(
     raced: list[Run] = []
 
     def late_start(*args: object, **kwargs: object) -> Run:
-        raced.append(start_run(job, RunStart.WEBHOOK, b"{}", key))
+        raced.append(start_run(job, RunStart.WEBHOOK, RunRequest(b"{}", key)))
         finish(raced[0].pk, timedelta())
         return start_run(*args, **kwargs)  # type: ignore[arg-type]
 
@@ -660,3 +713,166 @@ def test_interleaved_repeats_of_several_events_still_fold(
         ("started", 1),
         ("started", 1),
     ]
+
+
+@pytest.fixture
+def busy(
+    client: Client, owner: AbstractUser, job: Job, queued: list[int]
+) -> Callable[[str], object]:
+    """A job with a webhook run going. Call it to send another event."""
+    with_webhook(job, repeat_key="groupKey")
+    change = turn_on(client, owner, job)
+
+    def send_event(key: str) -> object:
+        body = {**FIRING, "groupKey": key}
+        return send(client, path_of(change), str(change["secret"]), body)
+
+    assert send_event("first").status_code == 202
+    return send_event
+
+
+def free(job: Job) -> None:
+    job.runs.filter(status__in=Run.ACTIVE_STATUSES).update(
+        status=Run.Status.SUCCEEDED, finished_at=timezone.now()
+    )
+
+
+def test_different_events_wait_in_order_and_repeats_are_ignored(
+    job: Job, busy: Callable[[str], object], handed_off: list[int]
+) -> None:
+    assert [busy(key).status_code for key in ("a", "b", "a")] == [202, 202, 200]
+    assert outcomes(job) == ["started", "waiting", "waiting", "ignored"]
+
+    for key in ("a", "b"):
+        free(job)
+        assert start_waiting_requests() == 1
+        run = job.runs.order_by("-pk")[0]
+        assert run.inputs.repeat_key == repeat_key({"groupKey": key}, "groupKey")
+    free(job)
+    assert start_waiting_requests() == 0
+
+
+def test_a_new_request_goes_behind_the_waiting_ones(
+    job: Job, busy: Callable[[str], object], handed_off: list[int]
+) -> None:
+    busy("a")
+    free(job)
+
+    assert busy("b").json()["run_id"] is None
+    assert outcomes(job) == ["started", "waiting", "waiting"]
+
+
+def test_a_full_queue_refuses(
+    job: Job, busy: Callable[[str], object], settings: LazySettings
+) -> None:
+    settings.TRIGGER_MAX_WAITING = 1
+    assert busy("a").status_code == 202
+    refused = busy("b")
+    assert refused.status_code == 409
+    assert "already wait" in refused.json()["detail"]
+
+
+def test_a_waiting_request_stays_until_the_hourly_cap_allows_it(
+    job: Job, busy: Callable[[str], object], handed_off: list[int]
+) -> None:
+    busy("a")
+    JobTrigger.objects.update(max_runs_per_hour=1)
+    free(job)
+    assert start_waiting_requests() == 0
+    assert outcomes(job)[-1] == "waiting"
+
+    job.runs.update(created_at=timezone.now() - timedelta(hours=2))
+    assert start_waiting_requests() == 1
+
+
+def test_turning_the_trigger_off_empties_its_queue(
+    client: Client,
+    owner: AbstractUser,
+    job: Job,
+    busy: Callable[[str], object],
+    handed_off: list[int],
+) -> None:
+    busy("a")
+    client.force_login(owner)
+    for enabled in (False, True):
+        response = client.post(
+            f"/api/jobs/{job.pk}/triggers/webhook/enabled",
+            {"enabled": enabled},
+            content_type="application/json",
+        )
+        assert response.status_code == 200
+    free(job)
+    assert start_waiting_requests() == 0
+    assert outcomes(job) == ["started", "refused"]
+
+
+def test_waiting_requests_go_through_the_checks_again(
+    job: Job, busy: Callable[[str], object], handed_off: list[int]
+) -> None:
+    busy("a")
+    Job.objects.filter(pk=job.pk).update(triggers=[])
+    free(job)
+    assert start_waiting_requests() == 0
+    assert "no longer names" in TriggerEvent.objects.get(outcome="refused").reason
+    assert handed_off == []
+
+
+def test_an_execution_queue_outage_does_not_lose_a_waiting_request(
+    job: Job,
+    busy: Callable[[str], object],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def queue_down(run: Run) -> str:
+        raise ConnectionError("queue down")
+
+    busy("a")
+    free(job)
+    monkeypatch.setattr(QUEUE_WORKFLOW, queue_down)
+    start_waiting_requests()
+    run = job.runs.order_by("-pk")[0]
+    assert (run.status, run.dbos_workflow_id) == (Run.Status.QUEUED, "")
+
+    monkeypatch.setattr(QUEUE_WORKFLOW, lambda run: f"workflow-{run.pk}")
+    job.runs.filter(pk=run.pk).update(created_at=timezone.now() - timedelta(minutes=2))
+    assert recover_unqueued_runs() == 1
+    run.refresh_from_db()
+    assert run.dbos_workflow_id == f"workflow-{run.pk}"
+
+
+def test_a_crash_while_starting_keeps_the_request_waiting(
+    job: Job,
+    busy: Callable[[str], object],
+    handed_off: list[int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def crash(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("stopped")
+
+    busy("a")
+    free(job)
+    with monkeypatch.context() as patched:
+        patched.setattr(waiting, "settle", crash)
+        assert start_waiting_requests() == 0
+    assert job.runs.count() == 1
+    assert outcomes(job)[-1] == "waiting"
+    assert start_waiting_requests() == 1
+
+
+def test_events_with_different_keys_run_side_by_side(
+    client: Client, job: Job, busy: Callable[[str], object], queued: list[int]
+) -> None:
+    Job.objects.filter(pk=job.pk).update(max_parallel_runs=2)
+    assert busy("a").json()["run_id"] == queued[1]
+    assert busy("first").status_code == 200
+    assert busy("b").json()["run_id"] is None
+
+
+def test_requests_without_a_key_run_one_at_a_time(
+    client: Client, owner: AbstractUser, job: Job, queued: list[int]
+) -> None:
+    Job.objects.filter(pk=job.pk).update(max_parallel_runs=2)
+    change = turn_on(client, owner, job)
+    for _ in range(2):
+        send(client, path_of(change), str(change["secret"]))
+    assert outcomes(job) == ["started", "waiting"]
+    assert len(queued) == 1

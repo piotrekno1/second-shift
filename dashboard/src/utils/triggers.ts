@@ -64,9 +64,11 @@ export function triggerRules(trigger: JobTrigger): string[] {
 }
 
 const OUTCOMES: Record<TriggerEvent['outcome'], { status: string; label: string }> = {
+  waiting: { status: 'queued', label: 'Waiting' },
   started: { status: 'succeeded', label: 'Started' },
   ignored: { status: 'optional', label: 'Ignored' },
   refused: { status: 'failed', label: 'Refused' },
+  superseded: { status: 'optional', label: 'Replaced' },
 }
 
 export function eventOutcome(event: TriggerEvent): { status: string; label: string } {

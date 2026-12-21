@@ -4,7 +4,7 @@ import hmac
 from collections.abc import Mapping
 from typing import Annotated
 
-from pydantic import AliasPath, BaseModel, Field, ValidationError
+from pydantic import AliasPath, AwareDatetime, BaseModel, Field, ValidationError
 
 from secondshift.github.errors import GitHubError
 
@@ -29,6 +29,7 @@ class GitHubPullRequest(BaseModel):
     author: str = Field(validation_alias=AliasPath("user", "login"))
     draft: bool = Field(strict=True)
     state: str
+    updated_at: AwareDatetime
     branch: str = Field(validation_alias=AliasPath("base", "ref"))
     base_repository: GitHubId = Field(validation_alias=AliasPath("base", "repo", "id"))
     head_repository: GitHubId | None = Field(

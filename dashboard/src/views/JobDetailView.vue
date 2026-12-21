@@ -592,6 +592,10 @@ useLiveRefresh(
               <dt>History</dt>
               <dd>{{ historyLabel(job.history) }}</dd>
             </div>
+            <div v-if="job.max_parallel_runs > 1">
+              <dt>Runs at once</dt>
+              <dd>Up to {{ job.max_parallel_runs }}, started by triggers</dd>
+            </div>
             <div>
               <dt>External access</dt>
               <dd>

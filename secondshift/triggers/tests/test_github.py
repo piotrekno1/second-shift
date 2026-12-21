@@ -20,7 +20,9 @@ from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.artifacts import artifact_storage
 from secondshift.runs.constants import RunStart
 from secondshift.runs.models import Run, Task
+from secondshift.runs.services import RunInProgress, start_run
 from secondshift.triggers.models import JobTrigger, TriggerEvent
+from secondshift.triggers.waiting import start_waiting_requests
 from secondshift.workspaces.tests.factories import make_user, make_workspace
 
 WEBHOOK_PATH = "/api/triggers/github"
@@ -86,6 +88,7 @@ def event() -> dict[str, Any]:
             "user": {"login": "contributor"},
             "draft": False,
             "state": "open",
+            "updated_at": "2026-12-21T10:00:00Z",
             "base": {"ref": "main", "repo": {"id": 123}, "sha": BASE_SHA},
             "head": {"ref": "proposal", "repo": {"id": 123}, "sha": HEAD_SHA},
             "body": "The original webhook text is not needed by the run.",
@@ -271,20 +274,184 @@ def test_github_redelivery_starts_a_run_after_the_queue_was_down(
     assert Run.objects.count() == 2
 
 
-def test_github_event_refused_during_a_run_can_be_redelivered(
+def revision(
+    event: dict[str, Any], number: int, letter: str, minute: int = 1
+) -> dict[str, Any]:
+    """The pull request after a push, at this many minutes past ten."""
+    pull_request = {
+        **event["pull_request"],
+        "head": {**event["pull_request"]["head"], "sha": letter * 40},
+        "updated_at": f"2026-12-21T10:{minute:02}:00Z",
+    }
+    return {
+        **event,
+        "action": "synchronize",
+        "number": number,
+        "pull_request": pull_request,
+    }
+
+
+@pytest.fixture
+def handed_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "secondshift.runs.orchestration.dispatch.queue_workflow",
+        lambda run: f"workflow-{run.pk}",
+    )
+
+
+def active_keys() -> list[str | None]:
+    runs = Run.objects.filter(status__in=Run.ACTIVE_STATUSES).order_by("pk")
+    return [run.inputs.repeat_key for run in runs]
+
+
+def finish_all() -> None:
+    Run.objects.filter(status__in=Run.ACTIVE_STATUSES).update(
+        status=Run.Status.SUCCEEDED, finished_at=timezone.now()
+    )
+
+
+def test_each_pull_request_waits_with_its_latest_revision(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    handed_off: None,
+) -> None:
+    assert send(client, event).status_code == 202
+    for minute, (number, letter) in enumerate(((8, "1"), (9, "2"), (8, "3"))):
+        response = send(client, revision(event, number, letter, minute))
+        assert response.status_code == 202
+        assert response.json() == {
+            "detail": f"Pull request #{number}: Waiting until the job is free.",
+            "run_ids": [],
+        }
+    replaced = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.SUPERSEDED)
+    assert replaced.reason == "Pull request #8: Replaced by a newer request."
+
+    reviewed = []
+    for _ in range(3):
+        finish_all()
+        start_waiting_requests()
+        reviewed += active_keys()
+    assert reviewed == [f"pull/9@{'2' * 40}", f"pull/8@{'3' * 40}"]
+
+
+def test_a_push_stops_the_outdated_review_and_the_newest_commit_goes_next(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    handed_off: None,
+) -> None:
+    [first] = send(client, event).json()["run_ids"]
+    # The cap must not leave the outdated review running either.
+    JobTrigger.objects.update(max_runs_per_hour=1)
+    assert send(client, revision(event, 7, "1", 1)).status_code == 202
+
+    run = Run.objects.get(pk=first)
+    assert run.status == Run.Status.CANCELED
+    assert run.summary == "Stopped because a newer commit replaced it."
+    assert send(client, revision(event, 7, "2", 2)).status_code == 202
+    assert start_waiting_requests() == 0
+
+    JobTrigger.objects.update(max_runs_per_hour=None)
+    assert start_waiting_requests() == 1
+    assert active_keys() == [f"pull/7@{'2' * 40}"]
+
+
+def test_an_older_event_that_arrives_late_changes_nothing(
     client: Client,
     enabled_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
 ) -> None:
-    assert send(client, event).status_code == 202
-    later = {**event, "number": 8}
-    assert send(client, later).status_code == 409
-    assert TriggerEvent.objects.filter(outcome=TriggerEvent.Outcome.REFUSED).exists()
+    send(client, revision(event, 7, "2", 2))
+    assert send(client, revision(event, 7, "1", 1)).status_code == 200
+    assert active_keys() == [f"pull/7@{'2' * 40}"]
 
-    Run.objects.update(status=Run.Status.SUCCEEDED, finished_at=timezone.now())
-    assert send(client, later).status_code == 202
-    assert len(queued) == 2
+    send(client, revision(event, 7, "4", 4))
+    assert send(client, revision(event, 7, "3", 3)).status_code == 200
+    waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
+    assert waiting.repeat_key == f"pull/7@{'4' * 40}"
+
+
+def test_pull_requests_are_reviewed_side_by_side_up_to_the_job_limit(
+    client: Client,
+    review_job: Job,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    handed_off: None,
+) -> None:
+    Job.objects.update(max_parallel_runs=2)
+    send(client, event)
+    # A push to a pull request under review does not hold back another one.
+    send(client, revision(event, 7, "1", 1))
+    assert start_waiting_requests() == 1
+    send(client, revision(event, 8, "2"))
+    assert active_keys() == [f"pull/7@{'1' * 40}", f"pull/8@{'2' * 40}"]
+
+    assert send(client, revision(event, 9, "3")).json()["run_ids"] == []
+    assert start_waiting_requests() == 0
+    with pytest.raises(RunInProgress):
+        start_run(Job.objects.get(pk=review_job.pk), RunStart.MANUAL)
+    finish_all()
+    assert start_waiting_requests() == 1
+
+
+def test_a_newer_revision_replaces_the_waiting_one_at_the_hourly_cap(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+) -> None:
+    send(client, event)
+    send(client, revision(event, 8, "1"))
+    JobTrigger.objects.update(max_runs_per_hour=1)
+
+    assert send(client, revision(event, 8, "2", 2)).status_code == 202
+    assert send(client, revision(event, 9, "3", 3)).status_code == 429
+    waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
+    assert waiting.repeat_key == f"pull/8@{'2' * 40}"
+
+
+@pytest.mark.parametrize("action", ["closed", "converted_to_draft"])
+def test_closing_a_pull_request_drops_its_waiting_review(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    action: str,
+) -> None:
+    send(client, event)
+    later = revision(event, 8, "1")
+    send(client, later)
+    later["action"] = action
+    later["pull_request"] |= {
+        "state": "closed" if action == "closed" else "open",
+        "draft": action == "converted_to_draft",
+    }
+
+    assert send(client, later).status_code == 200
+    assert not TriggerEvent.objects.filter(
+        outcome=TriggerEvent.Outcome.WAITING
+    ).exists()
+
+
+@pytest.mark.parametrize(
+    ("status", "answer"), [(Run.Status.SUCCEEDED, 200), (Run.Status.FAILED, 202)]
+)
+def test_reopening_reviews_a_commit_again_only_if_its_run_failed(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    status: str,
+    answer: int,
+) -> None:
+    send(client, event)
+    Run.objects.update(status=status, finished_at=timezone.now())
+    assert send(client, {**event, "action": "reopened"}).status_code == answer
 
 
 @pytest.mark.parametrize(

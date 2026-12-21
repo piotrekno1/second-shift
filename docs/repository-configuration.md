@@ -44,6 +44,7 @@ This page is the reference for every field.
 | `jobs.<key>.timezone` | No | IANA timezone, such as `Europe/Warsaw`. Defaults to `UTC`. |
 | `jobs.<key>.history` | No | How many of the job's own earlier runs each run starts with: their reports, and the files they saved. Up to the server's `SECONDSHIFT_JOB_HISTORY_MAX` (5 by default). Defaults to 0. See [run history](#run-history). |
 | `jobs.<key>.subagents` | No | How many sub-agents each run may start, up to the server's `SECONDSHIFT_RUN_SUBAGENTS_MAX` (5 by default). Defaults to 0. See [sub-agents](#sub-agents). |
+| `jobs.<key>.max_parallel_runs` | No | How many runs the job's triggers may have going at once, from 1 to 20. Defaults to 1. See [parallel runs](#parallel-runs). |
 | `jobs.<key>.environment` | No | The name of a sandbox environment the server defines, such as `node`. Never an image. Defaults to the server's default image. See [environments](#environments). |
 | `jobs.<key>.setup` | No | Up to 10 shell commands that install dependencies before the agent starts, such as `npm ci --ignore-scripts`. They reach package registries only. The server must allow setup. See [setup commands](#setup-commands). |
 | `jobs.<key>.notify` | No | Webhook notification bindings requested by this job. |
@@ -432,7 +433,9 @@ A request starts a run when all of these hold:
 4. The trigger has started fewer runs in the last hour than its cap. The cap is
    10 by default. An owner or admin can change it on the job page. Otherwise
    the request gets 429.
-5. The job is ready and has no active run. Otherwise it gets 409.
+5. The job is free. Otherwise the request [waits](#requests-that-arrive-during-a-run)
+   and gets 202 without a run ID.
+6. The job is ready. Otherwise it gets 409.
 
 If the execution queue is unavailable, the request gets 503 with a
 `Retry-After` header in seconds and the failed run's ID. The job page records
@@ -442,6 +445,52 @@ cap or prevent a retry with the same repeat key.
 The job page lists recent requests and what happened to each. It keeps the
 newest 100 of each outcome. A failed sign-in is listed at most once a minute.
 Turning the trigger off or rotating the secret applies from the next request.
+
+### Requests that arrive during a run
+
+A job runs one at a time unless it sets [`max_parallel_runs`](#parallel-runs).
+A request that arrives while the job is busy waits, and the worker starts the
+oldest waiting request soon after the job is free. All of a job's triggers share
+one queue, with room for 20 requests. A request that
+finds it full gets 409.
+
+- With a `repeat_key`, each event gets its own place. A repeat of a waiting
+  event is ignored.
+- Without one, SecondShift cannot tell requests apart, so only the newest
+  waits. It replaces the one before.
+- A pull request waits once, with its latest commit. Closing it or making it a
+  draft drops its waiting review.
+
+The trigger, its hourly cap and the job are checked again before the run
+starts. At the cap, the request keeps waiting. If the trigger was turned off or
+the job is not ready, it is refused. The job page shows waiting, replaced and
+refused requests. Scheduled runs do not queue: a tick is skipped while the job
+has a run going.
+
+### Parallel runs
+
+Set `max_parallel_runs` when a job's runs do not depend on each other, such as
+reviews of different pull requests:
+
+```yaml
+jobs:
+  product-review:
+    name: Product decision review
+    skill: .agents/skills/product-review/SKILL.md
+    triggers: [github_pull_request]
+    max_parallel_runs: 3
+```
+
+Keep the default of 1 for a job that reads its own [history](#run-history) or
+opens issues. Runs side by side do not see each other's results.
+
+- Only triggers start runs side by side. **Run now** and schedules still need
+  the job to have no run going.
+- One pull request never has two reviews at once. Neither does one event with a
+  `repeat_key`. Webhook requests without a key run one at a time.
+- The server also limits [how many runs a worker takes](sandbox.md), 2 by
+  default. Further runs show as queued. Keep the job's number below the server's
+  so one job cannot take every place.
 
 ## GitHub pull request triggers
 
@@ -468,10 +517,13 @@ branch. The `trigger_payload` tool gives the skill untrusted event data
 with `number`, `base_sha`, and `head_sha`. The trigger provides revision
 metadata only. It does not fetch a diff or post a review comment.
 The hourly cap applies, and each job runs one at a time. An event that
-arrives while the job is running is refused and is not retried, so that
-revision gets no run. The job page lists the refusal. After the run
-finishes, you can redeliver the event from the App's settings on GitHub.
-Redelivery of an event with an existing run is ignored.
+arrives while the job is busy [waits](#requests-that-arrive-during-a-run).
+A new commit stops the review of the commit before it, and takes its place.
+A stopped review still counts toward the hourly cap. If the skill changes
+something in a connected service during the run, a stop can leave that half done.
+Each commit of a pull request is reviewed once. If its run failed or was
+stopped, reopen the pull request or redeliver the event from the App's
+settings on GitHub to try again.
 
 ## Deliver reports to a webhook
 

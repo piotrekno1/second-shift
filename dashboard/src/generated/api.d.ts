@@ -2105,6 +2105,8 @@ export interface components {
       config_hash: string
       /** History */
       history: number
+      /** Max Parallel Runs */
+      max_parallel_runs: number
       /** Subagents */
       subagents: number
       /** Environment */
@@ -2884,6 +2886,8 @@ export interface components {
       history?: number
       /** Subagents */
       subagents?: number
+      /** Max Parallel Runs */
+      max_parallel_runs?: number
       /** Environment */
       environment?: string | null
       /** Setup */
@@ -2917,7 +2921,7 @@ export interface components {
      * Outcome
      * @enum {string}
      */
-    Outcome: 'started' | 'ignored' | 'refused'
+    Outcome: 'waiting' | 'started' | 'ignored' | 'refused' | 'superseded'
     /** TriggerEventSchema */
     TriggerEventSchema: {
       /** Id */

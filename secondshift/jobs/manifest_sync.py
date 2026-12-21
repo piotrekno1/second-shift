@@ -92,6 +92,7 @@ def job_fields(
         "cron": item.schedule or "",
         "timezone": item.timezone,
         "history": item.history,
+        "max_parallel_runs": item.max_parallel_runs,
         "subagents": item.subagents,
         "environment": item.environment or "",
         "setup": list(item.setup),

@@ -170,6 +170,7 @@ def serialize_job_detail(job: Job, can_edit_limits: bool) -> JobDetailSchema:
         key=job.key,
         config_hash=job.config_hash,
         history=job.history,
+        max_parallel_runs=job.max_parallel_runs,
         subagents=job.subagents,
         environment=job.environment or DEFAULT_ENVIRONMENT,
         setup=list(job.setup),
