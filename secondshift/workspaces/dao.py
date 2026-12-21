@@ -114,8 +114,29 @@ def membership_in(user_id: int, workspace_id: int) -> WorkspaceMembership | None
     return memberships_for_user(user_id).filter(workspace_id=workspace_id).first()
 
 
-def first_membership(user_id: int) -> WorkspaceMembership | None:
-    return memberships_for_user(user_id).first()
+def membership_by_slug(user_id: int, slug: str) -> WorkspaceMembership | None:
+    return memberships_for_user(user_id).filter(workspace__slug=slug).first()
+
+
+def last_used_membership(user_id: int) -> WorkspaceMembership | None:
+    """The membership used most recently, else the first one joined."""
+    return (
+        memberships_for_user(user_id)
+        .order_by(F("last_used_at").desc(nulls_last=True), "created_at", "pk")
+        .first()
+    )
+
+
+def touch_membership(
+    membership_id: int, now: datetime, stale_before: datetime | None
+) -> None:
+    """Set the membership's last use, unless it was already set after `stale_before`."""
+    memberships = WorkspaceMembership.objects.filter(pk=membership_id)
+    if stale_before is not None:
+        memberships = memberships.filter(
+            Q(last_used_at__isnull=True) | Q(last_used_at__lt=stale_before)
+        )
+    memberships.update(last_used_at=now)
 
 
 def memberships_for_user(user_id: int) -> QuerySet[WorkspaceMembership]:

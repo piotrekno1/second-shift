@@ -18,6 +18,7 @@ from ninja.security import HttpBearer
 
 from secondshift.workspaces.access import (
     API_TOKEN_ATTRIBUTE,
+    LAST_USE_PRECISION,
     MEMBERSHIP_ATTRIBUTE,
     TOKEN_ACTIONS,
     role_allows,
@@ -31,8 +32,6 @@ from secondshift.workspaces.models import ApiToken, WorkspaceMembership
 
 # Secret scanners can match tokens by this prefix.
 TOKEN_PREFIX = "ss_"
-# Last use is saved at most this often, so each call does not write.
-LAST_USE_PRECISION = timedelta(minutes=1)
 
 
 class TokenError(Exception):

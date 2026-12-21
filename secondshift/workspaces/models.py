@@ -77,6 +77,9 @@ class WorkspaceMembership(models.Model):
     )
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.MEMBER)
     created_at = models.DateTimeField(auto_now_add=True)
+    # When the person last worked here, to minute precision. A visit to the
+    # dashboard without a workspace in the URL opens the latest one.
+    last_used_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

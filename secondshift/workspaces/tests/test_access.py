@@ -1,10 +1,14 @@
 import json
 import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from django.http import HttpResponse
-from django.test import Client
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractUser
+from django.http import HttpRequest, HttpResponse
+from django.test import Client, RequestFactory
+from django.utils import timezone
 
 from secondshift.jobs.models import Job
 from secondshift.repositories.models import Repository
@@ -12,17 +16,33 @@ from secondshift.repositories.tests.factories import make_repository
 from secondshift.workspaces.access import (
     ADMIN_ACTIONS,
     POLICY,
+    WORKSPACE_HEADER,
+    WORKSPACE_PARAMETER,
+    AccessDenied,
     Action,
     Role,
+    current_workspace,
     role_allows,
 )
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
 from secondshift.workspaces.tests.factories import make_user
+from secondshift.workspaces.tokens import ApiTokenAuth, create_api_token
 
 
-def post(client: Client, path: str, body: dict[str, object]) -> HttpResponse:
-    return client.post(path, data=json.dumps(body), content_type="application/json")
+def post(
+    client: Client,
+    path: str,
+    body: dict[str, object],
+    headers: dict[str, str] | None = None,
+    path_query: str = "",
+) -> HttpResponse:
+    return client.post(
+        path + path_query,
+        data=json.dumps(body),
+        content_type="application/json",
+        headers=headers,
+    )
 
 
 def job_in(workspace: Workspace) -> Job:
@@ -195,6 +215,127 @@ def test_only_members_can_choose_a_workspace(client: Client) -> None:
 
     assert response.status_code == 404
     assert client.get("/api/me").json()["workspace_slug"] == "mine"
+
+
+@pytest.fixture
+def two_workspaces(db: object) -> AbstractUser:
+    """A person who owns First, joined first, and is a member of Second."""
+    person = make_user("person")
+    first = create_workspace("First", "first", person)
+    second = create_workspace("Second", "second", make_user("other"))
+    second.memberships.create(user=person, role=Role.MEMBER)
+    job_in(first)
+    job_in(second)
+    return person
+
+
+def repositories_in(client: Client, **headers: str) -> list[str]:
+    response = client.get("/api/repositories", headers=headers)
+    return [repository["full_name"] for repository in response.json()]
+
+
+def test_each_request_works_in_the_workspace_it_names(
+    client: Client, two_workspaces: AbstractUser
+) -> None:
+    client.force_login(two_workspaces)
+    first = {WORKSPACE_HEADER: "first"}
+    second = {WORKSPACE_HEADER: "second"}
+
+    # Two tabs on one session, each in its own workspace.
+    assert repositories_in(client, **second) == ["local/second"]
+    assert repositories_in(client, **first) == ["local/first"]
+    assert repositories_in(client, **second) == ["local/second"]
+    me = client.get("/api/me", headers=second).json()
+    assert (me["workspace_slug"], me["role"]) == ("second", "member")
+    # The role follows the named workspace: the person owns First only.
+    limits = {"max_turns": 5}
+    assert post(client, "/api/settings/limits", limits, second).status_code == 403
+    assert post(client, "/api/settings/limits", limits, first).status_code == 200
+    # A link the browser opens itself names it in the URL.
+    response = client.get("/api/repositories", {WORKSPACE_PARAMETER: "second"})
+    assert [repository["full_name"] for repository in response.json()] == [
+        "local/second"
+    ]
+
+
+def test_naming_a_workspace_you_are_not_in_is_not_found(
+    client: Client, two_workspaces: AbstractUser
+) -> None:
+    create_workspace("Theirs", "theirs", make_user("stranger"))
+    client.force_login(two_workspaces)
+
+    for slug in ("theirs", "missing"):
+        response = client.get("/api/repositories", headers={WORKSPACE_HEADER: slug})
+        # Never another workspace's data instead.
+        assert response.status_code == 404
+        assert "not a member" in response.json()["detail"]
+    response = post(
+        client,
+        "/api/settings/limits",
+        {"max_turns": 5},
+        {},
+        path_query=f"?{WORKSPACE_PARAMETER}=theirs",
+    )
+    assert response.status_code == 404
+
+
+def test_without_a_name_the_latest_workspace_used_opens(
+    client: Client, two_workspaces: AbstractUser
+) -> None:
+    client.force_login(two_workspaces)
+
+    # Nothing used yet: the first one joined.
+    assert repositories_in(client) == ["local/first"]
+    repositories_in(client, **{WORKSPACE_HEADER: "second"})
+    assert repositories_in(client) == ["local/second"]
+
+    # Signing in again, or on another device, keeps it.
+    other_device = Client()
+    other_device.force_login(two_workspaces)
+    assert other_device.get("/api/me").json()["workspace_slug"] == "second"
+
+
+def test_last_use_is_written_at_most_once_a_minute(
+    client: Client, two_workspaces: AbstractUser
+) -> None:
+    client.force_login(two_workspaces)
+    second = WorkspaceMembership.objects.get(
+        user=two_workspaces, workspace__slug="second"
+    )
+    earlier = timezone.now() - timedelta(seconds=30)
+    WorkspaceMembership.objects.filter(pk=second.pk).update(last_used_at=earlier)
+
+    repositories_in(client, **{WORKSPACE_HEADER: "second"})
+    second.refresh_from_db()
+    assert second.last_used_at == earlier
+
+    stale = timezone.now() - timedelta(minutes=2)
+    WorkspaceMembership.objects.filter(pk=second.pk).update(last_used_at=stale)
+    repositories_in(client, **{WORKSPACE_HEADER: "second"})
+    second.refresh_from_db()
+    assert second.last_used_at is not None and second.last_used_at > stale
+
+
+def test_a_token_works_only_in_its_own_workspace(
+    two_workspaces: AbstractUser,
+) -> None:
+    first = WorkspaceMembership.objects.get(
+        user=two_workspaces, workspace__slug="first"
+    )
+    secret = create_api_token(first, "Laptop", "read", 30).secret
+
+    def signed(**headers: str) -> HttpRequest:
+        request = RequestFactory().post(
+            "/mcp", HTTP_AUTHORIZATION=f"Bearer {secret}", headers=headers
+        )
+        request.user = get_user_model()()
+        request.auth = ApiTokenAuth()(request)
+        return request
+
+    assert current_workspace(signed()).slug == "first"
+    assert current_workspace(signed(**{WORKSPACE_HEADER: "first"})).slug == "first"
+    with pytest.raises(AccessDenied):
+        current_workspace(signed(**{WORKSPACE_HEADER: "second"}))
 
 
 @pytest.mark.django_db
