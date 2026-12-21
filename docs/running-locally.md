@@ -58,4 +58,4 @@ cd ~/.secondshift && sqlite3 secondshift.sqlite3 ".backup workflows.sqlite3"
 ```
 
 Skip this if `workflows.sqlite3` already exists. See the
-[beta 8 release notes](../CHANGELOG.md#010b8).
+[beta 8 release notes](https://github.com/piotrekno1/second-shift/releases/tag/v0.1.0b8).

@@ -50,5 +50,5 @@ const releaseSections = changelog.slice(changelog.indexOf('\n## ') + 1)
   .replace(/\]\(docs\/([\w-]+)\.md(#[^)]*)?\)/g, (_, slug, hash = '') => `](/docs/${slug}/${hash})`)
   .replace(/\]\((?!https?:|#|\/)([^)]*)\)/g, (_, path) => `](https://github.com/piotrekno1/second-shift/blob/main/${path})`)
   .trim();
-const changelogIntro = 'Each release, newest first. Its wheel and install steps are on [GitHub releases](https://github.com/piotrekno1/second-shift/releases).';
-await writeFile(new URL('changelog.md', output), `---\ntitle: "Changelog"\ndescription: "What changed in each SecondShift release, newest first."\ntableOfContents:\n  maxHeadingLevel: 2\n---\n\n${changelogIntro}\n\n${releaseSections}\n`);
+const changelogIntro = 'Each stable release, newest first. Its wheel and install steps are on [GitHub releases](https://github.com/piotrekno1/second-shift/releases), which also hold the notes for alphas, betas and release candidates.';
+await writeFile(new URL('changelog.md', output), `---\ntitle: "Changelog"\ndescription: "What changed in each stable SecondShift release, newest first."\ntableOfContents:\n  maxHeadingLevel: 2\n---\n\n${changelogIntro}\n\n${releaseSections}\n`);
