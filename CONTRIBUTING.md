@@ -124,7 +124,9 @@ Releases are created by pushing a version tag on a commit that belongs to
 beta, `v0.1.0rc1` for a release candidate, or `v0.1.0` for a stable release.
 
 A PR that changes what people using SecondShift see adds its notes under
-`## Unreleased` in `CHANGELOG.md`. The release only renames that section.
+`## Unreleased` in `CHANGELOG.md`. List what people can now do under
+`### New` and what used to go wrong under `### Fixed`, one change per line.
+The release only renames that section.
 
 1. Update `project.version` in `pyproject.toml`, run `uv lock`, and set the
    same version in `SECONDSHIFT_IMAGE` in
