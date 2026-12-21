@@ -44,7 +44,8 @@ ephemeral sandbox, and delivers results to connected services.
   lives in `secondshift/runner_protocol`. An env var read in one settings
   module is written inline there.
 - Every Python function has type hints.
-- Use generated migrations. Do not hand-edit migration files.
+- Use generated migrations. Do not hand-edit migration files. A migration in
+  any release, prereleases included, is final. Add a new one instead.
 
 ### Django transactions and async
 
@@ -136,6 +137,8 @@ and [MCP reference](docs/mcp.md). The HTTP routers are composed in
   `examples/README.md`.
 - Follow [the site setup in CONTRIBUTING](CONTRIBUTING.md#landing-page-and-documentation)
   to preview changes. Run `npm --prefix docs run build` to verify them.
+- second-shift.app serves the `site` branch, which follows the newest stable
+  release. Docs changes on `main` publish with the next release.
 
 ## Local Setup
 
