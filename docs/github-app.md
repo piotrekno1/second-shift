@@ -86,6 +86,9 @@ validation. It does not silently replace a working job definition.
 
 ## Receive pull request events
 
+This needs the GitHub App. Repositories connected with a personal access token
+cannot start jobs from pull request events.
+
 1. In the GitHub App settings, grant **Pull requests: Read-only** (or keep
    **Read and write** if already granted). Subscribe to **Pull request**
    events and approve the permission change on existing installations.
@@ -222,6 +225,8 @@ SecondShift keep working.
 
 A token works differently from the App:
 
+- [GitHub pull request triggers](#receive-pull-request-events) do not work with a
+  token.
 - One token does everything it was given. SecondShift cannot narrow it per
   step, so a token that can write is also the one used to read.
 - Pushes, draft pull requests and issues appear as the token's owner, and GitHub does
@@ -254,7 +259,7 @@ person. To change it, open the connection's menu on **Connections** and choose
   such as `weekly-docs-review-42`. The description is the report alone, and the
   commit message is the job's name.
 
-This first version uses polling, not webhooks. Each sync fetches only new
+Repository sync uses polling, not webhooks. Each sync fetches only new
 commits into a mirror kept by SecondShift. A run's files may be up to 64 MiB
 compressed, 1 GiB unpacked and 200,000 files. Git LFS objects and submodule
 contents are not downloaded. Repository renames require a new import so

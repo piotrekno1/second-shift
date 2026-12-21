@@ -24,9 +24,29 @@ from secondshift.triggers.schemas import (
     GitHubReviewPayload,
     GitHubWebhookReceivedSchema,
 )
-from secondshift.triggers.services import RepeatedEvent, check_hourly_limit, start
+from secondshift.triggers.services import (
+    Received,
+    RepeatedEvent,
+    check_hourly_limit,
+    start,
+)
 
 REVIEW_ACTIONS = frozenset({"opened", "reopened", "ready_for_review", "synchronize"})
+NO_RUNS_STARTED = "No review runs started."
+
+
+def should_review(event: GitHubPullRequestEvent) -> bool:
+    """Whether the event makes a same-repository pull request ready for review."""
+    pull_request = event.pull_request
+    own_bot = f"{settings.GITHUB_APP_SLUG}{BOT_SUFFIX}".casefold()
+    return (
+        event.action in REVIEW_ACTIONS
+        and not pull_request.draft
+        and pull_request.state == "open"
+        and pull_request.base_repository == event.repository_id
+        and pull_request.head_repository == event.repository_id
+        and own_bot not in {event.sender.casefold(), pull_request.author.casefold()}
+    )
 
 
 def admission(
@@ -53,51 +73,14 @@ def admission(
     return admit
 
 
-def receive_github(
-    headers: Mapping[str, str], body: bytes
+def combined_response(
+    results: list[Received],
 ) -> tuple[int, GitHubWebhookReceivedSchema]:
-    try:
-        event = parse_pull_request_webhook(
-            headers, body, secret=settings.GITHUB_APP_WEBHOOK_SECRET
-        )
-    except InvalidWebhookSignature as error:
-        return 401, GitHubWebhookReceivedSchema(detail=str(error))
-    except InvalidPullRequestEvent as error:
-        return 400, GitHubWebhookReceivedSchema(detail=str(error))
-    ignored = GitHubWebhookReceivedSchema(detail="No review runs started.")
-    if event is None:
-        return 200, ignored
+    """One answer for every job the event reached.
 
-    own_bot = f"{settings.GITHUB_APP_SLUG}{BOT_SUFFIX}".casefold()
-    pull_request = event.pull_request
-    if (
-        event.action not in REVIEW_ACTIONS
-        or pull_request.draft
-        or pull_request.state != "open"
-        or pull_request.base_repository != event.repository_id
-        or pull_request.head_repository != event.repository_id
-        or own_bot in {event.sender.casefold(), pull_request.author.casefold()}
-    ):
-        return 200, ignored
-
-    # GitHub signs the body. An unsigned delivery header cannot change this key.
-    delivery_key = hashlib.sha256(body).hexdigest()
-    payload = (
-        GitHubReviewPayload(
-            number=event.number,
-            base_sha=pull_request.base_sha,
-            head_sha=pull_request.head_sha,
-        )
-        .model_dump_json()
-        .encode()
-    )
-    results = [
-        start(trigger, payload, delivery_key, admission(trigger, event, delivery_key))
-        for trigger in github_pull_request_triggers(
-            event.installation_id, event.repository_id, pull_request.branch
-        )
-        if TriggerKind.GITHUB_PULL_REQUEST in trigger.job.triggers
-    ]
+    A run that could not be queued comes first, so GitHub shows the delivery as
+    failed. Then any started run, then the first refusal.
+    """
     run_ids = [
         result.run.pk for result in results if result.status == 202 and result.run
     ]
@@ -109,4 +92,42 @@ def receive_github(
         )
     if refused := next((result for result in results if result.status != 200), None):
         return refused.status, GitHubWebhookReceivedSchema(detail=refused.detail)
-    return 200, ignored
+    return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
+
+
+def receive_github(
+    headers: Mapping[str, str], body: bytes
+) -> tuple[int, GitHubWebhookReceivedSchema]:
+    """Check one App delivery and start each job whose trigger it matches."""
+    try:
+        event = parse_pull_request_webhook(
+            headers, body, secret=settings.GITHUB_APP_WEBHOOK_SECRET
+        )
+    except InvalidWebhookSignature as error:
+        return 401, GitHubWebhookReceivedSchema(detail=str(error))
+    except InvalidPullRequestEvent as error:
+        return 400, GitHubWebhookReceivedSchema(detail=str(error))
+    if event is None or not should_review(event):
+        return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
+
+    # GitHub signs the body. An unsigned delivery header cannot change this key.
+    delivery_key = hashlib.sha256(body).hexdigest()
+    pull_request = event.pull_request
+    payload = GitHubReviewPayload(
+        number=event.number,
+        base_sha=pull_request.base_sha,
+        head_sha=pull_request.head_sha,
+    )
+    content = payload.model_dump_json().encode()
+    triggers = github_pull_request_triggers(
+        event.installation_id, event.repository_id, pull_request.branch
+    )
+    return combined_response(
+        [
+            start(
+                trigger, content, delivery_key, admission(trigger, event, delivery_key)
+            )
+            for trigger in triggers
+            if TriggerKind.GITHUB_PULL_REQUEST in trigger.job.triggers
+        ]
+    )

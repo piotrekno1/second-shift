@@ -1,6 +1,7 @@
 """Turn job triggers on and off, and start runs from the requests they receive.
 
-The repository names the trigger. Turning it on creates its URL and secret.
+The repository names the trigger. Turning on a webhook trigger creates its URL
+and secret. GitHub pull request triggers share the GitHub App's webhook.
 """
 
 import secrets
@@ -70,27 +71,47 @@ def new_secret() -> str:
     return SECRET_PREFIX + secrets.token_urlsafe(32)
 
 
+def github_trigger_problem(job: Job) -> str | None:
+    """Why GitHub pull request events cannot reach this job, or None if they can."""
+    connection = job.repository.github_connection
+    if not job.repository.is_github or connection is None:
+        return "GitHub pull request triggers need a repository connected to GitHub."
+    if connection.auth_strategy == Connection.AuthStrategy.API_KEY:
+        return (
+            "This repository uses a personal access token. "
+            "GitHub pull request triggers need the GitHub App."
+        )
+    if (
+        connection.auth_strategy != Connection.AuthStrategy.MANAGED
+        or connection.workspace_id != job.workspace_id
+        or not usable_source(connection)
+    ):
+        return "The repository's GitHub App connection is disconnected. Reconnect it."
+    if not settings.GITHUB_APP_WEBHOOK_SECRET:
+        return (
+            "This server has no GitHub App webhook secret. "
+            "Set SECONDSHIFT_GITHUB_APP_WEBHOOK_SECRET."
+        )
+    return None
+
+
 def set_trigger_enabled(job: Job, kind: TriggerKind, enabled: bool) -> TriggerChange:
-    """Turn a trigger on or off. The first time on creates its URL and secret."""
+    """Turn a trigger on or off.
+
+    The first time on creates it, with a URL and secret for a webhook trigger.
+    """
     trigger = job_trigger(job, kind)
     if enabled and kind not in job.triggers:
         raise TriggerError(
             f"The job's configuration does not name a {kind} trigger. "
             f"Add triggers: [{kind}] to the job in .secondshift.yaml."
         )
-    if enabled and kind == TriggerKind.GITHUB_PULL_REQUEST:
-        connection = job.repository.github_connection
-        if (
-            not job.repository.is_github
-            or connection is None
-            or connection.auth_strategy != Connection.AuthStrategy.MANAGED
-            or connection.workspace_id != job.workspace_id
-            or not usable_source(connection)
-            or not settings.GITHUB_APP_WEBHOOK_SECRET
-        ):
-            raise TriggerError(
-                "GitHub pull request triggers need a GitHub App connection and webhook."
-            )
+    if (
+        enabled
+        and kind == TriggerKind.GITHUB_PULL_REQUEST
+        and (problem := github_trigger_problem(job))
+    ):
+        raise TriggerError(problem)
     if trigger is None:
         if not enabled:
             raise TriggerError("This trigger is not set up.")
@@ -211,7 +232,7 @@ class HourlyLimitReached(RunRefused):
 
 def run_source(trigger: JobTrigger) -> RunStart:
     if trigger.kind == TriggerKind.GITHUB_PULL_REQUEST:
-        return RunStart.GITHUB_PR
+        return RunStart.GITHUB_PULL_REQUEST
     return RunStart.WEBHOOK
 
 

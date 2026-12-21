@@ -97,7 +97,7 @@ class Run(models.Model):
     commit_sha = models.CharField(max_length=64)
     scheduled_for = models.DateTimeField()
     started_by = models.CharField(
-        max_length=16, choices=[(item.value, item.value.title()) for item in RunStart]
+        max_length=32, choices=[(item.value, item.value.title()) for item in RunStart]
     )
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)

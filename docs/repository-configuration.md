@@ -456,7 +456,8 @@ jobs:
     triggers: [github_pull_request]
 ```
 
-Connect the repository through the [GitHub App webhook setup](github-app.md#receive-pull-request-events),
+The repository must be connected through the GitHub App. A personal access token
+does not work. Follow the [GitHub App webhook setup](github-app.md#receive-pull-request-events),
 then turn on **GitHub pull requests** on the job page. A signed event can
 start a run when a same-repository pull request targeting the followed
 branch is opened, reopened, marked ready, or updated with new commits.
@@ -466,8 +467,11 @@ The run uses the synced job, skill, and approvals from the followed
 branch. The `trigger_payload` tool gives the skill untrusted event data
 with `number`, `base_sha`, and `head_sha`. The trigger provides revision
 metadata only. It does not fetch a diff or post a review comment.
-The hourly cap and one-active-run limit apply. Redelivery of an event
-with an existing run is ignored.
+The hourly cap applies, and each job runs one at a time. An event that
+arrives while the job is running is refused and is not retried, so that
+revision gets no run. The job page lists the refusal. After the run
+finishes, you can redeliver the event from the App's settings on GitHub.
+Redelivery of an event with an existing run is ignored.
 
 ## Deliver reports to a webhook
 

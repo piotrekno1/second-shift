@@ -310,10 +310,15 @@ def run_for_repeat_key(job: Job, key: str, finished_since: datetime) -> Run | No
 
 
 def run_for_github_delivery(job: Job, delivery_key: str) -> Run | None:
-    """Find a run for the same signed delivery, including finished runs."""
+    """Find a run for the same signed delivery, including finished runs.
+
+    A run that never reached the queue does not count, so GitHub can redeliver
+    the event.
+    """
     return (
         runs_with_repeat_key(job, delivery_key)
-        .filter(started_by=RunStart.GITHUB_PR)
+        .filter(started_by=RunStart.GITHUB_PULL_REQUEST)
+        .exclude(ENQUEUE_FAILED)
         .first()
     )
 

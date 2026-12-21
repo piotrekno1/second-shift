@@ -22,7 +22,7 @@ const STARTED_BY: Record<RunStart, string> = {
   schedule: 'Schedule',
   manual: 'Manual',
   webhook: 'Webhook',
-  github_pr: 'GitHub pull request',
+  github_pull_request: 'GitHub pull request',
   mcp: 'MCP client',
 }
 

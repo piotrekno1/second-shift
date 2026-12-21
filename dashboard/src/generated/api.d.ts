@@ -2295,7 +2295,7 @@ export interface components {
      * @description What started a run.
      * @enum {string}
      */
-    RunStart: 'schedule' | 'manual' | 'webhook' | 'github_pr' | 'mcp'
+    RunStart: 'schedule' | 'manual' | 'webhook' | 'github_pull_request' | 'mcp'
     /**
      * SpendEstimateSchema
      * @description The typical and the highest of a job's recent runs, priced now.

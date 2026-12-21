@@ -136,7 +136,7 @@ def test_github_pr_starts_one_review_and_ignores_replay(
     [run_id] = response.json()["run_ids"]
     run = Run.objects.get(pk=run_id)
     assert run.job_id == enabled_trigger.job_id
-    assert run.started_by == RunStart.GITHUB_PR
+    assert run.started_by == RunStart.GITHUB_PULL_REQUEST
     assert run.commit_sha == CONFIG_SHA
     assert run.inputs.payload is not None
     with artifact_storage().open(run.inputs.payload.path) as stored:
@@ -247,3 +247,77 @@ def test_github_trigger_cannot_be_called_through_the_generic_webhook(
     )
     assert response.status_code == 404
     assert queued == []
+
+
+def test_github_redelivery_starts_a_run_after_the_queue_was_down(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def queue_down(run: Run) -> str:
+        raise ConnectionError("queue down")
+
+    queue = "secondshift.runs.orchestration.dispatch.queue_workflow"
+    monkeypatch.setattr(queue, queue_down)
+    assert send(client, event).status_code == 503
+
+    monkeypatch.setattr(queue, lambda run: f"workflow-{run.pk}")
+    response = send(client, event)
+    assert response.status_code == 202, response.content
+    [run_id] = response.json()["run_ids"]
+    assert Run.objects.get(pk=run_id).status == Run.Status.QUEUED
+    assert send(client, event).status_code == 200
+    assert Run.objects.count() == 2
+
+
+def test_github_event_refused_during_a_run_can_be_redelivered(
+    client: Client,
+    enabled_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+) -> None:
+    assert send(client, event).status_code == 202
+    later = {**event, "number": 8}
+    assert send(client, later).status_code == 409
+    assert TriggerEvent.objects.filter(outcome=TriggerEvent.Outcome.REFUSED).exists()
+
+    Run.objects.update(status=Run.Status.SUCCEEDED, finished_at=timezone.now())
+    assert send(client, later).status_code == 202
+    assert len(queued) == 2
+
+
+@pytest.mark.parametrize(
+    ("connection_fields", "webhook_secret", "reason"),
+    [
+        (
+            {"auth_strategy": Connection.AuthStrategy.API_KEY},
+            WEBHOOK_SECRET,
+            "personal access token",
+        ),
+        ({"status": Connection.Status.REVOKED}, WEBHOOK_SECRET, "disconnected"),
+        ({}, "", "webhook secret"),
+    ],
+)
+def test_github_trigger_says_why_it_cannot_be_turned_on(
+    client: Client,
+    owner: AbstractUser,
+    review_job: Job,
+    settings: LazySettings,
+    connection_fields: dict[str, str],
+    webhook_secret: str,
+    reason: str,
+) -> None:
+    settings.GITHUB_APP_WEBHOOK_SECRET = webhook_secret
+    Connection.objects.filter(pk=review_job.repository.github_connection_id).update(
+        **connection_fields
+    )
+    client.force_login(owner)
+    response = client.post(
+        f"/api/jobs/{review_job.pk}/triggers/{TriggerKind.GITHUB_PULL_REQUEST}/enabled",
+        {"enabled": True},
+        content_type="application/json",
+    )
+    assert response.status_code == 409
+    assert reason in response.json()["detail"]
+    assert not JobTrigger.objects.exists()
