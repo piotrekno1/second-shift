@@ -13,7 +13,13 @@ import nightShift from '../assets/night-shift.webp';
   </button>
 </div>
 <style>
-  .mascot { position: relative; }
+  .mascot { position: relative; width: 94%; margin-left: auto; }
+  /* Extend the 1254px square 200px left and 100px below the animation. */
+  .mascot::after {
+    content: ""; position: absolute; top: 0; right: 0; pointer-events: none;
+    width: calc(100% * 1454 / 1254); aspect-ratio: 1454 / 1354;
+    background: url(../assets/monitor.svg) center / contain no-repeat;
+  }
   img { display: block; width: 100%; height: auto; }
   .mascot:has(canvas:not([hidden])) img { opacity: 0; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -23,8 +29,11 @@ import nightShift from '../assets/night-shift.webp';
   }
   button:hover, button:focus-visible { color: var(--amber); }
   button:not([data-paused]) path:last-child, button[data-paused] path:first-child { display: none; }
+  @media (761px <= width <= 1050px) {
+    .mascot { width: 84%; }
+  }
   @media (max-width: 760px) {
-    .mascot { grid-row: 2; width: min(74%, 340px); margin: 0 auto; }
+    .mascot { grid-row: 2; width: min(74%, 340px); margin: 0 auto 6%; left: min(5%, 26px); }
     button { right: -34px; }
   }
 </style>
