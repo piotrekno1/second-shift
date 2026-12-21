@@ -1,7 +1,7 @@
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlencode
 
 from django.conf import settings
 
@@ -26,6 +26,8 @@ from secondshift.runs.models import Run, RunDelivery, Task
 from secondshift.runs.outputs import SavedFile
 from secondshift.runs.reporting.collection import plural
 from secondshift.runs.reporting.slack_markup import slack_markup
+from secondshift.workspaces.access import WORKSPACE_PARAMETER
+from secondshift.workspaces.models import Workspace
 
 STATUS_LABELS = {
     Run.Status.SUCCEEDED: "succeeded",
@@ -53,7 +55,7 @@ def notification_targets(run: Run) -> list[int]:
 
 
 def run_report_payload(run: Run) -> dict[str, Any]:
-    url = run_url(run.pk)
+    url = run_url(run)
     return {
         "event": "run.finished",
         # Slack, Mattermost and Discord (/slack URLs) render this field directly.
@@ -174,6 +176,8 @@ def link_saved_files(run: Run, text: str) -> str:
     """Point links to saved files at their download. Opening one needs a sign-in."""
     saved = {item.name for item in saved_files(run)}
     base = f"{settings.FRONTEND_URL.rstrip('/')}/api/runs/{run.pk}/saved-files/"
+    # The link opens in a browser, which cannot name the workspace in a header.
+    workspace = urlencode({WORKSPACE_PARAMETER: run.task.repository.workspace.slug})
 
     def replace(match: re.Match[str]) -> str:
         name = unquote(match.group(2))
@@ -181,7 +185,7 @@ def link_saved_files(run: Run, text: str) -> str:
             return match.group(0)
         # | and > would end Slack's link syntax early.
         label = re.sub(r"[|<>]", "", match.group(1)).strip() or name
-        return f"<{base}{quote(name)}|{label}>"
+        return f"<{base}{quote(name)}?{workspace}|{label}>"
 
     return OUTPUT_LINK.sub(replace, text)
 
@@ -241,7 +245,7 @@ def sample_run_report_payload() -> dict[str, Any]:
     It uses the same code as real deliveries, so the sample cannot drift.
     """
     finished_at = datetime(2026, 10, 26, 9, 4, tzinfo=UTC)
-    repository = Repository(full_name="acme/web")
+    repository = Repository(full_name="acme/web", workspace=Workspace(slug="acme"))
     job = Job(key="weekly-review", name="Weekly review", repository=repository)
     run = Run(
         pk=128,

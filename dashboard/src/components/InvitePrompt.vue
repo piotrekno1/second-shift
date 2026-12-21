@@ -4,23 +4,27 @@ import { ref } from 'vue'
 import Button from 'primevue/button'
 import { useAppStore } from '../stores/app'
 import { statusLabel } from '../utils/format'
-import { api, errorMessage } from '../services/api'
+import { api, data, errorMessage } from '../services/api'
+import { openWorkspace } from '../services/workspace'
 
 const app = useAppStore()
 const busy = ref(false)
 const error = ref<string | null>(null)
 
-const accept = () => act(() => api.POST('/api/invites/pending/accept'), true)
-const dismiss = () => act(() => api.POST('/api/invites/pending/dismiss'), false)
+// Joining opens the new workspace.
+const accept = () =>
+  act(async () => openWorkspace((await data(api.POST('/api/invites/pending/accept'))).slug))
+const dismiss = () =>
+  act(async () => {
+    await api.POST('/api/invites/pending/dismiss')
+    app.pendingInvite = null
+  })
 
-async function act(action: () => Promise<unknown>, reload: boolean): Promise<void> {
+async function act(action: () => Promise<void>): Promise<void> {
   busy.value = true
   error.value = null
   try {
     await action()
-    // Joining switches workspace, so everything on screen is reloaded.
-    if (reload) window.location.assign('/')
-    else app.pendingInvite = null
   } catch (actionError) {
     error.value = errorMessage(actionError, 'Something went wrong')
     busy.value = false

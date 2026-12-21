@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import EmptyState from '../components/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -39,7 +40,7 @@ watch(
 )
 // Adding a repository brings you back here, to the same skill.
 const addRepository = computed(() => ({
-  path: '/repositories/new',
+  path: workspacePath('/repositories/new'),
   query: { next: route.fullPath },
 }))
 // A skill from Explore keeps its name here, so the page says what you are trying.

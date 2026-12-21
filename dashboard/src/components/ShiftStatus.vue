@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import { useQuery } from '@pinia/colada'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -53,7 +54,7 @@ function railTitle(text: string): string | undefined {
   <div class="shift-status" aria-label="Run activity">
     <RouterLink
       v-if="running"
-      :to="{ path: '/runs', query: { status: 'running' } }"
+      :to="{ path: workspacePath('/runs'), query: { status: 'running' } }"
       class="shift-activity live"
       :title="railTitle(`${running} running`)"
     >
@@ -62,7 +63,7 @@ function railTitle(text: string): string | undefined {
     </RouterLink>
     <RouterLink
       v-if="queued"
-      :to="{ path: '/runs', query: { status: 'queued' } }"
+      :to="{ path: workspacePath('/runs'), query: { status: 'queued' } }"
       class="shift-activity"
       :title="railTitle(`${queued} queued`)"
     >
@@ -71,7 +72,7 @@ function railTitle(text: string): string | undefined {
     </RouterLink>
     <RouterLink
       v-if="!active"
-      to="/runs"
+      :to="workspacePath('/runs')"
       class="shift-activity idle"
       :title="railTitle('No active runs')"
     >

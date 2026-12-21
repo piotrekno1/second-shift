@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
 </script>
@@ -16,7 +17,7 @@ import PageHeader from '../components/PageHeader.vue'
       title="Nothing here"
       text="Check the address, or start again from the overview."
     >
-      <RouterLink to="/" class="primary-action">Go to the overview</RouterLink>
+      <RouterLink :to="workspacePath('/')" class="primary-action">Go to the overview</RouterLink>
     </EmptyState>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import AddRepositoryFlow from '../components/AddRepositoryFlow.vue'
@@ -102,7 +103,7 @@ function jobCount(repository: Repository): string {
     <PageHeader compact title="Repositories" :description="repositoriesSubtitle">
       <RouterLink
         v-if="canAdd && app.repositories.length"
-        to="/repositories/new"
+        :to="workspacePath('/repositories/new')"
         class="primary-action"
         ><AppIcon name="plus" /> Add repository</RouterLink
       >
@@ -138,7 +139,7 @@ function jobCount(repository: Repository): string {
           v-for="repository in visibleRepositories"
           :key="repository.id"
           class="repository-row"
-          :to="`/repositories/${repository.id}`"
+          :to="workspacePath(`/repositories/${repository.id}`)"
           :label="`Open ${repository.display_name}`"
         >
           <template #lead>
@@ -148,7 +149,7 @@ function jobCount(repository: Repository): string {
           </template>
           <!-- The full path is long and shown on the repository page, so the row keeps it in a tooltip. -->
           <RouterLink
-            :to="`/repositories/${repository.id}`"
+            :to="workspacePath(`/repositories/${repository.id}`)"
             class="row-title"
             :title="repository.local_path ?? undefined"
             >{{ repository.display_name }}</RouterLink

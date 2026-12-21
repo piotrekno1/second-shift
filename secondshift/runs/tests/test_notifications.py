@@ -9,10 +9,13 @@ from secondshift.repositories.models import Repository
 from secondshift.runs.constants import RunStart
 from secondshift.runs.models import Run, Task
 from secondshift.runs.reporting.notifications import run_report_payload
+from secondshift.workspaces.models import Workspace
 
 
 def finished_run(status: str, summary: str) -> Run:
-    repository = Repository(full_name="wild-edge/wild-edge")
+    repository = Repository(
+        full_name="wild-edge/wild-edge", workspace=Workspace(slug="wild-edge")
+    )
     job = Job(
         key="weekly-infra-review",
         name="Weekly Infrastructure Review",
@@ -62,7 +65,7 @@ def test_notification_text_puts_status_on_its_own_line(
         "",
         "Couldn't start the sandbox.",
         "",
-        "<https://secondshift.example/runs/2|Open run #2>",
+        "<https://secondshift.example/w/wild-edge/runs/2|Open run #2>",
     ]
 
 
@@ -124,8 +127,8 @@ def test_links_to_saved_files_open_their_download(settings: Any) -> None:
 
     base = "https://secondshift.example/api/runs/2/saved-files"
     assert payload["text"].splitlines()[2] == (
-        f"See <{base}/reports/license%20list.csv|the list>, "
-        f"<{base}/a.csv|ab> and [missing](/outputs/gone.csv)."
+        f"See <{base}/reports/license%20list.csv?workspace=wild-edge|the list>, "
+        f"<{base}/a.csv?workspace=wild-edge|ab> and [missing](/outputs/gone.csv)."
     )
     # The structured summary stays as the agent wrote it.
     assert payload["run"]["summary"].startswith("See [the list](/outputs/")

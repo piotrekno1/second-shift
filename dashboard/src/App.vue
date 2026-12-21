@@ -33,6 +33,8 @@ void router.isReady().then(() =>
     <img src="/secondshift-mark.svg" alt="" class="boot-mark" />
     <img src="/secondshift-wordmark.svg" alt="SecondShift" class="boot-wordmark" />
     <span>{{ app.error ?? 'Starting the shift…' }}</span>
+    <!-- A full load, so the address no longer names the missing workspace. -->
+    <a v-if="app.workspaceMissing" href="/" class="primary-action">Open your workspace</a>
   </div>
   <NoWorkspaceView v-else-if="!app.user?.workspace_slug" />
   <AppShell v-else>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -160,7 +161,7 @@ async function runNow(): Promise<void> {
   const started = await startRun(jobId).catch(() => null)
   // Starting a run from its job means "show me this run". While one is
   // still in progress, that is the run to show.
-  if (started) await router.push(`/runs/${started.id}`)
+  if (started) await router.push(workspacePath(`/runs/${started.id}`))
 }
 
 onMounted(openFromLink)
@@ -176,7 +177,7 @@ useLiveRefresh(
       compact
       :title="job?.name ?? 'Job'"
       :description="detailSubtitle"
-      :parent="{ label: 'Jobs', to: '/jobs' }"
+      :parent="{ label: 'Jobs', to: workspacePath('/jobs') }"
     >
       <Button
         v-if="job && job.cron && !job.removed_at && app.can(Action.EnableJobs)"
@@ -279,7 +280,7 @@ useLiveRefresh(
           <span>Last run</span>
           <RouterLink
             v-if="lastRun"
-            :to="`/runs/${lastRun.id}`"
+            :to="workspacePath(`/runs/${lastRun.id}`)"
             class="job-last-run"
             :title="`${formatDate(lastRun.scheduled_for)} · ${utcTitle(lastRun.scheduled_for)}`"
           >
@@ -307,7 +308,9 @@ useLiveRefresh(
 
           <section class="panel list-panel job-runs-panel">
             <PanelHeader title="Recent runs">
-              <RouterLink :to="{ path: '/runs', query: { job: job.id } }">All runs</RouterLink>
+              <RouterLink :to="{ path: workspacePath('/runs'), query: { job: job.id } }"
+                >All runs</RouterLink
+              >
             </PanelHeader>
             <div v-if="job.recent_runs.length" class="data-list">
               <!-- The outcome strip above uses all 20. The list keeps to the newest 10, and All runs has the rest. -->
@@ -481,9 +484,11 @@ useLiveRefresh(
             <div>
               <dt>Repository</dt>
               <dd>
-                <RouterLink :to="`/repositories/${job.repository_id}`" class="detail-link">{{
-                  job.repository
-                }}</RouterLink>
+                <RouterLink
+                  :to="workspacePath(`/repositories/${job.repository_id}`)"
+                  class="detail-link"
+                  >{{ job.repository }}</RouterLink
+                >
               </dd>
             </div>
             <div>
@@ -520,7 +525,10 @@ useLiveRefresh(
               <dd v-else>
                 Asks for a draft pull request. An owner must turn on
                 <RouterLink
-                  :to="{ path: `/repositories/${job.repository_id}`, hash: '#draft-pull-requests' }"
+                  :to="{
+                    path: workspacePath(`/repositories/${job.repository_id}`),
+                    hash: '#draft-pull-requests',
+                  }"
                   class="detail-link"
                   >Draft pull requests</RouterLink
                 >
@@ -546,7 +554,10 @@ useLiveRefresh(
               <dd v-else>
                 Asks to open issues. An owner must turn on
                 <RouterLink
-                  :to="{ path: `/repositories/${job.repository_id}`, hash: '#issues' }"
+                  :to="{
+                    path: workspacePath(`/repositories/${job.repository_id}`),
+                    hash: '#issues',
+                  }"
                   class="detail-link"
                   >Issues</RouterLink
                 >

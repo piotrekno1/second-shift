@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { withWorkspace, workspacePath } from '../services/workspace'
 import EmptyState from './EmptyState.vue'
 import { useQueryCache } from '@pinia/colada'
 import { computed, onMounted, ref } from 'vue'
@@ -84,7 +85,7 @@ function connectWithToken(): void {
   useToken.value = true
 }
 const appInstallUrl = computed(() =>
-  hasAppSource.value ? '/github/connect/?install=1' : '/github/connect/',
+  withWorkspace(hasAppSource.value ? '/github/connect/?install=1' : '/github/connect/'),
 )
 const search = ref('')
 const options = computed(() =>
@@ -136,7 +137,7 @@ async function showAdded(repositoryId: number): Promise<void> {
     await router.push({ path: '/try', query: { ...next.query, on: String(repositoryId) } })
     return
   }
-  await router.push({ path: `/repositories/${repositoryId}`, query: { added: '1' } })
+  await router.push({ path: workspacePath(`/repositories/${repositoryId}`), query: { added: '1' } })
 }
 
 async function importSource(item: GitHubSource & { key: string }): Promise<void> {
@@ -373,7 +374,9 @@ function chooseDirectory(path: string): void {
         <div v-if="!githubBroken" class="add-repository-footer">
           <span>Schedules stay off until you review the imported jobs.</span>
           <span class="add-repository-links">
-            <a v-if="hasAppSource && githubConfigured" href="/github/connect/?install=1"
+            <a
+              v-if="hasAppSource && githubConfigured"
+              :href="withWorkspace('/github/connect/?install=1')"
               >Missing a repository? Manage access <AppIcon name="open-in-new"
             /></a>
             <a

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -161,7 +162,7 @@ async function removeRepository(): Promise<void> {
     return
   }
   confirmRemove.value = false
-  if (await run('remove', actions.remove)) await router.push('/repositories')
+  if (await run('remove', actions.remove)) await router.push(workspacePath('/repositories'))
 }
 
 async function copyPath(): Promise<void> {
@@ -183,7 +184,7 @@ watch(() => repository.value?.id, reschedule)
       compact
       :title="repository?.display_name ?? 'Repository'"
       :description="repositorySubtitle"
-      :parent="{ label: 'Repositories', to: '/repositories' }"
+      :parent="{ label: 'Repositories', to: workspacePath('/repositories') }"
     >
       <template v-if="repository">
         <Button
@@ -320,7 +321,7 @@ watch(() => repository.value?.id, reschedule)
             Optional:
             <RouterLink
               :to="{
-                path: '/connections',
+                path: workspacePath('/connections'),
                 query: connectionSetupQuery(optionalSetups[0].job, optionalSetups[0].capability),
               }"
               class="need-job"
@@ -333,7 +334,10 @@ watch(() => repository.value?.id, reschedule)
         <div class="repository-setup-actions">
           <RouterLink
             v-if="requiredReviews[0] && app.can(Action.ReviewCapabilities)"
-            :to="{ path: '/jobs', query: { review: String(requiredReviews[0].job.id) } }"
+            :to="{
+              path: workspacePath('/jobs'),
+              query: { review: String(requiredReviews[0].job.id) },
+            }"
             class="primary-action"
             ><AppIcon name="shield-key-outline" /> Review access</RouterLink
           >
@@ -519,7 +523,7 @@ watch(() => repository.value?.id, reschedule)
           <a v-if="manifestUrl" :href="manifestUrl" target="_blank" rel="noopener"
             >View {{ repository.config_path }}</a
           >
-          <RouterLink to="/jobs">All jobs</RouterLink>
+          <RouterLink :to="workspacePath('/jobs')">All jobs</RouterLink>
         </PanelHeader>
         <!-- The same rows as the Jobs page, so a job looks and acts the same in both places. -->
         <JobList v-if="detailedJobs.length" :jobs="detailedJobs" />

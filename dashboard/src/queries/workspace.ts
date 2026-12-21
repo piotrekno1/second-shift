@@ -43,8 +43,3 @@ export const spendQuery = defineQueryOptions((scope: SpendScope) => ({
   key: [Root.spend, scope],
   query: () => data(api.GET('/api/spend', { params: { query: scope } })),
 }))
-
-/** A full reload drops the old workspace's data. Its pages may not exist in the new one. */
-export function openWorkspace(): void {
-  window.location.assign('/')
-}

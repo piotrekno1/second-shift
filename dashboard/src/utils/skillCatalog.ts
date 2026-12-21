@@ -1,3 +1,4 @@
+import { workspacePath } from '../services/workspace'
 // The skills Explore lists. The data lives in catalog/skills.json, in the same
 // format a published catalog will use, so an older SecondShift may one day read
 // a newer catalog. Everything read from it is checked here: an unknown category,
@@ -378,7 +379,7 @@ export function connectLink(
   skillKey: string,
 ): { path: string; query: Record<string, string> } {
   return {
-    path: '/connections',
+    path: workspacePath('/connections'),
     query: { add: WORKS_WITH[service]?.preset ?? 'mcp', skill: skillKey },
   }
 }

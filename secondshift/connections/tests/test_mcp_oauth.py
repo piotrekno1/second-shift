@@ -395,7 +395,7 @@ def test_callback_redirects_with_fixed_codes(
         "/api/connections/oauth/callback", {"state": state, "code": "good-code"}
     )
     assert response["Location"].endswith(
-        "/connections?oauth=connected&capability=metrics"
+        f"/w/{workspace.slug}/connections?oauth=connected&capability=metrics"
     )
     response = client.get(
         "/api/connections/oauth/callback", {"state": state, "code": "good-code"}

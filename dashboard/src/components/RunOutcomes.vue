@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
 import { computed } from 'vue'
@@ -95,7 +96,7 @@ const rateText = computed(() =>
     <ol class="outcome-strip">
       <li v-for="run in outcomes.chronological" :key="run.id">
         <RouterLink
-          :to="`/runs/${run.id}`"
+          :to="workspacePath(`/runs/${run.id}`)"
           class="outcome-mark"
           :class="run.status"
           :title="describe(run)"

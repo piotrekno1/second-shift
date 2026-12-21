@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
 import { useQuery } from '@pinia/colada'
@@ -51,7 +52,7 @@ const inputSections = computed(() =>
       compact
       :title="LABELS[name]"
       :description="DESCRIPTIONS[name]"
-      :parent="{ label: `Run #${runId}`, to: `/runs/${runId}` }"
+      :parent="{ label: `Run #${runId}`, to: workspacePath(`/runs/${runId}`) }"
     >
       <div class="segmented" role="group" aria-label="File view">
         <button

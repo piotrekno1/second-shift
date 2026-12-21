@@ -521,26 +521,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/api/workspaces/current': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Choose Workspace
-     * @description Work in another workspace for the rest of this session.
-     */
-    post: operations['secondshift_workspaces_api_choose_workspace']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/api/invites/pending': {
     parameters: {
       query?: never
@@ -3108,11 +3088,6 @@ export interface components {
       /** Name */
       name: string
     }
-    /** WorkspaceSelectSchema */
-    WorkspaceSelectSchema: {
-      /** Workspace Id */
-      workspace_id: number
-    }
     /** PendingInviteSchema */
     PendingInviteSchema: {
       /** Workspace Name */
@@ -4561,30 +4536,6 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['WorkspaceCreateSchema']
-      }
-    }
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['WorkspaceChoiceSchema']
-        }
-      }
-    }
-  }
-  secondshift_workspaces_api_choose_workspace: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['WorkspaceSelectSchema']
       }
     }
     responses: {

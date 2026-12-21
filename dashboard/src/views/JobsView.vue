@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import EmptyState from '../components/EmptyState.vue'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -150,7 +151,7 @@ function clearFilters(): void {
         title="No repositories yet"
         text="Jobs come from a repository's .secondshift.yaml. Add one to see its jobs here."
       >
-        <RouterLink to="/" class="detail-link">Open setup</RouterLink>
+        <RouterLink :to="workspacePath('/')" class="detail-link">Open setup</RouterLink>
       </EmptyState>
       <EmptyState
         v-else

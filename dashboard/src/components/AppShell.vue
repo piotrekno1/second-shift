@@ -8,6 +8,7 @@ import AgentTokenSetup from './AgentTokenSetup.vue'
 import { useAgentConnectionStore } from '../stores/agentConnection'
 import type { MenuItem } from 'primevue/menuitem'
 import { signOut } from '../services/api'
+import { workspacePage, workspacePath } from '../services/workspace'
 import { DOCS_HOME_URL } from '../utils/docs'
 import { SIGN_IN_PATH } from '../utils/signIn'
 import { sidebarNotes } from '../utils/readiness'
@@ -56,19 +57,24 @@ const groups = computed<{ label: string; items: NavItem[] }[]>(() => [
   {
     label: 'Operate',
     items: [
-      { label: 'Overview', to: '/', icon: 'view-dashboard-outline', note: '' },
+      { label: 'Overview', to: workspacePath('/'), icon: 'view-dashboard-outline', note: '' },
       // Before anyone has a skill, Explore is where they start, so it comes first.
       { label: 'Explore', to: '/explore', icon: 'compass', note: '', also: ['/try'] },
-      { label: 'Repositories', to: '/repositories', icon: 'source-repository', note: '' },
+      {
+        label: 'Repositories',
+        to: workspacePath('/repositories'),
+        icon: 'source-repository',
+        note: '',
+      },
       {
         label: 'Jobs',
-        to: '/jobs',
+        to: workspacePath('/jobs'),
         icon: 'calendar-clock-outline',
         note: notes.value.jobs?.text ?? '',
         tone: notes.value.jobs?.tone,
       },
-      { label: 'Runs', to: '/runs', icon: 'play-circle-outline', note: '' },
-      { label: 'Spend', to: '/spend', icon: 'currency-usd', note: '' },
+      { label: 'Runs', to: workspacePath('/runs'), icon: 'play-circle-outline', note: '' },
+      { label: 'Spend', to: workspacePath('/spend'), icon: 'currency-usd', note: '' },
     ],
   },
   {
@@ -76,35 +82,37 @@ const groups = computed<{ label: string; items: NavItem[] }[]>(() => [
     items: [
       {
         label: 'Models',
-        to: '/models',
+        to: workspacePath('/models'),
         icon: 'creation-outline',
         note: notes.value.models?.text ?? '',
         tone: notes.value.models?.tone,
       },
       {
         label: 'Connections',
-        to: '/connections',
+        to: workspacePath('/connections'),
         icon: 'connection',
         note: notes.value.connections?.text ?? '',
         tone: notes.value.connections?.tone,
       },
-      { label: 'Settings', to: '/settings', icon: 'cog-outline', note: '' },
+      { label: 'Settings', to: workspacePath('/settings'), icon: 'cog-outline', note: '' },
     ],
   },
 ])
 
 // The section a page belongs to, so /runs/12 still marks Runs.
-const current = computed(() =>
-  groups.value
+const current = computed(() => {
+  const page = workspacePage(route.path)
+  return groups.value
     .flatMap((group) => group.items)
-    .find((item) =>
-      item.to === '/'
-        ? route.path === '/'
-        : [item.to, ...(item.also ?? [])].some(
-            (path) => route.path === path || route.path.startsWith(`${path}/`),
-          ),
-    ),
-)
+    .find((item) => {
+      const itemPage = workspacePage(item.to)
+      return itemPage === '/'
+        ? page === '/'
+        : [itemPage, ...(item.also ?? [])].some(
+            (path) => page === path || page.startsWith(`${path}/`),
+          )
+    })
+})
 
 // The drawer on small screens closes on navigation, on Escape and on a tap outside it.
 // It also closes when the window grows past the drawer layout.
@@ -169,7 +177,7 @@ async function handleSignOut(): Promise<void> {
 <template>
   <div class="app-shell">
     <header class="mobile-bar">
-      <RouterLink to="/" class="mobile-brand"
+      <RouterLink :to="workspacePath('/')" class="mobile-brand"
         ><img src="/secondshift-mark.svg" alt="" /><strong>{{
           app.user?.workspace_name ?? 'SecondShift'
         }}</strong></RouterLink

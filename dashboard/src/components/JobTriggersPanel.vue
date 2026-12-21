@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PageNotice from './PageNotice.vue'
 import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
@@ -269,7 +270,10 @@ defineExpose({ load })
           <li v-for="event in trigger.events" :key="event.id">
             <StatusPill :status="eventOutcome(event).status" :label="eventOutcome(event).label" />
             <span class="job-trigger-reason">
-              <RouterLink v-if="event.run_id" :to="`/runs/${event.run_id}`" class="detail-link"
+              <RouterLink
+                v-if="event.run_id"
+                :to="workspacePath(`/runs/${event.run_id}`)"
+                class="detail-link"
                 >Run #{{ event.run_id }}</RouterLink
               >
               <template v-else>{{ event.reason }}</template>

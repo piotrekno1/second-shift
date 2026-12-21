@@ -68,10 +68,6 @@ class WorkspaceChoiceSchema(Schema):
     current: bool
 
 
-class WorkspaceSelectSchema(Schema):
-    workspace_id: int
-
-
 class WorkspaceCreateSchema(Schema):
     name: str = Field(max_length=160)
 

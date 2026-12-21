@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspacePath } from '../services/workspace'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import ListRow from '../components/ListRow.vue'
@@ -666,7 +667,7 @@ onMounted(async () => {
       </RouterLink>
       <RouterLink
         v-if="returnReview"
-        :to="{ path: '/jobs', query: { review: returnReview } }"
+        :to="{ path: workspacePath('/jobs'), query: { review: returnReview } }"
         class="secondary-action"
       >
         <AppIcon name="arrow-left" /> Back to {{ returnJob || 'job review' }}
@@ -735,7 +736,7 @@ onMounted(async () => {
                 >{{ kindLabel(need.kind) }} · {{ need.required ? 'required' : 'optional' }} for
                 <template v-for="(job, index) in need.jobs" :key="job.job_id"
                   ><template v-if="index">, </template
-                  ><RouterLink :to="`/jobs/${job.job_id}`" class="need-job">{{
+                  ><RouterLink :to="workspacePath(`/jobs/${job.job_id}`)" class="need-job">{{
                     needJobLabel(need, job)
                   }}</RouterLink></template
                 ></span
@@ -856,8 +857,8 @@ onMounted(async () => {
               <RouterLink
                 :to="
                   app.can(Action.AddGitHubRepositories)
-                    ? '/repositories/new?source=github'
-                    : '/repositories'
+                    ? workspacePath('/repositories/new?source=github')
+                    : workspacePath('/repositories')
                 "
                 >Repositories</RouterLink
               >, with the GitHub App or a personal token.
@@ -929,7 +930,10 @@ onMounted(async () => {
                     >{{ sourceAuthLabel(connection.auth) }} ·
                     <RouterLink
                       v-if="sourceRepositories(connection).length > REPOSITORIES_NAMED"
-                      :to="{ path: '/repositories', query: { account: connection.id } }"
+                      :to="{
+                        path: workspacePath('/repositories'),
+                        query: { account: connection.id },
+                      }"
                       class="need-job"
                       >{{ repositoriesLine(connection) }}</RouterLink><template v-else>{{
                       repositoriesLine(connection)
@@ -990,7 +994,7 @@ onMounted(async () => {
                         ><code>{{ need.binding }}</code> for </template
                       ><template v-for="(job, jobIndex) in need.jobs" :key="job.job_id"
                         ><template v-if="jobIndex">, </template
-                        ><RouterLink :to="`/jobs/${job.job_id}`" class="need-job">{{
+                        ><RouterLink :to="workspacePath(`/jobs/${job.job_id}`)" class="need-job">{{
                           job.job_name
                         }}</RouterLink
                         ><template v-if="need.required && !job.required">
