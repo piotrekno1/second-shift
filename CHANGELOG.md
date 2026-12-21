@@ -7,6 +7,14 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+### Fixed
+
+- The dashboard opens the workspace you used last, also after you sign out
+  or on another device. Before, it went back to the first workspace you
+  joined.
+- Adding GitHub repositories adds them to the workspace you started from,
+  even if you switch workspace before GitHub sends you back.
+
 ## 0.2.0
 
 ### New

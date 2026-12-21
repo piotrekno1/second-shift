@@ -6,7 +6,7 @@ import time
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.decorators.http import require_GET
@@ -15,7 +15,13 @@ from secondshift.connections.github import link_installations
 from secondshift.github import installations
 from secondshift.github.app import configured
 from secondshift.github.errors import GitHubError
-from secondshift.workspaces.access import AccessDenied, Action, require
+from secondshift.workspaces.access import (
+    AccessDenied,
+    Action,
+    WorkspaceNotFound,
+    require,
+    select_workspace,
+)
 
 STATE_KEY = "secondshift.github_installation"
 
@@ -23,8 +29,11 @@ STATE_KEY = "secondshift.github_installation"
 @login_required
 @require_GET
 def github_start(request: HttpRequest) -> HttpResponse:
+    """The dashboard links here with ?workspace=<slug>, the workspace to add to."""
     try:
         workspace = require(request, Action.ADD_GITHUB_REPOSITORIES)
+    except WorkspaceNotFound as error:
+        raise Http404 from error
     except AccessDenied as error:
         raise PermissionDenied(str(error)) from error
     if not configured():
@@ -43,21 +52,22 @@ def github_start(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_GET
 def github_callback(request: HttpRequest) -> HttpResponse:
-    try:
-        workspace = require(request, Action.ADD_GITHUB_REPOSITORIES)
-    except AccessDenied as error:
-        raise PermissionDenied(str(error)) from error
     pending = request.session.get(STATE_KEY, {})
     state = request.GET.get("state", "")
     if (
         not state
         or not secrets.compare_digest(state, pending.get("state", ""))
-        or pending.get("workspace") != workspace.pk
         or time.time() - pending.get("time", 0) > 600
+        # GitHub's redirect names no workspace: use the one the flow started in.
+        or select_workspace(request, pending.get("workspace", 0)) is None
     ):
         return HttpResponseBadRequest(
             "GitHub authorization expired or does not match this workspace."
         )
+    try:
+        workspace = require(request, Action.ADD_GITHUB_REPOSITORIES)
+    except AccessDenied as error:
+        raise PermissionDenied(str(error)) from error
     if request.GET.get("setup_action") == "request":
         request.session.pop(STATE_KEY, None)
         return HttpResponseBadRequest(

@@ -33,6 +33,7 @@ from secondshift.repositories.tests.test_local import (
     commit_configuration,
     create_local_repository,
 )
+from secondshift.workspaces.access import WORKSPACE_HEADER, WORKSPACE_PARAMETER
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import WorkspaceMembership
 from secondshift.workspaces.tests.factories import make_user
@@ -147,6 +148,44 @@ def test_callback_expiry_and_workspace_binding(
         ).status_code
         == 400
     )
+
+
+def test_callback_adds_to_the_workspace_the_flow_started_in(
+    owner_client: Any, workspace: Any, app_settings: Any, monkeypatch: Any
+) -> None:
+    owner = get_user_model().objects.get(username="owner")
+    other = create_workspace("Other", "other", owner)
+    owner_client.get("/github/connect/", {WORKSPACE_PARAMETER: other.slug})
+    state = owner_client.session[STATE_KEY]["state"]
+    # Another tab works in the first workspace meanwhile.
+    owner_client.get("/api/me", headers={WORKSPACE_HEADER: workspace.slug})
+    monkeypatch.setattr(
+        rest,
+        "request_payload",
+        Mock(
+            side_effect=[
+                {"access_token": "user-secret"},
+                {
+                    "installations": [
+                        {"id": 42, "app_id": 123, "account": {"login": "allowed"}}
+                    ]
+                },
+            ]
+        ),
+    )
+
+    result = owner_client.get("/github/callback/", {"state": state, "code": "code"})
+
+    assert result.status_code == 302
+    assert Connection.objects.get().workspace == other
+
+
+def test_start_in_a_workspace_you_are_not_in_is_not_found(
+    owner_client: Any, workspace: Any, app_settings: Any
+) -> None:
+    create_workspace("Theirs", "theirs", make_user("stranger"))
+    response = owner_client.get("/github/connect/", {WORKSPACE_PARAMETER: "theirs"})
+    assert response.status_code == 404
 
 
 def test_available_repositories_enforces_workspace(
