@@ -145,28 +145,36 @@ connection from that runner to a Namespace VM.
 
 ## What we verified
 
-We tested the original two-token template on a Railway trial with the
-`0.2.0rc4` image. A read-only task ran over WebSockets in a fresh Namespace VM
-and reported `/workspace` and a README size of 4,714 bytes, which matched Git.
-The dashboard's report endpoint returned the stored report from the private
-Railway bucket, and its checksum matched the run record.
-
-We also tested a single token against a live Namespace VM. The runner created
-the VM, connected over WebSockets, ran setup and commands, collected a report
-and changes, and deleted the VM.
+On a Railway trial, we upgraded an existing project from two tokens to one,
+then deployed the one-token template into a clean project. Manual and
+scheduled tasks ran in Namespace VMs. The private reports opened after sign-in
+and matched the stored checksums. We also verified recovery after credential
+and service failures and checked that completed and canceled runs released
+their VMs.
 
 ## Upgrades
 
-If you previously used two tokens, replace the runner token with a
-[combined token](#create-a-namespace-token), set
-`SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT=websocket` and remove the separate
-ingress credential when upgrading the runner. Verify a task before revoking
-the old tokens.
+Back up the databases and preserve the generated keys, volumes, and report
+bucket. Update `web`, `gateway`, `worker`, and `runner` to the same image
+version. Leave PostgreSQL on its existing image.
 
+If you deployed with the CLI, preview the plan from the matching release
+checkout. If the plan proposes replacing a volume, service, or bucket, stop
+and update the four image pins in the Railway dashboard instead. For projects
+created with the deploy button, update the image pins in the dashboard and
+apply the staged changes together.
+
+If you previously used two tokens, edit the runner in the same rollout:
+
+1. Set and seal `SECONDSHIFT_RUNNER_NAMESPACE_TOKEN` to a
+   [combined token](#create-a-namespace-token).
+2. Set `SECONDSHIFT_RUNNER_NAMESPACE_TRANSPORT=websocket` and remove the
+   separate `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN` variable.
+3. If the custom Start Command exports `SECONDSHIFT_RUNNER_NAMESPACE_INGRESS_TOKEN`,
+   remove that export. Keep the command that prepares the runner volume and
+   starts Gunicorn as the application user.
+
+After deploying, check `/-/health/`, open an earlier report, and complete a
+[read-only Namespace task](#first-run) before revoking the old tokens.
 Subscription agents that read webhook payloads need a separate read-only
 bucket key on the gateway.
-
-When upgrading, preview the plan from the matching release checkout. The
-configuration reads the image pin from the hosted Compose example and the
-sandbox images from the shared runner defaults. Preserve the generated keys
-and volumes.
