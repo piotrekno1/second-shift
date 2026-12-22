@@ -14,7 +14,7 @@ from secondshift.github.webhooks import (
 from secondshift.jobs.dao import pull_request_jobs
 from secondshift.jobs.models import Job
 from secondshift.runs.dao import run_for_review
-from secondshift.runs.inputs import PullRequestPayload
+from secondshift.runs.pull_request import review_request
 from secondshift.runs.services import RunRefused
 from secondshift.triggers.dao import (
     pull_request_trigger,
@@ -35,11 +35,6 @@ REVIEW_ACTIONS = frozenset({"opened", "reopened", "ready_for_review", "synchroni
 # A review that still waits is no longer wanted after these.
 WITHDRAW_ACTIONS = frozenset({"closed", "converted_to_draft"})
 NO_RUNS_STARTED = "No review runs started."
-# Keeps the whole payload under TRIGGER_PAYLOAD_MAX_BYTES, even when every
-# character is escaped in JSON.
-MAX_TITLE_CHARS = 256
-MAX_DESCRIPTION_CHARS = 10_000
-DESCRIPTION_CUT = "\n[... description cut by SecondShift ...]"
 
 
 def should_review(event: GitHubPullRequestEvent) -> bool:
@@ -67,27 +62,14 @@ def review_key(event: GitHubPullRequestEvent) -> str:
     return f"pull/{event.number}@{event.pull_request.head_sha}"
 
 
-def shortened(description: str) -> str:
-    if len(description) <= MAX_DESCRIPTION_CHARS:
-        return description
-    return description[:MAX_DESCRIPTION_CHARS] + DESCRIPTION_CUT
-
-
-def review_request(event: GitHubPullRequestEvent) -> TriggerRequest:
+def event_request(event: GitHubPullRequestEvent) -> TriggerRequest:
     """What a run gets, and how the queue knows the pull request and its commit."""
-    pull_request = event.pull_request
-    payload = PullRequestPayload(
-        number=event.number,
-        title=pull_request.title[:MAX_TITLE_CHARS],
-        description=shortened(pull_request.body or ""),
-        base_sha=pull_request.base_sha,
-        head_sha=pull_request.head_sha,
-    )
+    request = review_request(event.number, event.pull_request)
     return TriggerRequest(
-        payload.model_dump_json().encode(),
+        request.body,
         repeat_key=review_key(event),
-        subject=f"pull/{event.number}",
-        occurred_at=pull_request.updated_at,
+        subject=request.subject,
+        occurred_at=request.occurred_at,
         name=f"Pull request #{event.number}",
         replaces_run=True,
     )
@@ -152,7 +134,7 @@ def receive_github(
     if event is None:
         return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
 
-    request = review_request(event)
+    request = event_request(event)
     triggers = [pull_request_trigger(job) for job in jobs_for(event)]
     if event.action in WITHDRAW_ACTIONS:
         for trigger in triggers:

@@ -137,6 +137,7 @@ def serialize_job(
         capabilities=capabilities,
         last_run=last_run(job),
         triggers=job.triggers,
+        comment_on_pull_request=job.comment_on_pull_request,
         spend_ceiling=serialize_ceiling(ceiling) if ceiling else None,
     )
 
@@ -178,7 +179,6 @@ def serialize_job_detail(job: Job, can_edit_limits: bool) -> JobDetailSchema:
         open_issues=OpenIssuesSchema(**issues.model_dump())
         if (issues := job.issue_settings)
         else None,
-        comment_on_pull_request=job.comment_on_pull_request,
         on_github=is_github,
         github_writes_allowed=job.repository.accepts_github_writes,
         repository_revision=job.repository.config_sha,

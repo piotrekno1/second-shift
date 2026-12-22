@@ -161,7 +161,7 @@ def test_the_session_mounts_the_changes_and_the_prompt_says_so(
     run = Run.objects.get(pk=run.pk)
     assert run.inputs.payload is not None
     prompt = run_prompt(run)
-    assert "Pull request #7 at commit cccccccccccc" in prompt
+    assert "pull request #7 at commit cccccccccccc" in prompt
     assert "/pull_request/diff.patch" in prompt
     assert "1 changed files were too large" in prompt
     # The author's own words reach the agent as files, never as the prompt.

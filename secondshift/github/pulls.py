@@ -1,10 +1,12 @@
-"""Open draft pull requests and read their state through the REST API."""
+"""Open draft pull requests and read them through the REST API."""
 
-from dataclasses import dataclass
 from typing import Any
+
+from pydantic import ValidationError
 
 from secondshift.github.errors import GitHubError
 from secondshift.github.rest import GITHUB_API_URL, parsed, reason, send
+from secondshift.github.webhooks import GitHubPullRequest
 
 # GitHub refuses a longer description.
 MAX_BODY_CHARS = 60_000
@@ -39,23 +41,14 @@ def open_draft(
     raise GitHubError(f"GitHub did not open the pull request: {reason(created)}")
 
 
-@dataclass(frozen=True)
-class PullRequestState:
-    open: bool
-    head_sha: str
-
-
-def pull_request_state(token: str, full_name: str, number: int) -> PullRequestState:
-    """Whether the pull request is open, and its latest commit."""
+def read_pull_request(token: str, full_name: str, number: int) -> GitHubPullRequest:
     response = send("GET", f"{GITHUB_API_URL}/repos/{full_name}/pulls/{number}", token)
     if response.status_code != 200:
         raise GitHubError(f"GitHub could not read the pull request: {reason(response)}")
-    payload = parsed(response)
-    head = payload.get("head") if isinstance(payload, dict) else None
-    head_sha = head.get("sha") if isinstance(head, dict) else None
-    if not isinstance(payload, dict) or not isinstance(head_sha, str):
-        raise GitHubError("GitHub returned an invalid pull request.")
-    return PullRequestState(open=payload.get("state") == "open", head_sha=head_sha)
+    try:
+        return GitHubPullRequest.model_validate(parsed(response))
+    except ValidationError:
+        raise GitHubError("GitHub returned an invalid pull request.") from None
 
 
 def checked(payload: object) -> dict[str, Any]:

@@ -110,7 +110,7 @@ An ID from another workspace is reported as not found.
 | `inspect_skill` | `run` | `repository`, `path`, `ref?`, `repository_id?` | A skill from another GitHub repository, pinned to a commit: its `SKILL.md` text and the MCP tools it names, each with its status in this workspace. |
 | `submit_task` | `run` | `repository_id`, `definition`, `idempotency_key`, `revision?`, `input?`, `not_before?`, `pull_request?` | The assignment ID, `run` details and whether a new run was accepted. |
 | `stop_run` | `run` | `run_id` | Stop a queued or running run. Its sandbox is removed and it ends as canceled. |
-| `run_job` | `run` | `job_id` | The new run's ID and status. Poll `get_run` to follow it. |
+| `run_job` | `run` | `job_id`, `pull_request?`, `comment?` | The new run's ID and status. Poll `get_run` to follow it. |
 | `sync_repository` | `run` | `repository_id` | The synced commit, whether the manifest is valid, and the repository's jobs. |
 
 `run_job` follows the same rules as **Run now** in the dashboard. It fails
@@ -121,6 +121,10 @@ connected, or a required capability is not approved.
 returns that run's ID instead, so the agent can follow it with `get_run`. An
 agent stuck in a loop cannot queue runs faster than they finish. **Run now**
 follows the same rule.
+
+A job started by pull requests needs `pull_request`, the number of an open one.
+The run reviews its latest commit. It posts the review there only with
+`comment: true`, and only if the job comments on pull requests.
 
 ### Standalone tasks
 

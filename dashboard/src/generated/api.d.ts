@@ -1980,6 +1980,8 @@ export interface components {
       last_run: components['schemas']['LastRunSchema'] | null
       /** Triggers */
       triggers: components['schemas']['TriggerKind'][]
+      /** Comment On Pull Request */
+      comment_on_pull_request: boolean
       spend_ceiling: components['schemas']['SpendCeilingSchema'] | null
     }
     /** LastRunSchema */
@@ -2063,6 +2065,8 @@ export interface components {
       last_run: components['schemas']['LastRunSchema'] | null
       /** Triggers */
       triggers: components['schemas']['TriggerKind'][]
+      /** Comment On Pull Request */
+      comment_on_pull_request: boolean
       spend_ceiling: components['schemas']['SpendCeilingSchema'] | null
       spend_estimate: components['schemas']['SpendEstimateSchema'] | null
       /** Key */
@@ -2082,8 +2086,6 @@ export interface components {
       /** Open Pull Request */
       open_pull_request: boolean
       open_issues: components['schemas']['OpenIssuesSchema'] | null
-      /** Comment On Pull Request */
-      comment_on_pull_request: boolean
       /** On Github */
       on_github: boolean
       /** Github Writes Allowed */
@@ -2754,6 +2756,13 @@ export interface components {
       detail: string
       /** Run Id */
       run_id: number
+    }
+    /** RunNowSchema */
+    RunNowSchema: {
+      /** Pull Request */
+      pull_request?: number | null
+      /** Comment */
+      comment?: boolean
     }
     /**
      * ApprovedIssuesManifest
@@ -4270,7 +4279,11 @@ export interface operations {
       }
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['RunNowSchema'] | null
+      }
+    }
     responses: {
       /** @description OK */
       200: {

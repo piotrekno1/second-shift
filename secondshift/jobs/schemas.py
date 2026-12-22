@@ -140,6 +140,8 @@ class JobSchema(Schema):
     last_run: LastRunSchema | None
     # Trigger kinds the configuration names, such as "webhook".
     triggers: list[TriggerKind]
+    # The configuration asks to post each review on its pull request.
+    comment_on_pull_request: bool
     # The most the next run can spend. None with nothing to run it.
     spend_ceiling: SpendCeilingSchema | None
 
@@ -177,8 +179,6 @@ class JobDetailSchema(JobSchema):
     open_pull_request: bool
     # The configuration asks to open the issues each run proposes. None if not.
     open_issues: OpenIssuesSchema | None
-    # The configuration asks to post each review on its pull request.
-    comment_on_pull_request: bool
     # The repository is on GitHub, and an owner lets its jobs write there.
     on_github: bool
     github_writes_allowed: bool

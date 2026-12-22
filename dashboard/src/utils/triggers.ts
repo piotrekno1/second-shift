@@ -84,6 +84,17 @@ export function eventOutcome(event: TriggerEvent): { status: string; label: stri
   return OUTCOMES[event.outcome] ?? OUTCOMES.refused
 }
 
+/** Run now on this job asks which pull request to review. */
+export function reviewsPullRequests(job: { triggers: readonly string[] }): boolean {
+  return job.triggers.includes('github_pull_request')
+}
+
+/** Read a pull request number, as 42 or #42. Anything else is null. */
+export function parsePullRequest(draft: string): number | null {
+  const match = /^#?([1-9]\d{0,8})$/.exec(draft.trim())
+  return match ? Number(match[1]) : null
+}
+
 /** Read the runs-per-hour field. Empty means the server default. */
 export function parseRunsPerHour(
   draft: string,

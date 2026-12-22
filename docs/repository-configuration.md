@@ -485,8 +485,8 @@ jobs:
 Keep the default of 1 for a job that reads its own [history](#run-history) or
 opens issues. Runs side by side do not see each other's results.
 
-- Only triggers start runs side by side. **Run now** and schedules still need
-  the job to have no run going.
+- Only triggers and **Run now** on a pull request start runs side by side. Other
+  runs need the job to have no run going.
 - One pull request never has two reviews at once. Neither does one event with a
   `repeat_key`. Webhook requests without a key run one at a time.
 - The server also limits [how many runs a worker takes](sandbox.md), 2 by
@@ -512,6 +512,12 @@ once for the server. The job needs no other setup, and its page says if
 something is missing. A signed event can start a run when a same-repository pull request targeting the followed
 branch is opened, reopened, marked ready, or updated with new commits.
 Drafts, forks, and the App's own activity are ignored.
+
+**Run now** asks for a pull request number and reviews its latest commit. Use it
+to try a job or to repeat a failed review. It takes open pull requests into the
+followed branch, also drafts, but not forks. It works without the App's webhook,
+and with a token that has read access to Pull requests. The report stays in
+SecondShift unless you choose to post it.
 
 The run uses the synced job, skill, and approvals from the followed
 branch. The report stays in SecondShift unless the job
@@ -583,7 +589,8 @@ Nothing is posted when:
 
 - the pull request got newer commits during the run, or is no longer open
 - the run failed or was stopped. An earlier comment stays, with its own commit
-- someone started the job with **Run now**, a schedule or a webhook
+- the job ran on a schedule or from a webhook
+- someone used **Run now** without choosing to post the review
 
 The run page says what happened and links the comment. If posting failed, choose
 **Retry** there. It sends the stored report again without running the agent, and

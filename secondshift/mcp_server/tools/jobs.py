@@ -12,6 +12,7 @@ from secondshift.mcp_server.schemas import (
     JobListResult,
     JobResult,
     JobSummary,
+    RunJobArguments,
     RunStartResult,
 )
 from secondshift.mcp_server.tools_registry import call_request, register_tool
@@ -81,18 +82,27 @@ def get_job(context: ToolContext, arguments: JobArguments) -> JobResult:
     description=(
         "Start a run of an approved job, like Run now. While the job already "
         "has a queued or running run, no new run starts and that run is "
-        "returned. Follow it with get_run. Needs a token with the run scope."
+        "returned. Follow it with get_run. A job started by pull requests "
+        "takes pull_request, the number of an open one, and reviews its "
+        "latest commit. comment posts that review on it, if the job does so. "
+        "Needs a token with the run scope."
     ),
-    arguments_model=JobArguments,
+    arguments_model=RunJobArguments,
     result_model=RunStartResult,
     read_only=False,
 )
-def run_job(context: ToolContext, arguments: JobArguments) -> RunStartResult:
+def run_job(context: ToolContext, arguments: RunJobArguments) -> RunStartResult:
     request = call_request(context)
     job = job_for_request(request, arguments.job_id)
     require(request, Action.RUN_JOBS)
     try:
-        run = start_manual_run(job, submitted_by=request.user, started_by=RunStart.MCP)
+        run = start_manual_run(
+            job,
+            submitted_by=request.user,
+            started_by=RunStart.MCP,
+            pull_request=arguments.pull_request,
+            comment=arguments.comment,
+        )
     except RunInProgress as error:
         return RunStartResult(
             run_id=error.run.pk,

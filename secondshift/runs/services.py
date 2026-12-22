@@ -1,17 +1,23 @@
 """Create runs from job policy, whether started by cron, by hand or by a trigger."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
 
+from secondshift.github import credentials
+from secondshift.github.errors import GitHubError
+from secondshift.github.pulls import read_pull_request
 from secondshift.jobs.dao import lock_job
 from secondshift.jobs.execution_plan import ExecutionPlan
+from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import JOB_REMOVED, Job
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.readiness import execution_problems
+from secondshift.repositories.github.access import github_access
 from secondshift.runs.artifacts import store_run_payload
 from secondshift.runs.comment_delivery import record_pending_comment
 from secondshift.runs.constants import RunStart
@@ -31,6 +37,7 @@ from secondshift.runs.issue_delivery import record_pending_issues
 from secondshift.runs.models import Run, Task
 from secondshift.runs.orchestration.dispatch import enqueue_run
 from secondshift.runs.publishing import record_pending_pull_request
+from secondshift.runs.pull_request import review_request
 
 
 class RunRefused(Exception):
@@ -109,7 +116,8 @@ def blocking_run(job: Job, request: RunRequest | None) -> Run | None:
     """The unfinished run that keeps this one from starting, or None.
 
     Trigger requests about different things may run side by side, up to the
-    job's max_parallel_runs. Any other start needs the job to be idle.
+    job's max_parallel_runs. So may pull requests someone asked to review. Any
+    other start needs the job to be idle.
     """
     if request is None or active_run_count(job) >= job.max_parallel_runs:
         return latest_active_run(job)
@@ -149,6 +157,10 @@ def admit_run(
         execution_plan = build_execution_plan(job)
         if not execution_plan.ready:
             raise RunNotReady(execution_problems(job.repository, execution_plan))
+        if request is not None and not request.comment:
+            execution_plan = execution_plan.model_copy(
+                update={"comment_on_pull_request": False}
+            )
         run = create_run(
             job,
             timezone.now(),
@@ -216,11 +228,47 @@ def create_scheduled_run(
         return create_run(job, scheduled_for, workflow_id=workflow_id)
 
 
+def requested_review(job: Job, number: int, comment: bool) -> RunRequest:
+    """The review someone asked for by number, under the rules events follow."""
+    if TriggerKind.GITHUB_PULL_REQUEST not in job.triggers:
+        raise RunRefused("This job does not review pull requests.")
+    repository = job.repository
+    if not repository.is_github:
+        raise RunRefused("Local repositories have no pull requests.")
+    try:
+        access = github_access(repository, credentials.PULL_REQUESTS_READ)
+        pull_request = read_pull_request(access.token, access.full_name, number)
+    except GitHubError as error:
+        raise RunRefused(str(error)) from error
+    if pull_request.state != "open":
+        raise RunRefused(f"Pull request #{number} is not open.")
+    if pull_request.head_repository != pull_request.base_repository:
+        raise RunRefused("Pull requests from forks are not reviewed.")
+    if pull_request.branch != repository.default_branch:
+        raise RunRefused(
+            f"Pull request #{number} targets {pull_request.branch}. "
+            f"This job reviews pull requests into {repository.default_branch}."
+        )
+    return replace(review_request(number, pull_request), comment=comment)
+
+
 def start_manual_run(
     job: Job,
     *,
     submitted_by: User | None = None,
     started_by: RunStart = RunStart.MANUAL,
+    pull_request: int | None = None,
+    comment: bool = False,
 ) -> Run:
-    """Run now, from the dashboard or an MCP client."""
-    return start_run(job, started_by, submitted_by=submitted_by)
+    """Run now, from the dashboard or an MCP client.
+
+    With a pull request number, the run reviews it at its latest commit and
+    posts the job's comment only when asked to.
+    """
+    if pull_request is not None:
+        request = requested_review(job, pull_request, comment)
+    elif TriggerKind.GITHUB_PULL_REQUEST in job.triggers and not job.cron:
+        raise RunRefused("This job reviews pull requests. Give it the number of one.")
+    else:
+        request = None
+    return start_run(job, started_by, request, submitted_by=submitted_by)

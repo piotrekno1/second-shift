@@ -9,7 +9,7 @@ from django.utils import timezone
 from secondshift.connections.models import Connection
 from secondshift.connections.tests.factories import connect_model
 from secondshift.github.errors import GitHubError
-from secondshift.github.pulls import PullRequestState
+from secondshift.github.webhooks import GitHubPullRequest
 from secondshift.jobs.models import Job
 from secondshift.repositories.github.access import GitHubAccess
 from secondshift.repositories.models import Repository
@@ -30,11 +30,26 @@ SECOND_SHA = "c" * 40
 REPORT = "Rename it in [a.py](/pull_request/files/src/a.py:3)."
 
 
+def pull_request(head_sha: str, state: str = "open") -> GitHubPullRequest:
+    return GitHubPullRequest.model_validate(
+        {
+            "user": {"login": "contributor"},
+            "draft": False,
+            "state": state,
+            "updated_at": "2026-12-21T10:00:00Z",
+            "base": {"ref": "main", "repo": {"id": 42}, "sha": "a" * 40},
+            "head": {"ref": "fix", "repo": {"id": 42}, "sha": head_sha},
+            "title": "Raise the price",
+            "body": "Costs went up.",
+        }
+    )
+
+
 class GitHub:
     """One open pull request, and the comments SecondShift leaves on it."""
 
     def __init__(self) -> None:
-        self.state = PullRequestState(open=True, head_sha=FIRST_SHA)
+        self.state = pull_request(FIRST_SHA)
         self.comments: dict[int, str] = {}
         self.permissions: list[dict[str, str]] = []
         self.lose_reply = False
@@ -43,7 +58,7 @@ class GitHub:
         self.permissions.append(permissions)
         return GitHubAccess(42, "current/project", "ghs_token", {})
 
-    def read(self, token: str, full_name: str, number: int) -> PullRequestState:
+    def read(self, token: str, full_name: str, number: int) -> GitHubPullRequest:
         assert (token, full_name, number) == ("ghs_token", "current/project", 7)
         return self.state
 
@@ -75,7 +90,7 @@ def github(monkeypatch: pytest.MonkeyPatch, settings: Any) -> GitHub:
     settings.GITHUB_APP_ID = "42"
     fake = GitHub()
     monkeypatch.setattr(comment_delivery, "github_access", fake.access)
-    monkeypatch.setattr(comment_delivery, "pull_request_state", fake.read)
+    monkeypatch.setattr(comment_delivery, "read_pull_request", fake.read)
     monkeypatch.setattr(comment_delivery, "app_comment", fake.find)
     monkeypatch.setattr(comment_delivery, "comment_on_issue", fake.add)
     monkeypatch.setattr(comment_delivery, "edit_comment", fake.edit)
@@ -143,7 +158,7 @@ def test_the_next_commits_review_updates_the_same_comment(
     job: Job, github: GitHub
 ) -> None:
     workflows.comment_step(finished_review(job).pk)
-    github.state = PullRequestState(open=True, head_sha=SECOND_SHA)
+    github.state = pull_request(SECOND_SHA)
     run = finished_review(job, SECOND_SHA, "All good now.")
 
     workflows.comment_step(run.pk)
@@ -191,17 +206,17 @@ def test_a_crash_before_the_outcome_is_saved_does_not_post_twice(
     ("state", "reason"),
     [
         (
-            PullRequestState(open=True, head_sha=SECOND_SHA),
+            pull_request(SECOND_SHA),
             "The pull request has newer commits than the reviewed one.",
         ),
         (
-            PullRequestState(open=False, head_sha=FIRST_SHA),
+            pull_request(FIRST_SHA, state="closed"),
             "The pull request is no longer open.",
         ),
     ],
 )
 def test_an_outdated_review_is_not_posted(
-    job: Job, github: GitHub, state: PullRequestState, reason: str
+    job: Job, github: GitHub, state: GitHubPullRequest, reason: str
 ) -> None:
     run = finished_review(job)
     github.state = state
