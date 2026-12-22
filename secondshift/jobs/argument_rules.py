@@ -92,16 +92,17 @@ def rule_problem(
     properties = schema.get("properties") or {}
     if name not in properties:
         return f"`{name}` is not an argument of this tool."
-    kind = rule.get("type")
-    if kind in (RuleType.FIXED, RuleType.ALLOWED):
-        return value_problem(rule, name, properties[name])
-    if kind == RuleType.MAXIMUM:
-        return maximum_problem(rule, name, properties[name])
-    if kind == RuleType.FORBIDDEN:
-        if name in (schema.get("required") or []):
-            return f"`{name}` is required by the tool, so it cannot be forbidden."
-        return None
-    return f"Unknown rule for `{name}`."
+    match rule.get("type"):
+        case RuleType.FIXED | RuleType.ALLOWED:
+            return value_problem(rule, name, properties[name])
+        case RuleType.MAXIMUM:
+            return maximum_problem(rule, name, properties[name])
+        case RuleType.FORBIDDEN:
+            if name in (schema.get("required") or []):
+                return f"`{name}` is required by the tool, so it cannot be forbidden."
+            return None
+        case _:
+            return f"Unknown rule for `{name}`."
 
 
 def validate_rules(
@@ -146,27 +147,27 @@ def apply_rules(
     """
     result = dict(arguments)
     for name, rule in rules.items():
-        kind = rule["type"]
-        if kind == RuleType.FIXED:
-            result[name] = copy.deepcopy(rule["value"])
-        elif kind == RuleType.FORBIDDEN:
-            if name in result:
-                raise ToolRuleViolation(f"{tool}: `{name}` is not allowed.")
-        elif kind == RuleType.ALLOWED:
-            if name not in result or result[name] not in rule["values"]:
-                raise ToolRuleViolation(
-                    f"{tool}: `{name}` must be one of the approved values."
-                )
-        elif kind == RuleType.MAXIMUM:
-            value = result.get(name)
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, int | float)
-                or value > rule["value"]
-            ):
-                raise ToolRuleViolation(
-                    f"{tool}: `{name}` must be at most {rule['value']}."
-                )
+        match rule["type"]:
+            case RuleType.FIXED:
+                result[name] = copy.deepcopy(rule["value"])
+            case RuleType.FORBIDDEN:
+                if name in result:
+                    raise ToolRuleViolation(f"{tool}: `{name}` is not allowed.")
+            case RuleType.ALLOWED:
+                if name not in result or result[name] not in rule["values"]:
+                    raise ToolRuleViolation(
+                        f"{tool}: `{name}` must be one of the approved values."
+                    )
+            case RuleType.MAXIMUM:
+                value = result.get(name)
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, int | float)
+                    or value > rule["value"]
+                ):
+                    raise ToolRuleViolation(
+                        f"{tool}: `{name}` must be at most {rule['value']}."
+                    )
     return result
 
 
