@@ -26,21 +26,19 @@ class DeliveryQueueUnavailable(Exception):
     pass
 
 
-GITHUB_DELIVERIES = frozenset(
-    {
-        RunDelivery.Kind.PULL_REQUEST,
-        RunDelivery.Kind.ISSUES,
-        RunDelivery.Kind.HAND_BACK,
-        RunDelivery.Kind.COMMENT,
-    }
-)
+# What goes to GitHub needs no connection. The repository's own GitHub access
+# sends it.
+GITHUB_RETRY_WORKFLOWS: dict[str, str] = {
+    RunDelivery.Kind.PULL_REQUEST: RETRY_PULL_REQUEST_WORKFLOW,
+    RunDelivery.Kind.ISSUES: RETRY_ISSUES_WORKFLOW,
+    RunDelivery.Kind.HAND_BACK: RETRY_HAND_BACK_WORKFLOW,
+    RunDelivery.Kind.COMMENT: RETRY_COMMENT_WORKFLOW,
+}
 
 
 def retryable(delivery: RunDelivery) -> bool:
-    # What goes to GitHub needs no connection. The repository's own GitHub
-    # access sends it.
     return delivery.status == RunDelivery.Status.FAILED and (
-        delivery.kind in GITHUB_DELIVERIES or delivery.connection_id is not None
+        delivery.kind in GITHUB_RETRY_WORKFLOWS or delivery.connection_id is not None
     )
 
 
@@ -55,29 +53,15 @@ def retry_delivery(run: Run, delivery_id: int) -> RunDelivery:
     delivery.status = RunDelivery.Status.RETRYING
     delivery.message = "Waiting to retry."
     # Enqueued inside the transaction, so a queue outage leaves it failed.
-    if delivery.kind == RunDelivery.Kind.PULL_REQUEST:
-        add_event(run.pk, "Retrying the pull request.")
-        workflow_id = enqueue_retry(
-            RETRY_PULL_REQUEST_WORKFLOW, f"pull-request-{run.pk}", run.pk
-        )
-    elif delivery.kind == RunDelivery.Kind.ISSUES:
-        add_event(run.pk, "Retrying the issues.")
-        workflow_id = enqueue_retry(RETRY_ISSUES_WORKFLOW, f"issues-{run.pk}", run.pk)
-    elif delivery.kind == RunDelivery.Kind.HAND_BACK:
-        add_event(run.pk, "Retrying the hand-back.")
-        workflow_id = enqueue_retry(
-            RETRY_HAND_BACK_WORKFLOW, f"hand-back-{run.pk}", run.pk
-        )
-    elif delivery.kind == RunDelivery.Kind.COMMENT:
-        add_event(run.pk, "Retrying the comment.")
-        workflow_id = enqueue_retry(RETRY_COMMENT_WORKFLOW, f"comment-{run.pk}", run.pk)
+    if workflow := GITHUB_RETRY_WORKFLOWS.get(delivery.kind):
+        add_event(run.pk, f"Retrying the {delivery.get_kind_display().lower()}.")
+        name = f"{delivery.kind.replace('_', '-')}-{run.pk}"
+        workflow_id = enqueue_retry(workflow, name, run.pk)
     else:
         add_event(run.pk, f"Retrying the notification to {delivery.target}.")
+        name = f"{run.pk}-{delivery.connection_id}"
         workflow_id = enqueue_retry(
-            RETRY_NOTIFICATION_WORKFLOW,
-            f"{run.pk}-{delivery.connection_id}",
-            run.pk,
-            delivery.connection_id,
+            RETRY_NOTIFICATION_WORKFLOW, name, run.pk, delivery.connection_id
         )
     delivery.retry_workflow_id = workflow_id
     delivery.save(
