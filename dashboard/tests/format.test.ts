@@ -7,7 +7,6 @@ import {
   accessLabel,
   accessNeedsAction,
   awaitsApproval,
-  connectionUsageLine,
   countLabel,
   describeCron,
   formatDate,
@@ -359,42 +358,6 @@ test('spendTrend and healthHeadline read naturally', () => {
     'All jobs passing. Next shift Mon 26 Oct, 09:00 CET.',
   )
   assert.equal(healthHeadline([], 0, null), 'No active jobs yet.')
-})
-
-test('connectionUsageLine says what uses a connection and what it cost', () => {
-  const now = Date.parse('2026-10-23T12:00:00Z')
-  const usage = {
-    jobs: 0,
-    runs_7d: 0,
-    spend_7d_usd: 0,
-    spend_partial: false,
-    last_used_at: null,
-    last_success: null,
-    last_failure: null,
-  }
-  assert.equal(connectionUsageLine(null, 'model', now), '')
-  assert.equal(connectionUsageLine(usage, 'source', now), 'Imports and syncs repositories')
-  assert.equal(connectionUsageLine(usage, 'model', now), 'Not used yet')
-  assert.equal(
-    connectionUsageLine({ ...usage, last_used_at: '2026-10-13T12:00:00Z' }, 'model', now),
-    'Not used this week · last used last week',
-  )
-  assert.equal(
-    connectionUsageLine(
-      {
-        ...usage,
-        runs_7d: 3,
-        spend_7d_usd: 0.11,
-        spend_partial: true,
-        last_used_at: '2026-10-23T10:00:00Z',
-      },
-      'model',
-      now,
-    ),
-    '3 runs · ≥$0.11 this week · last used 2 hours ago',
-  )
-  assert.equal(connectionUsageLine(usage, 'notification', now), 'No job uses it yet')
-  assert.equal(connectionUsageLine({ ...usage, jobs: 1 }, 'notification', now), 'Used by 1 job')
 })
 
 test('binding names are shaped as people type', () => {

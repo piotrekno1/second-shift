@@ -1827,6 +1827,8 @@ export interface components {
       required: boolean
       /** Grant Status */
       grant_status: ('pending' | 'approved' | 'denied') | 'unconfigured'
+      /** Requested Tools */
+      requested_tools: string[]
       access?: components['schemas']['AccessSchema'] | null
     }
     /** OfferedToolSchema */

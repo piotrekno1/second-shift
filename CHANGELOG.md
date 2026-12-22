@@ -32,6 +32,11 @@ also hold the notes for alphas, betas and release candidates.
 
 ### Changed
 
+- Connections is one list. Each connection shows its binding, the jobs that
+  use it, wait for approval or were denied, and one button for what to do next.
+  Problems come first. Tools and earlier results are under each row.
+- Choosing which tools jobs may use is now the last step of connecting an MCP
+  server or HTTP API, with each tool's description shown.
 - Jobs start active. Merging a job with a schedule or trigger is enough, with
   nothing to enable afterward, and GitHub repositories no longer start paused.
   **Runs cost money, so a merged schedule starts spending by itself.** Run limits

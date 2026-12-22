@@ -11,7 +11,7 @@
    "selector": [".server-settings .panel-heading", ".server-settings .server-group"]},
   {"name": "control/runners", "path": "/settings", "width": 1600, "height": 1000, "selector": ".runners-panel"},
   {"name": "control/connections", "path": "/connections", "width": 1280, "height": 1000},
-  {"name": "control/connections-awaiting-approval", "path": "/connections", "width": 1280, "height": 860, "selector": ".needs-panel"},
+  {"name": "control/connections-awaiting-approval", "path": "/connections", "width": 1280, "height": 860, "selector": ".connection-group"},
   {"name": "control/connection-require-approval", "path": "/connections", "width": 1280, "height": 860, "selector": "article .inset",
    "steps": [{"click": "[aria-label='More actions for Sentry']"}, {"click": "[role=menuitem] a, [role=menuitem] div", "text": "Edit"},
              "new Promise((r) => setTimeout(r, 1000))", "document.activeElement?.blur()"]},

@@ -12,6 +12,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import ConnectionForm from '../components/ConnectionForm.vue'
 import ConnectionRow from '../components/ConnectionRow.vue'
+import ConnectionToolsForm from '../components/ConnectionToolsForm.vue'
 import DocsLink from '../components/DocsLink.vue'
 import GitHubTokenForm from '../components/GitHubTokenForm.vue'
 import GitHubToolsOffer from '../components/GitHubToolsOffer.vue'
@@ -28,19 +29,22 @@ import {
 import { useAppStore } from '../stores/app'
 import type { CapabilityNeed, Connection, Notice } from '../types'
 import {
-  editable,
+  awaitsDecision,
+  jobLabel,
   replaceable,
+  rowRank,
   type ConnectionAccess,
   type ConnectionConfirm,
   type ConnectionRequest,
 } from '../utils/connectionRow'
 import { DocsPage } from '../utils/docs'
 import { Action } from '../utils/permissions'
-import { countLabel, kindLabel, needsReconnect } from '../utils/format'
+import { countLabel, kindLabel } from '../utils/format'
 import { errorMessage } from '../services/api'
 
-/** Which form is open: the header "Add", a need row, or a connection row. */
-type OpenForm = { mode: 'add' } | { mode: 'need'; binding: string } | { mode: 'edit'; id: number }
+/** Which form is open: the header "Add", a missing binding's, or a connection's. */
+type OpenForm =
+  { mode: 'add' } | { mode: 'need'; binding: string } | { mode: 'edit' | 'tools'; id: number }
 
 const app = useAppStore()
 const cache = useQueryCache()
@@ -89,7 +93,7 @@ const pageNotice = ref<Notice | null>(
   signInResult === 'connected'
     ? {
         ok: true,
-        text: `Connected ${signInCapability || 'the server'}. Use Edit to choose which tools jobs may use.`,
+        text: `Connected ${signInCapability || 'the server'}.`,
       }
     : signInResult
       ? { ok: false, text: SIGN_IN_RESULTS[signInResult] ?? SIGN_IN_RESULTS.failed }
@@ -105,14 +109,6 @@ if (signInResult) {
 const returnReview = typeof route.query.review === 'string' ? route.query.review : ''
 const returnJob = typeof route.query.job === 'string' ? route.query.job : ''
 
-const needStatus: Record<CapabilityNeed['status'], { label: string; pill: string; icon: string }> =
-  {
-    missing: { label: 'Not connected', pill: 'pending', icon: 'link-variant-off' },
-    unavailable: { label: 'Needs attention', pill: 'failed', icon: 'alert-outline' },
-    needs_approval: { label: 'Awaiting approval', pill: 'pending', icon: 'shield-alert-outline' },
-    denied: { label: 'Denied', pill: 'denied', icon: 'cancel' },
-    ready: { label: 'Ready', pill: 'connected', icon: 'check' },
-  }
 const kindIcon: Record<string, string> = {
   notification: 'bell-outline',
   mcp: 'server-network',
@@ -137,13 +133,13 @@ const githubToolRows = computed(() =>
       !(connection.auth === 'source' && connection.status === 'revoked'),
   ),
 )
-const connectionGroups = computed(() =>
-  [
+const connectionGroups = computed(() => {
+  const groups = [
     {
       key: 'github',
       sections: [
-        { key: 'access', label: 'Repository access', connections: githubSourceRows.value },
-        { key: 'tools', label: 'Job tools', connections: githubToolRows.value },
+        { key: 'access', label: 'Repository access', connections: byRank(githubSourceRows.value) },
+        { key: 'tools', label: 'Job tools', connections: byRank(githubToolRows.value) },
       ],
     },
     {
@@ -152,14 +148,20 @@ const connectionGroups = computed(() =>
         {
           key: 'all',
           label: '',
-          connections: connections.value.filter((connection) => connection.provider !== 'github'),
+          connections: byRank(
+            connections.value.filter((connection) => connection.provider !== 'github'),
+          ),
         },
       ],
     },
   ].filter((group) =>
     group.key === 'github' ? githubConnections.value.length : group.sections[0].connections.length,
-  ),
-)
+  )
+  // The group with the worst problem comes first. GitHub leads when they are level.
+  const worst = (group: (typeof groups)[number]): number =>
+    Math.min(...group.sections.flatMap((section) => section.connections.map(rankOf)), 4)
+  return groups.sort((a, b) => worst(a) - worst(b))
+})
 const githubSourceRows = computed(() =>
   githubConnections.value.filter((connection) => connection.kind === 'source'),
 )
@@ -239,41 +241,20 @@ function turnsOnGitHubTools(need: CapabilityNeed): boolean {
   )
 }
 
-/** A job's name, with its repository when another job here has the same name. */
-function needJobLabel(need: CapabilityNeed, job: CapabilityNeed['jobs'][number]): string {
-  const same = need.jobs.filter((item) => item.job_name === job.job_name).length
-  return same > 1 ? `${job.job_name} (${job.repository})` : job.job_name
-}
-
-// A denied binding was decided on, so there is nothing left to set up.
-const openNeeds = computed(() =>
-  app.needs.filter((need) => need.status !== 'ready' && need.status !== 'denied'),
+// Bindings with no connection. The rest show on the connection that serves them.
+const missingNeeds = computed(() =>
+  app.needs
+    .filter((need) => need.status === 'missing')
+    .sort((a, b) => Number(b.required) - Number(a.required) || a.binding.localeCompare(b.binding)),
 )
-// What blocks a job comes first: broken, then missing, then waiting on approval. Optional last.
-const SETUP_ORDER: Record<CapabilityNeed['status'], number> = {
-  unavailable: 0,
-  missing: 1,
-  needs_approval: 2,
-  denied: 3,
-  ready: 3,
-}
-const setupNeeds = computed(() =>
-  [...openNeeds.value].sort(
-    (a, b) =>
-      Number(b.required) - Number(a.required) ||
-      SETUP_ORDER[a.status] - SETUP_ORDER[b.status] ||
-      a.binding.localeCompare(b.binding),
-  ),
-)
-// An optional binding that is simply not connected blocks nothing. It is offered, not asked for.
-function isOffer(need: CapabilityNeed): boolean {
-  return !need.required && need.status === 'missing'
-}
-const blockingNeeds = computed(() => setupNeeds.value.filter((need) => !isOffer(need)))
-const optionalNeeds = computed(() => setupNeeds.value.filter(isOffer))
+/** Jobs already ask for GitHub tools, so the row above offers them. */
+const githubToolsMissing = computed(() => missingNeeds.value.some(turnsOnGitHubTools))
+// An optional one blocks nothing. It is offered, not asked for.
+const requiredNeeds = computed(() => missingNeeds.value.filter((need) => need.required))
+const optionalNeeds = computed(() => missingNeeds.value.filter((need) => !need.required))
 const needGroups = computed(() =>
   [
-    { key: 'blocking', label: '', needs: blockingNeeds.value },
+    { key: 'required', label: '', needs: requiredNeeds.value },
     {
       key: 'optional',
       label: 'Optional. Jobs run without these and skip that step.',
@@ -282,11 +263,18 @@ const needGroups = computed(() =>
   ].filter((group) => group.needs.length),
 )
 
-/** Ready bindings this connection serves, with the jobs that were approved. */
-function servedBindings(connection: Connection): CapabilityNeed[] {
-  return app.needs
-    .filter((need) => need.status === 'ready' && need.connection?.id === connection.id)
-    .map((need) => ({ ...need, jobs: need.jobs.filter((job) => job.grant_status === 'approved') }))
+/** What jobs ask of this connection. */
+function connectionNeeds(connection: Connection): CapabilityNeed[] {
+  return app.needs.filter((need) => need.connection?.id === connection.id)
+}
+
+function rankOf(connection: Connection): number {
+  return rowRank(connection, access.value, connectionNeeds(connection))
+}
+
+/** Problems first, then what waits for an owner. Otherwise the server's order. */
+function byRank(items: Connection[]): Connection[] {
+  return [...items].sort((a, b) => rankOf(a) - rankOf(b))
 }
 
 async function tokenReplaced(connection: Connection): Promise<void> {
@@ -318,7 +306,7 @@ function isOpen(form: OpenForm): boolean {
   const current = openForm.value
   if (!current || current.mode !== form.mode) return false
   if (current.mode === 'need' && form.mode === 'need') return current.binding === form.binding
-  if (current.mode === 'edit' && form.mode === 'edit') return current.id === form.id
+  if ('id' in current && 'id' in form) return current.id === form.id
   return true
 }
 
@@ -330,34 +318,37 @@ function toggle(form: OpenForm): void {
 /** Ask on a row, or stop asking. The row's own form makes way for the question. */
 function confirm(id: number, action: ConnectionConfirm | null): void {
   confirming.value = action && { id, action }
-  if (action && isOpen({ mode: 'edit', id })) openForm.value = null
+  if (action && openForm.value && 'id' in openForm.value && openForm.value.id === id)
+    openForm.value = null
 }
 
-const ROW_REQUESTS: ConnectionRequest[] = ['test', 'revoke', 'delete']
+const ROW_REQUESTS: ConnectionRequest[] = ['test', 'approve', 'revoke', 'delete']
 function rowRequest(id: number): ConnectionRequest | undefined {
   return ROW_REQUESTS.find((request) => busy.value === `${request}-${id}`)
 }
 
-function pendingJobs(need: CapabilityNeed): number {
-  return need.jobs.filter(
-    (job) => job.grant_status === 'pending' || job.grant_status === 'unconfigured',
-  ).length
+/** Show a connection's row, such as one that was just added. */
+async function scrollToRow(id: number): Promise<void> {
+  await nextTick()
+  document.getElementById(`connection-${id}`)?.scrollIntoView({ block: 'center' })
 }
 
-/** Forms save on their own. Refetch, then show the notice on the row it belongs to. */
-async function formDone(notice: Notice, binding: string): Promise<void> {
+/** The last step of connecting: which of the service's tools jobs may use. */
+function chooseTools(connection: Connection): void {
+  if (connection.offered_tools.length && canEdit.value)
+    openForm.value = { mode: 'tools', id: connection.id }
+}
+
+/** Forms save on their own. Refetch, then show the notice on the connection's row. */
+async function formDone(notice: Notice, binding: string, created = false): Promise<void> {
   await connectionsChanged(cache)
-  const connection = app.connections.find((item) => item.binding_key === binding)
-  // A need that is met leaves the list, so its notice moves to the connection.
-  const needListed = needGroups.value.some((group) =>
-    group.needs.some((need) => need.binding === binding),
-  )
-  const key =
-    openForm.value?.mode === 'need' && needListed
-      ? binding
-      : `connection-${connection?.id ?? binding}`
-  notices[key] = notice
   openForm.value = null
+  const connection = app.connections.find((item) => item.binding_key === binding)
+  if (!connection) return
+  notices[`connection-${connection.id}`] = notice
+  if (!created) return
+  chooseTools(connection)
+  await scrollToRow(connection.id)
 }
 
 async function act(
@@ -394,16 +385,15 @@ function setAttribution(connection: Connection, attribution: boolean): Promise<v
   )
 }
 
-function approve(need: CapabilityNeed): Promise<void> {
+function approve(need: CapabilityNeed, connection: Connection): Promise<void> {
   return act(
-    `approve-${need.binding}`,
-    need.binding,
+    `approve-${connection.id}`,
+    `connection-${connection.id}`,
     async () => {
-      if (!need.connection) throw new Error('Connect this binding first.')
-      const count = pendingJobs(need)
-      await approveNeed(need, need.connection.id)
+      const names = need.jobs.filter(awaitsDecision).map((job) => job.job_name)
+      await approveNeed(need, connection.id)
       await connectionsChanged(cache)
-      return `Approved for ${countLabel(count, 'job')}.`
+      return `Approved for ${names.join(', ')}.`
     },
     'Unable to approve',
   )
@@ -469,9 +459,16 @@ async function checkAgain(): Promise<void> {
 }
 
 onMounted(async () => {
+  if (signInResult === 'connected') {
+    const connection = app.connections.find((item) => item.binding_key === signInCapability)
+    if (!connection) return
+    chooseTools(connection)
+    return scrollToRow(connection.id)
+  }
   if (!requestedBinding) return
   const need = app.needs.find((item) => item.binding === requestedBinding)
   if (need?.status !== 'missing') openForm.value = null
+  if (need?.connection) return scrollToRow(need.connection.id)
   await nextTick()
   document.getElementById(`need-${requestedBinding}`)?.scrollIntoView({ block: 'center' })
 })
@@ -528,14 +525,16 @@ onMounted(async () => {
       />
     </section>
 
-    <section v-if="setupNeeds.length" class="panel needs-panel">
+    <section v-if="missingNeeds.length" class="panel needs-panel">
       <PanelHeader
-        :title="blockingNeeds.length ? 'To set up' : 'Optional bindings'"
-        :count="blockingNeeds.length || optionalNeeds.length"
+        :title="requiredNeeds.length ? 'Not connected' : 'Optional bindings'"
+        :count="requiredNeeds.length || optionalNeeds.length"
       >
         <template #description>
           <p>
-            <DocsLink :page="DocsPage.RepositoryConfiguration" section="manifest-fields"
+            <template v-if="requiredNeeds.length"
+              >Jobs ask for these by name and can't run without them. </template
+            ><DocsLink :page="DocsPage.RepositoryConfiguration" section="manifest-fields"
               >How bindings work</DocsLink
             >
           </p>
@@ -543,13 +542,13 @@ onMounted(async () => {
       </PanelHeader>
 
       <div v-for="group in needGroups" :key="group.key" class="need-list">
-        <p v-if="group.label && blockingNeeds.length" class="need-group-label">{{ group.label }}</p>
+        <p v-if="group.label && requiredNeeds.length" class="need-group-label">{{ group.label }}</p>
         <article
           v-for="need in group.needs"
           :id="`need-${need.binding}`"
           :key="need.binding"
           class="need"
-          :class="[need.status, { optional: !need.required }]"
+          :class="{ optional: !need.required }"
         >
           <ListRow class="need-row" compact>
             <template #lead>
@@ -562,30 +561,14 @@ onMounted(async () => {
                 <template v-for="(job, index) in need.jobs" :key="job.job_id"
                   ><template v-if="index">, </template
                   ><RouterLink :to="workspacePath(`/jobs/${job.job_id}`)" class="need-job">{{
-                    needJobLabel(need, job)
+                    jobLabel(job, need.jobs)
                   }}</RouterLink></template
                 ></span
               >
-              <small v-if="need.connection && need.status !== 'missing'"
-                >{{ need.connection.display_name
-                }}<template v-if="need.connection.target">
-                  → {{ need.connection.target }}</template
-                ></small
+              <small v-if="need.requested_tools.length" class="job-line"
+                >Asks for <code>{{ need.requested_tools.join(', ') }}</code></small
               >
-              <small v-if="need.kind === 'mcp' || need.kind === 'api'" class="mono-line">{{
-                need.requested_tools.join(', ')
-              }}</small>
-              <small v-if="need.status === 'unavailable'" class="need-detail">{{
-                need.detail
-              }}</small>
             </div>
-            <template #status>
-              <span
-                class="status-pill"
-                :class="isOffer(need) ? 'optional' : needStatus[need.status].pill"
-                >{{ needStatus[need.status].label }}</span
-              >
-            </template>
             <template #actions>
               <div class="need-actions">
                 <Button
@@ -596,58 +579,22 @@ onMounted(async () => {
                   @click="turnOnGitHubTools"
                 />
                 <Button
-                  v-else-if="need.status === 'missing' && canEdit"
+                  v-else-if="canEdit"
                   :label="isOpen({ mode: 'need', binding: need.binding }) ? 'Cancel' : 'Connect'"
                   size="small"
                   :severity="
                     isOpen({ mode: 'need', binding: need.binding }) ? 'secondary' : undefined
                   "
-                  :text="isOffer(need) || isOpen({ mode: 'need', binding: need.binding })"
+                  :text="!need.required || isOpen({ mode: 'need', binding: need.binding })"
                   @click="toggle({ mode: 'need', binding: need.binding })"
-                />
-                <template v-else-if="need.status === 'unavailable' && need.connection">
-                  <Button
-                    v-if="editable(need.connection, access)"
-                    :label="
-                      isOpen({ mode: 'need', binding: need.binding })
-                        ? 'Cancel'
-                        : needsReconnect(need.connection)
-                          ? 'Reconnect'
-                          : 'Edit'
-                    "
-                    size="small"
-                    @click="toggle({ mode: 'need', binding: need.binding })"
-                  />
-                </template>
-                <Button
-                  v-else-if="
-                    need.status === 'needs_approval' &&
-                    need.connection &&
-                    app.can(Action.ReviewCapabilities)
-                  "
-                  :label="`Approve for ${countLabel(pendingJobs(need), 'job')}`"
-                  size="small"
-                  :loading="busy === `approve-${need.binding}`"
-                  @click="approve(need)"
                 />
               </div>
             </template>
           </ListRow>
-          <p
-            v-if="notices[need.binding]"
-            class="need-notice"
-            :class="{ ok: notices[need.binding].ok }"
-          >
-            <AppIcon
-              :name="notices[need.binding].ok ? 'check-circle-outline' : 'alert-circle-outline'"
-            />
-            {{ notices[need.binding].text }}
-          </p>
           <ConnectionForm
             v-if="isOpen({ mode: 'need', binding: need.binding })"
             class="inset"
             :binding="need.binding"
-            :connection="need.connection ?? undefined"
             @done="formDone"
             @cancel="openForm = null"
           />
@@ -689,7 +636,7 @@ onMounted(async () => {
               >, with the GitHub App or a personal token.
             </p>
             <GitHubToolsOffer
-              v-if="section.key === 'tools' && !githubTools"
+              v-if="section.key === 'tools' && !githubTools && !githubToolsMissing"
               :can-turn-on="canEdit && githubSources.length > 0"
               :loading="busy === 'github-tools'"
               @turn-on="turnOnGitHubTools"
@@ -711,12 +658,14 @@ onMounted(async () => {
               :connection="connection"
               :access="access"
               :repositories="sourceRepositories(connection)"
-              :served="servedBindings(connection)"
+              :needs="connectionNeeds(connection)"
+              :can-approve="app.can(Action.ReviewCapabilities)"
               :tools-use-source="githubTools?.auth === 'source'"
               :busy="rowRequest(connection.id)"
               :notice="notices[`connection-${connection.id}`]"
               :confirming="confirming?.id === connection.id ? confirming.action : null"
               :open="isOpen({ mode: 'edit', id: connection.id })"
+              @approve="(need) => approve(need, connection)"
               @test="sendTest(connection, `connection-${connection.id}`)"
               @edit="toggle({ mode: 'edit', id: connection.id })"
               @attribution="(value) => setAttribution(connection, value)"
@@ -724,7 +673,15 @@ onMounted(async () => {
               @disconnect="disconnect(connection)"
               @remove="remove(connection)"
             >
-              <template v-if="isOpen({ mode: 'edit', id: connection.id })">
+              <ConnectionToolsForm
+                v-if="openForm?.mode === 'tools' && isOpen({ mode: 'tools', id: connection.id })"
+                class="inset"
+                :connection="connection"
+                :requested="connectionNeeds(connection).flatMap((need) => need.requested_tools)"
+                @done="formDone"
+                @cancel="openForm = null"
+              />
+              <template v-else-if="isOpen({ mode: 'edit', id: connection.id })">
                 <GitHubTokenForm
                   v-if="replaceable(connection, access)"
                   class="need-setup inset"

@@ -44,8 +44,8 @@ broker call. The agent and the sandbox never see it.
 
 ## Allowed tools
 
-After connecting, the owner chooses which of the service's tools any job may
-use. Tools the server marks read-only start selected, and so do GET operations
+The last step of connecting is choosing which of the service's tools any job may
+use. Tools that jobs already ask for come first. Tools the server marks read-only start selected, and so do GET operations
 of an HTTP API. **May change data** marks a tool the server did not mark
 read-only. GitHub and Sentry offer only read tools.
 
@@ -63,10 +63,11 @@ the connection's **Edit** form.
 
 ![Editing a Sentry MCP connection with Require approval for each job switched on](screenshots/control/connection-require-approval.png)
 
-Requests that wait for an owner are listed at the top of **Connections**, and
-the sidebar shows how many jobs are waiting.
+On **Connections**, each connection names the jobs that use it, wait for
+approval or were denied, with **Approve** beside the ones that wait. The
+sidebar shows how many jobs are waiting.
 
-![The To set up panel on Connections, with two bindings awaiting approval](screenshots/control/connections-awaiting-approval.png)
+![Connections, with two that jobs are waiting to use](screenshots/control/connections-awaiting-approval.png)
 
 Turning approval back on keeps existing grants, and new or changed requests
 wait again. An owner's denial is never overridden. Teams that leave approval
