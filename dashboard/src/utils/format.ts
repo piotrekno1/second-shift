@@ -1,4 +1,4 @@
-import type { Connection, ConnectionUsage, Run, RunLimitItem } from '../types'
+import type { Connection, Run, RunLimitItem } from '../types'
 
 // Dates read in English like the rest of the UI, always with their timezone.
 const LOCALE = 'en-GB'
@@ -194,6 +194,8 @@ const STATUS_LABELS: Record<string, string> = {
   removed: 'Removed from manifest',
   // Same words the Connections page uses for a binding with no connection.
   unconfigured: 'Not connected',
+  // The menu item that leads here is Disconnect.
+  revoked: 'Disconnected',
 }
 
 const KIND_LABELS: Record<string, string> = {
@@ -569,25 +571,6 @@ export function lastRunLine(run: { status: string; at: string } | null, now = Da
   if (run.status === 'running') return 'Running now'
   if (run.status === 'queued') return 'Run queued'
   return `Last run ${statusLabel(run.status).toLowerCase()} ${formatRelative(run.at, now)}`
-}
-
-/** One quiet line on how a connection is used, so it's clear before anyone disconnects it. */
-export function connectionUsageLine(
-  usage: ConnectionUsage | null | undefined,
-  kind: string,
-  now = Date.now(),
-): string {
-  // A source connection is how repositories are imported and synced, not something jobs call.
-  if (kind === 'source') return 'Imports and syncs repositories'
-  if (!usage) return ''
-  if (kind === 'model') {
-    if (usage.runs_7d === 0)
-      return usage.last_used_at
-        ? `Not used this week · last used ${formatRelative(usage.last_used_at, now)}`
-        : 'Not used yet'
-    return `${countLabel(usage.runs_7d, 'run')} · ${formatCost(usage.spend_7d_usd, usage.spend_partial)} this week · last used ${formatRelative(usage.last_used_at, now)}`
-  }
-  return usage.jobs ? `Used by ${countLabel(usage.jobs, 'job')}` : 'No job uses it yet'
 }
 
 /** Shapes typed text into a binding name: lowercase, numbers, single dashes.

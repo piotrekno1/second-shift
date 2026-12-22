@@ -46,6 +46,10 @@ from secondshift.runs.dao import (
     update_run,
 )
 from secondshift.runs.execution.budgets import Budget, budget_reached_message
+from secondshift.runs.execution.connection_calls import (
+    record_failure,
+    record_success,
+)
 from secondshift.runs.execution.deadlines import (
     run_deadline,
     run_timeout_seconds,
@@ -468,6 +472,10 @@ def deliver_run_notification_step(run_id: int, connection_id: int) -> None:
         )
         return
     result = deliver_webhook(connection, run_report_payload(run))
+    if result.ok:
+        record_success(run.pk, connection_id)
+    else:
+        record_failure(run.pk, connection_id, result.message)
     delivery.attempts += 1
     delivery.status_code = result.status_code
     if result.retryable:

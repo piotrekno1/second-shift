@@ -7,6 +7,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import ApprovalSetting from './ApprovalSetting.vue'
+import ToolPicker from './ToolPicker.vue'
 import { createAPIConnection, inspectAPISpec, updateAPIConnection } from '../queries/connections'
 import type { APISpecSummary, Connection, Notice } from '../types'
 import { countLabel, finishedBinding, needsReconnect, typingBinding } from '../utils/format'
@@ -19,7 +20,10 @@ const props = defineProps<{
   /** Edit or reconnect this connection instead of creating one. */
   connection?: Connection
 }>()
-const emit = defineEmits<{ done: [notice: Notice, binding: string]; cancel: [] }>()
+const emit = defineEmits<{
+  done: [notice: Notice, binding: string, created: boolean]
+  cancel: []
+}>()
 const editing = computed(() => Boolean(props.connection))
 const reconnecting = computed(() => needsReconnect(props.connection))
 const saved = props.connection?.settings ?? {}
@@ -35,20 +39,11 @@ const auth = ref<'bearer' | 'header'>(saved.auth === 'header' ? 'header' : 'bear
 const header = ref(saved.header ?? 'X-API-Key')
 const token = ref('')
 const operations = ref<string[]>([...(props.connection?.available_tools ?? [])])
-const operationFilter = ref('')
 const requireApproval = ref(props.connection?.require_approval ?? false)
 const saving = ref(false)
 const error = ref('')
 
 const offered = computed(() => props.connection?.offered_tools ?? [])
-const shownOperations = computed(() => {
-  const query = operationFilter.value.trim().toLowerCase()
-  if (!query) return offered.value
-  return offered.value.filter(
-    (item) =>
-      item.name.toLowerCase().includes(query) || item.description.toLowerCase().includes(query),
-  )
-})
 const needsSpec = computed(() => !editing.value && summary.value === null)
 const chosenBase = computed(() =>
   (serverChoice.value && serverChoice.value !== OTHER ? serverChoice.value : baseUrl.value).trim(),
@@ -86,14 +81,6 @@ function hostOf(url: string): string {
   }
 }
 
-function toggle(list: string[], value: string): string[] {
-  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
-}
-
-function methodOf(description: string): string {
-  return description.split(' ')[0] ?? ''
-}
-
 async function loadSpec(): Promise<void> {
   summary.value = await inspectAPISpec(
     pasting.value ? { spec_text: specText.value } : { spec_url: specUrl.value.trim() },
@@ -127,7 +114,7 @@ async function save(): Promise<void> {
     ? requireApproval.value
       ? ' Review job approvals before running.'
       : ''
-    : ' Use Edit to choose which operations jobs may use.'
+    : ''
   emit(
     'done',
     {
@@ -135,6 +122,7 @@ async function save(): Promise<void> {
       text: `${editing.value ? 'Saved' : 'Connected'} ${connection.display_name}. ${countLabel(connection.available_tools.length, 'operation')} enabled.${next}`,
     },
     connection.binding_key,
+    !editing.value,
   )
 }
 
@@ -313,47 +301,7 @@ async function submit(): Promise<void> {
       </label>
     </template>
 
-    <fieldset v-if="editing && offered.length" class="need-setup-wide mcp-choice">
-      <legend>Operations jobs may use · {{ operations.length }} of {{ offered.length }}</legend>
-      <div class="mcp-tool-toolbar">
-        <InputText
-          v-model="operationFilter"
-          type="search"
-          placeholder="Filter operations"
-          aria-label="Filter operations"
-          autocomplete="off"
-          spellcheck="false"
-        />
-        <button
-          type="button"
-          class="link-button"
-          @click="operations = offered.filter((item) => item.read_only).map((item) => item.name)"
-        >
-          Read-only
-        </button>
-        <button type="button" class="link-button" @click="operations = []">None</button>
-      </div>
-      <div class="mcp-tool-grid">
-        <label
-          v-for="item in shownOperations"
-          :key="item.name"
-          class="mcp-choice-item"
-          :title="item.description"
-        >
-          <input
-            type="checkbox"
-            :checked="operations.includes(item.name)"
-            @change="operations = toggle(operations, item.name)"
-          />
-          <span class="api-method" :class="{ ok: item.read_only }">{{
-            methodOf(item.description)
-          }}</span>
-          <code>{{ item.name }}</code>
-        </label>
-        <p v-if="!shownOperations.length" class="mcp-choice-note">No operations match.</p>
-      </div>
-      <small>GET operations start selected. Others can change data on the service.</small>
-    </fieldset>
+    <ToolPicker v-if="editing && offered.length" v-model="operations" :tools="offered" operations />
 
     <ApprovalSetting v-if="!needsSpec" v-model="requireApproval" />
 

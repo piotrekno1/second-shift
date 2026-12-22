@@ -11,6 +11,9 @@ from encrypted_model_fields.fields import EncryptedTextField
 from secondshift.github.app import AppCredentials
 from secondshift.workspaces.models import Workspace
 
+# Where a connection's metadata keeps its latest check. See checks.py.
+LAST_CHECK_KEY = "last_check"
+
 
 class Connection(models.Model):
     class Provider(models.TextChoices):
@@ -40,7 +43,7 @@ class Connection(models.Model):
     class Status(models.TextChoices):
         CONNECTED = "connected", "Connected"
         EXPIRED = "expired", "Expired"
-        REVOKED = "revoked", "Revoked"
+        REVOKED = "revoked", "Disconnected"
 
     workspace = models.ForeignKey(
         Workspace,
@@ -125,7 +128,7 @@ class Connection(models.Model):
     @property
     def last_check(self) -> dict[str, Any] | None:
         """The latest check or delivery result. See checks.record_check."""
-        return self.metadata.get("last_check")
+        return self.metadata.get(LAST_CHECK_KEY)
 
     @property
     def failed_last_check(self) -> bool:

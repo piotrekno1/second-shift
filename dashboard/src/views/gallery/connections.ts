@@ -1,9 +1,10 @@
-import type { CapabilityNeed, Connection, ConnectionCheck } from '../../types'
+import type { CapabilityNeed, Connection, ConnectionCheck, ConnectionUsage } from '../../types'
 import type { ConnectionAccess } from '../../utils/connectionRow'
 
 // Sample connections for the component gallery, one per state a row can show.
 const minute = 60_000
-const day = 24 * 60 * minute
+const hour = 60 * minute
+const day = 24 * hour
 
 function fromNow(ms: number): string {
   return new Date(Date.now() + ms).toISOString()
@@ -11,6 +12,20 @@ function fromNow(ms: number): string {
 
 function check(ok: boolean, message: string): ConnectionCheck {
   return { ok, message, checked_at: fromNow(-12 * minute), features: [], fix_url: '' }
+}
+
+const unused: ConnectionUsage = {
+  jobs: 0,
+  runs_7d: 0,
+  spend_7d_usd: 0,
+  spend_partial: false,
+  last_used_at: null,
+  last_success: null,
+  last_failure: null,
+}
+
+function call(ago: number, message = ''): NonNullable<ConnectionUsage['last_success']> {
+  return { at: fromNow(-ago), message, run_id: 1, run_name: 'Weekly error report' }
 }
 
 let nextId = 1
@@ -30,7 +45,7 @@ function connection(overrides: Partial<Connection>): Connection {
     is_default: false,
     available_models: [],
     last_check: null,
-    usage: { jobs: 0, runs_7d: 0, spend_7d_usd: 0, spend_partial: false, last_used_at: null },
+    usage: unused,
     settings: {},
     auth: 'token',
     scopes: [],
@@ -88,7 +103,7 @@ export const connected = connection({
   available_tools: tools,
   last_check: check(true, 'Found 8 tools.'),
 })
-export const served: CapabilityNeed[] = [
+export const approvedNeeds: CapabilityNeed[] = [
   {
     binding: 'sentry',
     kind: 'mcp',
@@ -104,8 +119,66 @@ export const served: CapabilityNeed[] = [
       capability_id: index + 1,
       required: index === 0,
       grant_status: 'approved',
+      requested_tools: ['search_issues'],
     })),
   },
+]
+/** One job approved, one waiting and one denied. */
+export const mixedNeeds: CapabilityNeed[] = [
+  {
+    ...approvedNeeds[0]!,
+    status: 'needs_approval',
+    jobs: (['approved', 'pending', 'denied'] as const).map((grant_status, index) => ({
+      job_id: index + 1,
+      job_name: ['Triage new issues', 'Weekly error report', 'Release notes'][index]!,
+      repository: 'acme/api',
+      capability_id: index + 1,
+      required: index !== 0,
+      grant_status,
+      requested_tools: index === 1 ? ['search_events'] : ['search_issues'],
+    })),
+  },
+]
+export const unmetNeeds: CapabilityNeed[] = [
+  {
+    ...approvedNeeds[0]!,
+    status: 'unavailable',
+    detail: 'The connection does not provide: search_events',
+  },
+]
+/** A server whose owner picks the tools. Every field in the details is filled. */
+export const customServer = connection({
+  provider: 'mcp',
+  binding_key: 'tickets',
+  display_name: 'Linear',
+  target: 'mcp.linear.app',
+  available_tools: ['get_issue', 'list_issues'],
+  offered_tools: [
+    {
+      name: 'create_issue',
+      description: 'Create a new issue in a team, with a title, description and labels.',
+      read_only: false,
+    },
+    { name: 'get_issue', description: 'Get one issue by its identifier.', read_only: true },
+    {
+      name: 'list_issues',
+      description:
+        'List issues, filtered by team, assignee, state, label, project or cycle. Results come in pages of 50, newest first. Use the cursor from the last page to read on.',
+      read_only: true,
+    },
+    { name: 'update_comment', description: 'update_comment', read_only: false },
+  ],
+  last_check: check(true, 'Found 4 tools.'),
+  usage: {
+    ...unused,
+    jobs: 1,
+    last_success: call(2 * hour),
+    last_failure: call(3 * day, 'Custom server took longer than 30 seconds to answer.'),
+  },
+})
+export const apiOperations = [
+  { name: 'listCharges', description: 'GET /charges. List charges', read_only: true },
+  { name: 'createCharge', description: 'POST /charges. Create a charge', read_only: false },
 ]
 
 export const services: Connection[] = [
@@ -116,7 +189,7 @@ export const services: Connection[] = [
     display_name: 'Billing API with a name long enough to wrap',
     target: 'billing.internal.example.com',
     available_tools: ['list_invoices', 'get_invoice'],
-    last_check: check(false, 'The API refused the credential.'),
+    last_check: check(false, 'The spec could not be downloaded.'),
   }),
   connection({
     provider: 'webhook',
@@ -124,10 +197,43 @@ export const services: Connection[] = [
     binding_key: 'engineering-alerts',
     display_name: 'Engineering alerts',
     target: 'hooks.slack.com',
-    last_check: check(false, 'The webhook answered 404.'),
+    last_check: check(false, 'The webhook answered HTTP 404.'),
   }),
   connection({ status: 'expired' }),
   connection({ status: 'revoked', display_name: 'Sentry staging' }),
+  connection({
+    provider: 'mcp',
+    binding_key: 'logs',
+    display_name: 'Grafana',
+    target: 'grafana.example.com',
+    available_tools: ['query_logs'],
+    last_check: { ...check(true, 'Found 12 tools.'), checked_at: fromNow(-3 * day) },
+    usage: {
+      ...unused,
+      jobs: 1,
+      last_success: call(day),
+      last_failure: call(
+        2 * hour,
+        'Custom server took longer than 30 seconds to answer. Try a narrower request.',
+      ),
+    },
+  }),
+  connection({
+    provider: 'api',
+    kind: 'api',
+    binding_key: 'status-page',
+    display_name: 'Status page',
+    target: 'status.example.com',
+    available_tools: ['list_incidents'],
+    last_check: check(true, 'Found 9 operations. 1 enabled.'),
+  }),
+  connection({
+    provider: 'mcp',
+    binding_key: 'linear',
+    display_name: 'Linear',
+    target: 'mcp.linear.app',
+    available_tools: ['list_issues'],
+  }),
 ]
 
 export const extraScopes = [
@@ -195,11 +301,12 @@ export const githubAccounts: { connection: Connection; repositories: string[] }[
     repositories: ['linus/kernel'],
   },
 ]
-export const accountWithoutApp = account({})
+export const accountWithoutApp = account({ last_check: check(true, 'GitHub access works.') })
 export const healthyToken = account({
   display_name: 'GitHub · ada',
   auth: 'token',
   expires_at: fromNow(80 * day),
+  last_check: check(true, 'GitHub access works.'),
 })
 
 export const githubTools = connection({
@@ -208,4 +315,5 @@ export const githubTools = connection({
   display_name: 'GitHub tools',
   auth: 'source',
   available_tools: ['get_pull_request', 'list_commits', 'list_workflow_runs'],
+  last_check: check(true, 'Found 3 tools.'),
 })

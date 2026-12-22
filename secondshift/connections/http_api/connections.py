@@ -6,6 +6,7 @@ from typing import Any
 
 from django.db import IntegrityError, transaction
 
+from secondshift.connections.checks import forget_check, note_check, record_check
 from secondshift.connections.credential_store import Secret, has_secret
 from secondshift.connections.dao import binding_taken
 from secondshift.connections.http_api.client import (
@@ -163,6 +164,8 @@ def update_api_connection(
         }
     if operations is not None:
         select_operations(connection, connection.offered_tools, operations)
+    if token or base_url is not None:
+        forget_check(connection)
     connection.status = Connection.Status.CONNECTED
     connection.full_clean()
     connection.save()
@@ -170,19 +173,27 @@ def update_api_connection(
 
 
 def recheck_api_connection(connection: Connection) -> str:
-    """Load the spec again. The saved base URL never changes here."""
+    """Load the spec again. The saved base URL never changes here.
+
+    This does not use the credential. Only a job's call shows whether it works.
+    """
     spec_url = connection.metadata.get("spec_url", "")
     if not spec_url:
         return (
             "This connection uses a pasted spec, so there is nothing to download again."
         )
-    spec = load_spec(spec_url, "")
+    try:
+        spec = load_spec(spec_url, "")
+    except APIError as error:
+        record_check(connection, False, str(error))
+        raise
     operations = offered(spec)
     kept = [name for name in connection.available_tools if name in operations]
     select_operations(connection, operations, kept)
-    connection.save(update_fields=["available_tools", "metadata", "updated_at"])
     message = f"Found {len(operations)} operations. {len(kept)} enabled."
     base_url = connection.endpoint_url
     if spec.servers and base_url not in spec.servers:
         message += f" The spec now lists a different server. Requests still go to {host_label(base_url)}."
+    note_check(connection, True, message)
+    connection.save(update_fields=["available_tools", "metadata", "updated_at"])
     return message

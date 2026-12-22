@@ -36,6 +36,11 @@ also hold the notes for alphas, betas and release candidates.
 
 ### Changed
 
+- Connections is one list. Each connection shows its binding, the jobs that
+  use it, wait for approval or were denied, and one button for what to do next.
+  Problems come first. Tools and earlier results are under each row.
+- Choosing which tools jobs may use is now the last step of connecting an MCP
+  server or HTTP API, with each tool's description shown.
 - Jobs start active. Merging a job with a schedule or trigger is enough, with
   nothing to enable afterward, and GitHub repositories no longer start paused.
   **Runs cost money, so a merged schedule starts spending by itself.** Run limits
@@ -66,6 +71,11 @@ Check these after you upgrade:
 - On Connections, replacing a GitHub token can be cancelled, deleting a
   connection says so, and a row no longer shows its form and the disconnect
   question together.
+- Connections shows whether each one works. A failed **Check tools** or
+  **Check operations** stays after a reload, a run's failed call shows with a
+  link to the run, and a connection nothing has tried says so. Disconnected
+  connections no longer count as failing, and denied jobs no longer show as
+  ready.
 
 ## 0.2.0
 

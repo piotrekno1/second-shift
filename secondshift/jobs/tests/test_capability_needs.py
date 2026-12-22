@@ -103,6 +103,29 @@ def test_needs_progress_from_connected_to_ready(
 
 
 @pytest.mark.django_db
+def test_denied_jobs_are_not_ready(
+    setup: tuple[AbstractUser, Workspace, Repository],
+) -> None:
+    user, workspace, repository = setup
+    connection = alerts_webhook(workspace)
+    grants = [
+        JobGrant.objects.create(
+            capability_request=notify_request(make_job(repository, key)),
+            connection=connection,
+            status=JobGrant.Status.DENIED,
+            reviewed_by=user,
+        )
+        for key in ("health", "triage")
+    ]
+    assert capability_needs(workspace)[0].status == "denied"
+
+    grants[0].status = JobGrant.Status.APPROVED
+    grants[0].save()
+    need = capability_needs(workspace)[0]
+    assert (need.status, need.detail) == ("ready", "Connected. Denied for Triage.")
+
+
+@pytest.mark.django_db
 def test_needs_flag_binding_used_by_other_kind(
     setup: tuple[AbstractUser, Workspace, Repository],
 ) -> None:
@@ -235,3 +258,25 @@ def test_a_binding_some_repositories_cannot_use_names_them(
     assert need.detail == (
         "Jobs in other and project can't use it. GitHub tools need GitHub."
     )
+
+
+@pytest.mark.django_db
+def test_each_job_lists_only_the_tools_it_asks_for(
+    setup: tuple[AbstractUser, Workspace, Repository],
+) -> None:
+    _, workspace, repository = setup
+    for key, tools in (("health", ["search"]), ("triage", ["update", "read"])):
+        CapabilityRequest.objects.create(
+            job=make_job(repository, key),
+            binding="tickets",
+            kind=CapabilityRequest.Kind.MCP,
+            requested_tools=tools,
+        )
+
+    [need] = capability_needs(workspace)
+
+    assert need.requested_tools == ["read", "search", "update"]
+    assert [job.requested_tools for job in need.jobs] == [
+        ["search"],
+        ["read", "update"],
+    ]

@@ -1253,6 +1253,9 @@ body .account-menu {
 .need-notice.ok {
   color: var(--mint);
 }
+.need-notice.warning {
+  color: var(--amber);
+}
 .need-notice.inline {
   margin: 2px 0 0;
 }
@@ -2640,6 +2643,7 @@ summary.run-step-row::-webkit-details-marker {
 /* In a list where some rows end in a menu, a row without one keeps its place,
    so every row's button ends at the same edge. */
 .need-list:has(.need-actions > .icon-action[aria-haspopup='menu'])
+  .need-row
   .need-actions:not(:has(> .icon-action[aria-haspopup='menu']))::after {
   content: '';
   flex: none;
@@ -3871,12 +3875,48 @@ summary.run-step-row::-webkit-details-marker {
   font-family: var(--font-sans);
   font-size: var(--text-xs);
 }
-.need-primary .served {
-  color: var(--muted);
+.need-primary .job-line span.waiting {
+  color: var(--amber);
 }
-.need-primary .served code {
-  color: var(--ink);
+.need-primary .job-line span.blocked {
+  color: var(--danger);
+}
+.need-primary .job-line code,
+.connection-name code {
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
+}
+.connection-name code {
+  margin-left: 8px;
+  color: var(--subtle);
+  font-weight: 400;
+}
+.details-toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--subtle);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+.details-toggle:hover {
+  color: var(--ink);
+}
+.details-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.details-toggle .app-icon {
+  transition: transform 0.15s;
+}
+.details-toggle[aria-expanded='true'] .app-icon {
+  transform: rotate(180deg);
 }
 .need-primary > strong.connection-name {
   font-family: var(--font-sans);

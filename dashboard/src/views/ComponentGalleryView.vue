@@ -3,7 +3,9 @@ import Button from 'primevue/button'
 import Select from 'primevue/select'
 import { ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
+import ConnectionDetails from '../components/ConnectionDetails.vue'
 import ConnectionRow from '../components/ConnectionRow.vue'
+import ConnectionToolsForm from '../components/ConnectionToolsForm.vue'
 import EmptyState from '../components/EmptyState.vue'
 import GitHubToolsOffer from '../components/GitHubToolsOffer.vue'
 import ListRow from '../components/ListRow.vue'
@@ -12,6 +14,7 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import RowMenu from '../components/RowMenu.vue'
 import RunRow from '../components/RunRow.vue'
+import ToolPicker from '../components/ToolPicker.vue'
 import StatusPill from '../components/StatusPill.vue'
 import GallerySample from './gallery/GallerySample.vue'
 import {
@@ -24,7 +27,11 @@ import {
   noAppAccess,
   ownerAccess,
   readOnlyAccess,
-  served,
+  approvedNeeds,
+  apiOperations,
+  customServer,
+  mixedNeeds,
+  unmetNeeds,
   services,
 } from './gallery/connections'
 import { dangerItems, menuItems, runs, statuses } from './gallery/samples'
@@ -52,6 +59,7 @@ const roles = [
 const role = ref('member')
 const ownRole = ref('owner')
 const dismissed = ref(false)
+const pickedOperations = ref(['listCharges'])
 const allRuns = Object.values(runs)
 </script>
 
@@ -236,12 +244,12 @@ const allRuns = Object.values(runs)
       <h2>ConnectionRow</h2>
       <GallerySample
         title="Working and broken"
-        note="The button is the one fix. Everything else is in the menu. Connected, check failed, delivery failed, expired and disconnected."
+        note="The button is the one fix. Everything else is in the menu. Connected, check failed, delivery failed, expired, disconnected, a run's call failed, and two nothing has tried yet."
       >
         <section class="panel services-panel">
           <PanelHeader title="Connections" :count="services.length + 1" />
           <div class="need-list">
-            <ConnectionRow :connection="connected" :access="ownerAccess" :served="served" />
+            <ConnectionRow :connection="connected" :access="ownerAccess" :needs="approvedNeeds" />
             <ConnectionRow
               v-for="item in services"
               :key="item.id"
@@ -249,6 +257,43 @@ const allRuns = Object.values(runs)
               :access="ownerAccess"
             />
           </div>
+        </section>
+      </GallerySample>
+      <GallerySample
+        title="What jobs ask for"
+        note="Waiting for an owner, missing a tool a job asks for, and disconnected while jobs use it."
+      >
+        <section class="panel services-panel">
+          <PanelHeader title="Connections" :count="3" />
+          <div class="need-list">
+            <ConnectionRow
+              :connection="connected"
+              :access="ownerAccess"
+              :needs="mixedNeeds"
+              can-approve
+            />
+            <ConnectionRow :connection="connected" :access="ownerAccess" :needs="unmetNeeds" />
+            <ConnectionRow :connection="services[3]!" :access="ownerAccess" :needs="mixedNeeds" />
+          </div>
+        </section>
+      </GallerySample>
+      <GallerySample
+        title="Details"
+        note="ConnectionDetails opens under the row. It holds what the row leaves out."
+      >
+        <section class="panel services-panel">
+          <div class="need-list"><ConnectionDetails :connection="customServer" /></div>
+        </section>
+      </GallerySample>
+      <GallerySample
+        title="Choosing tools"
+        note="ConnectionToolsForm is the last step of connecting. ToolPicker is also in the edit forms. Tools jobs ask for come first."
+      >
+        <section class="panel services-panel">
+          <ConnectionToolsForm :connection="customServer" :requested="['create_issue']" />
+        </section>
+        <section class="panel services-panel need-setup">
+          <ToolPicker v-model="pickedOperations" :tools="apiOperations" operations />
         </section>
       </GallerySample>
       <GallerySample
@@ -333,7 +378,11 @@ const allRuns = Object.values(runs)
         <section class="panel services-panel">
           <PanelHeader title="Connections" :count="2" />
           <div class="need-list">
-            <ConnectionRow :connection="connected" :access="readOnlyAccess" :served="served" />
+            <ConnectionRow
+              :connection="connected"
+              :access="readOnlyAccess"
+              :needs="approvedNeeds"
+            />
             <ConnectionRow :connection="services[2]!" :access="readOnlyAccess" />
           </div>
         </section>

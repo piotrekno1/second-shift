@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import Button from 'primevue/button'
 import type { MenuItem } from 'primevue/menuitem'
 import AppIcon from './AppIcon.vue'
+import ConnectionDetails from './ConnectionDetails.vue'
 import DocsLink from './DocsLink.vue'
 import ListRow from './ListRow.vue'
 import OAuthScopeWarning from './OAuthScopeWarning.vue'
@@ -11,14 +12,21 @@ import RowMenu from './RowMenu.vue'
 import SourceAccess from './SourceAccess.vue'
 import StatusPill from './StatusPill.vue'
 import { workspacePath } from '../services/workspace'
-import type { CapabilityNeed, Connection, Notice } from '../types'
+import type { CapabilityNeed, CapabilityNeedJob, Connection, Notice } from '../types'
 import {
   CHECK_ACCESS,
+  CHECK_AGAIN,
+  REPLACE_TOKEN,
   REPOSITORIES_NAMED,
+  SEND_TEST,
   appUnavailable,
+  connectionHealth,
+  connectionJobs,
   editable,
+  evidenceLine,
   fixLabel,
   isWebhook,
+  jobLabel,
   replaceable,
   repositoriesLine,
   rowName,
@@ -26,19 +34,18 @@ import {
   sourceDisconnectLine,
   sourceImpact,
   testLabel,
+  unmetNeed,
   type ConnectionAccess,
   type ConnectionConfirm,
   type ConnectionRequest,
 } from '../utils/connectionRow'
 import { DocsPage } from '../utils/docs'
 import {
-  connectionUsageLine,
   countLabel,
   expiresSoon,
   formatDate,
   formatRelative,
   kindLabel,
-  needsReconnect,
   providerLabel,
   sourceAuthLabel,
   utcTitle,
@@ -53,8 +60,10 @@ const props = withDefaults(
     access: ConnectionAccess
     /** Names of the repositories that sync through this GitHub account. */
     repositories?: string[]
-    /** Ready bindings this connection serves, so the page says it once, here. */
-    served?: CapabilityNeed[]
+    /** What jobs ask of this connection. */
+    needs?: CapabilityNeed[]
+    /** Whether the person may approve a job's request. */
+    canApprove?: boolean
     /** GitHub tools use each repository's own access, so a broken account stops them too. */
     toolsUseSource?: boolean
     busy?: ConnectionRequest
@@ -65,7 +74,7 @@ const props = withDefaults(
   }>(),
   {
     repositories: () => [],
-    served: () => [],
+    needs: () => [],
     busy: undefined,
     notice: undefined,
     confirming: null,
@@ -73,6 +82,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{
   test: []
+  approve: [need: CapabilityNeed]
   /** Open the form, or close it when it is open. */
   edit: []
   attribution: [value: boolean]
@@ -82,8 +92,6 @@ const emit = defineEmits<{
   remove: []
 }>()
 
-// Rows list a few tools. Servers like Grafana offer dozens.
-const TOOLS_SHOWN = 6
 const kindIcon: Record<string, string> = {
   notification: 'bell-outline',
   mcp: 'server-network',
@@ -101,43 +109,97 @@ const providerIcon: Record<Connection['provider'], string> = {
   openrouter: 'transit-connection-variant',
   openai_compatible: 'server-outline',
 }
-const showAllTools = ref(false)
-const shownTools = computed(() =>
-  showAllTools.value
-    ? props.connection.available_tools
-    : props.connection.available_tools.slice(0, TOOLS_SHOWN),
+/** A provider's own name where it has one. "MCP · MCP server" says it twice. */
+const kindLine = computed(() => {
+  const provider = providerLabel(props.connection.provider)
+  return ['mcp', 'api', 'webhook'].includes(props.connection.provider)
+    ? provider
+    : `${provider} ${kindLabel(props.connection.kind)}`
+})
+const showDetails = ref(false)
+const detailsId = computed(() => `connection-details-${props.connection.id}`)
+/** The quiet line at the end: what it offers and when it last worked. It opens the details. */
+const summary = computed(() => {
+  const { connection } = props
+  if (connection.kind === 'source') return ''
+  const noun = connection.kind === 'api' ? 'operation' : 'tool'
+  const count = connection.available_tools.length
+  const tools = count ? countLabel(count, noun) : ''
+  const parts = [tools, evidenceLine(connection)].filter(Boolean).join(' · ')
+  if (parts) return parts.charAt(0).toUpperCase() + parts.slice(1)
+  return connection.last_check || connection.usage?.last_failure ? 'Details' : ''
+})
+const status = computed(() => rowStatus(props.connection, props.access, props.needs))
+const unmet = computed(() => unmetNeed(props.connection, props.needs))
+const awaiting = computed(() => props.needs.find((need) => need.status === 'needs_approval'))
+/** What the waiting jobs ask for, since that is what approving them allows. */
+const askedTools = computed(() =>
+  awaiting.value && props.connection.status === 'connected'
+    ? [...new Set(waitingJobs.value.flatMap((job) => job.requested_tools))].sort()
+    : [],
 )
+/** Who uses it, one line for each decision. Without a connection, approval changes nothing. */
+const jobLines = computed(() => {
+  const jobs = connectionJobs(props.needs)
+  const stopped = props.connection.status !== 'connected'
+  const lines: { label: string; tone?: string; jobs: CapabilityNeedJob[] }[] = stopped
+    ? [{ label: 'Blocked', tone: 'blocked', jobs: [...jobs.approved, ...jobs.waiting] }]
+    : [
+        { label: 'Used by', jobs: jobs.approved },
+        { label: 'Waiting for approval', tone: 'waiting', jobs: jobs.waiting },
+      ]
+  return [...lines, { label: 'Denied', jobs: jobs.denied }].filter((line) => line.jobs.length)
+})
+const showsApprove = computed(() => Boolean(!fix.value && awaiting.value && props.canApprove))
+const waitingJobs = computed(() => connectionJobs(props.needs).waiting)
 const noApp = computed(() => appUnavailable(props.connection, props.access))
-const fix = computed(() => fixLabel(props.connection, props.access))
+const fix = computed(() => fixLabel(props.connection, props.access, props.needs))
 const impact = computed(() =>
   sourceImpact(props.connection, props.repositories, props.access, props.toolsUseSource),
 )
 
+const failedCall = computed(() =>
+  props.connection.status === 'connected' && connectionHealth(props.connection) === 'call_failed'
+    ? props.connection.usage?.last_failure
+    : null,
+)
+/** Only a failed check needs a line of its own. The details have the rest. */
+const failedCheck = computed(() => {
+  const { connection } = props
+  if (noApp.value || connection.status !== 'connected') return null
+  return connectionHealth(connection) === 'check_failed' ? connection.last_check : null
+})
+
+const fixTests = computed(
+  () => fix.value !== null && [CHECK_ACCESS, CHECK_AGAIN, SEND_TEST].includes(fix.value),
+)
+
 /** Run the row's fix: check again, or open its form. */
 function runFix(): void {
-  if (fix.value === CHECK_ACCESS) emit('test')
+  if (fixTests.value) emit('test')
   else emit('edit')
 }
 
 const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
   const { connection, access } = props
   const items: MenuItem[] = []
+  // The row's button is not repeated here.
   const test = testLabel(connection, access)
-  if (test)
+  if (test && !fixTests.value)
     items.push({
       label: test,
       appIcon: isWebhook(connection) ? 'send-outline' : 'refresh',
       command: () => emit('test'),
     })
-  if (editable(connection, access))
+  if (editable(connection, access) && (!fix.value || fixTests.value))
     items.push({
-      label: needsReconnect(connection) ? 'Reconnect' : 'Edit',
+      label: 'Edit',
       appIcon: 'pencil-outline',
       command: () => emit('edit'),
     })
-  if (replaceable(connection, access))
+  if (replaceable(connection, access) && fix.value !== REPLACE_TOKEN)
     items.push({
-      label: 'Replace token',
+      label: REPLACE_TOKEN,
       appIcon: 'shield-key-outline',
       command: () => emit('edit'),
     })
@@ -184,7 +246,12 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
         </div>
       </template>
       <div class="need-primary">
-        <strong class="connection-name">{{ rowName(connection) }}</strong>
+        <strong class="connection-name"
+          >{{ rowName(connection)
+          }}<code v-if="connection.kind !== 'source'" title="The binding jobs ask for">{{
+            connection.binding_key
+          }}</code></strong
+        >
         <span v-if="connection.kind === 'source'"
           >{{ sourceAuthLabel(connection.auth) }} ·
           <RouterLink
@@ -198,13 +265,10 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
             repositoriesLine(repositories)
           }}</template></span
         >
-        <span v-else-if="connection.auth === 'source'"
-          >{{ countLabel(connection.available_tools.length, 'tool') }} · each job reads only its own
-          repository</span
-        >
+        <span v-else-if="connection.auth === 'source'">Each job reads only its own repository</span>
         <span v-else
-          >{{ kindLabel(connection.kind) }} · {{ providerLabel(connection.provider)
-          }}<template v-if="connection.target"> → {{ connection.target }}</template></span
+          >{{ kindLine
+          }}<template v-if="connection.target"> · {{ connection.target }}</template></span
         >
         <small v-if="connection.kind === 'source' && impact" class="expired"
           >{{ impact }}
@@ -237,50 +301,40 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
                 : `Token expires ${formatRelative(connection.expires_at)}`
           }}</small
         >
-        <small v-if="served.length" class="served">
-          <template v-if="connection.auth === 'source'">Used by </template
-          ><template v-else>Serves </template
-          ><template v-for="(need, index) in served" :key="need.binding"
-            ><template v-if="index">, </template
-            ><template v-if="connection.auth !== 'source'"
-              ><code>{{ need.binding }}</code> for </template
-            ><template v-for="(job, jobIndex) in need.jobs" :key="job.job_id"
-              ><template v-if="jobIndex">, </template
+        <template v-if="connection.kind !== 'source'">
+          <small v-for="line in jobLines" :key="line.label" class="job-line">
+            <span :class="line.tone">{{ line.label }}:</span>{{ ' '
+            }}<template v-for="(job, index) in line.jobs" :key="job.capability_id"
+              ><template v-if="index">, </template
               ><RouterLink :to="workspacePath(`/jobs/${job.job_id}`)" class="need-job">{{
-                job.job_name
+                jobLabel(job, line.jobs)
               }}</RouterLink
-              ><template v-if="need.required && !job.required"> (optional)</template></template
-            ></template
+              ><template v-if="!job.required"> (optional)</template></template
+            >
+          </small>
+          <small v-if="askedTools.length" class="job-line"
+            >Asks for <code>{{ askedTools.join(', ') }}</code></small
           >
-        </small>
-        <small
-          v-else-if="
-            connection.kind !== 'source' && connectionUsageLine(connection.usage, connection.kind)
-          "
-          :title="
-            connection.usage?.last_used_at
-              ? `Last used ${formatDate(connection.usage.last_used_at)}`
-              : undefined
-          "
+          <small v-if="!jobLines.length" class="job-line"
+            >No job asks for <code>{{ connection.binding_key }}</code> yet</small
+          >
+        </template>
+        <button
+          v-if="summary"
+          type="button"
+          class="details-toggle"
+          :aria-expanded="showDetails"
+          :aria-controls="detailsId"
+          @click="showDetails = !showDetails"
         >
-          {{ connectionUsageLine(connection.usage, connection.kind) }}
-        </small>
-        <small v-if="connection.available_tools.length" class="mono-line">
-          {{ shownTools.join(', ') }}
-          <button
-            v-if="connection.available_tools.length > TOOLS_SHOWN"
-            type="button"
-            class="link-button"
-            @click="showAllTools = !showAllTools"
-          >
-            {{
-              showAllTools ? 'fewer' : `+${connection.available_tools.length - TOOLS_SHOWN} more`
-            }}
-          </button>
-        </small>
+          {{ summary }} <AppIcon name="chevron-down" />
+        </button>
+        <small v-else-if="connection.kind === 'source' && !noApp && evidenceLine(connection)"
+          >Access {{ evidenceLine(connection) }}</small
+        >
       </div>
       <template #status>
-        <StatusPill v-bind="rowStatus(connection, access)" />
+        <StatusPill v-bind="status" />
       </template>
       <template #actions>
         <div class="need-actions">
@@ -291,6 +345,14 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
             :loading="busy === 'test'"
             @click="runFix"
           />
+          <Button
+            v-else-if="showsApprove && awaiting"
+            :label="waitingJobs.length > 1 ? `Approve ${waitingJobs.length} jobs` : 'Approve'"
+            :aria-label="`Approve ${connection.display_name} for ${waitingJobs.map((job) => job.job_name).join(', ')}`"
+            size="small"
+            :loading="busy === 'approve'"
+            @click="emit('approve', awaiting)"
+          />
           <RowMenu
             :label="`More actions for ${connection.display_name}`"
             :items="menu.items"
@@ -299,21 +361,49 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
         </div>
       </template>
     </ListRow>
-    <p v-if="notice" class="need-notice" :class="{ ok: notice.ok }">
+    <p
+      v-if="notice"
+      class="need-notice"
+      :class="{ ok: notice.ok }"
+      :role="notice.ok ? 'status' : 'alert'"
+    >
       <AppIcon :name="notice.ok ? 'check-circle-outline' : 'alert-circle-outline'" />
       {{ notice.text }}
     </p>
     <p
-      v-else-if="connection.last_check && !noApp"
+      v-else-if="failedCheck"
       class="need-notice"
-      :class="{ ok: connection.last_check.ok }"
-      :title="`${formatDate(connection.last_check.checked_at)} · ${utcTitle(connection.last_check.checked_at)}`"
+      :title="`${formatDate(failedCheck.checked_at)} · ${utcTitle(failedCheck.checked_at)}`"
     >
-      <AppIcon :name="connection.last_check.ok ? 'check-circle-outline' : 'alert-circle-outline'" />
-      {{ connection.last_check.message }}
-      <span class="check-age"
-        >{{ isWebhook(connection) ? 'Last delivery' : 'Checked' }}
-        {{ formatRelative(connection.last_check.checked_at) }}</span
+      <AppIcon name="alert-circle-outline" />
+      <span
+        >{{ failedCheck.message }}
+        <span class="check-age"
+          >{{ isWebhook(connection) ? 'Last delivery' : 'Checked' }}
+          {{ formatRelative(failedCheck.checked_at) }}</span
+        ></span
+      >
+    </p>
+    <p v-if="unmet && !failedCall && !failedCheck && !notice" class="need-notice warning">
+      <AppIcon name="alert-outline" /> {{ unmet.detail }}
+    </p>
+    <p
+      v-if="failedCall && !notice"
+      class="need-notice warning"
+      :title="`${formatDate(failedCall.at)} · ${utcTitle(failedCall.at)}`"
+    >
+      <AppIcon name="alert-outline" />
+      <span
+        >{{ failedCall.message }}
+        <span class="check-age"
+          >{{ formatRelative(failedCall.at)
+          }}<template v-if="failedCall.run_id">
+            in
+            <RouterLink :to="workspacePath(`/runs/${failedCall.run_id}`)" class="need-job">{{
+              failedCall.run_name
+            }}</RouterLink></template
+          ></span
+        ></span
       >
     </p>
     <SourceAccess
@@ -325,6 +415,7 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
       "
       :check="connection.last_check"
     />
+    <ConnectionDetails v-if="summary && showDetails" :id="detailsId" :connection="connection" />
     <OAuthScopeWarning :connection="connection" />
     <div v-if="confirming === 'disconnect'" class="confirm-strip" role="alert">
       <span v-if="connection.auth === 'source'"

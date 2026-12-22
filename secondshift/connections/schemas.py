@@ -31,12 +31,23 @@ class ConnectionCheckSchema(Schema):
     fix_url: str = ""
 
 
+class RunCallSchema(Schema):
+    at: datetime
+    # Why it failed. Empty for a call that worked.
+    message: str
+    run_id: int | None
+    run_name: str
+
+
 class ConnectionUsageSchema(Schema):
     jobs: int
     runs_7d: int
     spend_7d_usd: float
     spend_partial: bool
     last_used_at: datetime | None
+    # Services: the latest run call that worked, and the latest that failed.
+    last_success: RunCallSchema | None
+    last_failure: RunCallSchema | None
 
 
 class OfferedToolSchema(Schema):

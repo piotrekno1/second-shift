@@ -1713,11 +1713,8 @@ export interface components {
       required: boolean
       /** Requested Tools */
       requested_tools: string[]
-      /**
-       * Status
-       * @enum {string}
-       */
-      status: 'missing' | 'unavailable' | 'needs_approval' | 'ready'
+      /** Status */
+      status: ('missing' | 'unavailable' | 'needs_approval' | 'ready') | 'denied'
       /** Detail */
       detail: string
       connection: components['schemas']['ConnectionSchema'] | null
@@ -1817,6 +1814,8 @@ export interface components {
       spend_partial: boolean
       /** Last Used At */
       last_used_at: string | null
+      last_success: components['schemas']['RunCallSchema'] | null
+      last_failure: components['schemas']['RunCallSchema'] | null
     }
     /** FeatureCheckSchema */
     FeatureCheckSchema: {
@@ -1848,6 +1847,8 @@ export interface components {
       required: boolean
       /** Grant Status */
       grant_status: ('pending' | 'approved' | 'denied') | 'unconfigured'
+      /** Requested Tools */
+      requested_tools: string[]
       access?: components['schemas']['AccessSchema'] | null
     }
     /** OfferedToolSchema */
@@ -1873,6 +1874,20 @@ export interface components {
       | 'openai'
       | 'openrouter'
       | 'openai_compatible'
+    /** RunCallSchema */
+    RunCallSchema: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string
+      /** Message */
+      message: string
+      /** Run Id */
+      run_id: number | null
+      /** Run Name */
+      run_name: string
+    }
     /**
      * SpendCeilingSchema
      * @description The most one run can spend, known before it starts.
