@@ -31,6 +31,7 @@ class NeedJob:
     capability_id: int
     required: bool
     grant_status: str
+    requested_tools: list[str]
     access: Access | None = None
 
 
@@ -165,6 +166,7 @@ def capability_needs(workspace: Workspace) -> list[CapabilityNeed]:
                         ),
                         capability_id=item.pk,
                         required=item.required,
+                        requested_tools=sorted(item.requested_tools),
                         grant_status=(
                             item.grant.status
                             if getattr(item, "grant", None)

@@ -39,6 +39,8 @@ class NeedJobSchema(Schema):
     capability_id: int
     required: bool
     grant_status: CapabilityGrantStatus
+    # What this job asks for. The need lists what all its jobs ask for.
+    requested_tools: list[str]
     access: AccessSchema | None = None
 
 

@@ -22,7 +22,7 @@ const emit = defineEmits<{ turnOn: [] }>()
           repository.</span
         >
       </div>
-      <template #status><StatusPill status="pending" label="Off" /></template>
+      <template #status><StatusPill status="optional" label="Off" /></template>
       <template #actions>
         <div class="need-actions">
           <Button

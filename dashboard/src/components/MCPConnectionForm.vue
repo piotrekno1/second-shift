@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import ApprovalSetting from './ApprovalSetting.vue'
+import ToolPicker from './ToolPicker.vue'
 import ProviderIcon from './ProviderIcon.vue'
 import {
   createMCPConnection,
@@ -15,13 +16,7 @@ import {
 } from '../queries/connections'
 import { useAppStore } from '../stores/app'
 import type { Connection, MCPServerInfo, Notice } from '../types'
-import {
-  countLabel,
-  finishedBinding,
-  nameParts,
-  needsReconnect,
-  typingBinding,
-} from '../utils/format'
+import { countLabel, finishedBinding, needsReconnect, typingBinding } from '../utils/format'
 import { errorMessage } from '../services/api'
 
 const PROVIDER_ICONS: Record<string, string> = {
@@ -38,7 +33,10 @@ const props = defineProps<{
   /** Edit or reconnect this connection instead of creating one. */
   connection?: Connection
 }>()
-const emit = defineEmits<{ done: [notice: Notice, binding: string]; cancel: [] }>()
+const emit = defineEmits<{
+  done: [notice: Notice, binding: string, created: boolean]
+  cancel: []
+}>()
 const app = useAppStore()
 const editing = computed(() => Boolean(props.connection))
 const reconnecting = computed(() => needsReconnect(props.connection))
@@ -102,15 +100,6 @@ const mode = computed<'oauth' | 'token' | 'source'>(() => {
 const showToken = computed(() => mode.value === 'token' && !needsCheck.value)
 const tokenRequired = computed(() => showToken.value && (!editing.value || reconnecting.value))
 const offeredTools = computed(() => props.connection?.offered_tools ?? [])
-const toolFilter = ref('')
-const shownTools = computed(() => {
-  const query = toolFilter.value.trim().toLowerCase()
-  if (!query) return offeredTools.value
-  return offeredTools.value.filter(
-    (tool) =>
-      tool.name.toLowerCase().includes(query) || tool.description.toLowerCase().includes(query),
-  )
-})
 const heading = computed(() => {
   const label = provider.value?.label ?? ''
   if (reconnecting.value) return `Reconnect ${label}`
@@ -220,11 +209,9 @@ async function save(): Promise<void> {
   // The parent refetches. A refetch here could remove this form's row before it says so.
   const verb = reconnecting.value ? 'Reconnected' : editing.value ? 'Saved' : 'Connected'
   const next =
-    provider.value.owner_selects_tools && !editing.value
-      ? ' Choose which tools jobs may use under Edit.'
-      : requireApproval.value
-        ? ' Review job approvals before running.'
-        : ''
+    requireApproval.value && (editing.value || !provider.value.owner_selects_tools)
+      ? ' Review job approvals before running.'
+      : ''
   emit(
     'done',
     {
@@ -232,6 +219,7 @@ async function save(): Promise<void> {
       text: `${verb} ${provider.value.label}. ${countLabel(connection.available_tools.length, 'tool')} enabled.${next}`,
     },
     connection.binding_key,
+    !editing.value,
   )
 }
 
@@ -398,57 +386,11 @@ async function submit(): Promise<void> {
         </button>
       </p>
 
-      <fieldset
+      <ToolPicker
         v-if="editing && provider.owner_selects_tools && offeredTools.length"
-        class="need-setup-wide mcp-choice"
-      >
-        <legend>Tools jobs may use · {{ tools.length }} of {{ offeredTools.length }}</legend>
-        <div class="mcp-tool-toolbar">
-          <InputText
-            v-model="toolFilter"
-            type="search"
-            placeholder="Filter tools"
-            aria-label="Filter tools"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <button
-            type="button"
-            class="link-button"
-            @click="tools = offeredTools.filter((tool) => tool.read_only).map((tool) => tool.name)"
-          >
-            Read-only
-          </button>
-          <button type="button" class="link-button" @click="tools = []">None</button>
-        </div>
-        <div class="mcp-tool-grid">
-          <label
-            v-for="tool in shownTools"
-            :key="tool.name"
-            class="mcp-choice-item"
-            :title="tool.description"
-          >
-            <input
-              type="checkbox"
-              :checked="tools.includes(tool.name)"
-              @change="tools = toggle(tools, tool.name)"
-            />
-            <span class="mcp-tool-name"
-              ><code
-                ><template v-for="(part, index) in nameParts(tool.name)" :key="index"
-                  >{{ part }}<wbr /></template></code
-              ><span
-                v-if="!tool.read_only"
-                class="mcp-flag"
-                title="The server does not mark this tool as read-only"
-                ><AppIcon name="alert-outline" />May change data</span
-              ></span
-            >
-          </label>
-          <p v-if="!shownTools.length" class="mcp-choice-note">No tools match.</p>
-        </div>
-        <small>The server labels its own tools. SecondShift cannot check what they do.</small>
-      </fieldset>
+        v-model="tools"
+        :tools="offeredTools"
+      />
       <p v-if="editing && signedIn && !reconnecting" class="need-setup-wide mcp-choice-note">
         Signed in with
         {{

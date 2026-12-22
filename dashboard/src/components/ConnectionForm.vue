@@ -38,7 +38,11 @@ const props = defineProps<{
   /** Edit or reconnect an existing connection. Model providers are edited on Models. */
   connection?: Connection
 }>()
-const emit = defineEmits<{ done: [notice: Notice, binding: string]; cancel: [] }>()
+const emit = defineEmits<{
+  /** `created` is true for a new connection, whose tools can be chosen next. */
+  done: [notice: Notice, binding: string, created: boolean]
+  cancel: []
+}>()
 
 const app = useAppStore()
 const cache = useQueryCache()
@@ -184,7 +188,7 @@ async function submit(): Promise<void> {
     saving.value = false
   }
   // The parent refetches. A refetch here could remove this form's row before it says so.
-  if (outcome) emit('done', outcome.notice, outcome.binding)
+  if (outcome) emit('done', outcome.notice, outcome.binding, !editing.value)
 }
 </script>
 
@@ -213,7 +217,7 @@ async function submit(): Promise<void> {
       v-if="type === 'api'"
       :binding="binding"
       :connection="connection"
-      @done="(notice, binding) => emit('done', notice, binding)"
+      @done="(notice, binding, created) => emit('done', notice, binding, created)"
       @cancel="emit('cancel')"
     />
     <MCPConnectionForm
@@ -221,7 +225,7 @@ async function submit(): Promise<void> {
       :binding="binding"
       :preset="preset"
       :connection="connection"
-      @done="(notice, binding) => emit('done', notice, binding)"
+      @done="(notice, binding, created) => emit('done', notice, binding, created)"
       @cancel="emit('cancel')"
     />
     <form v-else class="need-setup-fields" @submit.prevent="submit">

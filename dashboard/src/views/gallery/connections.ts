@@ -103,7 +103,7 @@ export const connected = connection({
   available_tools: tools,
   last_check: check(true, 'Found 8 tools.'),
 })
-export const served: CapabilityNeed[] = [
+export const approvedNeeds: CapabilityNeed[] = [
   {
     binding: 'sentry',
     kind: 'mcp',
@@ -119,8 +119,66 @@ export const served: CapabilityNeed[] = [
       capability_id: index + 1,
       required: index === 0,
       grant_status: 'approved',
+      requested_tools: ['search_issues'],
     })),
   },
+]
+/** One job approved, one waiting and one denied. */
+export const mixedNeeds: CapabilityNeed[] = [
+  {
+    ...approvedNeeds[0]!,
+    status: 'needs_approval',
+    jobs: (['approved', 'pending', 'denied'] as const).map((grant_status, index) => ({
+      job_id: index + 1,
+      job_name: ['Triage new issues', 'Weekly error report', 'Release notes'][index]!,
+      repository: 'acme/api',
+      capability_id: index + 1,
+      required: index !== 0,
+      grant_status,
+      requested_tools: index === 1 ? ['search_events'] : ['search_issues'],
+    })),
+  },
+]
+export const unmetNeeds: CapabilityNeed[] = [
+  {
+    ...approvedNeeds[0]!,
+    status: 'unavailable',
+    detail: 'The connection does not provide: search_events',
+  },
+]
+/** A server whose owner picks the tools. Every field in the details is filled. */
+export const customServer = connection({
+  provider: 'mcp',
+  binding_key: 'tickets',
+  display_name: 'Linear',
+  target: 'mcp.linear.app',
+  available_tools: ['get_issue', 'list_issues'],
+  offered_tools: [
+    {
+      name: 'create_issue',
+      description: 'Create a new issue in a team, with a title, description and labels.',
+      read_only: false,
+    },
+    { name: 'get_issue', description: 'Get one issue by its identifier.', read_only: true },
+    {
+      name: 'list_issues',
+      description:
+        'List issues, filtered by team, assignee, state, label, project or cycle. Results come in pages of 50, newest first. Use the cursor from the last page to read on.',
+      read_only: true,
+    },
+    { name: 'update_comment', description: 'update_comment', read_only: false },
+  ],
+  last_check: check(true, 'Found 4 tools.'),
+  usage: {
+    ...unused,
+    jobs: 1,
+    last_success: call(2 * hour),
+    last_failure: call(3 * day, 'Custom server took longer than 30 seconds to answer.'),
+  },
+})
+export const apiOperations = [
+  { name: 'listCharges', description: 'GET /charges. List charges', read_only: true },
+  { name: 'createCharge', description: 'POST /charges. Create a charge', read_only: false },
 ]
 
 export const services: Connection[] = [

@@ -3,10 +3,14 @@ import test from 'node:test'
 
 import {
   connectionHealth,
+  connectionJobs,
+  evidenceLine,
   fixLabel,
+  jobLabel,
   isFailing,
   replaceable,
   rowName,
+  rowRank,
   rowStatus,
   sourceDisconnectLine,
   sourceImpact,
@@ -18,10 +22,12 @@ import {
   githubAccounts,
   githubTools,
   healthyToken,
+  mixedNeeds,
   noAppAccess,
   ownerAccess,
   readOnlyAccess,
   services,
+  unmetNeeds,
 } from '../src/views/gallery/connections'
 
 const [app, expiring, expired, missingAccess] = githubAccounts.map((item) => item.connection)
@@ -153,4 +159,44 @@ test('counts what is broken, not what was disconnected on purpose', () => {
   assert.equal(isFailing(expired!, ownerAccess), true)
   assert.equal(isFailing(accountWithoutApp, noAppAccess), true)
   assert.equal(isFailing(accountWithoutApp, ownerAccess), false)
+})
+
+test('what jobs ask for shows once the connection itself works', () => {
+  assert.equal(rowStatus(connected, ownerAccess, mixedNeeds).label, 'Needs approval')
+  assert.equal(rowStatus(unchecked!, ownerAccess, mixedNeeds).label, 'Needs approval')
+  assert.equal(rowStatus(failedCall!, ownerAccess, mixedNeeds).label, 'Last call failed')
+  assert.equal(rowStatus(connected, ownerAccess, unmetNeeds).label, 'Needs attention')
+  assert.equal(fixLabel(connected, ownerAccess, unmetNeeds), 'Edit')
+  assert.equal(fixLabel(connected, ownerAccess, mixedNeeds), null)
+})
+
+test('jobs are listed by what the owner decided', () => {
+  const { approved, waiting, denied } = connectionJobs(mixedNeeds)
+  assert.deepEqual(
+    [approved, waiting, denied].map((jobs) => jobs.map((job) => job.job_name)),
+    [['Triage new issues'], ['Weekly error report'], ['Release notes']],
+  )
+  const twin = { ...approved[0]!, repository: 'acme/website' }
+  assert.equal(jobLabel(twin, [approved[0]!, twin]), 'Triage new issues (acme/website)')
+  assert.equal(jobLabel(twin, [twin]), 'Triage new issues')
+})
+
+test('problems sort first, and what nobody needs sorts last', () => {
+  const ranks = [
+    rowRank(failedApi!, ownerAccess, []),
+    rowRank(failedCall!, ownerAccess, []),
+    rowRank(connected, ownerAccess, mixedNeeds),
+    rowRank(connected, ownerAccess, []),
+    rowRank(revoked!, ownerAccess, []),
+  ]
+  assert.deepEqual(ranks, [0, 1, 2, 3, 4])
+  // Jobs still ask for this one.
+  assert.equal(rowRank(revoked!, ownerAccess, mixedNeeds), 0)
+})
+
+test('a working row says when it last worked', () => {
+  assert.equal(evidenceLine(connected), 'checked 12 minutes ago')
+  assert.equal(evidenceLine(failedCall!), '')
+  assert.equal(evidenceLine(revoked!), '')
+  assert.equal(evidenceLine(untriedApi!), '')
 })

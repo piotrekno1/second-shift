@@ -15,7 +15,11 @@ from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
 
 from secondshift.agent.image.outcomes import AgentOutcome
-from secondshift.connections.models import AgentConnection, Connection
+from secondshift.connections.models import (
+    LAST_CHECK_KEY,
+    AgentConnection,
+    Connection,
+)
 from secondshift.gateway.models import ModelUsage
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.jobs.tests.plans import stored_plan
@@ -147,7 +151,7 @@ def connections(ws: Workspace, owner: AbstractUser, admin: AbstractUser) -> dict
         last_check={**checked, "message": "Signed in. Codex answered a test message."},
     )
     mcp = {"provider": "mcp", "kind": "mcp", "workspace": ws}
-    return {
+    services = {
         "sentry": Connection.objects.create(
             **mcp,
             binding_key="errors",
@@ -211,6 +215,24 @@ def connections(ws: Workspace, owner: AbstractUser, admin: AbstractUser) -> dict
             delivery_url="https://hooks.slack.example/T0/B0/x",
         ),
     }
+    for service, target, message in (
+        ("sentry", "mcp.sentry.dev", "Found 8 tools."),
+        ("linear", "mcp.linear.app", "Found 7 tools."),
+        ("grafana", "grafana.acme.example", "Found 5 tools."),
+        ("slack", "hooks.slack.example", "Delivered (HTTP 200)."),
+    ):
+        connection = services[service]
+        connection.metadata = {
+            **connection.metadata,
+            "target": target,
+            LAST_CHECK_KEY: {
+                "ok": True,
+                "message": message,
+                "checked_at": (NOW - timedelta(hours=3)).isoformat(),
+            },
+        }
+        connection.save()
+    return services
 
 
 def next_weekday_morning() -> datetime:

@@ -8,7 +8,7 @@ tools jobs may use. The credential stays in the control plane. A broker makes
 every call for the agent, outside the sandbox. A call that gets no answer
 within 30 seconds fails, and the agent is told the service took too long.
 
-![The Connections page: two bindings waiting for approval above the workspace's connections](screenshots/control/connections.png)
+![The Connections page: each connection with the jobs that use it, and two waiting for approval](screenshots/control/connections.png)
 
 ## Bindings
 
@@ -24,7 +24,7 @@ requires:
 
 A connection serves one binding. Connect each name once and every job that
 asks for it is covered. Bindings that jobs ask for but nothing serves yet are
-listed under **To set up**, with what each job needs. The manifest side is in
+listed under **Not connected**, with what each job needs. The manifest side is in
 [MCP and API declarations](repository-configuration.md#mcp-and-api-declarations).
 
 A connection's status comes from the newest thing that used it: a check, a
@@ -57,7 +57,7 @@ log download links are not available. These tools need read-only Actions
 access, on the token or on the GitHub App. Issue tools search, list and read
 issues with their comments and labels. They need read-only Issues access, and
 they don't read sub-issues, which can live in another repository. For a
-custom MCP server, the owner chooses tools after connecting, and tools the
+custom MCP server, the last step of connecting is choosing tools, and tools the
 server marks read-only start selected. For an HTTP API, GET operations start
 selected. The access review marks any requested tool that may change data.
 

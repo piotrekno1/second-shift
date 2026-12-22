@@ -258,3 +258,25 @@ def test_a_binding_some_repositories_cannot_use_names_them(
     assert need.detail == (
         "Jobs in other and project can't use it. GitHub tools need GitHub."
     )
+
+
+@pytest.mark.django_db
+def test_each_job_lists_only_the_tools_it_asks_for(
+    setup: tuple[AbstractUser, Workspace, Repository],
+) -> None:
+    _, workspace, repository = setup
+    for key, tools in (("health", ["search"]), ("triage", ["update", "read"])):
+        CapabilityRequest.objects.create(
+            job=make_job(repository, key),
+            binding="tickets",
+            kind=CapabilityRequest.Kind.MCP,
+            requested_tools=tools,
+        )
+
+    [need] = capability_needs(workspace)
+
+    assert need.requested_tools == ["read", "search", "update"]
+    assert [job.requested_tools for job in need.jobs] == [
+        ["search"],
+        ["read", "update"],
+    ]
