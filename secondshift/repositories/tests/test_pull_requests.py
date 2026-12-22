@@ -8,9 +8,10 @@ import httpx
 import pytest
 
 from secondshift.connections.models import Connection
-from secondshift.github import app, repos, rest
+from secondshift.github import authors, repos, rest
 from secondshift.github.authors import GitAuthor
 from secondshift.github.errors import GitHubError
+from secondshift.github.tests.factories import configure_app
 from secondshift.repositories import pull_requests
 from secondshift.repositories.mirrors import mirror_path
 from secondshift.repositories.models import Repository
@@ -121,7 +122,7 @@ def github(
     monkeypatch.setattr(
         rest, "client", lambda: httpx.Client(transport=httpx.MockTransport(handle))
     )
-    monkeypatch.setattr(app, "app_token", lambda: "app-jwt")
+    monkeypatch.setattr(authors, "app_token", lambda app: "app-jwt")
     return seen
 
 
@@ -182,6 +183,7 @@ def test_github_reasons_are_shown_without_the_token(
 @pytest.fixture
 def repository(db: object, settings: Any, tmp_path: Path) -> Repository:
     settings.SOURCE_CACHE_ROOT = tmp_path / "cache"
+    configure_app(settings)
     owner = make_user()
     workspace: Workspace = create_workspace(name="Test", slug="test", owner=owner)
     connection = Connection.objects.create(

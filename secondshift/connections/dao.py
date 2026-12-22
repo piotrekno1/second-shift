@@ -3,10 +3,12 @@
 import uuid
 from collections import Counter
 from collections.abc import Collection
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 
 from django.contrib.auth.models import AbstractBaseUser
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, F, OuterRef, Q, QuerySet
 from django.utils import timezone
 
@@ -14,8 +16,10 @@ from secondshift.connections.models import (
     AgentConnection,
     AgentCredentialCleanup,
     Connection,
+    GitHubApp,
     OAuthAuthorization,
 )
+from secondshift.github.app import AppCredentials
 from secondshift.workspaces.models import Workspace
 
 
@@ -350,3 +354,18 @@ def known_credential_keys() -> set[uuid.UUID]:
     current = AgentConnection.objects.values_list("credential_key", flat=True)
     replaced = AgentCredentialCleanup.objects.values_list("credential_key", flat=True)
     return {*current, *replaced}
+
+
+def saved_github_app() -> GitHubApp | None:
+    """The App created in the dashboard, if there is one."""
+    return GitHubApp.objects.first()
+
+
+def save_github_app(app: AppCredentials) -> bool:
+    """Keep a new App. False, and nothing saved, when there already is one."""
+    try:
+        with transaction.atomic():
+            GitHubApp.objects.create(pk=GitHubApp.ONLY_ID, **asdict(app))
+    except IntegrityError:
+        return False
+    return True

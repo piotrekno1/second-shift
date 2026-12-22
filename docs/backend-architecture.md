@@ -20,9 +20,10 @@ domain module imports only apps before its own. The HTTP and composition files
 commands and MCP tools) may import any app.
 
 `secondshift/github` is a plain package, not an app. It holds GitHub App
-credentials, tokens, the REST client, authenticated git and repository lookups. It
+tokens and creation, the REST client, authenticated git and repository lookups. It
 takes plain values and imports no Django apps. Its own ruff configuration
-enforces that. `repositories.github.access` turns a repository and its source
+enforces that. `connections.github_app` finds the server's App, in the settings
+or else in the database, and passes it in. `repositories.github.access` turns a repository and its source
 connection into a token and a checked identity for each operation.
 
 `secondshift/git` is a plain package, not an app. Every process runs git

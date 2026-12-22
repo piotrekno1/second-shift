@@ -2,8 +2,8 @@
 
 from collections.abc import Callable, Mapping
 
-from django.conf import settings
-
+from secondshift.connections.github_app import github_app
+from secondshift.github.app import AppCredentials
 from secondshift.github.authors import BOT_SUFFIX
 from secondshift.github.webhooks import (
     GitHubPullRequestEvent,
@@ -37,10 +37,10 @@ WITHDRAW_ACTIONS = frozenset({"closed", "converted_to_draft"})
 NO_RUNS_STARTED = "No review runs started."
 
 
-def should_review(event: GitHubPullRequestEvent) -> bool:
+def should_review(app: AppCredentials, event: GitHubPullRequestEvent) -> bool:
     """Whether the event makes a same-repository pull request ready for review."""
     pull_request = event.pull_request
-    own_bot = f"{settings.GITHUB_APP_SLUG}{BOT_SUFFIX}".casefold()
+    own_bot = f"{app.slug}{BOT_SUFFIX}".casefold()
     return (
         event.action in REVIEW_ACTIONS
         and not pull_request.draft
@@ -123,10 +123,11 @@ def receive_github(
     headers: Mapping[str, str], body: bytes
 ) -> tuple[int, GitHubWebhookReceivedSchema]:
     """Check one App delivery and start or queue each active job that asks for it."""
+    app = github_app()
+    if app is None:
+        return 401, GitHubWebhookReceivedSchema(detail="This server has no GitHub App.")
     try:
-        event = parse_pull_request_webhook(
-            headers, body, secret=settings.GITHUB_APP_WEBHOOK_SECRET
-        )
+        event = parse_pull_request_webhook(headers, body, secret=app.webhook_secret)
     except InvalidWebhookSignature as error:
         return 401, GitHubWebhookReceivedSchema(detail=str(error))
     except InvalidPullRequestEvent as error:
@@ -139,7 +140,7 @@ def receive_github(
     if event.action in WITHDRAW_ACTIONS:
         for trigger in triggers:
             withdraw(trigger, request)
-    if not should_review(event):
+    if not should_review(app, event):
         return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
     return combined_response(
         [start(trigger, request, admission(trigger, event)) for trigger in triggers]

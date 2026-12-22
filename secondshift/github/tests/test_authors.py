@@ -1,9 +1,10 @@
 import httpx
 import pytest
 
-from secondshift.github import app, rest
+from secondshift.github import authors, rest
 from secondshift.github.authors import GitAuthor, app_author, token_author
 from secondshift.github.errors import GitHubError
+from secondshift.github.tests.factories import APP
 
 
 def answer(monkeypatch: pytest.MonkeyPatch, *responses: httpx.Response) -> list:
@@ -17,7 +18,7 @@ def answer(monkeypatch: pytest.MonkeyPatch, *responses: httpx.Response) -> list:
     monkeypatch.setattr(
         rest, "client", lambda: httpx.Client(transport=httpx.MockTransport(handle))
     )
-    monkeypatch.setattr(app, "app_token", lambda: "app-jwt")
+    monkeypatch.setattr(authors, "app_token", lambda app: "app-jwt")
     return seen
 
 
@@ -28,7 +29,7 @@ def test_the_app_commits_as_its_bot_account(monkeypatch: pytest.MonkeyPatch) -> 
         httpx.Response(200, json={"id": 4242, "login": "secondshift-acme[bot]"}),
     )
 
-    assert app_author("installation-token") == GitAuthor(
+    assert app_author(APP, "installation-token") == GitAuthor(
         "secondshift-acme[bot]",
         "4242+secondshift-acme[bot]@users.noreply.github.com",
     )
@@ -43,7 +44,7 @@ def test_an_app_without_a_slug_is_refused(monkeypatch: pytest.MonkeyPatch) -> No
     seen = answer(monkeypatch, httpx.Response(200, json={"id": 7}))
 
     with pytest.raises(GitHubError, match="which account publishes"):
-        app_author("installation-token")
+        app_author(APP, "installation-token")
     assert len(seen) == 1
 
 

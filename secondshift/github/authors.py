@@ -12,7 +12,7 @@ retry then builds the same commit as the attempt before it.
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from secondshift.github import app
+from secondshift.github.app import AppCredentials, app_token
 from secondshift.github.errors import GitHubError
 from secondshift.github.rest import GITHUB_API_URL, request_json
 
@@ -38,12 +38,12 @@ def account_author(data: dict) -> GitAuthor:
     return GitAuthor(login, noreply_email(account_id, login))
 
 
-def app_author(token: str) -> GitAuthor:
+def app_author(app: AppCredentials, token: str) -> GitAuthor:
     """The App's bot account, such as secondshift-acme[bot].
 
     GitHub names the App, so renaming it never leaves a stale slug here.
     """
-    slug = request_json("GET", f"{GITHUB_API_URL}/app", app.app_token()).get("slug")
+    slug = request_json("GET", f"{GITHUB_API_URL}/app", app_token(app)).get("slug")
     if not isinstance(slug, str) or not slug:
         raise GitHubError("GitHub did not say which account publishes the changes.")
     login = quote(f"{slug}{BOT_SUFFIX}")

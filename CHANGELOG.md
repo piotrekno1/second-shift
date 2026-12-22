@@ -13,6 +13,10 @@ also hold the notes for alphas, betas and release candidates.
   request's title, description, diff and changed files. Configure the App
   webhook and name the trigger in the job. Upgrade the runner together with
   the control plane. ([#675](https://github.com/piotrekno1/second-shift/pull/675), [#656](https://github.com/piotrekno1/second-shift/issues/656))
+- Create the GitHub App from the dashboard. **Create GitHub App** fills in the
+  addresses, permissions and webhook, and saves the credentials encrypted, with
+  no environment variables and no restart. An App in the environment keeps
+  working and wins. ([#676](https://github.com/piotrekno1/second-shift/issues/676))
 - Post a review on its pull request. A job with `comment_on_pull_request: true`
   keeps one comment and updates it after each push. A review of an older commit
   is not posted. An owner turns on **GitHub writes** for the repository,

@@ -2,9 +2,9 @@
 
 from secondshift.connections.credential_store import Secret, has_secret, read_secret
 from secondshift.connections.dao import save_github_source
+from secondshift.connections.github_app import configured, github_app
 from secondshift.connections.models import Connection
 from secondshift.github import credentials
-from secondshift.github.app import configured
 from secondshift.github.errors import GitHubError
 from secondshift.github.installations import Installation
 from secondshift.github.tokens import inspect_token
@@ -118,7 +118,14 @@ def connection_source(connection: Connection | None) -> credentials.Source:
     if not usable_source(connection):
         raise GitHubError("The GitHub connection is disconnected.")
     if connection.auth_strategy == Connection.AuthStrategy.MANAGED:
-        return credentials.AppInstallation(connection.external_account_id)
+        app = github_app()
+        if app is None:
+            # Without the App's key, no installation token can be made.
+            raise GitHubError(
+                "This server has no GitHub App configured. "
+                "Ask its operator to set one up."
+            )
+        return credentials.AppInstallation(app, connection.external_account_id)
     if connection.current_status == Connection.Status.EXPIRED:
         raise GitHubError("The GitHub token expired. Enter a new one.")
     return credentials.PersonalToken(read_secret(connection, Secret.TOKEN))

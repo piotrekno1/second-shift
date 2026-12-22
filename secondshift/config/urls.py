@@ -8,7 +8,11 @@ from secondshift.config.api import api
 from secondshift.core.signin import sign_in
 from secondshift.core.views import password_reset
 from secondshift.mcp_server.api import api as mcp_api
-from secondshift.repositories.github.views import github_callback, github_start
+from secondshift.repositories.github.views import (
+    github_app_created,
+    github_callback,
+    github_start,
+)
 from secondshift.workspaces.views import open_invite
 
 
@@ -24,6 +28,7 @@ def spa(request: HttpRequest, path: str = "") -> FileResponse:
 urlpatterns = [
     path("github/connect/", github_start),
     path("github/callback/", github_callback, name="github-callback"),
+    path("github/app/created/", github_app_created, name="github-app-created"),
     path("-/admin/", admin.site.urls),
     path("accounts/password/reset/", password_reset),
     path("accounts/", include("allauth.urls")),

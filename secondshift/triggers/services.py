@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from secondshift.connections.github import usable_source
+from secondshift.connections.github_app import github_app
 from secondshift.connections.models import Connection
 from secondshift.jobs.dao import lock_job
 from secondshift.jobs.manifest import TriggerKind, WebhookManifest, duration_seconds
@@ -121,10 +122,11 @@ def github_trigger_problem(job: Job) -> str | None:
         or not usable_source(connection)
     ):
         return "The repository's GitHub App connection is disconnected. Reconnect it."
-    if not settings.GITHUB_APP_WEBHOOK_SECRET:
+    app = github_app()
+    if app is None or not app.webhook_secret:
         return (
-            "This server has no GitHub App webhook secret. "
-            "Set SECONDSHIFT_GITHUB_APP_WEBHOOK_SECRET."
+            "This server's GitHub App has no webhook secret, so events cannot "
+            "reach it. The GitHub App guide says how to add one."
         )
     return None
 

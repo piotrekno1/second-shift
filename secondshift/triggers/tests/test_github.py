@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from secondshift.connections.models import Connection
 from secondshift.connections.tests.factories import connect_model
+from secondshift.github.tests.factories import configure_app
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import Job
 from secondshift.jobs.tests.factories import make_job
@@ -41,8 +42,7 @@ def owner(db: object) -> AbstractUser:
 
 @pytest.fixture
 def review_job(owner: AbstractUser, settings: LazySettings) -> Job:
-    settings.GITHUB_APP_WEBHOOK_SECRET = WEBHOOK_SECRET
-    settings.GITHUB_APP_SLUG = "secondshift-review"
+    configure_app(settings, slug="secondshift-review", webhook_secret=WEBHOOK_SECRET)
     workspace = make_workspace(owner=owner)
     connection = Connection.objects.create(
         workspace=workspace,

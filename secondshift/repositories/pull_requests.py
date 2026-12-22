@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from secondshift.connections.github_app import github_app
 from secondshift.connections.models import Connection
 from secondshift.git import commands
 from secondshift.git.commands import GitError
@@ -91,7 +92,8 @@ def write_access(repository: Repository) -> WriteAccess:
             "requests write permission, then retry."
         ) from error
     try:
-        author = (token_author if with_token else app_author)(access.token)
+        app = None if with_token else github_app()
+        author = app_author(app, access.token) if app else token_author(access.token)
     except GitHubError as error:
         raise PublishError(
             "GitHub did not say which account publishes the changes."

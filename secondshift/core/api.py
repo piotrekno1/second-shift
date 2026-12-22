@@ -6,6 +6,7 @@ from ninja.security import django_auth
 
 from secondshift.connections.dao import connected_count
 from secondshift.connections.execution import execution_status
+from secondshift.connections.github_app import configured as github_app_configured
 from secondshift.core.schemas import (
     FailingJobSchema,
     OnboardingRunSchema,
@@ -14,11 +15,11 @@ from secondshift.core.schemas import (
     SpendReportSchema,
     UserSchema,
 )
-from secondshift.github.app import configured as github_app_configured
 from secondshift.jobs.access import job_for_request
 from secondshift.jobs.dao import enabled_job_count
 from secondshift.repositories.access import repository_for_request
 from secondshift.repositories.dao import active_repositories
+from secondshift.repositories.github.app_setup import can_create_app
 from secondshift.repositories.models import Repository
 from secondshift.runs.dao import onboarding_run, run_counts_today
 from secondshift.runs.reporting.health import (
@@ -57,6 +58,7 @@ def me(request: HttpRequest) -> UserSchema:
         can_create_workspace=can_create_workspace(request.user),
         local_repositories_enabled=settings.LOCAL_REPOSITORIES_ENABLED,
         github_app_configured=github_app_configured(),
+        can_create_github_app=can_create_app(request),
         environment=environment_label(),
         sandbox=sandbox_label(),
     )

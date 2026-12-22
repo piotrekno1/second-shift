@@ -3,45 +3,43 @@
 import base64
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
-from django.conf import settings
 
 from secondshift.config.constants import GITHUB_BASE_URL
 from secondshift.github.errors import GitHubError
 from secondshift.github.rest import GITHUB_API_URL, paginated, request_json
 
 
-def configured() -> bool:
-    return all(
-        (
-            settings.GITHUB_APP_ID,
-            settings.GITHUB_APP_SLUG,
-            settings.GITHUB_APP_PRIVATE_KEY,
-            settings.GITHUB_APP_CLIENT_ID,
-            settings.GITHUB_APP_CLIENT_SECRET,
-        )
-    )
+@dataclass(frozen=True)
+class AppCredentials:
+    """The server's GitHub App. Printing it shows no secret."""
+
+    app_id: str
+    slug: str
+    client_id: str
+    client_secret: str = field(repr=False)
+    private_key: str = field(repr=False)
+    # Empty when the App has no webhook.
+    webhook_secret: str = field(default="", repr=False)
 
 
 def encoded(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
 
 
-def app_token() -> str:
+def app_token(app: AppCredentials) -> str:
     now = int(time.time())
     header = encoded(b'{"alg":"RS256","typ":"JWT"}')
     payload = encoded(
-        json.dumps(
-            {"iat": now - 60, "exp": now + 540, "iss": settings.GITHUB_APP_ID}
-        ).encode()
+        json.dumps({"iat": now - 60, "exp": now + 540, "iss": app.app_id}).encode()
     )
     message = f"{header}.{payload}"
     try:
         key = serialization.load_pem_private_key(
-            settings.GITHUB_APP_PRIVATE_KEY.encode(), password=None
+            app.private_key.encode(), password=None
         )
         signature = key.sign(message.encode(), padding.PKCS1v15(), hashes.SHA256())
     except (ValueError, TypeError, AttributeError) as error:
@@ -50,6 +48,7 @@ def app_token() -> str:
 
 
 def installation_token(
+    app: AppCredentials,
     installation_id: str,
     repository_id: int | None = None,
     permissions: dict[str, str] | None = None,
@@ -65,16 +64,16 @@ def installation_token(
     data = request_json(
         "POST",
         f"{GITHUB_API_URL}/app/installations/{installation_id}/access_tokens",
-        app_token(),
+        app_token(app),
         json=payload,
     )
     return data["token"]
 
 
-def installation_repositories(installation_id: str) -> list[dict]:
+def installation_repositories(app: AppCredentials, installation_id: str) -> list[dict]:
     return paginated(
         f"{GITHUB_API_URL}/installation/repositories",
-        installation_token(installation_id),
+        installation_token(app, installation_id),
         "repositories",
         "Installation has too many repositories to list.",
     )
@@ -88,13 +87,13 @@ class InstallationDetails:
     settings_url: str
 
 
-def installation(installation_id: str) -> InstallationDetails:
+def installation(app: AppCredentials, installation_id: str) -> InstallationDetails:
     if not installation_id.isdecimal():
         raise GitHubError(
             "The saved GitHub App installation is not valid. Reconnect the GitHub App."
         )
     data = request_json(
-        "GET", f"{GITHUB_API_URL}/app/installations/{installation_id}", app_token()
+        "GET", f"{GITHUB_API_URL}/app/installations/{installation_id}", app_token(app)
     )
     permissions = data.get("permissions")
     url = data.get("html_url")
@@ -104,6 +103,8 @@ def installation(installation_id: str) -> InstallationDetails:
     )
 
 
-def installation_permissions(installation_id: str) -> dict[str, str]:
+def installation_permissions(
+    app: AppCredentials, installation_id: str
+) -> dict[str, str]:
     """What the installation's owner granted the App, such as {"actions": "read"}."""
-    return installation(installation_id).permissions
+    return installation(app, installation_id).permissions

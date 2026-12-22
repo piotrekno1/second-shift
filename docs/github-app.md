@@ -9,7 +9,50 @@ token, limited to one repository and to the access that step needs. A token
 suits a single machine, or an organization where you cannot install the App.
 See [Use a personal access token](#use-a-personal-access-token).
 
+## Create the App
+
+Each SecondShift server has its own App. Create it from the dashboard:
+
+1. Open **Repositories → Connect GitHub**. Enter an organization to create the
+   App there, or leave the field empty to create it on your own account.
+2. Choose **Create GitHub App**. On GitHub, change the name if you like and
+   confirm.
+3. GitHub asks where to install the App. Select the repositories SecondShift
+   should read, then import one.
+
+The button shows to the server's administrator while the server has no App. That
+is a staff account, or the workspace owner when the server has only one
+workspace. To create the App in an organization, you must be allowed to manage
+its GitHub Apps.
+
+SecondShift fills in the addresses from `SECONDSHIFT_PUBLIC_URL` and saves the
+App's credentials encrypted in its database. Web and worker use them at once,
+with nothing to copy and no restart. The App asks for every permission
+SecondShift's features can use, so you don't have to edit it later:
+
+- **Contents**, **Pull requests** and **Issues: Read and write**.
+- **Actions** and **Commit statuses: Read-only**.
+
+Write access is used only where an owner allows it, and each token carries only
+what its step needs.
+
+When the public address starts with `https://`, the App also sends
+[pull request events](#receive-pull-request-events). GitHub cannot reach
+`localhost`, so an App created there has no webhook.
+
+Only the account that owns the App can install it. To install it on other
+accounts, make it public in its settings on GitHub.
+
+To replace the App, delete it on GitHub and in the Django admin at `/-/admin/`
+under **GitHub Apps**, then create a new one. The admin needs a staff account,
+which `python manage.py createsuperuser` makes. An App you set up by hand cannot
+be moved into the database, and keeps working from its settings.
+
 ## Register the App
+
+These steps set up an App by hand. You need them only to manage the credentials
+yourself. When the settings below are present, they win over an App created in
+the dashboard, and the button is hidden.
 
 Register an App under your GitHub account or organization in **Settings →
 Developer settings → GitHub Apps → New GitHub App**.
@@ -88,6 +131,9 @@ validation. It does not silently replace a working job definition.
 
 This needs the GitHub App. Repositories connected with a personal access token
 cannot start jobs from pull request events.
+
+An App [created from the dashboard](#create-the-app) on a public HTTPS address
+is ready. Only step 3 is left. For an App you registered by hand:
 
 1. In the GitHub App settings, grant **Pull requests: Read-only** (or keep
    **Read and write** for drafts or [comments](#pull-request-comments)). Subscribe to **Pull request**

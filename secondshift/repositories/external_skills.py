@@ -171,8 +171,7 @@ def read_on_thread(
     """reader_from on a pool thread, closing any database connection it opens.
 
     Django opens one connection per thread and never closes it for a thread
-    it did not start. reader_from queries nothing today. This keeps a later
-    change that does from leaking a connection on every sync.
+    it did not start. reader_from reads the server's GitHub App from it.
     """
     try:
         return reader_from(sources, workspace_id, repository)
@@ -183,7 +182,7 @@ def read_on_thread(
 def reader_from(
     sources: list[Connection], workspace_id: int, repository: str
 ) -> SkillReader:
-    """Asks GitHub only. It never queries the database, so threads can run it."""
+    """Changes nothing in the database, so threads can run it."""
     for connection in sources:
         source = connection_source(connection)
         try:

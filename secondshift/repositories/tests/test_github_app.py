@@ -14,6 +14,7 @@ from django.utils import timezone
 from secondshift.connections.models import Connection
 from secondshift.github import repos, rest
 from secondshift.github.errors import GitHubError
+from secondshift.github.tests.factories import configure_app
 from secondshift.jobs import autosync, repository_sync
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.jobs.tests.factories import make_job
@@ -53,11 +54,7 @@ def add_and_sync(
 
 @pytest.fixture
 def app_settings(settings: Any) -> Any:
-    settings.GITHUB_APP_ID = "123"
-    settings.GITHUB_APP_SLUG = "secondshift-test"
-    settings.GITHUB_APP_CLIENT_ID = "client"
-    settings.GITHUB_APP_CLIENT_SECRET = "secret"
-    settings.GITHUB_APP_PRIVATE_KEY = "configured-key"
+    configure_app(settings)
     return settings
 
 
@@ -69,7 +66,7 @@ def owner_client(workspace: Any) -> Any:
 
 
 @pytest.fixture
-def source_connection(workspace: Any) -> Any:
+def source_connection(workspace: Any, app_settings: Any) -> Any:
     return Connection.objects.create(
         workspace=workspace,
         provider=Connection.Provider.GITHUB,
@@ -194,7 +191,7 @@ def test_available_repositories_enforces_workspace(
 ) -> None:
     monkeypatch.setattr(
         "secondshift.repositories.github.sync.installation_repositories",
-        lambda installation: [
+        lambda app, installation: [
             {"id": 7, "full_name": "owner/project", "default_branch": "main"}
         ],
     )

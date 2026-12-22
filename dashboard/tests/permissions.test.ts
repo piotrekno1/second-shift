@@ -15,6 +15,7 @@ function person(permissions: string[]): User {
     can_create_workspace: false,
     local_repositories_enabled: false,
     github_app_configured: false,
+    can_create_github_app: false,
     environment: 'Production',
     sandbox: 'gVisor sandbox',
   }

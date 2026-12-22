@@ -206,7 +206,7 @@ def check_installation(
     source: credentials.AppInstallation, repositories: list[Repository]
 ) -> SourceCheck:
     try:
-        details = app.installation(source.installation_id)
+        details = app.installation(source.app, source.installation_id)
     except GitHubError:
         return SourceCheck(
             False,
@@ -231,12 +231,6 @@ def check_source(connection: Connection) -> SourceCheck:
     repositories = connection_repositories(connection)
     try:
         source = connection_source(connection)
-        if isinstance(source, credentials.AppInstallation) and not app.configured():
-            # Without the App's key, no installation token can be made.
-            raise GitHubError(
-                "This server has no GitHub App configured. "
-                "Ask its operator to set one up."
-            )
         if isinstance(source, credentials.PersonalToken):
             result = check_token(connection, source, repositories)
         else:

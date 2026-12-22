@@ -7,7 +7,7 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from secondshift.connections.dao import connected_github_sources
-from secondshift.github.app import configured
+from secondshift.connections.github_app import configured
 from secondshift.github.errors import GitHubError
 from secondshift.jobs.dao import (
     enabled_repository_jobs,
@@ -24,6 +24,7 @@ from secondshift.repositories.dao import (
     active_repositories_with_job_counts,
     request_sync,
 )
+from secondshift.repositories.github.app_setup import can_create_app, new_app_form
 from secondshift.repositories.github.sync import (
     GitHubRepositoryExistsError,
     available_github_sources,
@@ -34,6 +35,8 @@ from secondshift.repositories.local import (
     local_directories,
 )
 from secondshift.repositories.schemas import (
+    GitHubAppCreateSchema,
+    GitHubAppFormSchema,
     GitHubAppStatusSchema,
     GitHubAvailableRepositorySchema,
     GitHubRepositoryCreateSchema,
@@ -110,6 +113,20 @@ def local_repository_directories(
             for item in directories
         ],
     )
+
+
+@router.post("/repositories/github/app", response=GitHubAppFormSchema)
+def create_github_app(
+    request: HttpRequest, payload: GitHubAppCreateSchema
+) -> GitHubAppFormSchema:
+    """Start creating the server's GitHub App. The browser posts this to GitHub."""
+    workspace = require(request, Action.ADD_GITHUB_REPOSITORIES)
+    if not can_create_app(request):
+        raise HttpError(
+            403, "Only the server's administrator can create its first App."
+        )
+    form = new_app_form(request, workspace, payload.organization)
+    return GitHubAppFormSchema(url=form.url, manifest=form.manifest)
 
 
 @router.get("/repositories/github/available", response=GitHubAppStatusSchema)

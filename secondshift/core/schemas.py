@@ -19,8 +19,10 @@ class UserSchema(Schema):
     can_use_admin: bool
     can_create_workspace: bool
     local_repositories_enabled: bool
-    # The operator set up the GitHub App, so repositories can come from GitHub.
+    # The server has a GitHub App, so repositories can come from GitHub.
     github_app_configured: bool = False
+    # There is no App yet, and this person may create it for the server.
+    can_create_github_app: bool = False
     environment: str = "Production"
     sandbox: str = "gVisor sandbox"
 

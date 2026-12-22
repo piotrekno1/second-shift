@@ -742,6 +742,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/repositories/github/app': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Create Github App
+     * @description Start creating the server's GitHub App. The browser posts this to GitHub.
+     */
+    post: operations['secondshift_repositories_api_create_github_app']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/repositories/github/available': {
     parameters: {
       query?: never
@@ -1403,6 +1423,11 @@ export interface components {
        * @default false
        */
       github_app_configured: boolean
+      /**
+       * Can Create Github App
+       * @default false
+       */
+      can_create_github_app: boolean
       /**
        * Environment
        * @default Production
@@ -3314,6 +3339,21 @@ export interface components {
       /** Path */
       path: string
     }
+    /**
+     * GitHubAppFormSchema
+     * @description What the browser posts to GitHub to propose the App.
+     */
+    GitHubAppFormSchema: {
+      /** Url */
+      url: string
+      /** Manifest */
+      manifest: string
+    }
+    /** GitHubAppCreateSchema */
+    GitHubAppCreateSchema: {
+      /** Organization */
+      organization?: string
+    }
     /** GitHubAppStatusSchema */
     GitHubAppStatusSchema: {
       /** Configured */
@@ -4805,6 +4845,30 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['LocalRepositoryDirectoryListSchema']
+        }
+      }
+    }
+  }
+  secondshift_repositories_api_create_github_app: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GitHubAppCreateSchema']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GitHubAppFormSchema']
         }
       }
     }

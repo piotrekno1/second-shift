@@ -20,6 +20,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from secondshift.workspaces.dao import (
+    has_several_workspaces,
     last_used_membership,
     membership_by_slug,
     membership_in,
@@ -114,6 +115,13 @@ def role_allows(role: str | None, action: Action) -> bool:
 def is_operator(request: HttpRequest) -> bool:
     """Staff run the server. Only they are shown its environment variables."""
     return bool(getattr(request.user, "is_staff", False))
+
+
+def administers_server(request: HttpRequest) -> bool:
+    """Staff, or the owner of the only workspace, who needs no staff account."""
+    return is_operator(request) or (
+        current_role(request) == Role.OWNER and not has_several_workspaces()
+    )
 
 
 def denial_message(action: Action) -> str:

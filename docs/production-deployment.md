@@ -203,7 +203,12 @@ require approval before a token can access its repositories. See the
 
 ### GitHub App
 
-Register a [GitHub App](github-app.md#register-the-app) with callback URL
+After the server starts, choose **Create GitHub App** on **Repositories →
+Connect GitHub**. It [sets up the App](github-app.md#create-the-app), including
+pull request events, and needs no env values. Its credentials are stored in
+PostgreSQL, encrypted with the application encryption key.
+
+To manage the credentials yourself instead, register a [GitHub App](github-app.md#register-the-app) with callback URL
 `https://secondshift.example.com/github/callback/`, using your hostname.
 Enable user authorization during installation, grant read-only repository
 contents access, and disable webhooks.
