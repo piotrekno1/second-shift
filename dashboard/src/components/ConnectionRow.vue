@@ -23,35 +23,27 @@ import {
   connectionHealth,
   connectionJobs,
   editable,
-  evidenceLine,
   fixLabel,
+  hasGaps,
   isWebhook,
   jobLabel,
   replaceable,
   repositoriesLine,
-  rowName,
   rowStatus,
   sourceDisconnectLine,
   sourceImpact,
   testLabel,
   unmetNeed,
+  writingTools,
   type ConnectionAccess,
   type ConnectionConfirm,
   type ConnectionRequest,
 } from '../utils/connectionRow'
 import { DocsPage } from '../utils/docs'
-import {
-  countLabel,
-  expiresSoon,
-  formatDate,
-  formatRelative,
-  kindLabel,
-  providerLabel,
-  sourceAuthLabel,
-  utcTitle,
-} from '../utils/format'
+import { countLabel, expiresSoon, formatDate, formatRelative, utcTitle } from '../utils/format'
 
-// One connection with its checks, menu and confirmations. It makes no requests:
+// One connection: its name, who uses it, and what needs a decision. The rest is in
+// the details, which the name opens. It makes no requests:
 // the page passes the data in and acts on the events. The default slot holds the
 // form that edits it.
 const props = withDefaults(
@@ -62,10 +54,8 @@ const props = withDefaults(
     repositories?: string[]
     /** What jobs ask of this connection. */
     needs?: CapabilityNeed[]
-    /** Whether the person may approve a job's request. */
-    canApprove?: boolean
-    /** GitHub tools use each repository's own access, so a broken account stops them too. */
-    toolsUseSource?: boolean
+    /** Whether the person may approve or deny a job's request. */
+    canReview?: boolean
     busy?: ConnectionRequest
     notice?: Notice
     confirming?: ConnectionConfirm | null
@@ -82,7 +72,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{
   test: []
-  approve: [need: CapabilityNeed]
+  review: [need: CapabilityNeed, decision: 'approved' | 'denied']
   /** Open the form, or close it when it is open. */
   edit: []
   attribution: [value: boolean]
@@ -109,26 +99,8 @@ const providerIcon: Record<Connection['provider'], string> = {
   openrouter: 'transit-connection-variant',
   openai_compatible: 'server-outline',
 }
-/** A provider's own name where it has one. "MCP · MCP server" says it twice. */
-const kindLine = computed(() => {
-  const provider = providerLabel(props.connection.provider)
-  return ['mcp', 'api', 'webhook'].includes(props.connection.provider)
-    ? provider
-    : `${provider} ${kindLabel(props.connection.kind)}`
-})
 const showDetails = ref(false)
 const detailsId = computed(() => `connection-details-${props.connection.id}`)
-/** The quiet line at the end: what it offers and when it last worked. It opens the details. */
-const summary = computed(() => {
-  const { connection } = props
-  if (connection.kind === 'source') return ''
-  const noun = connection.kind === 'api' ? 'operation' : 'tool'
-  const count = connection.available_tools.length
-  const tools = count ? countLabel(count, noun) : ''
-  const parts = [tools, evidenceLine(connection)].filter(Boolean).join(' · ')
-  if (parts) return parts.charAt(0).toUpperCase() + parts.slice(1)
-  return connection.last_check || connection.usage?.last_failure ? 'Details' : ''
-})
 const status = computed(() => rowStatus(props.connection, props.access, props.needs))
 const unmet = computed(() => unmetNeed(props.connection, props.needs))
 const awaiting = computed(() => props.needs.find((need) => need.status === 'needs_approval'))
@@ -138,6 +110,7 @@ const askedTools = computed(() =>
     ? [...new Set(waitingJobs.value.flatMap((job) => job.requested_tools))].sort()
     : [],
 )
+const askedWrites = computed(() => writingTools(props.connection, askedTools.value))
 /** Who uses it, one line for each decision. Without a connection, approval changes nothing. */
 const jobLines = computed(() => {
   const jobs = connectionJobs(props.needs)
@@ -150,13 +123,18 @@ const jobLines = computed(() => {
       ]
   return [...lines, { label: 'Denied', jobs: jobs.denied }].filter((line) => line.jobs.length)
 })
-const showsApprove = computed(() => Boolean(!fix.value && awaiting.value && props.canApprove))
+/** The request to decide on. A broken connection is fixed first. */
+const review = computed(() => (!fix.value && props.canReview ? awaiting.value : undefined))
 const waitingJobs = computed(() => connectionJobs(props.needs).waiting)
 const noApp = computed(() => appUnavailable(props.connection, props.access))
 const fix = computed(() => fixLabel(props.connection, props.access, props.needs))
-const impact = computed(() =>
-  sourceImpact(props.connection, props.repositories, props.access, props.toolsUseSource),
-)
+const impact = computed(() => sourceImpact(props.connection, props.repositories, props.access))
+
+/** When the token stops working, once that is close or past. */
+const expires = computed(() => {
+  const { kind, status, expires_at: at } = props.connection
+  return kind === 'source' && (status === 'expired' || expiresSoon(at)) ? at : null
+})
 
 const failedCall = computed(() =>
   props.connection.status === 'connected' && connectionHealth(props.connection) === 'call_failed'
@@ -173,6 +151,11 @@ const failedCheck = computed(() => {
 const fixTests = computed(
   () => fix.value !== null && [CHECK_ACCESS, CHECK_AGAIN, SEND_TEST].includes(fix.value),
 )
+
+/** One click decides for every waiting job, so it says how many. */
+function decisionLabel(verb: string): string {
+  return waitingJobs.value.length > 1 ? `${verb} ${waitingJobs.value.length} jobs` : verb
+}
 
 /** Run the row's fix: check again, or open its form. */
 function runFix(): void {
@@ -217,9 +200,16 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
       command: () => emit('attribution', !connection.attribution),
     })
   const danger: MenuItem[] = []
+  const request = review.value
+  if (request)
+    danger.push({
+      label: decisionLabel('Deny'),
+      appIcon: 'close',
+      command: () => emit('review', request, 'denied'),
+    })
   if (connection.status !== 'revoked' && !noApp.value && access.disconnect)
     danger.push({
-      label: connection.auth === 'source' ? 'Turn off…' : 'Disconnect…',
+      label: 'Disconnect…',
       appIcon: 'power-plug-off-outline',
       command: () => emit('confirm', 'disconnect'),
     })
@@ -246,29 +236,31 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
         </div>
       </template>
       <div class="need-primary">
-        <strong class="connection-name"
-          >{{ rowName(connection)
-          }}<code v-if="connection.kind !== 'source'" title="The binding jobs ask for">{{
-            connection.binding_key
-          }}</code></strong
+        <button
+          type="button"
+          class="details-toggle"
+          :aria-expanded="showDetails"
+          :aria-controls="detailsId"
+          @click="showDetails = !showDetails"
         >
+          <strong class="connection-name"
+            >{{ connection.display_name
+            }}<code v-if="connection.kind !== 'source'" title="The binding jobs ask for">{{
+              connection.binding_key
+            }}</code></strong
+          >
+          <AppIcon name="chevron-down" />
+        </button>
         <span v-if="connection.kind === 'source'"
-          >{{ sourceAuthLabel(connection.auth) }} ·
-          <RouterLink
+          ><RouterLink
             v-if="repositories.length > REPOSITORIES_NAMED"
             :to="{
               path: workspacePath('/repositories'),
               query: { account: connection.id },
             }"
             class="need-job"
-            >{{ repositoriesLine(repositories) }}</RouterLink><template v-else>{{
-            repositoriesLine(repositories)
-          }}</template></span
-        >
-        <span v-else-if="connection.auth === 'source'">Each job reads only its own repository</span>
-        <span v-else
-          >{{ kindLine
-          }}<template v-if="connection.target"> · {{ connection.target }}</template></span
+            >{{ repositoriesLine(repositories) }}</RouterLink
+          ><template v-else>{{ repositoriesLine(repositories) }}</template></span
         >
         <small v-if="connection.kind === 'source' && impact" class="expired"
           >{{ impact }}
@@ -283,22 +275,13 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
           ></small
         >
         <small
-          v-if="connection.kind === 'source' && connection.auth === 'token'"
-          :class="{
-            expiring: expiresSoon(connection.expires_at),
-            expired: connection.status === 'expired',
-          }"
-          :title="
-            connection.expires_at
-              ? `${formatDate(connection.expires_at)} · ${utcTitle(connection.expires_at)}`
-              : undefined
-          "
+          v-if="expires"
+          :class="connection.status === 'expired' ? 'expired' : 'expiring'"
+          :title="`${formatDate(expires)} · ${utcTitle(expires)}`"
           >{{
-            !connection.expires_at
-              ? 'Token does not expire'
-              : connection.status === 'expired'
-                ? `Token expired ${formatRelative(connection.expires_at)}. Syncs and runs stop until you replace it.`
-                : `Token expires ${formatRelative(connection.expires_at)}`
+            connection.status === 'expired'
+              ? `Token expired ${formatRelative(expires)}. Syncs and runs stop until you replace it.`
+              : `Token expires ${formatRelative(expires)}`
           }}</small
         >
         <template v-if="connection.kind !== 'source'">
@@ -315,23 +298,12 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
           <small v-if="askedTools.length" class="job-line"
             >Asks for <code>{{ askedTools.join(', ') }}</code></small
           >
-          <small v-if="!jobLines.length" class="job-line"
-            >No job asks for <code>{{ connection.binding_key }}</code> yet</small
+          <small v-if="askedWrites.length" class="job-line"
+            ><span class="waiting">May change data:</span>{{ ' '
+            }}<code>{{ askedWrites.join(', ') }}</code></small
           >
+          <span v-if="!jobLines.length">No job uses it yet</span>
         </template>
-        <button
-          v-if="summary"
-          type="button"
-          class="details-toggle"
-          :aria-expanded="showDetails"
-          :aria-controls="detailsId"
-          @click="showDetails = !showDetails"
-        >
-          {{ summary }} <AppIcon name="chevron-down" />
-        </button>
-        <small v-else-if="connection.kind === 'source' && !noApp && evidenceLine(connection)"
-          >Access {{ evidenceLine(connection) }}</small
-        >
       </div>
       <template #status>
         <StatusPill v-bind="status" />
@@ -346,12 +318,12 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
             @click="runFix"
           />
           <Button
-            v-else-if="showsApprove && awaiting"
-            :label="waitingJobs.length > 1 ? `Approve ${waitingJobs.length} jobs` : 'Approve'"
+            v-else-if="review"
+            :label="decisionLabel('Approve')"
             :aria-label="`Approve ${connection.display_name} for ${waitingJobs.map((job) => job.job_name).join(', ')}`"
             size="small"
-            :loading="busy === 'approve'"
-            @click="emit('approve', awaiting)"
+            :loading="busy === 'review'"
+            @click="emit('review', review, 'approved')"
           />
           <RowMenu
             :label="`More actions for ${connection.display_name}`"
@@ -411,23 +383,22 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
         connection.kind === 'source' &&
         connection.status === 'connected' &&
         connection.last_check &&
+        hasGaps(connection.last_check) &&
         !noApp
       "
+      class="inset"
       :check="connection.last_check"
     />
-    <ConnectionDetails v-if="summary && showDetails" :id="detailsId" :connection="connection" />
+    <ConnectionDetails v-if="showDetails" :id="detailsId" :connection="connection" />
     <OAuthScopeWarning :connection="connection" />
     <div v-if="confirming === 'disconnect'" class="confirm-strip" role="alert">
-      <span v-if="connection.auth === 'source'"
-        >Turning off GitHub tools blocks jobs that name
-        <code>{{ connection.binding_key }}</code> until you turn them on again. Repository access
-        stays as it is.</span
-      >
-      <span v-else-if="connection.kind === 'source'">{{
+      <span v-if="connection.kind === 'source'">{{
         sourceDisconnectLine(connection, repositories, access)
       }}</span>
       <span v-else
-        >Disconnecting discards the stored URL or token.
+        ><template v-if="connection.auth !== 'source'"
+          >Disconnecting discards the stored URL or token.
+        </template>
         {{
           connection.usage?.jobs
             ? `${countLabel(connection.usage.jobs, 'job')} that use${connection.usage.jobs === 1 ? 's' : ''} it will be blocked`
@@ -443,7 +414,7 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
         @click="emit('confirm', null)"
       />
       <Button
-        :label="connection.auth === 'source' ? 'Turn off' : 'Disconnect'"
+        label="Disconnect"
         severity="danger"
         size="small"
         :loading="busy === 'revoke'"

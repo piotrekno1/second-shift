@@ -15,13 +15,10 @@ import ConnectionRow from '../components/ConnectionRow.vue'
 import ConnectionToolsForm from '../components/ConnectionToolsForm.vue'
 import DocsLink from '../components/DocsLink.vue'
 import GitHubTokenForm from '../components/GitHubTokenForm.vue'
-import GitHubToolsOffer from '../components/GitHubToolsOffer.vue'
 import PageHeader from '../components/PageHeader.vue'
-import ProviderIcon from '../components/ProviderIcon.vue'
 import {
-  approveNeed,
-  createMCPConnection,
   deleteConnection,
+  reviewNeed,
   revokeConnection,
   testConnection,
   updateAttribution,
@@ -116,129 +113,19 @@ const kindIcon: Record<string, string> = {
   source: 'source-repository',
 }
 
-// Model providers live on Models. Here are the connections jobs ask for by name.
+// Model providers live on Models. Here are the connections jobs ask for by name, and
+// the GitHub accounts repositories sync through. Problems come first, then what waits
+// for an owner, otherwise the server's order.
 const connections = computed(() =>
-  app.connections.filter((connection) => connection.kind !== 'model'),
+  app.connections
+    .filter((connection) => connection.kind !== 'model')
+    .sort((a, b) => rankOf(a) - rankOf(b)),
 )
-// GitHub's connections show as one card in two parts: the accounts that give
-// access to code, and the tools jobs call. Other providers list as rows.
-const githubConnections = computed(() =>
-  connections.value.filter((connection) => connection.provider === 'github'),
-)
-// A turned-off GitHub tools connection is replaced when tools are turned on again, so it is not listed.
-const githubToolRows = computed(() =>
-  githubConnections.value.filter(
-    (connection) =>
-      connection.kind !== 'source' &&
-      !(connection.auth === 'source' && connection.status === 'revoked'),
-  ),
-)
-const connectionGroups = computed(() => {
-  const groups = [
-    {
-      key: 'github',
-      sections: [
-        { key: 'access', label: 'Repository access', connections: byRank(githubSourceRows.value) },
-        { key: 'tools', label: 'Job tools', connections: byRank(githubToolRows.value) },
-      ],
-    },
-    {
-      key: 'other',
-      sections: [
-        {
-          key: 'all',
-          label: '',
-          connections: byRank(
-            connections.value.filter((connection) => connection.provider !== 'github'),
-          ),
-        },
-      ],
-    },
-  ].filter((group) =>
-    group.key === 'github' ? githubConnections.value.length : group.sections[0].connections.length,
-  )
-  // The group with the worst problem comes first. GitHub leads when they are level.
-  const worst = (group: (typeof groups)[number]): number =>
-    Math.min(...group.sections.flatMap((section) => section.connections.map(rankOf)), 4)
-  return groups.sort((a, b) => worst(a) - worst(b))
-})
-const githubSourceRows = computed(() =>
-  githubConnections.value.filter((connection) => connection.kind === 'source'),
-)
-const githubSources = computed(() =>
-  githubSourceRows.value.filter((connection) => connection.status === 'connected'),
-)
-const githubTools = computed(
-  () =>
-    githubConnections.value.find(
-      (connection) => connection.kind === 'mcp' && connection.status === 'connected',
-    ) ?? null,
-)
-const githubSummary = computed(() => {
-  const failing = githubSources.value.filter(
-    (connection) => connection.last_check?.ok === false,
-  ).length
-  const expired = githubSourceRows.value.filter(
-    (connection) => connection.status === 'expired',
-  ).length
-  return [
-    githubSourceRows.value.length
-      ? countLabel(githubSourceRows.value.length, 'account')
-      : 'No repository access yet',
-    expired ? `${expired} with an expired token` : '',
-    failing ? `${failing} failing its check` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
-})
-const GITHUB_TOOLS_BINDING = 'github'
 /** The repositories that sync through this GitHub account. */
 function sourceRepositories(connection: Connection): string[] {
   return app.repositories
     .filter((repository) => repository.github_connection_id === connection.id)
     .map((repository) => repository.full_name)
-}
-
-/** Turn GitHub tools on: one MCP connection that uses each repository's own GitHub access. */
-function turnOnGitHubTools(): Promise<void> {
-  return act(
-    'github-tools',
-    'github-tools',
-    async () => {
-      // A disconnected one holds the binding. It has no credential left to keep.
-      const old = githubConnections.value.find(
-        (connection) =>
-          connection.kind === 'mcp' &&
-          connection.status === 'revoked' &&
-          connection.binding_key === GITHUB_TOOLS_BINDING,
-      )
-      if (old) await deleteConnection(old.id)
-      const connection = await createMCPConnection({
-        provider: 'github',
-        binding_key: GITHUB_TOOLS_BINDING,
-        display_name: 'GitHub tools',
-        token: '',
-        settings: {},
-        require_approval: false,
-        auth: 'source',
-      })
-      await connectionsChanged(cache)
-      return `GitHub tools on. ${countLabel(connection.available_tools.length, 'tool')} for jobs that name github. Each job reads only its own repository.`
-    },
-    'Unable to turn on GitHub tools',
-  )
-}
-
-/** The github binding is served by GitHub tools, so it is turned on, not set up by hand. */
-function turnsOnGitHubTools(need: CapabilityNeed): boolean {
-  return (
-    need.binding === GITHUB_TOOLS_BINDING &&
-    need.kind === 'mcp' &&
-    need.status === 'missing' &&
-    canEdit.value &&
-    !githubTools.value &&
-    githubSources.value.length > 0
-  )
 }
 
 // Bindings with no connection. The rest show on the connection that serves them.
@@ -247,8 +134,6 @@ const missingNeeds = computed(() =>
     .filter((need) => need.status === 'missing')
     .sort((a, b) => Number(b.required) - Number(a.required) || a.binding.localeCompare(b.binding)),
 )
-/** Jobs already ask for GitHub tools, so the row above offers them. */
-const githubToolsMissing = computed(() => missingNeeds.value.some(turnsOnGitHubTools))
 // An optional one blocks nothing. It is offered, not asked for.
 const requiredNeeds = computed(() => missingNeeds.value.filter((need) => need.required))
 const optionalNeeds = computed(() => missingNeeds.value.filter((need) => !need.required))
@@ -270,11 +155,6 @@ function connectionNeeds(connection: Connection): CapabilityNeed[] {
 
 function rankOf(connection: Connection): number {
   return rowRank(connection, access.value, connectionNeeds(connection))
-}
-
-/** Problems first, then what waits for an owner. Otherwise the server's order. */
-function byRank(items: Connection[]): Connection[] {
-  return [...items].sort((a, b) => rankOf(a) - rankOf(b))
 }
 
 async function tokenReplaced(connection: Connection): Promise<void> {
@@ -322,7 +202,7 @@ function confirm(id: number, action: ConnectionConfirm | null): void {
     openForm.value = null
 }
 
-const ROW_REQUESTS: ConnectionRequest[] = ['test', 'approve', 'revoke', 'delete']
+const ROW_REQUESTS: ConnectionRequest[] = ['test', 'review', 'revoke', 'delete']
 function rowRequest(id: number): ConnectionRequest | undefined {
   return ROW_REQUESTS.find((request) => busy.value === `${request}-${id}`)
 }
@@ -385,17 +265,21 @@ function setAttribution(connection: Connection, attribution: boolean): Promise<v
   )
 }
 
-function approve(need: CapabilityNeed, connection: Connection): Promise<void> {
+function review(
+  need: CapabilityNeed,
+  connection: Connection,
+  decision: 'approved' | 'denied',
+): Promise<void> {
   return act(
-    `approve-${connection.id}`,
+    `review-${connection.id}`,
     `connection-${connection.id}`,
     async () => {
       const names = need.jobs.filter(awaitsDecision).map((job) => job.job_name)
-      await approveNeed(need, connection.id)
+      await reviewNeed(need, connection.id, decision)
       await connectionsChanged(cache)
-      return `Approved for ${names.join(', ')}.`
+      return `${decision === 'approved' ? 'Approved' : 'Denied'} for ${names.join(', ')}.`
     },
-    'Unable to approve',
+    'Unable to save the decision',
   )
 }
 
@@ -424,9 +308,7 @@ async function disconnect(connection: Connection): Promise<void> {
     async () => {
       await revokeConnection(connection.id)
       await connectionsChanged(cache)
-      if (connection.auth === 'source')
-        return 'GitHub tools off. Turn them on again from the GitHub card.'
-      return 'Disconnected. Its stored URL or token was discarded; jobs using it are blocked until you reconnect.'
+      return 'Disconnected. Jobs that use it are blocked until you reconnect.'
     },
     'Unable to disconnect',
   )
@@ -572,14 +454,7 @@ onMounted(async () => {
             <template #actions>
               <div class="need-actions">
                 <Button
-                  v-if="turnsOnGitHubTools(need)"
-                  label="Turn on GitHub tools"
-                  size="small"
-                  :loading="busy === 'github-tools'"
-                  @click="turnOnGitHubTools"
-                />
-                <Button
-                  v-else-if="canEdit"
+                  v-if="canEdit"
                   :label="isOpen({ mode: 'need', binding: need.binding }) ? 'Cancel' : 'Connect'"
                   size="small"
                   :severity="
@@ -595,6 +470,7 @@ onMounted(async () => {
             v-if="isOpen({ mode: 'need', binding: need.binding })"
             class="inset"
             :binding="need.binding"
+            :preset="need.binding"
             @done="formDone"
             @cancel="openForm = null"
           />
@@ -605,101 +481,52 @@ onMounted(async () => {
     <section class="panel services-panel">
       <PanelHeader v-if="connections.length" title="Connections" :count="connections.length" />
       <div v-if="connections.length" class="need-list">
-        <div
-          v-for="group in connectionGroups"
-          :key="group.key"
-          :class="group.key === 'github' ? 'provider-group' : 'connection-group'"
+        <ConnectionRow
+          v-for="connection in connections"
+          :id="`connection-${connection.id}`"
+          :key="connection.id"
+          :connection="connection"
+          :access="access"
+          :repositories="sourceRepositories(connection)"
+          :needs="connectionNeeds(connection)"
+          :can-review="app.can(Action.ReviewCapabilities)"
+          :busy="rowRequest(connection.id)"
+          :notice="notices[`connection-${connection.id}`]"
+          :confirming="confirming?.id === connection.id ? confirming.action : null"
+          :open="isOpen({ mode: 'edit', id: connection.id })"
+          @review="(need, decision) => review(need, connection, decision)"
+          @test="sendTest(connection, `connection-${connection.id}`)"
+          @edit="toggle({ mode: 'edit', id: connection.id })"
+          @attribution="(value) => setAttribution(connection, value)"
+          @confirm="(action) => confirm(connection.id, action)"
+          @disconnect="disconnect(connection)"
+          @remove="remove(connection)"
         >
-          <div v-if="group.key === 'github'" class="provider-group-heading">
-            <div class="row-glyph"><ProviderIcon provider="github" fallback="github" /></div>
-            <div class="need-primary">
-              <strong class="connection-name">GitHub</strong><span>{{ githubSummary }}</span>
-            </div>
-          </div>
-          <template v-for="section in group.sections" :key="section.key">
-            <p v-if="section.label" class="provider-section-label">{{ section.label }}</p>
-            <p
-              v-if="
-                section.key === 'access' &&
-                (!section.connections.length || app.can(Action.AddGitHubRepositories))
-              "
-              class="provider-group-hint"
-            >
-              {{ section.connections.length ? 'Add an account on' : 'Connect GitHub on' }}
-              <RouterLink
-                :to="
-                  app.can(Action.AddGitHubRepositories)
-                    ? workspacePath('/repositories/new?source=github')
-                    : workspacePath('/repositories')
-                "
-                >Repositories</RouterLink
-              >, with the GitHub App or a personal token.
-            </p>
-            <GitHubToolsOffer
-              v-if="section.key === 'tools' && !githubTools && !githubToolsMissing"
-              :can-turn-on="canEdit && githubSources.length > 0"
-              :loading="busy === 'github-tools'"
-              @turn-on="turnOnGitHubTools"
+          <ConnectionToolsForm
+            v-if="openForm?.mode === 'tools' && isOpen({ mode: 'tools', id: connection.id })"
+            class="inset"
+            :connection="connection"
+            :requested="connectionNeeds(connection).flatMap((need) => need.requested_tools)"
+            @done="formDone"
+            @cancel="openForm = null"
+          />
+          <template v-else-if="isOpen({ mode: 'edit', id: connection.id })">
+            <GitHubTokenForm
+              v-if="replaceable(connection, access)"
+              class="need-setup inset"
+              :connection-id="connection.id"
+              @connected="tokenReplaced(connection)"
+              @cancel="openForm = null"
             />
-            <p
-              v-if="section.key === 'tools' && notices['github-tools']"
-              class="need-notice"
-              :class="{ ok: notices['github-tools'].ok }"
-            >
-              <AppIcon
-                :name="notices['github-tools'].ok ? 'check-circle-outline' : 'alert-circle-outline'"
-              />
-              {{ notices['github-tools'].text }}
-            </p>
-            <ConnectionRow
-              v-for="connection in section.connections"
-              :id="`connection-${connection.id}`"
-              :key="connection.id"
+            <ConnectionForm
+              v-else
+              class="inset"
               :connection="connection"
-              :access="access"
-              :repositories="sourceRepositories(connection)"
-              :needs="connectionNeeds(connection)"
-              :can-approve="app.can(Action.ReviewCapabilities)"
-              :tools-use-source="githubTools?.auth === 'source'"
-              :busy="rowRequest(connection.id)"
-              :notice="notices[`connection-${connection.id}`]"
-              :confirming="confirming?.id === connection.id ? confirming.action : null"
-              :open="isOpen({ mode: 'edit', id: connection.id })"
-              @approve="(need) => approve(need, connection)"
-              @test="sendTest(connection, `connection-${connection.id}`)"
-              @edit="toggle({ mode: 'edit', id: connection.id })"
-              @attribution="(value) => setAttribution(connection, value)"
-              @confirm="(action) => confirm(connection.id, action)"
-              @disconnect="disconnect(connection)"
-              @remove="remove(connection)"
-            >
-              <ConnectionToolsForm
-                v-if="openForm?.mode === 'tools' && isOpen({ mode: 'tools', id: connection.id })"
-                class="inset"
-                :connection="connection"
-                :requested="connectionNeeds(connection).flatMap((need) => need.requested_tools)"
-                @done="formDone"
-                @cancel="openForm = null"
-              />
-              <template v-else-if="isOpen({ mode: 'edit', id: connection.id })">
-                <GitHubTokenForm
-                  v-if="replaceable(connection, access)"
-                  class="need-setup inset"
-                  :connection-id="connection.id"
-                  @connected="tokenReplaced(connection)"
-                  @cancel="openForm = null"
-                />
-                <ConnectionForm
-                  v-else
-                  class="inset"
-                  :connection="connection"
-                  @done="formDone"
-                  @cancel="openForm = null"
-                />
-              </template>
-            </ConnectionRow>
+              @done="formDone"
+              @cancel="openForm = null"
+            />
           </template>
-        </div>
+        </ConnectionRow>
       </div>
       <EmptyState
         v-else

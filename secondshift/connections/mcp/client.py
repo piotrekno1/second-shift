@@ -23,7 +23,7 @@ from mcp.shared.exceptions import McpError
 from secondshift.connections.checks import note_check, record_check
 from secondshift.connections.credential_store import Secret, has_secret, read_secret
 from secondshift.connections.dao import binding_taken, connected_mcp_connections
-from secondshift.connections.errors import FailureKind
+from secondshift.connections.errors import FAILURE_TEXT, FailureKind
 from secondshift.connections.mcp.base import (
     SOURCE_AUTH,
     CustomMCPToolError,
@@ -43,8 +43,6 @@ from secondshift.connections.outbound import (
     failure_kind,
     host_label,
     outbound_client,
-    timed_out,
-    took_too_long,
 )
 from secondshift.connections.services import ConnectionConflict
 from secondshift.connections.tools import UnknownTools, store_tools
@@ -108,23 +106,16 @@ def request_headers(
     return headers
 
 
-def request_failed(
-    provider: MCPProvider, kind: FailureKind = FailureKind.FAILED
-) -> MCPRequestError:
-    return MCPRequestError(
-        f"{provider.label} MCP request failed. Check the token, permissions, "
-        "and service availability.",
-        kind,
-    )
+def request_failed(error: Exception) -> MCPRequestError:
+    kind = failure_kind(error)
+    return MCPRequestError(FAILURE_TEXT[kind], kind)
 
 
 def call_error(error: Exception, provider: MCPProvider, resumed: bool) -> MCPError:
     """What a failed call tells the agent, without the server's own text."""
     if resumed and session_terminated(error):
         return MCPSessionExpired(f"The {provider.label} MCP session expired.")
-    if timed_out(error):
-        return MCPRequestError(took_too_long(provider.label), FailureKind.TIMEOUT)
-    return request_failed(provider, failure_kind(error))
+    return request_failed(error)
 
 
 def session_terminated(error: BaseException) -> bool:
@@ -222,8 +213,8 @@ async def open_mcp_session(connection: Connection, token: str = "") -> MCPSessio
             ):
                 result = await client_session.initialize()
                 return MCPSessionRef(session_id() or "", str(result.protocolVersion))
-    except Exception:
-        raise request_failed(provider) from None
+    except Exception as error:
+        raise request_failed(error) from None
 
 
 async def close_mcp_session(

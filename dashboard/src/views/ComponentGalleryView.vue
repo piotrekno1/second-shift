@@ -7,7 +7,6 @@ import ConnectionDetails from '../components/ConnectionDetails.vue'
 import ConnectionRow from '../components/ConnectionRow.vue'
 import ConnectionToolsForm from '../components/ConnectionToolsForm.vue'
 import EmptyState from '../components/EmptyState.vue'
-import GitHubToolsOffer from '../components/GitHubToolsOffer.vue'
 import ListRow from '../components/ListRow.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageNotice from '../components/PageNotice.vue'
@@ -22,7 +21,6 @@ import {
   connected,
   extraScopes,
   githubAccounts,
-  githubTools,
   healthyToken,
   noAppAccess,
   ownerAccess,
@@ -244,7 +242,7 @@ const allRuns = Object.values(runs)
       <h2>ConnectionRow</h2>
       <GallerySample
         title="Working and broken"
-        note="The button is the one fix. Everything else is in the menu. Connected, check failed, delivery failed, expired, disconnected, a run's call failed, and two nothing has tried yet."
+        note="The name opens the details. The button is the one fix, and the rest is in the menu. Connected, check failed, delivery failed, expired, disconnected, a run's call failed, and two nothing has tried yet."
       >
         <section class="panel services-panel">
           <PanelHeader title="Connections" :count="services.length + 1" />
@@ -261,16 +259,16 @@ const allRuns = Object.values(runs)
       </GallerySample>
       <GallerySample
         title="What jobs ask for"
-        note="Waiting for an owner, missing a tool a job asks for, and disconnected while jobs use it."
+        note="Waiting for an owner, with a tool that may change data. Missing a tool a job asks for, and disconnected while jobs use it."
       >
         <section class="panel services-panel">
           <PanelHeader title="Connections" :count="3" />
           <div class="need-list">
             <ConnectionRow
-              :connection="connected"
+              :connection="customServer"
               :access="ownerAccess"
               :needs="mixedNeeds"
-              can-approve
+              can-review
             />
             <ConnectionRow :connection="connected" :access="ownerAccess" :needs="unmetNeeds" />
             <ConnectionRow :connection="services[3]!" :access="ownerAccess" :needs="mixedNeeds" />
@@ -309,21 +307,8 @@ const allRuns = Object.values(runs)
               :connection="item.connection"
               :access="ownerAccess"
               :repositories="item.repositories"
-              tools-use-source
             />
             <ConnectionRow :connection="accountWithoutApp" :access="noAppAccess" />
-          </div>
-        </section>
-      </GallerySample>
-      <GallerySample
-        title="GitHub tools, off and on"
-        note="Off is an offer, so it has its own component, GitHubToolsOffer."
-      >
-        <section class="panel services-panel">
-          <PanelHeader title="Connections" :count="2" />
-          <div class="need-list">
-            <GitHubToolsOffer can-turn-on />
-            <ConnectionRow :connection="githubTools" :access="ownerAccess" />
           </div>
         </section>
       </GallerySample>

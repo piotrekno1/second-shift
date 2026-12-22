@@ -4,23 +4,22 @@ import test from 'node:test'
 import {
   connectionHealth,
   connectionJobs,
-  evidenceLine,
   fixLabel,
   jobLabel,
   isFailing,
   replaceable,
-  rowName,
   rowRank,
   rowStatus,
   sourceDisconnectLine,
   sourceImpact,
   testLabel,
+  writingTools,
 } from '../src/utils/connectionRow'
 import {
   accountWithoutApp,
   connected,
+  customServer,
   githubAccounts,
-  githubTools,
   healthyToken,
   mixedNeeds,
   noAppAccess,
@@ -71,7 +70,7 @@ test('an App account on a server with no App says why instead of offering checks
     label: 'Cannot sync',
   })
   assert.equal(
-    sourceImpact(accountWithoutApp, [], noAppAccess, false),
+    sourceImpact(accountWithoutApp, [], noAppAccess),
     'This server has no GitHub App configured.',
   )
 })
@@ -88,28 +87,18 @@ test('the status says what failed', () => {
   assert.equal(rowStatus(failedApi!, ownerAccess).label, 'Check failed')
   assert.equal(rowStatus(failedWebhook!, ownerAccess).label, 'Delivery failed')
   assert.equal(rowStatus(expired!, ownerAccess).label, 'Token expired')
-  assert.equal(rowStatus(githubTools, ownerAccess).label, 'On')
   assert.deepEqual(rowStatus(revoked!, ownerAccess), { status: 'revoked' })
   assert.equal(rowStatus(failedCall!, ownerAccess).label, 'Last call failed')
   assert.equal(rowStatus(untriedApi!, ownerAccess).label, 'Not tried yet')
   assert.equal(rowStatus(unchecked!, ownerAccess).label, 'Not checked')
 })
 
-test('GitHub rows leave GitHub out of the account name', () => {
-  assert.equal(rowName(app!), 'acme')
-  assert.equal(rowName(githubTools), 'GitHub tools')
-  assert.equal(rowName(connected), 'Sentry')
-})
-
 test('says what a broken or disconnected account stops', () => {
-  assert.equal(sourceImpact(app!, ['acme/api'], ownerAccess, true), '')
-  assert.equal(sourceImpact(expired!, [], ownerAccess, true), '')
+  assert.equal(sourceImpact(app!, ['acme/api'], ownerAccess), '')
+  assert.equal(sourceImpact(expired!, [], ownerAccess), '')
+  assert.equal(sourceImpact(expired!, ['a/b'], ownerAccess), 'This repository cannot sync.')
   assert.equal(
-    sourceImpact(expired!, ['a/b'], ownerAccess, true),
-    'This repository cannot sync. Its jobs cannot use GitHub tools.',
-  )
-  assert.equal(
-    sourceImpact(expired!, ['a/b', 'a/c'], ownerAccess, false),
+    sourceImpact(expired!, ['a/b', 'a/c'], ownerAccess),
     'These repositories cannot sync.',
   )
   assert.equal(
@@ -185,18 +174,19 @@ test('problems sort first, and what nobody needs sorts last', () => {
   const ranks = [
     rowRank(failedApi!, ownerAccess, []),
     rowRank(failedCall!, ownerAccess, []),
+    rowRank(expiring!, ownerAccess, []),
     rowRank(connected, ownerAccess, mixedNeeds),
     rowRank(connected, ownerAccess, []),
     rowRank(revoked!, ownerAccess, []),
   ]
-  assert.deepEqual(ranks, [0, 1, 2, 3, 4])
+  assert.deepEqual(ranks, [0, 1, 1, 2, 3, 4])
   // Jobs still ask for this one.
   assert.equal(rowRank(revoked!, ownerAccess, mixedNeeds), 0)
 })
 
-test('a working row says when it last worked', () => {
-  assert.equal(evidenceLine(connected), 'checked 12 minutes ago')
-  assert.equal(evidenceLine(failedCall!), '')
-  assert.equal(evidenceLine(revoked!), '')
-  assert.equal(evidenceLine(untriedApi!), '')
+test('marks the asked tools that may change data', () => {
+  assert.deepEqual(writingTools(customServer, ['create_issue', 'list_issues']), ['create_issue'])
+  assert.deepEqual(writingTools(customServer, ['list_issues']), [])
+  // A built-in provider keeps no list of its own. All its tools only read.
+  assert.deepEqual(writingTools(connected, ['search_issues']), [])
 })

@@ -10,9 +10,9 @@ import APIConnectionForm from './APIConnectionForm.vue'
 import ApprovalSetting from './ApprovalSetting.vue'
 import MCPConnectionForm from './MCPConnectionForm.vue'
 import {
-  approveNeed,
   createWebhook,
   fetchWebhookSample,
+  reviewNeed,
   testConnection,
   updateWebhook,
 } from '../queries/connections'
@@ -165,7 +165,8 @@ async function submit(): Promise<void> {
       (approve.value || !requireApproval.value) &&
       need.value &&
       pendingJobs.value.length > 0
-    if (approved && requireApproval.value && need.value) await approveNeed(need.value, saved.id)
+    if (approved && requireApproval.value && need.value)
+      await reviewNeed(need.value, saved.id, 'approved')
     const result = url.value.trim() ? await testConnection(saved.id) : null
     const parts = [editing.value ? (reconnecting.value ? 'Reconnected' : 'Saved') : 'Connected']
     if (result?.ok) parts.push('a test message was delivered')

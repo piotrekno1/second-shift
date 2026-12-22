@@ -335,7 +335,7 @@ def test_a_slow_server_says_it_took_too_long(monkeypatch, github_connection) -> 
         "secondshift.connections.outbound.BoundedTransport",
         lambda: httpx.MockTransport(slow),
     )
-    with pytest.raises(MCPRequestError, match="took longer than 30 seconds"):
+    with pytest.raises(MCPRequestError, match="took too long"):
         discover_tools(github_connection)
 
 

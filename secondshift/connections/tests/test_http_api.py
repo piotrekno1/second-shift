@@ -526,9 +526,7 @@ def test_a_slow_api_says_it_took_too_long(
         raise httpx.ReadTimeout("timed out", request=request)
 
     monkeypatch.setattr(fake, "handle", slow)
-    with pytest.raises(
-        ExternalToolError, match="took longer than 30 seconds"
-    ) as raised:
+    with pytest.raises(ExternalToolError, match="took too long") as raised:
         async_to_sync(send)(connection, APIRequest("GET", f"{BASE}/charges"))
     assert raised.value.kind == FailureKind.TIMEOUT
 
@@ -542,7 +540,7 @@ def test_an_unreachable_api_says_so(
         raise httpx.ConnectError("connection refused", request=request)
 
     monkeypatch.setattr(fake, "handle", down)
-    with pytest.raises(ExternalToolError) as raised:
+    with pytest.raises(ExternalToolError, match="could not be reached") as raised:
         async_to_sync(send)(connection, APIRequest("GET", f"{BASE}/charges"))
     assert raised.value.kind == FailureKind.UNREACHABLE
 
