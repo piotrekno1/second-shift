@@ -66,6 +66,15 @@ export function useRepositoryActions(repositoryId: number) {
           api.POST('/api/repositories/{repository_id}/issues', { params, body: { allow } }),
         ),
       ),
+    setPullRequestComments: async (allow: boolean) =>
+      show(
+        await data(
+          api.POST('/api/repositories/{repository_id}/pull-request-comments', {
+            params,
+            body: { allow },
+          }),
+        ),
+      ),
     remove: async () => {
       await api.DELETE('/api/repositories/{repository_id}', { params })
       await repositoriesChanged(cache)

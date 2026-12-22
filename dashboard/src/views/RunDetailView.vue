@@ -94,14 +94,23 @@ const DELIVERY_LABELS: Record<RunDelivery['status'], string> = {
   skipped: 'Skipped',
   failed: 'Failed',
 }
-// Drafts, issues and hand-backs reach GitHub after the run, and always say
-// what happened.
-const OPENS_ON_GITHUB = new Set<RunDelivery['kind']>(['pull_request', 'issues', 'hand_back'])
+// Drafts, issues, hand-backs and comments reach GitHub after the run, and
+// always say what happened.
+const OPENS_ON_GITHUB = new Set<RunDelivery['kind']>([
+  'pull_request',
+  'issues',
+  'hand_back',
+  'comment',
+])
 function deliveryLabel(delivery: RunDelivery): string {
   if (!OPENS_ON_GITHUB.has(delivery.kind)) return DELIVERY_LABELS[delivery.status]
   if (delivery.kind === 'hand_back' && delivery.status === 'delivered') return 'Handed back'
   // These wait for the run to finish, so pending is not sending yet.
-  if (delivery.status === 'pending') return active.value ? 'After the run' : 'Opening'
+  if (delivery.status === 'pending' && active.value) return 'After the run'
+  if (delivery.kind === 'comment') {
+    return delivery.status === 'delivered' ? 'Posted' : DELIVERY_LABELS[delivery.status]
+  }
+  if (delivery.status === 'pending') return 'Opening'
   return delivery.status === 'delivered' ? 'Opened' : DELIVERY_LABELS[delivery.status]
 }
 const subtitle = computed(() =>

@@ -183,6 +183,10 @@ class JobDetailSchema(JobSchema):
     open_issues: OpenIssuesSchema | None
     # An owner allows issues for the repository, so they open.
     issues_allowed: bool
+    # The configuration asks to post each review on its pull request.
+    comment_on_pull_request: bool
+    # An owner allows comments for the repository, so they are posted.
+    pull_request_comments_allowed: bool
     repository_revision: str
     # The commit the skill is read from: the repository's, or the pinned
     # commit of the repository in skill_repository.

@@ -381,6 +381,7 @@ or draft pull requests, update its permissions:
 - GitHub tools need **Pull requests**, **Issues**, **Actions** and **Commit statuses:
   Read-only**.
 - Draft publishing needs **Contents** and **Pull requests: Read and write**.
+- Pull request comments need **Pull requests: Read and write**.
 - Each installation owner must accept the App's changed permissions on GitHub.
 
 Read-only sync needs no write permission. PAT users instead replace or update

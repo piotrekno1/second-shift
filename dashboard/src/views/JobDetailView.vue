@@ -564,6 +564,27 @@ useLiveRefresh(
                 for the repository. GitHub needs Issues write access.
               </dd>
             </div>
+            <div v-if="job.comment_on_pull_request">
+              <dt>Comments</dt>
+              <dd v-if="job.pull_request_comments_allowed">
+                Posts each review on its pull request
+              </dd>
+              <dd v-else-if="!job.can_open_pull_requests">
+                Asks to comment on pull requests, but local repositories have none.
+              </dd>
+              <dd v-else>
+                Asks to comment on pull requests. An owner must turn on
+                <RouterLink
+                  :to="{
+                    path: workspacePath(`/repositories/${job.repository_id}`),
+                    hash: '#pull-request-comments',
+                  }"
+                  class="detail-link"
+                  >Pull request comments</RouterLink
+                >
+                for the repository. The GitHub App needs Pull requests write access.
+              </dd>
+            </div>
             <div>
               <dt>Synced commit</dt>
               <dd>

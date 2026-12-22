@@ -252,6 +252,7 @@ class RunDelivery(models.Model):
         PULL_REQUEST = "pull_request", "Pull request"
         ISSUES = "issues", "Issues"
         HAND_BACK = "hand_back", "Hand-back"
+        COMMENT = "comment", "Comment"
 
     class Status(models.TextChoices):
         # Not tried yet.
@@ -315,6 +316,11 @@ class RunDelivery(models.Model):
                 fields=["run"],
                 condition=models.Q(kind="hand_back"),
                 name="unique_run_hand_back",
+            ),
+            models.UniqueConstraint(
+                fields=["run"],
+                condition=models.Q(kind="comment"),
+                name="unique_run_comment",
             ),
         ]
 

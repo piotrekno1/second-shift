@@ -6,6 +6,8 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
+import httpx
+
 from secondshift.github.errors import GitHubError
 from secondshift.github.rest import GITHUB_API_URL, paginated, parsed, reason, send
 
@@ -135,11 +137,56 @@ def comment_on_issue(token: str, full_name: str, number: int, body: str) -> str:
     )
     if created.status_code != 201:
         raise GitHubError(f"GitHub did not add the comment: {reason(created)}")
-    payload = parsed(created)
+    return comment_url(created)
+
+
+def comment_url(response: httpx.Response) -> str:
+    payload = parsed(response)
     url = payload.get("html_url") if isinstance(payload, dict) else None
     if not isinstance(url, str):
         raise GitHubError("GitHub returned an invalid comment.")
     return url
+
+
+def app_comment(
+    token: str, full_name: str, number: int, app_id: int, marker: str
+) -> int | None:
+    """The ID of the App's own comment that starts with the marker, if any.
+
+    Anyone can write the marker, so GitHub's word on which App posted the
+    comment decides.
+    """
+    comments = paginated(
+        f"{issue_url(full_name, number)}/comments",
+        token,
+        None,
+        "The pull request has too many comments to look for an earlier one.",
+    )
+    for comment in comments:
+        if not isinstance(comment, dict):
+            continue
+        app = comment.get("performed_via_github_app")
+        if (
+            isinstance(app, dict)
+            and app.get("id") == app_id
+            and str(comment.get("body") or "").startswith(marker)
+            and isinstance(comment.get("id"), int)
+        ):
+            return comment["id"]
+    return None
+
+
+def edit_comment(token: str, full_name: str, comment_id: int, body: str) -> str:
+    """Replace the comment's text. Returns its URL."""
+    edited = send(
+        "PATCH",
+        f"{GITHUB_API_URL}/repos/{full_name}/issues/comments/{comment_id}",
+        token,
+        json={"body": body[:MAX_BODY_CHARS]},
+    )
+    if edited.status_code != 200:
+        raise GitHubError(f"GitHub did not update the comment: {reason(edited)}")
+    return comment_url(edited)
 
 
 def same_body(left: str, right: str) -> bool:

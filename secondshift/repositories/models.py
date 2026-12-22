@@ -48,6 +48,8 @@ class Repository(models.Model):
     pull_request_ci = models.BooleanField(default=False)
     # Jobs may open the issues their agent proposes. Owners decide.
     allow_issues = models.BooleanField(default=False)
+    # Jobs may post their review on the pull request it is about. Owners decide.
+    allow_pull_request_comments = models.BooleanField(default=False)
     config_path = models.CharField(max_length=255, default=MANIFEST_FILE)
     # The commit runs use. It moves only when a sync succeeds.
     config_sha = models.CharField(max_length=64, blank=True)
@@ -98,6 +100,10 @@ class Repository(models.Model):
     @property
     def receives_issues(self) -> bool:
         return self.is_github and self.allow_issues
+
+    @property
+    def receives_pull_request_comments(self) -> bool:
+        return self.is_github and self.allow_pull_request_comments
 
     @property
     def display_name(self) -> str:

@@ -103,6 +103,7 @@ def job_fields(
         "approved_issues": (
             item.approved_issues.model_dump() if item.approved_issues else None
         ),
+        "comment_on_pull_request": item.comment_on_pull_request,
         "config_hash": manifest_hash(item),
         # A job named again comes back. Its schedule stays off until resumed.
         "removed_at": None,

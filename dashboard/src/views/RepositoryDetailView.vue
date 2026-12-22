@@ -143,6 +143,10 @@ function setIssues(allow: boolean): void {
   void run('issues', () => actions.setIssues(allow))
 }
 
+function setPullRequestComments(allow: boolean): void {
+  void run('pull-request-comments', () => actions.setPullRequestComments(allow))
+}
+
 const autoSyncLabel = computed(() => {
   if (!repository.value?.auto_sync) return 'Off'
   return repository.value.server_syncs ? 'On' : 'Off on this server'
@@ -512,6 +516,24 @@ watch(() => repository.value?.id, reschedule)
                 @click="setIssues(!repository.allow_issues)"
               >
                 {{ repository.allow_issues ? 'Turn off' : 'Turn on' }}
+              </button>
+            </dd>
+          </div>
+          <div v-if="repository.can_open_pull_requests" id="pull-request-comments">
+            <dt>Pull request comments</dt>
+            <dd
+              class="auto-sync"
+              title="Jobs with comment_on_pull_request: true can post their review on the pull request. The GitHub App needs Pull requests write access."
+            >
+              <span>{{ repository.allow_pull_request_comments ? 'On' : 'Off' }}</span>
+              <button
+                v-if="app.can(Action.AllowPullRequestComments)"
+                type="button"
+                class="link-button"
+                :disabled="action === 'pull-request-comments'"
+                @click="setPullRequestComments(!repository.allow_pull_request_comments)"
+              >
+                {{ repository.allow_pull_request_comments ? 'Turn off' : 'Turn on' }}
               </button>
             </dd>
           </div>

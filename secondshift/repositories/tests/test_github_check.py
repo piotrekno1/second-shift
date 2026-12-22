@@ -116,6 +116,7 @@ def test_an_app_with_every_permission_passes(
         "tools": True,
         "draft_pull_requests": True,
         "issues": True,
+        "pull_request_comments": True,
     }
     assert connection.metadata["last_check"]["fix_url"] == SETTINGS_URL
 
@@ -138,6 +139,9 @@ def test_an_app_names_each_missing_permission(
         "Needs write access to Contents, Pull requests."
     )
     assert features["issues"]["message"] == "Needs write access to Issues."
+    assert features["pull_request_comments"]["message"] == (
+        "Needs write access to Pull requests."
+    )
 
 
 def test_an_app_without_contents_fails(
@@ -258,6 +262,7 @@ def test_testing_a_source_runs_the_check(
         "tools",
         "draft_pull_requests",
         "issues",
+        "pull_request_comments",
     ]
 
 

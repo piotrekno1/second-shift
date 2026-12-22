@@ -66,6 +66,8 @@ class Job(RunLimitOverrides):
     # The issues a maintainer approved for the job: {"label": ...,
     # "hand_back": ...}. None when the job doesn't work on issues.
     approved_issues = models.JSONField(null=True, blank=True)
+    # The repository asks to post each review on the pull request it is about.
+    comment_on_pull_request = models.BooleanField(default=False)
     enabled = models.BooleanField(default=False)
     next_run_at = models.DateTimeField(null=True, blank=True)
     # Set when a sync no longer finds the job in the manifest. The job and its

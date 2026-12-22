@@ -8,6 +8,7 @@ RETRY_NOTIFICATION_WORKFLOW = "secondshift.retry_notification"
 RETRY_PULL_REQUEST_WORKFLOW = "secondshift.retry_pull_request"
 RETRY_ISSUES_WORKFLOW = "secondshift.retry_issues"
 RETRY_HAND_BACK_WORKFLOW = "secondshift.retry_hand_back"
+RETRY_COMMENT_WORKFLOW = "secondshift.retry_comment"
 CHECK_AGENT_LOGIN_WORKFLOW = "secondshift.check_agent_login"
 
 # Run event metadata keys. A subscription agent's progress is one event, kept

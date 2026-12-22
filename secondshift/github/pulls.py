@@ -1,5 +1,6 @@
-"""Open draft pull requests through the REST API."""
+"""Open draft pull requests and read their state through the REST API."""
 
+from dataclasses import dataclass
 from typing import Any
 
 from secondshift.github.errors import GitHubError
@@ -36,6 +37,25 @@ def open_draft(
     if isinstance(found, list) and found:
         return checked(found[0])
     raise GitHubError(f"GitHub did not open the pull request: {reason(created)}")
+
+
+@dataclass(frozen=True)
+class PullRequestState:
+    open: bool
+    head_sha: str
+
+
+def pull_request_state(token: str, full_name: str, number: int) -> PullRequestState:
+    """Whether the pull request is open, and its latest commit."""
+    response = send("GET", f"{GITHUB_API_URL}/repos/{full_name}/pulls/{number}", token)
+    if response.status_code != 200:
+        raise GitHubError(f"GitHub could not read the pull request: {reason(response)}")
+    payload = parsed(response)
+    head = payload.get("head") if isinstance(payload, dict) else None
+    head_sha = head.get("sha") if isinstance(head, dict) else None
+    if not isinstance(payload, dict) or not isinstance(head_sha, str):
+        raise GitHubError("GitHub returned an invalid pull request.")
+    return PullRequestState(open=payload.get("state") == "open", head_sha=head_sha)
 
 
 def checked(payload: object) -> dict[str, Any]:

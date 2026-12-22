@@ -178,6 +178,11 @@ def test_manifest_refuses_unknown_or_repeated_triggers(extra: str) -> None:
         parse_manifest(job_with(extra))
 
 
+def test_only_a_pull_request_job_can_comment_on_it() -> None:
+    with pytest.raises(ManifestError, match="github_pull_request"):
+        parse_manifest(job_with("    comment_on_pull_request: true"))
+
+
 def test_each_job_setting_changes_its_hash() -> None:
     plain = parse_manifest(job_with("")).jobs["triage"]
     hashes = {
@@ -188,10 +193,12 @@ def test_each_job_setting_changes_its_hash() -> None:
             "    open_pull_request: true",
             "    open_issues: true",
             "    subagents: 2",
+            "    triggers: [github_pull_request]",
+            "    triggers: [github_pull_request]\n    comment_on_pull_request: true",
         )
     }
 
-    assert len(hashes) == 5
+    assert len(hashes) == 7
     assert manifest_hash(plain) == manifest_hash(
         parse_manifest(job_with("")).jobs["triage"]
     )

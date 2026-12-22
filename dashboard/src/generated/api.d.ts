@@ -919,6 +919,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/repositories/{repository_id}/pull-request-comments': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Set Repository Pull Request Comments
+     * @description Let jobs post their review on the pull request it is about.
+     */
+    post: operations['secondshift_repositories_api_set_repository_pull_request_comments']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/connections/github-token': {
     parameters: {
       query?: never
@@ -2122,6 +2142,10 @@ export interface components {
       open_issues: components['schemas']['OpenIssuesSchema'] | null
       /** Issues Allowed */
       issues_allowed: boolean
+      /** Comment On Pull Request */
+      comment_on_pull_request: boolean
+      /** Pull Request Comments Allowed */
+      pull_request_comments_allowed: boolean
       /** Repository Revision */
       repository_revision: string
       /** Skill Revision */
@@ -2902,6 +2926,8 @@ export interface components {
       open_pull_request?: boolean
       open_issues?: components['schemas']['OpenIssuesManifest'] | null
       approved_issues?: components['schemas']['ApprovedIssuesManifest'] | null
+      /** Comment On Pull Request */
+      comment_on_pull_request?: boolean
     }
     /**
      * WebhookManifest
@@ -3412,6 +3438,8 @@ export interface components {
       pull_request_ci: boolean
       /** Allow Issues */
       allow_issues: boolean
+      /** Allow Pull Request Comments */
+      allow_pull_request_comments: boolean
       validation: components['schemas']['RepositoryValidationSchema']
       /** Jobs */
       jobs: components['schemas']['RepositoryJobSchema'][]
@@ -3466,6 +3494,11 @@ export interface components {
     }
     /** RepositoryIssuesSchema */
     RepositoryIssuesSchema: {
+      /** Allow */
+      allow: boolean
+    }
+    /** RepositoryPullRequestCommentsSchema */
+    RepositoryPullRequestCommentsSchema: {
       /** Allow */
       allow: boolean
     }
@@ -5093,6 +5126,32 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['RepositoryIssuesSchema']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['RepositoryDetailSchema']
+        }
+      }
+    }
+  }
+  secondshift_repositories_api_set_repository_pull_request_comments: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        repository_id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RepositoryPullRequestCommentsSchema']
       }
     }
     responses: {
