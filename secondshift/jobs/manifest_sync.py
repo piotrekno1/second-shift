@@ -105,7 +105,6 @@ def job_fields(
         ),
         "comment_on_pull_request": item.comment_on_pull_request,
         "config_hash": manifest_hash(item),
-        # A job named again comes back. Its schedule stays off until resumed.
         "removed_at": None,
     }
 
@@ -128,7 +127,7 @@ def schedule(job: Job, changed: list[str]) -> list[str]:
     """`changed` names the fields this sync changed on the job."""
     if not job.cron:
         # A job without a schedule is never on the scheduler.
-        return assign(job, {"next_run_at": None, "enabled": False})
+        return assign(job, {"next_run_at": None})
     if job.next_run_at is None or {"cron", "timezone"} & set(changed):
         job.next_run_at = next_occurrence(job)
         return ["next_run_at"]
@@ -145,8 +144,11 @@ def sync_job_rows(
         job = existing.get(key) or Job(key=key)
         job.repository = repository
         before = (job.cron, job.timezone)
+        # A job named again starts active, like a new one.
+        returned = {"enabled": True} if job.removed_at else {}
         changed = assign(
-            job, job_fields(repository, item, skills.get(skill_key(item), ""))
+            job,
+            job_fields(repository, item, skills.get(skill_key(item), "")) | returned,
         )
         changed += remember_schedule(job, *before)
         changed += schedule(job, changed)

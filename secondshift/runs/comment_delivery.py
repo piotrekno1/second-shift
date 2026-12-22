@@ -16,7 +16,7 @@ from secondshift.github.errors import GitHubError
 from secondshift.github.issues import app_comment, comment_on_issue, edit_comment
 from secondshift.github.pulls import pull_request_state
 from secondshift.repositories.github.access import GitHubAccess, github_access
-from secondshift.repositories.models import Repository
+from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.runs.artifacts import read_text
 from secondshift.runs.dao import (
     create_delivery,
@@ -51,8 +51,8 @@ def skip_reason(run: Run, repository: Repository) -> str:
     """Why this run posts no comment, or an empty string if it should."""
     if not repository.is_github:
         return "Local repositories have no pull requests."
-    if not repository.allow_pull_request_comments:
-        return "An owner has not allowed pull request comments for this repository."
+    if not repository.allow_github_writes:
+        return WRITES_NOT_ALLOWED
     if run.status != Run.Status.SUCCEEDED:
         return "The run did not succeed."
     if not run.has_output:

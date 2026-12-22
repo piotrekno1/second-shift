@@ -11,11 +11,11 @@ also hold the notes for alphas, betas and release candidates.
 
 - Start jobs from GitHub App pull request events. The run gets the pull
   request's title, description, diff and changed files. Configure the App
-  webhook and enable the trigger on the job. Upgrade the runner together with
+  webhook and name the trigger in the job. Upgrade the runner together with
   the control plane. ([#675](https://github.com/piotrekno1/second-shift/pull/675), [#656](https://github.com/piotrekno1/second-shift/issues/656))
 - Post a review on its pull request. A job with `comment_on_pull_request: true`
   keeps one comment and updates it after each push. A review of an older commit
-  is not posted. An owner turns on **Pull request comments** for the repository,
+  is not posted. An owner turns on **GitHub writes** for the repository,
   and the GitHub App needs Pull requests write access. ([#656](https://github.com/piotrekno1/second-shift/issues/656))
 - A trigger request that arrives while its job is running now waits and starts
   when the job is free, instead of being refused. Each pull request waits with
@@ -26,6 +26,28 @@ also hold the notes for alphas, betas and release candidates.
   workspace: switching in one tab no longer moves the others. Run links in
   notifications and on GitHub include it too. Old links still work and open
   in the workspace you used last.
+
+### Changed
+
+- Jobs start active. Merging a job with a schedule or trigger is enough, with
+  nothing to enable afterward, and GitHub repositories no longer start paused.
+  **Runs cost money, so a merged schedule starts spending by itself.** Run limits
+  cap each run, not the total. ([#690](https://github.com/piotrekno1/second-shift/issues/690))
+- **Pause job** and **Resume job** cover the schedule and every trigger. Triggers
+  have no switch of their own. ([#690](https://github.com/piotrekno1/second-shift/issues/690))
+- One repository setting, **GitHub writes**, replaces the separate ones for draft
+  pull requests and issues. ([#690](https://github.com/piotrekno1/second-shift/issues/690))
+
+Check these after you upgrade:
+
+- **GitHub writes** is on only where draft pull requests and issues were both on.
+  An owner turns it on for the other repositories.
+- A job whose schedule was paused stays paused. If it also has a webhook, the
+  webhook stops until you resume the job.
+- A webhook that was turned off needs a new secret. Choose **Rotate secret**.
+- For API clients: `POST /api/repositories/{id}/github-writes` replaces
+  `/pull-requests` and `/issues`, and `/api/jobs/{id}/triggers/{kind}/enabled` is
+  gone. Create a webhook with `/rotate`.
 
 ### Fixed
 

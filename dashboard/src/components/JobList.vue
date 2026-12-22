@@ -24,7 +24,6 @@ import {
   formatSchedule,
   formatScheduled,
   jobState,
-  jobStateLabel,
   utcTitle,
 } from '../utils/format'
 
@@ -142,7 +141,9 @@ async function runNow(jobId: number): Promise<void> {
           <template #cells>
             <div class="row-cell job-schedule">
               <strong :title="job.cron">{{
-                job.cron ? formatSchedule(job.cron, job.timezone, job.triggers) : 'No schedule'
+                job.cron || job.triggers.length
+                  ? formatSchedule(job.cron, job.timezone, job.triggers)
+                  : 'No schedule'
               }}</strong>
               <!-- Next and last run share one line. A job that never ran shows neither. -->
               <small
@@ -174,7 +175,6 @@ async function runNow(jobId: number): Promise<void> {
             <StatusPill
               v-else
               :status="jobState(job)"
-              :label="jobStateLabel(jobState(job))"
               :title="job.removed_at ? REMOVED_JOB : undefined"
             />
             <!-- People who can review get the Review access button instead. -->
@@ -226,7 +226,7 @@ async function runNow(jobId: number): Promise<void> {
               :aria-description="runBlockedBy(job) || undefined"
               :title="
                 runBlockedBy(job) ||
-                `${job.enabled || !job.cron ? 'Run now.' : 'Run once. The schedule stays paused.'} ${ceilingSentence(job.spend_ceiling)}`.trim()
+                `${job.enabled ? 'Run now.' : 'Run once. The job stays paused.'} ${ceilingSentence(job.spend_ceiling)}`.trim()
               "
               :aria-busy="action === `run-${job.id}`"
               :disabled="action === `run-${job.id}` || Boolean(runBlockedBy(job))"

@@ -64,7 +64,7 @@ def test_optional_unconfigured_capability_does_not_require_approval(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("existing_grant", [False, True])
-def test_owner_can_approve_required_capability_and_enable_job(
+def test_owner_can_approve_required_capability(
     client: Client,
     approval_setup: tuple[AbstractUser, Workspace, Job],
     existing_grant: bool,
@@ -94,11 +94,6 @@ def test_owner_can_approve_required_capability_and_enable_job(
         )
     client.force_login(user)
 
-    blocked = client.post(
-        f"/api/jobs/{job.pk}/enabled",
-        data=json.dumps({"enabled": True}),
-        content_type="application/json",
-    )
     reviewed = client.post(
         f"/api/jobs/{job.pk}/capabilities/{capability.pk}/grant",
         data=json.dumps(
@@ -110,22 +105,12 @@ def test_owner_can_approve_required_capability_and_enable_job(
         ),
         content_type="application/json",
     )
-    enabled = client.post(
-        f"/api/jobs/{job.pk}/enabled",
-        data=json.dumps({"enabled": True}),
-        content_type="application/json",
-    )
-
-    assert blocked.status_code == 409
-    assert blocked.json()["detail"] == "observability waits for an owner's approval."
     assert reviewed.status_code == 200
     assert reviewed.json()["grant_status"] == "approved"
     grant = JobGrant.objects.get(capability_request=capability)
     assert grant.connection == connection
     assert grant.reviewed_by == user
     assert grant.allowed_tools == ["query_metrics"]
-    assert enabled.status_code == 200
-    assert enabled.json()["enabled"] is True
 
     run = make_run(job, commit_sha=job.repository.config_sha)
     detail = client.get(f"/api/jobs/{job.pk}")
@@ -176,7 +161,8 @@ def test_turning_a_job_back_on_moves_its_next_run_to_the_future(
 ) -> None:
     user, _, job = approval_setup
     job.next_run_at = timezone.now() - timedelta(days=30)
-    job.save(update_fields=["next_run_at"])
+    job.enabled = False
+    job.save(update_fields=["next_run_at", "enabled"])
     client.force_login(user)
 
     enabled = client.post(
@@ -285,7 +271,7 @@ def test_workspace_member_cannot_review_or_enable_jobs(
 
 
 @pytest.mark.django_db
-def test_run_now_works_while_the_schedule_is_off(
+def test_run_now_works_while_the_job_is_paused(
     client: Client,
     approval_setup: tuple[AbstractUser, Workspace, Job],
     monkeypatch: pytest.MonkeyPatch,
@@ -295,6 +281,7 @@ def test_run_now_works_while_the_schedule_is_off(
     monkeypatch.setattr(
         "secondshift.runs.services.enqueue_run", lambda run: queued.append(run.pk)
     )
+    Job.objects.filter(pk=job.pk).update(enabled=False)
     client.force_login(user)
 
     response = client.post(f"/api/jobs/{job.pk}/run")
@@ -375,27 +362,6 @@ def test_run_now_works_again_once_the_last_run_finished(
 
     assert response.status_code == 200
     assert response.json()["id"] != first["id"]
-
-
-@pytest.mark.django_db
-def test_job_without_a_schedule_cannot_be_enabled(
-    client: Client,
-    approval_setup: tuple[AbstractUser, Workspace, Job],
-) -> None:
-    user, _, job = approval_setup
-    Job.objects.filter(pk=job.pk).update(cron="")
-    client.force_login(user)
-
-    response = client.post(
-        f"/api/jobs/{job.pk}/enabled",
-        data=json.dumps({"enabled": True}),
-        content_type="application/json",
-    )
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == (
-        "This job has no schedule. Use Run now to run it."
-    )
 
 
 @pytest.mark.django_db

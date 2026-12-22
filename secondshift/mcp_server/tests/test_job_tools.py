@@ -96,8 +96,6 @@ def test_list_jobs_says_which_jobs_are_ready_and_why_not(
     owner: AbstractUser, job: Job, repository: Repository
 ) -> None:
     blocked = make_job(repository, "triage", cron="0 9 * * 1")
-    blocked.enabled = True
-    blocked.save()
     CapabilityRequest.objects.create(
         job=blocked, binding="github", kind=CapabilityRequest.Kind.MCP
     )
@@ -109,6 +107,7 @@ def test_list_jobs_says_which_jobs_are_ready_and_why_not(
     assert (by_key["review"]["ready"], by_key["review"]["blocked_by"]) == (True, [])
     assert by_key["triage"]["ready"] is False
     assert by_key["triage"]["blocked_by"] == ["github waits for an owner's approval."]
+    Job.objects.filter(pk=job.pk).update(enabled=False)
     enabled = call(secret, "list_jobs", enabled=True)["structuredContent"]["jobs"]
     assert [item["key"] for item in enabled] == ["triage"]
 

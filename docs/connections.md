@@ -256,7 +256,8 @@ triggers work.
 
    Grafana sends `status: resolved` when an alert stops firing, and the same
    `groupKey` each time it repeats a notification for the same group.
-2. On the job page, turn on the webhook trigger. Copy the URL and the secret.
+2. On the job page, choose **Create secret** under **Webhook**. Copy the URL
+   and the secret.
 3. In Grafana, add a contact point with the **Webhook** integration and that
    URL. Set **Authorization Header - Scheme** to `Bearer` and **Authorization
    Header - Credentials** to the secret.

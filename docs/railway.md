@@ -130,8 +130,8 @@ connection from that runner to a Namespace VM.
 1. In **Models**, connect a provider API key for the built-in agent.
 2. In **Repositories → Connect GitHub**, add a fine-grained token with
    read-only **Contents** permission. Import a branch with a committed
-   `.secondshift.yaml` at its root. Wait for sync, enable the repository
-   and leave its scheduled jobs disabled.
+   `.secondshift.yaml` at its root. Wait for sync, then choose
+   **Pause job** on any job that should not run yet.
 3. On the repository, open **New task → Write a task**. Leave external
    tools, delivery and pull requests off. Submit this request on a repository
    with a README.

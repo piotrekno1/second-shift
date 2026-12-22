@@ -89,7 +89,7 @@ def job(db: object, artifact_root: Path, monkeypatch: pytest.MonkeyPatch) -> Job
     earlier = execution_run(db)
     Run.objects.filter(pk=earlier.pk).update(status=Run.Status.SUCCEEDED)
     Repository.objects.filter(pk=earlier.repository.pk).update(
-        allow_pull_request_comments=True, enabled=True
+        allow_github_writes=True, enabled=True
     )
     Job.objects.filter(pk=earlier.job_id).update(
         comment_on_pull_request=True, name="Product review"
@@ -214,13 +214,13 @@ def test_an_outdated_review_is_not_posted(
 
 def test_nothing_is_posted_without_an_owners_approval(job: Job, github: GitHub) -> None:
     run = finished_review(job)
-    Repository.objects.update(allow_pull_request_comments=False)
+    Repository.objects.update(allow_github_writes=False)
 
     workflows.comment_step(run.pk)
 
     assert github.permissions == []
     assert delivery(run).status == RunDelivery.Status.SKIPPED
-    assert "An owner has not allowed" in delivery(run).message
+    assert "not let jobs write to GitHub" in delivery(run).message
 
 
 def test_a_failed_review_leaves_the_comment_alone(job: Job, github: GitHub) -> None:
@@ -303,6 +303,6 @@ def test_the_job_and_run_pages_show_the_comment(
     detail = client.get(f"/api/runs/{run.pk}").json()
 
     assert page["comment_on_pull_request"] is True
-    assert page["pull_request_comments_allowed"] is True
+    assert page["github_writes_allowed"] is True
     [shown] = [item for item in detail["deliveries"] if item["kind"] == "comment"]
     assert (shown["status"], shown["url"]) == ("delivered", url(1))

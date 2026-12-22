@@ -11,8 +11,6 @@ from secondshift.jobs.capability_needs import capability_needs
 from secondshift.jobs.dao import job_requests
 from secondshift.jobs.grants import GrantError, decide_grant
 from secondshift.jobs.models import JOB_REMOVED
-from secondshift.jobs.planner import build_execution_plan
-from secondshift.jobs.readiness import execution_problems
 from secondshift.jobs.scheduling import restart_schedules
 from secondshift.jobs.schemas import (
     CapabilityNeedSchema,
@@ -106,18 +104,11 @@ def set_job_limits(
 def set_job_enabled(
     request: HttpRequest, job_id: int, payload: JobEnabledSchema
 ) -> JobSchema:
+    """Pause or resume the job's schedule and triggers."""
     job = job_for_request(request, job_id)
     require(request, Action.ENABLE_JOBS)
-    if payload.enabled:
-        if job.removed_at is not None:
-            raise HttpError(409, JOB_REMOVED)
-        if not job.cron:
-            raise HttpError(409, "This job has no schedule. Use Run now to run it.")
-        if not job.repository.accepts_runs:
-            raise HttpError(409, "Enable the repository before enabling this job.")
-        plan = build_execution_plan(job)
-        if not plan.ready:
-            raise HttpError(409, " ".join(execution_problems(job.repository, plan)))
+    if payload.enabled and job.removed_at is not None:
+        raise HttpError(409, JOB_REMOVED)
     turned_on = payload.enabled and not job.enabled
     job.enabled = payload.enabled
     job.save(update_fields=["enabled", "updated_at"])

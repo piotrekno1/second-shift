@@ -60,7 +60,7 @@ connections. Never commit personnel exports or access inventories to the repo.
    ambiguous identity, and a system the connection cannot inspect. The last
    case must appear in the coverage ledger as not reviewed or partial.
 
-**Begin with a manual run, check its results and tool activity, then enable a
+**Begin with a manual run, check its results and tool activity, then add its
 schedule if useful.** The sample proposes 09:00 Europe/Warsaw on January 1,
 April 1, July 1, and October 1. Adjust the timing to your review process.
 

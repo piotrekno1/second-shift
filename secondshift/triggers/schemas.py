@@ -22,9 +22,9 @@ class TriggerSchema(Schema):
     kind: TriggerKind
     # The repository's configuration names this trigger.
     declared: bool
-    # Someone turned it on at least once.
-    set_up: bool
-    enabled: bool
+    # Why it cannot start runs yet, such as a missing GitHub App.
+    problem: str | None
+    # Webhooks only, once their secret was created.
     url: str | None
     secret_rotated_at: datetime | None
     events: list[TriggerEventSchema]
@@ -43,10 +43,6 @@ class TriggerChangeSchema(Schema):
     trigger: TriggerSchema
     # Only right after it was created or rotated. Never returned again.
     secret: str | None
-
-
-class TriggerEnabledSchema(Schema):
-    enabled: bool
 
 
 class TriggerLimitSchema(Schema):

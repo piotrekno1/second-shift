@@ -11,7 +11,7 @@ from secondshift.github.issues import Issue
 from secondshift.jobs.manifest import MAX_RUN_ISSUES
 from secondshift.jobs.models import Job
 from secondshift.repositories.github.access import GitHubAccess
-from secondshift.repositories.models import Repository
+from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.runs import deliveries, issue_delivery
 from secondshift.runs.constants import RETRY_ISSUES_WORKFLOW, RunStart
 from secondshift.runs.models import Run, RunDelivery, RunIssue
@@ -66,7 +66,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> GitHub:
 def run(db: object) -> Run:
     """A finished run of a job that opens issues, with two proposals."""
     run = execution_run(db)
-    Repository.objects.filter(pk=run.repository.pk).update(allow_issues=True)
+    Repository.objects.filter(pk=run.repository.pk).update(allow_github_writes=True)
     run.status = Run.Status.SUCCEEDED
     run.finished_at = timezone.now()
     run.execution_plan["issues"] = {"max": MAX_RUN_ISSUES, "labels": ["triage"]}
@@ -121,7 +121,7 @@ def test_titles_cannot_break_the_chat_link(run: Run, github: GitHub) -> None:
     [
         ({"status": Run.Status.FAILED}, "The run did not succeed."),
         ("no proposals", "The agent proposed no issues."),
-        ("not allowed", "An owner has not allowed issues for this repository."),
+        ("not allowed", WRITES_NOT_ALLOWED),
         ("local", "Local repositories cannot receive issues."),
     ],
 )
@@ -131,7 +131,9 @@ def test_runs_that_cannot_open_issues_say_why(
     if change == "no proposals":
         run.issues.all().delete()
     elif change == "not allowed":
-        Repository.objects.filter(pk=run.repository.pk).update(allow_issues=False)
+        Repository.objects.filter(pk=run.repository.pk).update(
+            allow_github_writes=False
+        )
     elif change == "local":
         Repository.objects.filter(pk=run.repository.pk).update(
             source_type=Repository.SourceType.LOCAL
@@ -237,7 +239,7 @@ def test_the_job_and_run_pages_show_issues(
     detail = client.get(f"/api/runs/{run.pk}").json()
 
     assert job["open_issues"] == {"max": MAX_RUN_ISSUES, "labels": []}
-    assert job["issues_allowed"] is True
+    assert job["github_writes_allowed"] is True
     assert [issue["number"] for issue in detail["issues"]] == [101, 102]
 
 

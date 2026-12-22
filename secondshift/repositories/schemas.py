@@ -44,17 +44,10 @@ class RepositoryEnabledSchema(Schema):
     enabled: bool
 
 
-class RepositoryPullRequestsSchema(Schema):
+class RepositoryGitHubWritesSchema(Schema):
     allow: bool
+    # Run CI on a draft pull request's first push.
     run_ci: bool = False
-
-
-class RepositoryIssuesSchema(Schema):
-    allow: bool
-
-
-class RepositoryPullRequestCommentsSchema(Schema):
-    allow: bool
 
 
 class RepositoryValidationSchema(Schema):
@@ -81,13 +74,9 @@ class RepositoryDetailSchema(RepositorySchema):
     # The repository's choice, and whether this server syncs in the background.
     auto_sync: bool
     server_syncs: bool
-    # GitHub repositories only. See RepositoryPullRequestsSchema.
-    can_open_pull_requests: bool
-    allow_pull_requests: bool
+    # GitHub repositories only. See RepositoryGitHubWritesSchema.
+    allow_github_writes: bool
     pull_request_ci: bool
-    # GitHub repositories only, like pull requests.
-    allow_issues: bool
-    allow_pull_request_comments: bool
     validation: RepositoryValidationSchema
     jobs: list[RepositoryJobSchema]
 

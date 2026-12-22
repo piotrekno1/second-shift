@@ -2,17 +2,17 @@ import type { JobTrigger, RunStart, TriggerEvent, TriggerKind } from '../types'
 
 export const TRIGGER_DISPLAY: Record<
   TriggerKind,
-  { title: string; usesJobSecret: boolean; enabledDescription: string; requestRule?: string }
+  { title: string; usesJobSecret: boolean; description: string; requestRule?: string }
 > = {
   webhook: {
-    title: 'Webhook trigger',
+    title: 'Webhook',
     usesJobSecret: true,
-    enabledDescription: 'On. A request with the secret starts a run when the job is ready.',
+    description: 'A request with the secret starts a run.',
   },
   github_pull_request: {
     title: 'GitHub pull requests',
     usesJobSecret: false,
-    enabledDescription: 'On. Uses the GitHub App webhook.',
+    description: 'Events arrive through the GitHub App.',
     requestRule:
       'Starts a review when a pull request in this repository is opened, reopened, marked ready, or updated on the followed branch.',
   },
@@ -35,10 +35,19 @@ export function startedByLabel(startedBy: RunStart, person: string | null = null
 /** One line on the trigger's state, for the panel heading. */
 export function triggerState(trigger: JobTrigger): string {
   if (!trigger.declared) return 'Removed from the configuration. Requests are refused.'
-  const display = TRIGGER_DISPLAY[trigger.kind]
-  if (display.usesJobSecret && !trigger.set_up) return 'Off. Turn it on to get a URL and a secret.'
-  if (trigger.enabled) return display.enabledDescription
-  return display.usesJobSecret ? 'Off. Requests are refused until you turn it back on.' : 'Off.'
+  if (trigger.problem) return trigger.problem
+  if (needsSecret(trigger)) return 'Create a secret to get its URL.'
+  return TRIGGER_DISPLAY[trigger.kind].description
+}
+
+/** A webhook without its URL and secret yet. */
+export function needsSecret(trigger: JobTrigger): boolean {
+  return TRIGGER_DISPLAY[trigger.kind].usesJobSecret && !trigger.url
+}
+
+/** Requests can reach the job, unless it is paused. */
+export function receivesRequests(trigger: JobTrigger): boolean {
+  return trigger.declared && !trigger.problem && !needsSecret(trigger)
 }
 
 /** The Authorization header value a sender should send. */

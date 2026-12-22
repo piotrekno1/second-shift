@@ -67,7 +67,7 @@ const allRuns = Object.values(runs)
               <span class="row-title"><strong>Nightly docs drift check</strong></span>
               <span class="row-meta">Uses github, slack</span>
               <template #cells><span class="row-cell gallery-cell">Daily at 02:00</span></template>
-              <template #status><StatusPill status="enabled" label="Enabled" /></template>
+              <template #status><StatusPill status="enabled" /></template>
             </ListRow>
             <ListRow :to="here('list-row')" label="Open Triage new issues">
               <template #lead>

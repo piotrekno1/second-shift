@@ -29,7 +29,7 @@ pass over the whole repository.
 2. Merge the sample `.secondshift.yaml` into your root manifest and commit.
 3. Connect a model provider or an agent subscription, and import or resync
    the repository in SecondShift.
-4. Choose **Run now** and read the report. Then enable the schedule: the 8th
+4. Choose **Run now** and read the report. The schedule runs it on the 8th
    of each month at 08:00 UTC.
 
 The job needs no connections or approvals. It reads the repository and may

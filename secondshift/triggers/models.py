@@ -13,10 +13,11 @@ def new_public_id() -> str:
 
 
 class JobTrigger(models.Model):
-    """One trigger kind for one job, as an owner or admin set it up.
+    """What the dashboard keeps for one trigger kind of one job.
 
-    The repository only names the kind. The URL, the secret and whether it is
-    on live here and are changed only in the dashboard.
+    The repository names the kind, and pausing the job stops it. A webhook has
+    a row once someone creates its URL and secret. GitHub pull requests get one
+    with the first event, since they share the GitHub App's webhook.
     """
 
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="job_triggers")
@@ -28,7 +29,6 @@ class JobTrigger(models.Model):
     public_id = models.CharField(max_length=64, unique=True, default=new_public_id)
     # Encrypted, not hashed: checking an HMAC signature needs the secret itself.
     secret = EncryptedTextField()
-    enabled = models.BooleanField(default=False)
     # The owner's cap on runs this trigger starts per hour. Empty uses the
     # server default.
     max_runs_per_hour = models.PositiveIntegerField(null=True, blank=True)

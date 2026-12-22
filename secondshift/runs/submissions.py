@@ -23,7 +23,7 @@ from secondshift.repositories.external_skills import (
     resolve_external_skill,
 )
 from secondshift.repositories.local import LocalRepositoryError
-from secondshift.repositories.models import Repository
+from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.repositories.skill_source import SkillSourceError, skill_commit
 from secondshift.runner_protocol.sandbox import COMMIT_SHA_PATTERN
 from secondshift.runs.constants import RunStart
@@ -121,8 +121,8 @@ def pull_request_plan(
     """The draft's base is the requested branch, else the followed one."""
     if not submission.pull_request:
         return None
-    if not repository.receives_pull_requests:
-        raise RunRefused("This repository does not allow tasks to open pull requests.")
+    if not repository.accepts_github_writes:
+        raise RunRefused(WRITES_NOT_ALLOWED)
     revision = submission.revision
     is_branch = revision and not re.fullmatch(COMMIT_SHA_PATTERN, revision)
     return PullRequestPlan(

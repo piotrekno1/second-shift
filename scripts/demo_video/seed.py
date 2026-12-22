@@ -766,7 +766,6 @@ def main() -> None:
         job=job,
         kind="webhook",
         secret="demo-secret",
-        enabled=True,
         max_runs_per_hour=6,
         secret_rotated_at=ALERT - timedelta(days=9),
     )

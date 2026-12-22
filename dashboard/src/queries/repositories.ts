@@ -51,27 +51,12 @@ export function useRepositoryActions(repositoryId: number) {
           api.POST('/api/repositories/{repository_id}/auto-sync', { params, body: { enabled } }),
         ),
       ),
-    setPullRequests: async (allow: boolean, runCi: boolean) =>
+    setGitHubWrites: async (allow: boolean, runCi: boolean) =>
       show(
         await data(
-          api.POST('/api/repositories/{repository_id}/pull-requests', {
+          api.POST('/api/repositories/{repository_id}/github-writes', {
             params,
             body: { allow, run_ci: runCi },
-          }),
-        ),
-      ),
-    setIssues: async (allow: boolean) =>
-      show(
-        await data(
-          api.POST('/api/repositories/{repository_id}/issues', { params, body: { allow } }),
-        ),
-      ),
-    setPullRequestComments: async (allow: boolean) =>
-      show(
-        await data(
-          api.POST('/api/repositories/{repository_id}/pull-request-comments', {
-            params,
-            body: { allow },
           }),
         ),
       ),

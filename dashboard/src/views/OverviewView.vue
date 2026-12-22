@@ -88,7 +88,7 @@ function closeAgentCard(): void {
 // Soonest first. Jobs without a next run (just enabled, not yet scheduled) go last.
 const upcoming = computed(() =>
   app.jobs
-    // Webhook and manual jobs have no next run, so they are not upcoming.
+    // Triggered and manual jobs have no next run, so they are not upcoming.
     .filter((job) => job.enabled && job.next_run_at)
     .sort((a, b) => (a.next_run_at ?? '9999').localeCompare(b.next_run_at ?? '9999'))
     .slice(0, 5),
@@ -200,7 +200,7 @@ const attentionDetail = computed(() => {
           :to="workspacePath('/spend')"
         />
         <StatCard
-          label="Enabled jobs"
+          label="Active jobs"
           :value="app.overview?.enabled_jobs ?? 0"
           :detail="`Across ${countLabel(app.overview?.repositories ?? 0, 'repository', 'repositories')}`"
           :to="{ path: workspacePath('/jobs'), query: { state: 'enabled' } }"

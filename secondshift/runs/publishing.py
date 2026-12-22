@@ -16,7 +16,7 @@ from django.utils.text import slugify
 
 from secondshift.connections.github import shows_attribution
 from secondshift.github.pulls import MAX_BODY_CHARS
-from secondshift.repositories.models import Repository
+from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.repositories.pull_requests import (
     DraftPullRequest,
     PublishError,
@@ -66,8 +66,8 @@ def skip_reason(run: Run, repository: Repository) -> str:
     """Why this run opens no pull request, or an empty string if it should."""
     if not repository.is_github:
         return "Local repositories cannot open pull requests."
-    if not repository.allow_pull_requests:
-        return "An owner has not allowed pull requests for this repository."
+    if not repository.allow_github_writes:
+        return WRITES_NOT_ALLOWED
     if run.status != Run.Status.SUCCEEDED:
         return "The run did not succeed."
     if run.collected is None:

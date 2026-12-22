@@ -197,7 +197,7 @@ def repository(db: object, settings: Any, tmp_path: Path) -> Repository:
         "acme/web",
         external_id="42",
         github_connection=connection,
-        allow_pull_requests=True,
+        allow_github_writes=True,
     )
 
 

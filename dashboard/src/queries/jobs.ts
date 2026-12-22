@@ -15,21 +15,17 @@ export const jobQuery = defineQueryOptions((jobId: number) => ({
   query: () => data(api.GET('/api/jobs/{job_id}', { params: { path: { job_id: jobId } } })),
 }))
 
-/** Pause or resume a job's schedule. Callers refetch with jobsChanged. */
-export function setJobEnabled(jobId: number, enabled: boolean) {
-  return data(
-    api.POST('/api/jobs/{job_id}/enabled', {
-      params: { path: { job_id: jobId } },
-      body: { enabled },
-    }),
-  )
-}
-
+/** Pause or resume a job's schedule and triggers. */
 export function useSetJobEnabled() {
   const cache = useQueryCache()
   return useMutation({
     mutation: ({ jobId, enabled }: { jobId: number; enabled: boolean }) =>
-      setJobEnabled(jobId, enabled),
+      data(
+        api.POST('/api/jobs/{job_id}/enabled', {
+          params: { path: { job_id: jobId } },
+          body: { enabled },
+        }),
+      ),
     onSettled: () => jobsChanged(cache),
   })
 }

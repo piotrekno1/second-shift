@@ -13,7 +13,7 @@ Only a model provider is required. The job sets `history: 1`, so each run reads 
 
 Mondays at 07:00 UTC. Reviews the synchronized repository snapshot. Remove `schedule` for manual use only.
 
-**Begin with a manual run, check its findings and coverage, then enable a
+**Begin with a manual run, check its findings and coverage, then add its
 schedule if useful.**
 
 ## Use in another project
@@ -39,6 +39,7 @@ for connections, schedules, and optional webhook delivery.
 
 The canonical skill lives in this example. Root `.agents/skills/repository-health`
 is a relative symlink for agent discovery. Root jobs reference canonical example
-paths directly. Copying a sample manifest does not enable a job or grant access.
+paths directly. A sample's schedule starts once its manifest is merged. Access
+still needs approval.
 
 This repository already declares this job for manual use in its root manifest.

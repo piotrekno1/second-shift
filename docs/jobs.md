@@ -44,12 +44,12 @@ jobs:
 Commit both files, add the repository in SecondShift, and connect a
 [model](models.md). Open the discovered job and choose **Run now** to try it.
 
-**Begin with a manual run, check its results and tool activity, then enable a
+**Begin with a manual run, check its results and tool activity, then add a
 schedule if useful.** Verify that the job can reach its intended data and
 complete the intended work before it runs unattended. For a review, check the
 findings and coverage. For an action task, verify the resulting service state.
-Then [set its limits](control.md#before-you-schedule-a-job) and enable the
-job to run on its schedule.
+Then [set its limits](control.md#before-you-schedule-a-job) and add `schedule`
+to the job. It takes effect when the commit syncs. **Pause job** stops it.
 
 The sandbox has no network access or provider credentials. Reading files and
 running standard-library tests work without installing packages. A job that

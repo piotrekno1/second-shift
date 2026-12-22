@@ -9,6 +9,7 @@ from secondshift.workspaces.models import Workspace
 # The repository file that lists jobs, at the repository root.
 MANIFEST_FILE = ".secondshift.yaml"
 SYNC_ERROR_MAX_CHARS = 500
+WRITES_NOT_ALLOWED = "An owner has not let jobs write to GitHub for this repository."
 
 
 class Repository(models.Model):
@@ -41,15 +42,12 @@ class Repository(models.Model):
     enabled = models.BooleanField(default=False)
     # Sync new commits on the branch without pressing Resync.
     auto_sync = models.BooleanField(default=True)
-    # Tasks may push a branch and open a draft pull request. Owners decide.
-    allow_pull_requests = models.BooleanField(default=False)
-    # Run CI on that branch at once. Off by default, because the patch is
+    # Jobs and tasks may write to GitHub: draft pull requests, issues and pull
+    # request comments. The job's configuration says which. Owners decide.
+    allow_github_writes = models.BooleanField(default=False)
+    # Run CI on a draft's branch at once. Off by default, because the patch is
     # untrusted until a person reviews it.
     pull_request_ci = models.BooleanField(default=False)
-    # Jobs may open the issues their agent proposes. Owners decide.
-    allow_issues = models.BooleanField(default=False)
-    # Jobs may post their review on the pull request it is about. Owners decide.
-    allow_pull_request_comments = models.BooleanField(default=False)
     config_path = models.CharField(max_length=255, default=MANIFEST_FILE)
     # The commit runs use. It moves only when a sync succeeds.
     config_sha = models.CharField(max_length=64, blank=True)
@@ -94,16 +92,8 @@ class Repository(models.Model):
         return self.source_type == self.SourceType.GITHUB
 
     @property
-    def receives_pull_requests(self) -> bool:
-        return self.is_github and self.allow_pull_requests
-
-    @property
-    def receives_issues(self) -> bool:
-        return self.is_github and self.allow_issues
-
-    @property
-    def receives_pull_request_comments(self) -> bool:
-        return self.is_github and self.allow_pull_request_comments
+    def accepts_github_writes(self) -> bool:
+        return self.is_github and self.allow_github_writes
 
     @property
     def display_name(self) -> str:

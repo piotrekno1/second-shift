@@ -79,13 +79,9 @@ def outcomes(job: Job) -> list[str]:
     return list(events.values_list("outcome", flat=True))
 
 
-def turn_on(client: Client, owner: AbstractUser, job: Job) -> dict[str, object]:
+def create_webhook(client: Client, owner: AbstractUser, job: Job) -> dict[str, object]:
     client.force_login(owner)
-    response = client.post(
-        f"/api/jobs/{job.pk}/triggers/webhook/enabled",
-        {"enabled": True},
-        content_type="application/json",
-    )
+    response = client.post(f"/api/jobs/{job.pk}/triggers/webhook/rotate")
     assert response.status_code == 200, response.content
     client.logout()
     return response.json()
@@ -103,16 +99,15 @@ def send(client: Client, path: str, secret: str | None, body: object = ALERT) ->
     )
 
 
-def test_turning_a_trigger_on_shows_its_secret_once(
+def test_creating_a_webhook_shows_its_secret_once(
     client: Client, owner: AbstractUser, job: Job
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
 
     secret = str(change["secret"])
     assert secret.startswith("sst_")
     client.force_login(owner)
     listed = client.get(f"/api/jobs/{job.pk}/triggers").json()
-    assert listed[0]["enabled"] is True
     assert listed[0]["url"] == change["trigger"]["url"]  # type: ignore[index]
     assert secret not in json.dumps(listed)
     with database.cursor() as cursor:
@@ -125,7 +120,7 @@ def test_turning_a_trigger_on_shows_its_secret_once(
 def test_webhook_starts_one_run(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
 
     response = send(client, path_of(change), str(change["secret"]))
 
@@ -141,7 +136,7 @@ def test_webhook_starts_one_run(
 def test_signed_request_starts_a_run(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     body = json.dumps(ALERT).encode()
     timestamp = str(int(time.time()))
     signature = hmac.new(
@@ -165,7 +160,7 @@ def test_signed_request_starts_a_run(
 def test_missing_or_wrong_token_is_refused(
     client: Client, owner: AbstractUser, job: Job, queued: list[int], secret: str | None
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
 
     response = send(client, path_of(change), secret)
 
@@ -178,29 +173,29 @@ def test_unknown_trigger_is_not_found(client: Client, job: Job) -> None:
     assert send(client, "/api/triggers/nothing-here", "sst_x").status_code == 404
 
 
-def test_turned_off_trigger_is_refused(
+def test_pausing_the_job_refuses_its_requests(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     client.force_login(owner)
-    client.post(
-        f"/api/jobs/{job.pk}/triggers/webhook/enabled",
-        {"enabled": False},
-        content_type="application/json",
-    )
-    client.logout()
-
-    response = send(client, path_of(change), str(change["secret"]))
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == "This trigger is turned off."
-    assert queued == []
+    for enabled, status in ((False, 409), (True, 202)):
+        paused = client.post(
+            f"/api/jobs/{job.pk}/enabled",
+            {"enabled": enabled},
+            content_type="application/json",
+        )
+        assert paused.json()["enabled"] is enabled
+        response = send(client, path_of(change), str(change["secret"]))
+        assert response.status_code == status
+        if not enabled:
+            assert response.json()["detail"] == "This job is paused."
+            assert queued == []
 
 
 def test_rotating_the_secret_refuses_the_old_one(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     client.force_login(owner)
     rotated = client.post(f"/api/jobs/{job.pk}/triggers/webhook/rotate").json()
     client.logout()
@@ -220,7 +215,7 @@ def test_job_that_is_not_ready_refuses_with_the_reason(
         kind=CapabilityRequest.Kind.MCP,
         requested_tools=["query_prometheus"],
     )
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
 
     response = send(client, path_of(change), str(change["secret"]))
 
@@ -237,7 +232,7 @@ def test_request_during_a_run_waits_and_the_newest_one_starts_next(
     queued: list[int],
     handed_off: list[int],
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     first = send(client, path_of(change), str(change["secret"])).json()
 
     response = send(client, path_of(change), str(change["secret"]))
@@ -272,7 +267,7 @@ def test_request_during_a_run_waits_and_the_newest_one_starts_next(
 def test_trigger_the_configuration_dropped_is_refused(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     Job.objects.filter(pk=job.pk).update(triggers=[])
 
     response = send(client, path_of(change), str(change["secret"]))
@@ -284,7 +279,7 @@ def test_trigger_the_configuration_dropped_is_refused(
 def test_a_job_removed_from_the_manifest_is_refused(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     Job.objects.filter(pk=job.pk).update(removed_at=timezone.now())
 
     response = send(client, path_of(change), str(change["secret"]))
@@ -297,7 +292,7 @@ def test_a_job_removed_from_the_manifest_is_refused(
 def test_disabled_repository_is_refused(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     Repository.objects.filter(pk=job.repository_id).update(enabled=False)
 
     response = send(client, path_of(change), str(change["secret"]))
@@ -310,7 +305,7 @@ def test_large_body_is_refused(
     client: Client, owner: AbstractUser, job: Job, queued: list[int], settings
 ) -> None:
     settings.TRIGGER_MAX_BODY_BYTES = 100
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
 
     response = send(client, path_of(change), str(change["secret"]), {"a": "x" * 200})
 
@@ -322,7 +317,7 @@ def test_only_the_newest_events_of_each_outcome_are_kept(
     client: Client, owner: AbstractUser, job: Job, queued: list[int], settings
 ) -> None:
     settings.TRIGGER_EVENTS_KEPT = 3
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     secret = str(change["secret"])
     send(client, path_of(change), secret)
 
@@ -336,7 +331,7 @@ def test_only_the_newest_events_of_each_outcome_are_kept(
 def test_failed_sign_ins_are_recorded_once_a_minute(
     client: Client, owner: AbstractUser, job: Job
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
 
     for _ in range(5):
         assert send(client, path_of(change), "sst_wrong").status_code == 401
@@ -351,9 +346,7 @@ def test_configuration_must_name_the_trigger(
     client.force_login(owner)
 
     response = client.post(
-        f"/api/jobs/{job.pk}/triggers/webhook/enabled",
-        {"enabled": True},
-        content_type="application/json",
+        f"/api/jobs/{job.pk}/triggers/webhook/rotate",
     )
 
     assert response.status_code == 409
@@ -369,9 +362,7 @@ def test_members_cannot_manage_triggers(client: Client, job: Job) -> None:
     client.force_login(member)
 
     response = client.post(
-        f"/api/jobs/{job.pk}/triggers/webhook/enabled",
-        {"enabled": True},
-        content_type="application/json",
+        f"/api/jobs/{job.pk}/triggers/webhook/rotate",
     )
 
     assert response.status_code == 403
@@ -381,7 +372,7 @@ def test_members_cannot_manage_triggers(client: Client, job: Job) -> None:
 def test_another_workspace_cannot_see_or_change_triggers(
     client: Client, owner: AbstractUser, job: Job
 ) -> None:
-    turn_on(client, owner, job)
+    create_webhook(client, owner, job)
     stranger = make_user("stranger")
     create_workspace(name="Other", slug="other", owner=stranger)
     client.force_login(stranger)
@@ -407,7 +398,7 @@ def test_matching_skip_rule_is_ignored_with_200(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
     with_webhook(job, skip_when={"status": "resolved"})
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
 
     response = send(
         client, path_of(change), str(change["secret"]), {**FIRING, "status": "resolved"}
@@ -428,7 +419,7 @@ def test_repeat_of_a_running_event_is_ignored(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
     with_webhook(job, repeat_key="groupKey")
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     secret = str(change["secret"])
     first = send(client, path_of(change), secret, FIRING).json()
 
@@ -453,7 +444,7 @@ def test_webhook_can_retry_the_same_event_after_enqueue_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     with_webhook(job, repeat_key="groupKey")
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     JobTrigger.objects.filter(job=job).update(max_runs_per_hour=1)
     path, secret = path_of(change), str(change["secret"])
     queue = Mock()
@@ -497,7 +488,7 @@ def test_repeat_is_ignored_only_within_the_window(
     status: int,
 ) -> None:
     with_webhook(job, repeat_key="groupKey", repeat_window="1h")
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     secret = str(change["secret"])
     finish(send(client, path_of(change), secret, FIRING).json()["run_id"], ago)
 
@@ -508,7 +499,7 @@ def test_body_without_the_repeat_key_is_not_collapsed(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
     with_webhook(job, repeat_key="groupKey")
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     secret = str(change["secret"])
     finish(send(client, path_of(change), secret, ALERT).json()["run_id"], timedelta())
 
@@ -519,7 +510,7 @@ def test_hourly_cap_refuses_and_records(
     client: Client, owner: AbstractUser, job: Job, queued: list[int], settings
 ) -> None:
     settings.TRIGGER_MAX_RUNS_PER_HOUR = 2
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     secret = str(change["secret"])
     for key in ("a", "b"):
         run_id = send(client, path_of(change), secret, {"groupKey": key}).json()[
@@ -563,7 +554,7 @@ def test_a_repeat_that_finished_while_waiting_for_the_lock_is_ignored(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     with_webhook(job, repeat_key="groupKey")
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     raced = race_for_the_lock(monkeypatch, job, repeat_key(FIRING, "groupKey"))
 
     response = send(client, path_of(change), str(change["secret"]), FIRING)
@@ -583,7 +574,7 @@ def test_the_hourly_cap_counts_a_run_that_finished_while_waiting_for_the_lock(
     queued: list[int],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     JobTrigger.objects.filter(job=job).update(max_runs_per_hour=1)
     raced = race_for_the_lock(monkeypatch, job, None)
 
@@ -609,7 +600,7 @@ def test_owner_sets_the_hourly_cap_up_to_the_ceiling(
     client: Client, owner: AbstractUser, job: Job, queued: list[int], settings
 ) -> None:
     settings.TRIGGER_MAX_RUNS_PER_HOUR_CEILING = 5
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     client.force_login(owner)
 
     assert set_cap(client, job, 6).status_code == 409
@@ -636,7 +627,7 @@ def test_owner_sets_the_hourly_cap_up_to_the_ceiling(
 def test_members_cannot_change_the_hourly_cap(
     client: Client, owner: AbstractUser, job: Job
 ) -> None:
-    turn_on(client, owner, job)
+    create_webhook(client, owner, job)
     member = make_user("member")
     WorkspaceMembership.objects.create(
         workspace=job.workspace, user=member, role=WorkspaceMembership.Role.MEMBER
@@ -662,7 +653,7 @@ def test_trigger_shows_the_repository_settings(
 def test_lowering_the_ceiling_caps_an_owner_value(
     client: Client, owner: AbstractUser, job: Job, settings
 ) -> None:
-    turn_on(client, owner, job)
+    create_webhook(client, owner, job)
     JobTrigger.objects.update(max_runs_per_hour=30)
     settings.TRIGGER_MAX_RUNS_PER_HOUR_CEILING = 5
     client.force_login(owner)
@@ -676,7 +667,7 @@ def test_repeated_requests_share_one_row(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
     with_webhook(job, repeat_key="groupKey")
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     secret = str(change["secret"])
     for _ in range(25):
         send(client, path_of(change), secret, FIRING)
@@ -694,7 +685,7 @@ def test_interleaved_repeats_of_several_events_still_fold(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
     with_webhook(job, repeat_key="groupKey")
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     secret = str(change["secret"])
     first = send(client, path_of(change), secret, FIRING).json()["run_id"]
     finish(first, timedelta())
@@ -721,7 +712,7 @@ def busy(
 ) -> Callable[[str], object]:
     """A job with a webhook run going. Call it to send another event."""
     with_webhook(job, repeat_key="groupKey")
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
 
     def send_event(key: str) -> object:
         body = {**FIRING, "groupKey": key}
@@ -785,22 +776,11 @@ def test_a_waiting_request_stays_until_the_hourly_cap_allows_it(
     assert start_waiting_requests() == 1
 
 
-def test_turning_the_trigger_off_empties_its_queue(
-    client: Client,
-    owner: AbstractUser,
-    job: Job,
-    busy: Callable[[str], object],
-    handed_off: list[int],
+def test_requests_waiting_for_a_paused_job_are_refused(
+    job: Job, busy: Callable[[str], object], handed_off: list[int]
 ) -> None:
     busy("a")
-    client.force_login(owner)
-    for enabled in (False, True):
-        response = client.post(
-            f"/api/jobs/{job.pk}/triggers/webhook/enabled",
-            {"enabled": enabled},
-            content_type="application/json",
-        )
-        assert response.status_code == 200
+    Job.objects.filter(pk=job.pk).update(enabled=False)
     free(job)
     assert start_waiting_requests() == 0
     assert outcomes(job) == ["started", "refused"]
@@ -871,7 +851,7 @@ def test_requests_without_a_key_run_one_at_a_time(
     client: Client, owner: AbstractUser, job: Job, queued: list[int]
 ) -> None:
     Job.objects.filter(pk=job.pk).update(max_parallel_runs=2)
-    change = turn_on(client, owner, job)
+    change = create_webhook(client, owner, job)
     for _ in range(2):
         send(client, path_of(change), str(change["secret"]))
     assert outcomes(job) == ["started", "waiting"]

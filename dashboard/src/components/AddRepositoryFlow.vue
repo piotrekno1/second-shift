@@ -372,7 +372,7 @@ function chooseDirectory(path: string): void {
         <p v-if="githubError && !githubBroken" class="form-error" role="alert">{{ githubError }}</p>
         <!-- The problem box already offers these. -->
         <div v-if="!githubBroken" class="add-repository-footer">
-          <span>Schedules stay off until you review the imported jobs.</span>
+          <span>Its jobs start on their schedules and triggers once imported.</span>
           <span class="add-repository-links">
             <a
               v-if="hasAppSource && githubConfigured"
@@ -397,8 +397,8 @@ function chooseDirectory(path: string): void {
     <form v-else class="add-repository-local" @submit.prevent="addLocal">
       <h2>Add a local Git repository</h2>
       <p>
-        Jobs are read from its committed <code>.secondshift.yaml</code>. You can add it before the
-        file exists.
+        Jobs are read from its committed <code>.secondshift.yaml</code> and start on their
+        schedules. You can add it before the file exists.
       </p>
       <div class="add-repository-path">
         <InputText

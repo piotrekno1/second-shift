@@ -7,7 +7,6 @@ import {
   REMOVED_JOB,
   approvalLabel,
   approvalPending,
-  enableBlocker,
   environmentProblems,
   executionFix,
   runBlocker,
@@ -37,34 +36,6 @@ function capability(
     tool_inputs: {},
   }
 }
-
-test('enableBlocker names required bindings that are not approved', () => {
-  const capabilities = [
-    capability('engineering-reports', true, 'pending'),
-    capability('alerts', false, 'unconfigured'),
-  ]
-  assert.equal(
-    enableBlocker({ enabled: false, capabilities }),
-    'Connect and approve engineering-reports first. Scheduled runs would fail without it.',
-  )
-  assert.equal(enableBlocker({ enabled: true, capabilities }), '')
-  const connected = [{ ...capability('engineering-reports', true, 'pending'), connection_id: 4 }]
-  assert.equal(
-    enableBlocker({ enabled: false, capabilities: connected }),
-    'Approve engineering-reports first. Scheduled runs would fail without it.',
-  )
-  assert.equal(
-    enableBlocker({ enabled: false, capabilities: [capability('alerts', false, 'pending')] }),
-    '',
-  )
-})
-
-test('enableBlocker refuses a job removed from the manifest', () => {
-  assert.equal(
-    enableBlocker({ enabled: false, capabilities: [], removed_at: '2026-11-07T10:00:00Z' }),
-    REMOVED_JOB,
-  )
-})
 
 function status(overrides: Partial<ExecutionStatus> = {}): ExecutionStatus {
   return {
@@ -158,16 +129,6 @@ test('runBlocker checks what the server checks, in its order', () => {
   assert.equal(runBlocker(noEnvironment, true, status({ problem: 'No model.' })), 'No model.')
 })
 
-test('enableBlocker names an environment the server lacks', () => {
-  const job = {
-    enabled: false,
-    capabilities: [capability('github', true, 'pending')],
-    environment_problem: 'This server has no node environment.',
-  }
-  assert.equal(enableBlocker(job), 'This server has no node environment.')
-  assert.equal(enableBlocker({ ...job, enabled: true }), '')
-})
-
 test('runBlocker names an approved binding whose connection stopped working', () => {
   const approved = { ...capability('github', true, 'approved'), connection_id: 7 }
   const job = { capabilities: [approved], execution_problem: '', removed_at: null }
@@ -210,7 +171,6 @@ function setup(overrides: Partial<SetupState> = {}): SetupState {
     accessProblem: '',
     execution: status({ needs_setup: true, chosen: false, problem: 'Nothing runs jobs.' }),
     jobs: 0,
-    enabledJobs: 0,
     onboardingRun: null,
     canAddGitHub: true,
     canAddLocal: false,
@@ -292,7 +252,7 @@ test('the job step sends people to their jobs', () => {
     steps.map((step) => step.done),
     [true, true, false],
   )
-  assert.equal(steps[2]!.detail, 'Run a job or a one-off task.')
+  assert.equal(steps[2]!.detail, 'Run a job now, or open Jobs to see when each one starts.')
   assert.deepEqual(
     steps[2]!.actions.map((action) => action.to),
     [{ path: '/jobs' }, { path: '/explore' }],
@@ -309,7 +269,7 @@ test('a repository without jobs offers to try a skill first', () => {
 })
 
 test('first-run setup completes only after a successful run', () => {
-  assert.equal(setupSteps(setup({ ...withCode, enabledJobs: 1 }))![2]!.done, false)
+  assert.equal(setupSteps(setup(withCode))![2]!.done, false)
   for (const status of ['queued', 'running', 'failed', 'canceled'] as const) {
     const step = setupSteps(setup({ ...withCode, onboardingRun: { id: 12, status } }))![2]!
     assert.equal(step.done, false)

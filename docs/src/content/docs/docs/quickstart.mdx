@@ -15,8 +15,7 @@ report. On 21 November, this check found:
 </figure>
 
 You'll run the same check on the same commit, then on today's code, and see
-what got fixed in between. Your own code stays out of it until the last step,
-and nothing runs on a schedule unless you turn it on.
+what got fixed in between. Your own code stays out of it until the last step.
 
 ## Before you start
 
@@ -86,8 +85,8 @@ git reset --hard 153371df
 </Steps>
 
 SecondShift reads the jobs in the repository's `.secondshift.yaml` and lists
-them on **Jobs**. Their schedules start paused, so nothing runs until you
-choose **Run now** or resume a schedule.
+them on **Jobs**. Jobs start active, and several of ours have a schedule. You
+remove the repository at the end, so they don't keep using your model.
 
 The repository page may ask you to **Finish setup** and approve access for
 some jobs. Those jobs use GitHub or other services. Documentation drift needs
@@ -172,6 +171,9 @@ prompt to an agent doesn't.
 
 ## Try it on your own repository
 
+Done with ours? Open it on **Repositories** and choose **Remove repository**, so
+its schedules stop. Your runs stay in the history.
+
 <Steps>
 
 1. Copy [`examples/docs-drift`](https://github.com/piotrekno1/second-shift/tree/main/examples/docs-drift)
@@ -193,12 +195,10 @@ prompt to an agent doesn't.
 2. Commit, then add your repository on **Repositories** as you did ours.
 3. Open the job and choose **Run now**. On a large repository, raise
    **Model calls** first, as you did for ours.
-4. To get a report every Monday, choose **Resume schedule**. The job page shows
-   the next run.
+4. From now on you get a report every Monday. The job page shows the next run,
+   and **Pause job** stops it.
 
 </Steps>
-
-![A job page with its schedule paused: Resume schedule and Run now at the top](/screenshots/job-schedule-paused.jpg)
 
 Scheduled runs need SecondShift running when they are due. On a laptop, that
 means awake with `secondshift up` open. For a team, or for jobs that should

@@ -22,13 +22,14 @@ const list = useListQuery()
 const reviewParam = Number(route.query.review)
 const requestedReview = Number.isFinite(reviewParam) && reviewParam > 0 ? reviewParam : null
 // Counts live in the filter chips and the sidebar, so this only says what a job is.
-const jobsSubtitle = 'Skills from your repositories that run on a schedule, a webhook or by hand.'
+const jobsSubtitle =
+  'Skills from your repositories that run on a schedule, on a trigger or by hand.'
 
 // Jobs whose latest finished run failed, as Overview counts them.
 const failingJobIds = computed(
   () => new Set((app.overview?.failing_jobs ?? []).map((failing) => failing.job_id)),
 )
-type JobState = '' | ReturnType<typeof jobState> | 'scheduled' | 'review' | 'failing'
+type JobState = '' | ReturnType<typeof jobState> | 'scheduled' | 'triggered' | 'review' | 'failing'
 const JOB_STATES: { value: JobState; label: string; matches: (job: Job) => boolean }[] = [
   { value: '', label: 'All', matches: () => true },
   // How a job starts comes first, then its state.
@@ -37,15 +38,14 @@ const JOB_STATES: { value: JobState; label: string; matches: (job: Job) => boole
     label: 'Scheduled',
     matches: (job) => !job.removed_at && Boolean(job.cron),
   },
-  // A job can have a schedule and a webhook, so this looks at the trigger alone.
+  // A job can have a schedule and triggers, so this looks at the triggers alone.
   {
-    value: 'webhook',
-    label: 'Webhook',
+    value: 'triggered',
+    label: 'Triggered',
     matches: (job) => !job.removed_at && job.triggers.length > 0,
   },
-  // Manual jobs have no schedule to switch on and no webhook, so they are their own group.
   { value: 'manual', label: 'Manual', matches: (job) => jobState(job) === 'manual' },
-  { value: 'enabled', label: 'Enabled', matches: (job) => jobState(job) === 'enabled' },
+  { value: 'enabled', label: 'Active', matches: (job) => !job.removed_at && job.enabled },
   { value: 'disabled', label: 'Paused', matches: (job) => jobState(job) === 'disabled' },
   { value: 'failing', label: 'Failing', matches: (job) => failingJobIds.value.has(job.id) },
   { value: 'review', label: 'Needs approval', matches: (job) => awaitsApproval(job.grant_status) },

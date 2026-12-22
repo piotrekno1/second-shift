@@ -13,7 +13,7 @@ acting on its recommendations or relying on changes to connected services.
 
 ## Before you start
 
-- Add and enable the repository in **Repositories**.
+- Add the repository in **Repositories**.
 - Choose a model provider in **Models**. Reserve personal subscriptions for
   a private workspace you use alone.
 - Sign in as a workspace owner or admin to submit or stop tasks. Members can
@@ -184,7 +184,7 @@ and skips new files that match `.gitignore`.
 ### Draft pull requests
 
 A task can open a draft pull request with the agent's changes. A workspace owner
-first allows it in the repository's settings. The GitHub App also needs write
+first turns on **GitHub writes** in the repository's settings. The GitHub App also needs write
 access, as [GitHub App access](github-app.md#draft-pull-requests) describes.
 Then set `pull_request` to `true` when you submit the task.
 

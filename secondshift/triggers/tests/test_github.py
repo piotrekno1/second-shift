@@ -22,6 +22,7 @@ from secondshift.runs.constants import RunStart
 from secondshift.runs.models import Run, Task
 from secondshift.runs.pull_request import reviewed_pull_request
 from secondshift.runs.services import RunInProgress, start_run
+from secondshift.triggers.dao import pull_request_trigger
 from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.triggers.waiting import start_waiting_requests
 from secondshift.workspaces.tests.factories import make_user, make_workspace
@@ -63,18 +64,9 @@ def review_job(owner: AbstractUser, settings: LazySettings) -> Job:
 
 
 @pytest.fixture
-def enabled_trigger(client: Client, owner: AbstractUser, review_job: Job) -> JobTrigger:
-    client.force_login(owner)
-    response = client.post(
-        f"/api/jobs/{review_job.pk}/triggers/{TriggerKind.GITHUB_PULL_REQUEST}/enabled",
-        {"enabled": True},
-        content_type="application/json",
-    )
-    assert response.status_code == 200, response.content
-    assert response.json()["secret"] is None
-    assert response.json()["trigger"]["url"] is None
-    client.logout()
-    return JobTrigger.objects.get(job=review_job)
+def review_trigger(review_job: Job) -> JobTrigger:
+    """Exists already here, so tests can change its cap or read its events."""
+    return pull_request_trigger(review_job)
 
 
 @pytest.fixture
@@ -131,7 +123,7 @@ def send(
 
 def test_github_pr_starts_one_review_and_ignores_replay(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
 ) -> None:
@@ -140,7 +132,7 @@ def test_github_pr_starts_one_review_and_ignores_replay(
     assert response.status_code == 202, response.content
     [run_id] = response.json()["run_ids"]
     run = Run.objects.get(pk=run_id)
-    assert run.job_id == enabled_trigger.job_id
+    assert run.job_id == review_trigger.job_id
     assert run.started_by == RunStart.GITHUB_PULL_REQUEST
     assert run.commit_sha == CONFIG_SHA
     assert run.inputs.payload is not None
@@ -181,7 +173,7 @@ def test_github_pr_starts_one_review_and_ignores_replay(
 )
 def test_github_ignores_requests_outside_the_approved_trigger(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
     field: str,
@@ -199,7 +191,7 @@ def test_github_ignores_requests_outside_the_approved_trigger(
 
 def test_github_rejects_an_invalid_signature(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
 ) -> None:
@@ -213,7 +205,7 @@ def test_github_rejects_an_invalid_signature(
 )
 def test_github_validates_only_pull_request_payloads(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     queued: list[int],
     event_name: str,
     status: int,
@@ -225,7 +217,7 @@ def test_github_validates_only_pull_request_payloads(
 
 def test_github_rejects_an_oversized_webhook_body(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
     settings: LazySettings,
@@ -242,12 +234,12 @@ def test_github_rejects_an_oversized_webhook_body(
 
 def test_github_trigger_cannot_be_called_through_the_generic_webhook(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
 ) -> None:
     response = client.post(
-        f"/api/triggers/{enabled_trigger.public_id}",
+        f"/api/triggers/{review_trigger.public_id}",
         event,
         content_type="application/json",
         headers={"Authorization": f"Bearer {WEBHOOK_SECRET}"},
@@ -258,7 +250,7 @@ def test_github_trigger_cannot_be_called_through_the_generic_webhook(
 
 def test_github_redelivery_starts_a_run_after_the_queue_was_down(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -316,7 +308,7 @@ def finish_all() -> None:
 
 def test_each_pull_request_waits_with_its_latest_revision(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
     handed_off: None,
@@ -342,7 +334,7 @@ def test_each_pull_request_waits_with_its_latest_revision(
 
 def test_a_push_stops_the_outdated_review_and_the_newest_commit_goes_next(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
     handed_off: None,
@@ -365,7 +357,7 @@ def test_a_push_stops_the_outdated_review_and_the_newest_commit_goes_next(
 
 def test_an_older_event_that_arrives_late_changes_nothing(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
 ) -> None:
@@ -382,7 +374,7 @@ def test_an_older_event_that_arrives_late_changes_nothing(
 def test_pull_requests_are_reviewed_side_by_side_up_to_the_job_limit(
     client: Client,
     review_job: Job,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
     handed_off: None,
@@ -405,7 +397,7 @@ def test_pull_requests_are_reviewed_side_by_side_up_to_the_job_limit(
 
 def test_a_newer_revision_replaces_the_waiting_one_at_the_hourly_cap(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
 ) -> None:
@@ -422,7 +414,7 @@ def test_a_newer_revision_replaces_the_waiting_one_at_the_hourly_cap(
 @pytest.mark.parametrize("action", ["closed", "converted_to_draft"])
 def test_closing_a_pull_request_drops_its_waiting_review(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
     action: str,
@@ -447,7 +439,7 @@ def test_closing_a_pull_request_drops_its_waiting_review(
 )
 def test_reopening_reviews_a_commit_again_only_if_its_run_failed(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
     status: str,
@@ -470,7 +462,7 @@ def test_reopening_reviews_a_commit_again_only_if_its_run_failed(
         ({}, "", "webhook secret"),
     ],
 )
-def test_github_trigger_says_why_it_cannot_be_turned_on(
+def test_github_trigger_says_why_events_cannot_reach_it(
     client: Client,
     owner: AbstractUser,
     review_job: Job,
@@ -484,20 +476,50 @@ def test_github_trigger_says_why_it_cannot_be_turned_on(
         **connection_fields
     )
     client.force_login(owner)
+    [trigger] = client.get(f"/api/jobs/{review_job.pk}/triggers").json()
+    assert reason in trigger["problem"]
+
+
+def test_a_pull_request_job_needs_no_setup(
+    client: Client,
+    owner: AbstractUser,
+    review_job: Job,
+    event: dict[str, Any],
+    queued: list[int],
+) -> None:
+    client.force_login(owner)
+    [trigger] = client.get(f"/api/jobs/{review_job.pk}/triggers").json()
+    assert (trigger["problem"], trigger["url"]) == (None, None)
+
+    assert send(client, event).status_code == 202
+    assert len(queued) == 1
+
+
+def test_a_paused_job_ignores_pull_requests(
+    client: Client, review_job: Job, event: dict[str, Any], queued: list[int]
+) -> None:
+    Job.objects.filter(pk=review_job.pk).update(enabled=False)
+
+    assert send(client, event).json()["run_ids"] == []
+    assert queued == []
+
+
+def test_the_hourly_cap_can_be_set_before_the_first_event(
+    client: Client, owner: AbstractUser, review_job: Job
+) -> None:
+    client.force_login(owner)
     response = client.post(
-        f"/api/jobs/{review_job.pk}/triggers/{TriggerKind.GITHUB_PULL_REQUEST}/enabled",
-        {"enabled": True},
+        f"/api/jobs/{review_job.pk}/triggers/github_pull_request/limit",
+        {"runs_per_hour": 3},
         content_type="application/json",
     )
-    assert response.status_code == 409
-    assert reason in response.json()["detail"]
-    assert not JobTrigger.objects.exists()
+    assert response.json()["runs_per_hour"] == 3
 
 
 @pytest.mark.parametrize("description", [None, "\x00" * 60_000, "\U0001f600" * 60_000])
 def test_any_description_leaves_a_readable_payload(
     client: Client,
-    enabled_trigger: JobTrigger,
+    review_trigger: JobTrigger,
     event: dict[str, Any],
     queued: list[int],
     description: str | None,

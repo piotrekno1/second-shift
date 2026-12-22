@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from secondshift.connections.models import Connection
 from secondshift.jobs.models import Job
-from secondshift.repositories.models import Repository
+from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.repositories.pull_requests import (
     DraftPullRequest,
     PublishedPullRequest,
@@ -35,7 +35,7 @@ REPORT = "## What changed\n\nREADME.md now says npm install."
 def run(db: object, artifact_root: Path) -> Run:  # noqa: F811
     """A finished run that changed one file and asked for a draft."""
     run = execution_run(db)
-    Repository.objects.filter(pk=run.repository.pk).update(allow_pull_requests=True)
+    Repository.objects.filter(pk=run.repository.pk).update(allow_github_writes=True)
     run.status = Run.Status.SUCCEEDED
     run.summary = "Fixed the setup steps."
     run.finished_at = datetime(2026, 11, 3, 9, 0, tzinfo=UTC)
@@ -167,18 +167,16 @@ def test_a_run_that_handed_an_issue_back_lists_no_skipped_draft(
 
 
 @pytest.mark.django_db
-def test_an_owner_turning_pull_requests_off_stops_publishing(
+def test_an_owner_turning_writes_off_stops_publishing(
     run: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    Repository.objects.filter(pk=run.repository.pk).update(allow_pull_requests=False)
+    Repository.objects.filter(pk=run.repository.pk).update(allow_github_writes=False)
     fake = publisher(monkeypatch)
 
     workflows.publish_pull_request_step(run.pk)
 
     assert fake.calls == []
-    assert delivery(run).message == (
-        "An owner has not allowed pull requests for this repository."
-    )
+    assert delivery(run).message == WRITES_NOT_ALLOWED
 
 
 @pytest.mark.django_db
@@ -294,20 +292,20 @@ def test_the_job_page_says_whether_its_drafts_can_open(client: Any, db: object) 
     client.force_login(workspace_owner(job.workspace))
 
     blocked = client.get(f"/api/jobs/{job.pk}").json()
-    Repository.objects.filter(pk=job.repository_id).update(allow_pull_requests=True)
+    Repository.objects.filter(pk=job.repository_id).update(allow_github_writes=True)
     allowed = client.get(f"/api/jobs/{job.pk}").json()
 
-    assert (blocked["open_pull_request"], blocked["pull_requests_allowed"]) == (
+    assert (blocked["open_pull_request"], blocked["github_writes_allowed"]) == (
         True,
         False,
     )
-    assert blocked["can_open_pull_requests"] is True
-    assert allowed["pull_requests_allowed"] is True
+    assert blocked["on_github"] is True
+    assert allowed["github_writes_allowed"] is True
     Repository.objects.filter(pk=job.repository_id).update(
         source_type=Repository.SourceType.LOCAL
     )
     local = client.get(f"/api/jobs/{job.pk}").json()
-    assert (local["can_open_pull_requests"], local["pull_requests_allowed"]) == (
+    assert (local["on_github"], local["github_writes_allowed"]) == (
         False,
         False,
     )

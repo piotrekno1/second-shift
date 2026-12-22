@@ -13,7 +13,6 @@ import PageHeader from '../components/PageHeader.vue'
 import StatusPill from '../components/StatusPill.vue'
 import { errorMessage } from '../services/api'
 import { connectionSetupQuery, environmentProblems, waitingCapabilities } from '../utils/readiness'
-import { setJobEnabled } from '../queries/jobs'
 import { repositoriesChanged } from '../queries/changes'
 import { repositoryQuery, useRepositoryActions } from '../queries/repositories'
 import JobList from '../components/JobList.vue'
@@ -22,7 +21,7 @@ import { useAction } from '../composables/useAction'
 import { useLiveRefresh } from '../composables/useLiveRefresh'
 import { syncFinished } from '../utils/repositorySync'
 import { Action } from '../utils/permissions'
-import { countLabel, formatDate, formatRelative, jobState, utcTitle } from '../utils/format'
+import { countLabel, formatDate, formatRelative, utcTitle } from '../utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -56,24 +55,14 @@ const optionalSetups = computed(() =>
       .map((capability) => ({ job, capability })),
   ),
 )
-// A job whose environment is missing can't be enabled, so it is not ready.
 const missingEnvironments = computed(() => environmentProblems(detailedJobs.value))
-const readyDisabledJobs = computed(() =>
-  detailedJobs.value.filter(
-    (job) =>
-      jobState(job) === 'disabled' &&
-      !job.environment_problem &&
-      (job.grant_status === 'approved' || job.grant_status === 'not_required'),
-  ),
-)
 // No commit has synced yet, so there is no valid .secondshift.yaml to read jobs from.
 const needsConfig = computed(() => !repository.value?.revision)
 const setupComplete = computed(
   () =>
     !needsConfig.value &&
     requiredReviews.value.length === 0 &&
-    missingEnvironments.value.length === 0 &&
-    readyDisabledJobs.value.length === 0,
+    missingEnvironments.value.length === 0,
 )
 // GitHub pages for the synced commit and its manifest. Local folders have none.
 const githubBase = computed(() => {
@@ -101,14 +90,6 @@ const error = computed(
   () => actionError.value ?? (loadError.value ? errorMessage(loadError.value) : null),
 )
 
-async function enableReadyJobs(): Promise<void> {
-  if (!readyDisabledJobs.value.length) return
-  await run('enable-jobs', async () => {
-    await Promise.all(readyDisabledJobs.value.map((job) => setJobEnabled(job.id, true)))
-    await Promise.all([repositoriesChanged(cache), refetch()])
-  })
-}
-
 // The worker syncs. The page refreshes quickly until it is done.
 const syncing = computed(() => repository.value?.syncing ?? false)
 
@@ -135,16 +116,8 @@ function toggleAutoSync(): void {
   if (autoSync !== undefined) void run('auto-sync', () => actions.setAutoSync(!autoSync))
 }
 
-function setPullRequests(allow: boolean, runCi: boolean): void {
-  void run('pull-requests', () => actions.setPullRequests(allow, runCi))
-}
-
-function setIssues(allow: boolean): void {
-  void run('issues', () => actions.setIssues(allow))
-}
-
-function setPullRequestComments(allow: boolean): void {
-  void run('pull-request-comments', () => actions.setPullRequestComments(allow))
+function setGitHubWrites(allow: boolean, runCi: boolean): void {
+  void run('github-writes', () => actions.setGitHubWrites(allow, runCi))
 }
 
 const autoSyncLabel = computed(() => {
@@ -216,7 +189,7 @@ watch(() => repository.value?.id, reschedule)
           outlined
           :loading="action === 'toggle'"
           :disabled="action !== null"
-          title="Pausing blocks scheduled jobs and new manual runs. Runs already in progress continue."
+          title="Pausing stops every job and task from starting. Runs already in progress continue."
           @click="toggleRepository"
         >
           <template #icon><AppIcon :name="repository.enabled ? 'pause' : 'play'" /></template>
@@ -239,8 +212,8 @@ watch(() => repository.value?.id, reschedule)
         <div>
           <strong>Repository paused</strong>
           <span
-            >Scheduled jobs and new manual runs are blocked. Runs already in progress continue.
-            Resuming preserves each job’s schedule setting.</span
+            >No job or task can start here. Runs already in progress continue. Paused jobs stay
+            paused when you resume.</span
           >
         </div>
         <Button
@@ -260,7 +233,7 @@ watch(() => repository.value?.id, reschedule)
         :repository-id="repositoryId"
         :repository-name="repository.display_name"
         :default-branch="repository.default_branch"
-        :allows-pull-requests="repository.allow_pull_requests"
+        :allows-pull-requests="repository.allow_github_writes"
         @cancel="showTaskForm = false"
       />
 
@@ -309,11 +282,7 @@ watch(() => repository.value?.id, reschedule)
             Approve access for {{ countLabel(requiredReviews.length, 'required binding') }} before
             its jobs can run.
           </p>
-          <p v-else-if="readyDisabledJobs.length">
-            Access is ready. Enable {{ countLabel(readyDisabledJobs.length, 'job') }} to start its
-            schedule.
-          </p>
-          <p v-else>All required access is resolved and every ready job is enabled.</p>
+          <p v-else>Active jobs start on their schedule or trigger.</p>
           <p
             v-for="item in needsConfig ? [] : missingEnvironments"
             :key="item.problem"
@@ -345,15 +314,6 @@ watch(() => repository.value?.id, reschedule)
             class="primary-action"
             ><AppIcon name="shield-key-outline" /> Review access</RouterLink
           >
-          <Button
-            v-else-if="readyDisabledJobs.length && app.can(Action.EnableJobs)"
-            class="main-action"
-            :label="`Enable ${countLabel(readyDisabledJobs.length, 'job')}`"
-            :loading="action === 'enable-jobs'"
-            @click="enableReadyJobs"
-          >
-            <template #icon><AppIcon name="play" /></template>
-          </Button>
         </div>
       </section>
 
@@ -461,25 +421,25 @@ watch(() => repository.value?.id, reschedule)
               </button>
             </dd>
           </div>
-          <div v-if="repository.can_open_pull_requests" id="draft-pull-requests">
-            <dt>Draft pull requests</dt>
+          <div v-if="repository.source_type === 'github'" id="github-writes">
+            <dt>GitHub writes</dt>
             <dd
               class="auto-sync"
-              title="Jobs and tasks can push a secondshift/run branch and open a draft. The GitHub App or token needs Contents and Pull requests write access."
+              title="Jobs can open draft pull requests and issues and comment on pull requests, when their configuration asks. The GitHub App or token needs write access."
             >
-              <span>{{ repository.allow_pull_requests ? 'On' : 'Off' }}</span>
+              <span>{{ repository.allow_github_writes ? 'On' : 'Off' }}</span>
               <button
-                v-if="app.can(Action.AllowPullRequests)"
+                v-if="app.can(Action.AllowGitHubWrites)"
                 type="button"
                 class="link-button"
-                :disabled="action === 'pull-requests'"
-                @click="setPullRequests(!repository.allow_pull_requests, false)"
+                :disabled="action === 'github-writes'"
+                @click="setGitHubWrites(!repository.allow_github_writes, false)"
               >
-                {{ repository.allow_pull_requests ? 'Turn off' : 'Turn on' }}
+                {{ repository.allow_github_writes ? 'Turn off' : 'Turn on' }}
               </button>
             </dd>
           </div>
-          <div v-if="repository.can_open_pull_requests && repository.allow_pull_requests">
+          <div v-if="repository.allow_github_writes">
             <dt>CI on drafts</dt>
             <dd
               class="auto-sync"
@@ -491,49 +451,13 @@ watch(() => repository.value?.id, reschedule)
             >
               <span>{{ repository.pull_request_ci ? 'Runs at once' : 'After review' }}</span>
               <button
-                v-if="app.can(Action.AllowPullRequests)"
+                v-if="app.can(Action.AllowGitHubWrites)"
                 type="button"
                 class="link-button"
-                :disabled="action === 'pull-requests'"
-                @click="setPullRequests(true, !repository.pull_request_ci)"
+                :disabled="action === 'github-writes'"
+                @click="setGitHubWrites(true, !repository.pull_request_ci)"
               >
                 {{ repository.pull_request_ci ? 'Wait for review' : 'Run at once' }}
-              </button>
-            </dd>
-          </div>
-          <div v-if="repository.can_open_pull_requests" id="issues">
-            <dt>Issues</dt>
-            <dd
-              class="auto-sync"
-              title="Jobs with issues: true can open the issues their agent proposes. The GitHub App or token needs Issues write access."
-            >
-              <span>{{ repository.allow_issues ? 'On' : 'Off' }}</span>
-              <button
-                v-if="app.can(Action.AllowIssues)"
-                type="button"
-                class="link-button"
-                :disabled="action === 'issues'"
-                @click="setIssues(!repository.allow_issues)"
-              >
-                {{ repository.allow_issues ? 'Turn off' : 'Turn on' }}
-              </button>
-            </dd>
-          </div>
-          <div v-if="repository.can_open_pull_requests" id="pull-request-comments">
-            <dt>Pull request comments</dt>
-            <dd
-              class="auto-sync"
-              title="Jobs with comment_on_pull_request: true can post their review on the pull request. The GitHub App needs Pull requests write access."
-            >
-              <span>{{ repository.allow_pull_request_comments ? 'On' : 'Off' }}</span>
-              <button
-                v-if="app.can(Action.AllowPullRequestComments)"
-                type="button"
-                class="link-button"
-                :disabled="action === 'pull-request-comments'"
-                @click="setPullRequestComments(!repository.allow_pull_request_comments)"
-              >
-                {{ repository.allow_pull_request_comments ? 'Turn off' : 'Turn on' }}
               </button>
             </dd>
           </div>

@@ -69,8 +69,7 @@ def test_failing_jobs_look_only_at_each_jobs_latest_finished_run() -> None:
     paused.save(update_fields=["enabled"])
     manual = make_job(workspace, "acme/web", "manual")
     manual.cron = ""
-    manual.enabled = False
-    manual.save(update_fields=["cron", "enabled"])
+    manual.save(update_fields=["cron"])
 
     add_run(recovered, Run.Status.FAILED, 60, "Couldn't start the sandbox: boom.")
     add_run(recovered, Run.Status.SUCCEEDED, 30)

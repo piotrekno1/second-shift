@@ -13,7 +13,7 @@ from django.utils import timezone
 from secondshift.connections.github import shows_attribution
 from secondshift.jobs.manifest import ManifestError
 from secondshift.jobs.manifest_edit import add_job, job_key
-from secondshift.repositories.models import MANIFEST_FILE
+from secondshift.repositories.models import MANIFEST_FILE, WRITES_NOT_ALLOWED
 from secondshift.repositories.pull_requests import (
     DraftPullRequest,
     PublishedPullRequest,
@@ -58,11 +58,8 @@ def refusal(run: Run) -> str:
         return "Only a skill tried from GitHub can be scheduled from its run."
     if run.status != Run.Status.SUCCEEDED:
         return "Schedule a skill once a run of it succeeds."
-    if not run.repository.receives_pull_requests:
-        return (
-            "An owner has not allowed pull requests for this repository. "
-            "Copy the job instead."
-        )
+    if not run.repository.accepts_github_writes:
+        return f"{WRITES_NOT_ALLOWED} Copy the job instead."
     return ""
 
 

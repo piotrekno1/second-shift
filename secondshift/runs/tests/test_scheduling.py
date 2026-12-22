@@ -39,7 +39,7 @@ def run(db: object) -> Run:
     run = execution_run(db)
     Repository.objects.filter(pk=run.repository.pk).update(
         source_type=Repository.SourceType.GITHUB,
-        allow_pull_requests=True,
+        allow_github_writes=True,
         default_branch="trunk",
     )
     run.job = None
@@ -141,8 +141,8 @@ def test_github_problems_are_shown_as_they_are(
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        ({"allow_pull_requests": False}, "has not allowed pull requests"),
-        ({"source_type": Repository.SourceType.LOCAL}, "has not allowed pull"),
+        ({"allow_github_writes": False}, "not let jobs write to GitHub"),
+        ({"source_type": Repository.SourceType.LOCAL}, "not let jobs write to GitHub"),
     ],
 )
 def test_a_repository_that_takes_no_pull_requests_is_refused(
@@ -190,6 +190,6 @@ def test_the_endpoint_returns_the_draft(
 
 def test_the_run_page_offers_the_pull_request_only_when_it_can_open(run: Run) -> None:
     assert serialize_run_detail(run).schedules_by_pull_request
-    Repository.objects.filter(pk=run.repository.pk).update(allow_pull_requests=False)
+    Repository.objects.filter(pk=run.repository.pk).update(allow_github_writes=False)
     run.refresh_from_db()
     assert not serialize_run_detail(run).schedules_by_pull_request

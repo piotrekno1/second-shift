@@ -19,12 +19,10 @@ export const Action = {
   ResyncRepositories: 'resync repositories',
   ChangeRepositoryState: 'change repository state',
   RemoveRepositories: 'remove repositories',
-  EnableJobs: 'enable jobs',
+  EnableJobs: 'pause or resume jobs',
   RunJobs: 'run jobs',
-  ManageTriggers: 'turn job triggers on or off',
-  AllowPullRequests: 'let tasks open pull requests',
-  AllowIssues: 'let jobs open issues',
-  AllowPullRequestComments: 'let jobs comment on pull requests',
+  ManageTriggers: 'manage job triggers',
+  AllowGitHubWrites: 'let jobs write to GitHub',
 } as const
 
 export type Action = (typeof Action)[keyof typeof Action]

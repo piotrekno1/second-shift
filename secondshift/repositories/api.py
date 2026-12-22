@@ -10,9 +10,9 @@ from secondshift.connections.dao import connected_github_sources
 from secondshift.github.app import configured
 from secondshift.github.errors import GitHubError
 from secondshift.jobs.dao import (
-    disable_repository_jobs,
     enabled_repository_jobs,
     repository_job_count,
+    retire_missing_jobs,
 )
 from secondshift.jobs.repository_sync import (
     add_github_repository,
@@ -42,9 +42,7 @@ from secondshift.repositories.schemas import (
     LocalRepositoryDirectorySchema,
     RepositoryDetailSchema,
     RepositoryEnabledSchema,
-    RepositoryIssuesSchema,
-    RepositoryPullRequestCommentsSchema,
-    RepositoryPullRequestsSchema,
+    RepositoryGitHubWritesSchema,
     RepositorySchema,
 )
 from secondshift.repositories.serialization import (
@@ -234,65 +232,25 @@ def set_repository_auto_sync(
 
 
 @router.post(
-    "/repositories/{repository_id}/pull-requests",
+    "/repositories/{repository_id}/github-writes",
     response=RepositoryDetailSchema,
     auth=django_auth,
 )
-def set_repository_pull_requests(
+def set_repository_github_writes(
     request: HttpRequest,
     repository_id: int,
-    payload: RepositoryPullRequestsSchema,
+    payload: RepositoryGitHubWritesSchema,
 ) -> RepositoryDetailSchema:
-    """Let tasks open draft pull requests here, and choose whether CI runs."""
+    """Let jobs write what they ask for to GitHub, and choose whether CI runs."""
     repository = repository_for_request(request, repository_id)
-    require(request, Action.ALLOW_PULL_REQUESTS)
+    require(request, Action.ALLOW_GITHUB_WRITES)
     if payload.allow and not repository.is_github:
-        raise HttpError(409, "Only GitHub repositories can receive pull requests.")
-    repository.allow_pull_requests = payload.allow
+        raise HttpError(409, "This repository is not on GitHub.")
+    repository.allow_github_writes = payload.allow
     repository.pull_request_ci = payload.allow and payload.run_ci
     repository.save(
-        update_fields=["allow_pull_requests", "pull_request_ci", "updated_at"]
+        update_fields=["allow_github_writes", "pull_request_ci", "updated_at"]
     )
-    return serialize_repository_detail(request, repository)
-
-
-@router.post(
-    "/repositories/{repository_id}/issues",
-    response=RepositoryDetailSchema,
-    auth=django_auth,
-)
-def set_repository_issues(
-    request: HttpRequest,
-    repository_id: int,
-    payload: RepositoryIssuesSchema,
-) -> RepositoryDetailSchema:
-    """Let jobs open the issues their agent proposes."""
-    repository = repository_for_request(request, repository_id)
-    require(request, Action.ALLOW_ISSUES)
-    if payload.allow and not repository.is_github:
-        raise HttpError(409, "Only GitHub repositories can receive issues.")
-    repository.allow_issues = payload.allow
-    repository.save(update_fields=["allow_issues", "updated_at"])
-    return serialize_repository_detail(request, repository)
-
-
-@router.post(
-    "/repositories/{repository_id}/pull-request-comments",
-    response=RepositoryDetailSchema,
-    auth=django_auth,
-)
-def set_repository_pull_request_comments(
-    request: HttpRequest,
-    repository_id: int,
-    payload: RepositoryPullRequestCommentsSchema,
-) -> RepositoryDetailSchema:
-    """Let jobs post their review on the pull request it is about."""
-    repository = repository_for_request(request, repository_id)
-    require(request, Action.ALLOW_PULL_REQUEST_COMMENTS)
-    if payload.allow and not repository.is_github:
-        raise HttpError(409, "Only GitHub repositories have pull requests.")
-    repository.allow_pull_request_comments = payload.allow
-    repository.save(update_fields=["allow_pull_request_comments", "updated_at"])
     return serialize_repository_detail(request, repository)
 
 
@@ -307,5 +265,5 @@ def remove_repository(request: HttpRequest, repository_id: int) -> Status[None]:
     repository.enabled = False
     repository.removed_at = timezone.now()
     repository.save(update_fields=["enabled", "removed_at", "updated_at"])
-    disable_repository_jobs(repository)
+    retire_missing_jobs(repository, [], repository.removed_at)
     return Status(204, None)

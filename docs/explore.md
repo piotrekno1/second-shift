@@ -79,7 +79,7 @@ The dialog starts from what the skill suggests:
 
 The job below updates as you choose. It pins the commit the run used.
 
-On a GitHub repository where an owner allows pull requests, select **Open
+On a GitHub repository where an owner turned on **GitHub writes**, select **Open
 pull request**. SecondShift adds the job to `.secondshift.yaml` on the
 default branch and opens a draft pull request with that one change. The rest
 of the file stays as it was. The job starts once you merge it and the

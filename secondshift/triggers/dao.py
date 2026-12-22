@@ -5,11 +5,10 @@ from datetime import datetime
 from django.db import transaction
 from django.db.models import Count, F, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
-from secondshift.connections.models import Connection
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import Job
-from secondshift.repositories.models import Repository
 from secondshift.runs.dao import active_runs
 from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run
@@ -30,59 +29,25 @@ def job_trigger(job: Job, kind: str) -> JobTrigger | None:
     return JobTrigger.objects.filter(job=job, kind=kind).first()
 
 
-def github_pull_request_trigger_query(
-    installation_id: int, repository_id: int, branch: str
-) -> QuerySet[JobTrigger]:
-    return JobTrigger.objects.filter(
-        kind=TriggerKind.GITHUB_PULL_REQUEST,
-        enabled=True,
-        job__removed_at__isnull=True,
-        job__workspace_id=F("job__repository__workspace_id"),
-        job__repository__source_type=Repository.SourceType.GITHUB,
-        job__repository__removed_at__isnull=True,
-        job__repository__enabled=True,
-        job__repository__external_id=str(repository_id),
-        job__repository__default_branch=branch,
-        job__repository__github_connection__provider=Connection.Provider.GITHUB,
-        job__repository__github_connection__kind=Connection.Kind.SOURCE,
-        job__repository__github_connection__auth_strategy=Connection.AuthStrategy.MANAGED,
-        job__repository__github_connection__status=Connection.Status.CONNECTED,
-        job__repository__github_connection__external_account_id=str(installation_id),
-        job__repository__github_connection__workspace_id=F(
-            "job__repository__workspace_id"
-        ),
-    ).select_related("job__repository")
-
-
-def github_pull_request_triggers(
-    installation_id: int, repository_id: int, branch: str
-) -> list[JobTrigger]:
-    return list(
-        github_pull_request_trigger_query(installation_id, repository_id, branch)
-    )
-
-
-def github_pull_request_trigger_is_enabled(
-    trigger_id: int, installation_id: int, repository_id: int, branch: str
-) -> bool:
-    return (
-        github_pull_request_trigger_query(installation_id, repository_id, branch)
-        .filter(pk=trigger_id)
-        .exists()
-    )
-
-
-def create_trigger(
-    job: Job, kind: str, secret: str, secret_rotated_at: datetime
-) -> JobTrigger:
-    """Set up an enabled trigger with its first secret."""
-    return JobTrigger.objects.create(
+def pull_request_trigger(job: Job) -> JobTrigger:
+    """The job's GitHub pull request trigger, created when it is first needed."""
+    trigger, _ = JobTrigger.objects.get_or_create(
         job=job,
-        kind=kind,
-        secret=secret,
-        enabled=True,
-        secret_rotated_at=secret_rotated_at,
+        kind=TriggerKind.GITHUB_PULL_REQUEST,
+        # The GitHub App's webhook secret covers it.
+        defaults={"secret": "", "secret_rotated_at": timezone.now()},
     )
+    return trigger
+
+
+def save_webhook_secret(job: Job, secret: str) -> JobTrigger:
+    """Set the webhook trigger's secret, creating the trigger the first time."""
+    trigger, _ = JobTrigger.objects.update_or_create(
+        job=job,
+        kind=TriggerKind.WEBHOOK,
+        defaults={"secret": secret, "secret_rotated_at": timezone.now()},
+    )
+    return trigger
 
 
 def add_event(
@@ -124,10 +89,6 @@ def add_waiting_request(trigger: JobTrigger, reason: str, request: RunRequest) -
 def waiting_request(trigger: JobTrigger, subject: str) -> TriggerEvent | None:
     """The trigger's waiting request about this subject, if any."""
     return waiting_requests().filter(trigger=trigger, subject=subject).first()
-
-
-def trigger_waiting_requests(trigger: JobTrigger) -> list[TriggerEvent]:
-    return list(waiting_requests().filter(trigger=trigger).defer("body"))
 
 
 def waiting_request_count(job: Job) -> int:

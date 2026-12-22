@@ -60,8 +60,8 @@ another model. See [sub-agents](../../docs/repository-configuration.md#sub-agent
    tool calls. Start with an hour, 150 turns and 400 tool calls, and adjust
    from the first runs. See [run limits](../../docs/spend.md#run-limits).
 5. Choose **Run now**. The first run maps the codebase and audits the
-   highest-priority parts that fit. Read its report and saved files, then enable the
-   Monday 06:00 Europe/Warsaw schedule.
+   highest-priority parts that fit. Read its report and saved files. The schedule
+   repeats it on Mondays at 06:00 Europe/Warsaw.
 
 The job needs no connections and no approvals. It only reads the repository
 and writes its own files.

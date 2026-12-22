@@ -100,7 +100,6 @@ export const useAppStore = defineStore('app', () => {
             : '',
           execution: overview.value.execution,
           jobs: jobs.value.length,
-          enabledJobs: overview.value.enabled_jobs,
           onboardingRun: overview.value.onboarding_run ?? null,
           canAddGitHub: allows(user.value, Action.AddGitHubRepositories),
           canAddLocal: canAddLocalRepositories.value,
