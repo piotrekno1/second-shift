@@ -312,6 +312,36 @@ def test_retry_endpoint_needs_run_permission(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
+    ("kind", "event", "name"),
+    [
+        (RunDelivery.Kind.PULL_REQUEST, "Retrying the pull request.", "pull-request"),
+        (RunDelivery.Kind.ISSUES, "Retrying the issues.", "issues"),
+        (RunDelivery.Kind.HAND_BACK, "Retrying the hand-back.", "hand-back"),
+        (RunDelivery.Kind.COMMENT, "Retrying the comment.", "comment"),
+    ],
+)
+def test_github_retries_are_named_for_what_they_send(
+    approved_run: tuple[Run, Connection, JobGrant],
+    queue: Mock,
+    kind: str,
+    event: str,
+    name: str,
+) -> None:
+    run, _, _ = approved_run
+    delivery = RunDelivery.objects.create(
+        run=run, kind=kind, target="acme/repo", status=RunDelivery.Status.FAILED
+    )
+
+    deliveries.retry_delivery(run, delivery.pk)
+
+    options, *arguments = queue.enqueue.call_args.args
+    assert options["workflow_id"].startswith(f"secondshift-delivery-{name}-{run.pk}-")
+    assert arguments == [run.pk]
+    assert event in run.events.values_list("message", flat=True)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
     ("kind", "workflow"),
     [
         (RunDelivery.Kind.PULL_REQUEST, RETRY_PULL_REQUEST_WORKFLOW),
