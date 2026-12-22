@@ -227,6 +227,32 @@ class RunMCPSession(models.Model):
         ]
 
 
+class ConnectionCall(models.Model):
+    """The latest time a run used a connection and it worked, and the latest
+    time it did not. One row for each, so Connections can show them without
+    reading run timelines.
+    """
+
+    connection = models.ForeignKey(
+        Connection, on_delete=models.CASCADE, related_name="run_calls"
+    )
+    ok = models.BooleanField()
+    # Empty once the run is deleted.
+    run = models.ForeignKey(
+        Run, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # Why it failed, in SecondShift's words. Never the service's own text.
+    message = models.TextField(blank=True)
+    at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["connection", "ok"], name="one_call_per_connection_outcome"
+            )
+        ]
+
+
 class RunEvent(models.Model):
     run = models.ForeignKey(Run, on_delete=models.CASCADE, related_name="events")
     level = models.CharField(max_length=16, default="info")

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  connectionHealth,
   fixLabel,
+  isFailing,
   replaceable,
   rowName,
   rowStatus,
@@ -23,12 +25,16 @@ import {
 } from '../src/views/gallery/connections'
 
 const [app, expiring, expired, missingAccess] = githubAccounts.map((item) => item.connection)
-const [failedApi, failedWebhook, expiredService, revoked] = services
+const [failedApi, failedWebhook, expiredService, revoked, failedCall, untriedApi, unchecked] =
+  services
 
 test('offers one fix, and only when something is wrong', () => {
   assert.equal(fixLabel(connected, ownerAccess), null)
   assert.equal(fixLabel(healthyToken, ownerAccess), null)
-  assert.equal(fixLabel(failedApi!, ownerAccess), 'Fix')
+  assert.equal(fixLabel(failedApi!, ownerAccess), 'Check again')
+  assert.equal(fixLabel(failedWebhook!, ownerAccess), 'Send test')
+  assert.equal(fixLabel(failedCall!, ownerAccess), 'Check again')
+  assert.equal(fixLabel(untriedApi!, ownerAccess), null)
   assert.equal(fixLabel(expiredService!, ownerAccess), 'Reconnect')
   assert.equal(fixLabel(revoked!, ownerAccess), 'Reconnect')
   assert.equal(fixLabel(expiring!, ownerAccess), 'Replace token')
@@ -78,6 +84,9 @@ test('the status says what failed', () => {
   assert.equal(rowStatus(expired!, ownerAccess).label, 'Token expired')
   assert.equal(rowStatus(githubTools, ownerAccess).label, 'On')
   assert.deepEqual(rowStatus(revoked!, ownerAccess), { status: 'revoked' })
+  assert.equal(rowStatus(failedCall!, ownerAccess).label, 'Last call failed')
+  assert.equal(rowStatus(untriedApi!, ownerAccess).label, 'Not tried yet')
+  assert.equal(rowStatus(unchecked!, ownerAccess).label, 'Not checked')
 })
 
 test('GitHub rows leave GitHub out of the account name', () => {
@@ -102,4 +111,46 @@ test('says what a broken or disconnected account stops', () => {
     'a/b will stop syncing. This cannot be undone. To change the token, use Replace token.',
   )
   assert.equal(sourceDisconnectLine(app!, [], ownerAccess), 'This cannot be undone.')
+})
+
+test('the newest evidence decides whether a connection works', () => {
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+  const run = (minutes: number) => ({ at: at(minutes), message: '', run_id: 1, run_name: 'Run' })
+  const health = (
+    base: typeof connected,
+    ok: boolean | null,
+    success: number | null,
+    failure: number | null,
+  ) =>
+    connectionHealth({
+      ...base,
+      last_check: ok === null ? null : { ...connected.last_check!, ok, checked_at: at(10) },
+      usage: {
+        ...connected.usage!,
+        last_success: success === null ? null : run(success),
+        last_failure: failure === null ? null : run(failure),
+      },
+    })
+  assert.equal(health(connected, true, null, null), 'working')
+  assert.equal(health(connected, null, null, null), 'untried')
+  assert.equal(health(connected, true, null, 5), 'call_failed')
+  assert.equal(health(connected, true, null, 20), 'working')
+  assert.equal(health(connected, false, 5, null), 'working')
+  assert.equal(health(connected, false, 20, null), 'check_failed')
+  // Loading an API's spec does not try its credential.
+  assert.equal(health(untriedApi!, true, null, null), 'untried')
+  assert.equal(health(untriedApi!, true, null, 20), 'call_failed')
+  assert.equal(health(untriedApi!, true, 5, 20), 'working')
+  // A webhook's deliveries are its check.
+  assert.equal(health(failedWebhook!, true, null, 5), 'working')
+})
+
+test('counts what is broken, not what was disconnected on purpose', () => {
+  assert.equal(isFailing(revoked!, ownerAccess), false)
+  assert.equal(isFailing(failedCall!, ownerAccess), false)
+  assert.equal(isFailing(unchecked!, ownerAccess), false)
+  assert.equal(isFailing(failedApi!, ownerAccess), true)
+  assert.equal(isFailing(expired!, ownerAccess), true)
+  assert.equal(isFailing(accountWithoutApp, noAppAccess), true)
+  assert.equal(isFailing(accountWithoutApp, ownerAccess), false)
 })

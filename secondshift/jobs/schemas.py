@@ -6,7 +6,7 @@ from pydantic import ConfigDict, Field, WithJsonSchema
 
 from secondshift.connections.schemas import ConnectionSchema
 from secondshift.gateway.schemas import SpendCeilingSchema, SpendEstimateSchema
-from secondshift.jobs.capability_needs import NeedStatus
+from secondshift.jobs.capability_needs import CapabilityNeedStatus, NeedStatus
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import CapabilityRequest, JobGrant
 from secondshift.jobs.skill_needs import Origin
@@ -47,7 +47,7 @@ class CapabilityNeedSchema(Schema):
     kind: CapabilityRequest.Kind
     required: bool
     requested_tools: list[str]
-    status: NeedStatus
+    status: CapabilityNeedStatus
     detail: str
     connection: ConnectionSchema | None
     jobs: list[NeedJobSchema]

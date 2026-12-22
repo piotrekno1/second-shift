@@ -1,5 +1,6 @@
 from django.db import IntegrityError, transaction
 
+from secondshift.connections.checks import forget_check
 from secondshift.connections.dao import binding_taken
 from secondshift.connections.models import Connection
 from secondshift.connections.outbound import host_label
@@ -64,6 +65,7 @@ def update_webhook_connection(
             **connection.metadata,
             "target": host_label(url),
         }
+        forget_check(connection)
         connection.status = Connection.Status.CONNECTED
     elif connection.status == Connection.Status.REVOKED:
         raise ConnectionConflict("Enter a new URL to reconnect this webhook.")
@@ -81,6 +83,7 @@ def revoke_connection(connection: Connection) -> Connection:
     connection.metadata = {
         key: value for key, value in connection.metadata.items() if key != "target"
     }
+    forget_check(connection)
     connection.save(
         update_fields=[
             "status",

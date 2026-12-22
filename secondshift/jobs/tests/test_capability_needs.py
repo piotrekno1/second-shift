@@ -103,6 +103,29 @@ def test_needs_progress_from_connected_to_ready(
 
 
 @pytest.mark.django_db
+def test_denied_jobs_are_not_ready(
+    setup: tuple[AbstractUser, Workspace, Repository],
+) -> None:
+    user, workspace, repository = setup
+    connection = alerts_webhook(workspace)
+    grants = [
+        JobGrant.objects.create(
+            capability_request=notify_request(make_job(repository, key)),
+            connection=connection,
+            status=JobGrant.Status.DENIED,
+            reviewed_by=user,
+        )
+        for key in ("health", "triage")
+    ]
+    assert capability_needs(workspace)[0].status == "denied"
+
+    grants[0].status = JobGrant.Status.APPROVED
+    grants[0].save()
+    need = capability_needs(workspace)[0]
+    assert (need.status, need.detail) == ("ready", "Connected. Denied for Triage.")
+
+
+@pytest.mark.django_db
 def test_needs_flag_binding_used_by_other_kind(
     setup: tuple[AbstractUser, Workspace, Repository],
 ) -> None:

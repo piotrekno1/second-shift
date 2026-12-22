@@ -10,6 +10,7 @@ from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from secondshift.connections.checks import note_check
 from secondshift.connections.dao import (
     binding_taken,
     create_authorization,
@@ -20,6 +21,7 @@ from secondshift.connections.mcp.base import MCPError
 from secondshift.connections.mcp.client import (
     connection_target,
     discover_tools,
+    found_tools,
     select_tools,
 )
 from secondshift.connections.mcp.oauth import (
@@ -201,6 +203,7 @@ def complete_authorization(
         tools,
         connection.available_tools if authorization.connection else None,
     )
+    note_check(connection, True, found_tools(tools))
     connection.full_clean()
     try:
         with transaction.atomic():

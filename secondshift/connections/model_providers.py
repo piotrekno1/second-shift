@@ -10,7 +10,7 @@ import httpx
 from django.conf import settings
 from django.db import transaction
 
-from secondshift.connections.checks import record_check
+from secondshift.connections.checks import forget_check, record_check
 from secondshift.connections.credential_store import Secret, read_secret
 from secondshift.connections.models import Connection
 from secondshift.connections.outbound import (
@@ -188,9 +188,7 @@ def update_model_connection(
         raise ModelProviderError("Enter a new API key to reconnect this provider.")
     check_default_model(connection)
     # A saved check result described the old settings, so drop it.
-    connection.metadata = {
-        key: value for key, value in connection.metadata.items() if key != "last_check"
-    }
+    forget_check(connection)
     connection.full_clean(validate_constraints=False)
     connection.save()
     return connection

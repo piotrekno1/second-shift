@@ -1,3 +1,5 @@
+from dataclasses import asdict
+
 from secondshift.connections.execution import recent_login_runs
 from secondshift.connections.github import is_github_source, shows_attribution
 from secondshift.connections.mcp.base import SOURCE_AUTH
@@ -109,7 +111,10 @@ def serialize_connection(
         usage=None
         if usage is None
         else ConnectionUsageSchema(
-            **{**vars(usage), "spend_7d_usd": float(usage.spend_7d_usd)}
+            **{
+                **asdict(usage),
+                "spend_7d_usd": float(usage.spend_7d_usd),
+            }
         ),
     )
 

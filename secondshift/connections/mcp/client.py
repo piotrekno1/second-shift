@@ -20,6 +20,7 @@ from mcp.client.streamable_http import (
 )
 from mcp.shared.exceptions import McpError
 
+from secondshift.connections.checks import note_check, record_check
 from secondshift.connections.credential_store import Secret, has_secret, read_secret
 from secondshift.connections.dao import binding_taken, connected_mcp_connections
 from secondshift.connections.errors import FailureKind
@@ -332,6 +333,11 @@ def connection_target(provider: MCPProvider, cleaned: MCPSettings) -> str:
     )
 
 
+def found_tools(tools: dict[str, Any]) -> str:
+    """What a check that worked says."""
+    return f"Found {len(tools)} {'tool' if len(tools) == 1 else 'tools'}."
+
+
 def select_tools(
     connection: Connection,
     provider: MCPProvider,
@@ -422,7 +428,9 @@ def create_mcp_connection(
         access_token=token if auth == "token" else "",
         metadata={"target": connection_target(provider, cleaned), "settings": cleaned},
     )
-    select_tools(connection, provider, discover_tools(connection))
+    offered = discover_tools(connection)
+    select_tools(connection, provider, offered)
+    note_check(connection, True, found_tools(offered))
     connection.full_clean()
     try:
         with transaction.atomic():
@@ -492,18 +500,28 @@ def update_mcp_connection(
     if tools is None and provider.owner_selects_tools:
         tools = [name for name in connection.available_tools if name in offered]
     select_tools(connection, provider, offered, tools)
+    note_check(connection, True, found_tools(offered))
     connection.full_clean()
     connection.save()
     return connection
 
 
 def recheck_mcp_connection(connection: Connection) -> str:
-    """List the server's tools again and keep the chosen ones it still offers."""
+    """List the server's tools again and keep the chosen ones it still offers.
+
+    The result is kept either way, so a failed check still shows after a reload.
+    """
     provider = mcp_provider(connection.provider)
-    tools = discover_tools(connection)
+    try:
+        tools = discover_tools(connection)
+    except MCPError as error:
+        record_check(connection, False, str(error))
+        raise
     kept = [name for name in connection.available_tools if name in tools]
     select_tools(
         connection, provider, tools, kept if provider.owner_selects_tools else None
     )
+    message = found_tools(tools)
+    note_check(connection, True, message)
     connection.save(update_fields=["available_tools", "metadata", "updated_at"])
-    return f"Discovered {len(tools)} supported {provider.label} tools."
+    return message

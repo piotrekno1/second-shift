@@ -14,8 +14,11 @@ import { workspacePath } from '../services/workspace'
 import type { CapabilityNeed, Connection, Notice } from '../types'
 import {
   CHECK_ACCESS,
+  CHECK_AGAIN,
   REPOSITORIES_NAMED,
+  SEND_TEST,
   appUnavailable,
+  connectionHealth,
   editable,
   fixLabel,
   isWebhook,
@@ -113,9 +116,21 @@ const impact = computed(() =>
   sourceImpact(props.connection, props.repositories, props.access, props.toolsUseSource),
 )
 
+const failedCall = computed(() =>
+  props.connection.status === 'connected' && connectionHealth(props.connection) === 'call_failed'
+    ? props.connection.usage?.last_failure
+    : null,
+)
+/** A passed check says nothing about a connection that has since stopped. */
+const shownCheck = computed(() => {
+  const check = props.connection.last_check
+  if (!check || noApp.value) return null
+  return check.ok && (props.connection.status !== 'connected' || failedCall.value) ? null : check
+})
+
 /** Run the row's fix: check again, or open its form. */
 function runFix(): void {
-  if (fix.value === CHECK_ACCESS) emit('test')
+  if (fix.value && [CHECK_ACCESS, CHECK_AGAIN, SEND_TEST].includes(fix.value)) emit('test')
   else emit('edit')
 }
 
@@ -304,16 +319,35 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
       {{ notice.text }}
     </p>
     <p
-      v-else-if="connection.last_check && !noApp"
+      v-else-if="shownCheck"
       class="need-notice"
-      :class="{ ok: connection.last_check.ok }"
-      :title="`${formatDate(connection.last_check.checked_at)} · ${utcTitle(connection.last_check.checked_at)}`"
+      :class="{ ok: shownCheck.ok }"
+      :title="`${formatDate(shownCheck.checked_at)} · ${utcTitle(shownCheck.checked_at)}`"
     >
-      <AppIcon :name="connection.last_check.ok ? 'check-circle-outline' : 'alert-circle-outline'" />
-      {{ connection.last_check.message }}
+      <AppIcon :name="shownCheck.ok ? 'check-circle-outline' : 'alert-circle-outline'" />
+      {{ shownCheck.message }}
       <span class="check-age"
         >{{ isWebhook(connection) ? 'Last delivery' : 'Checked' }}
-        {{ formatRelative(connection.last_check.checked_at) }}</span
+        {{ formatRelative(shownCheck.checked_at) }}</span
+      >
+    </p>
+    <p
+      v-if="failedCall && !notice"
+      class="need-notice warning"
+      :title="`${formatDate(failedCall.at)} · ${utcTitle(failedCall.at)}`"
+    >
+      <AppIcon name="alert-outline" />
+      <span
+        >{{ failedCall.message }}
+        <span class="check-age"
+          >{{ formatRelative(failedCall.at)
+          }}<template v-if="failedCall.run_id">
+            in
+            <RouterLink :to="workspacePath(`/runs/${failedCall.run_id}`)" class="need-job">{{
+              failedCall.run_name
+            }}</RouterLink></template
+          ></span
+        ></span
       >
     </p>
     <SourceAccess

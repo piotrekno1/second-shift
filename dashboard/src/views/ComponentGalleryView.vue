@@ -236,7 +236,7 @@ const allRuns = Object.values(runs)
       <h2>ConnectionRow</h2>
       <GallerySample
         title="Working and broken"
-        note="The button is the one fix. Everything else is in the menu. Connected, check failed, delivery failed, expired and disconnected."
+        note="The button is the one fix. Everything else is in the menu. Connected, check failed, delivery failed, expired, disconnected, a run's call failed, and two nothing has tried yet."
       >
         <section class="panel services-panel">
           <PanelHeader title="Connections" :count="services.length + 1" />

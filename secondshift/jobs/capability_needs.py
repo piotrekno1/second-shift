@@ -12,11 +12,14 @@ from secondshift.repositories.models import Repository
 from secondshift.workspaces.models import Workspace
 
 NeedStatus = Literal["missing", "unavailable", "needs_approval", "ready"]
+# A job's binding can also be denied. A skill that is not a job yet has no grants.
+CapabilityNeedStatus = NeedStatus | Literal["denied"]
 STATUS_ORDER: dict[str, int] = {
     "missing": 0,
     "unavailable": 1,
     "needs_approval": 2,
-    "ready": 3,
+    "denied": 3,
+    "ready": 4,
 }
 
 
@@ -37,7 +40,7 @@ class CapabilityNeed:
     kind: str
     required: bool
     requested_tools: list[str]
-    status: NeedStatus
+    status: CapabilityNeedStatus
     detail: str
     connection: Connection | None
     jobs: list[NeedJob] = field(default_factory=list)
@@ -97,7 +100,7 @@ def need_status(
     connection: Connection | None,
     requests: list[CapabilityRequest],
     requested_tools: set[str],
-) -> tuple[NeedStatus, str]:
+) -> tuple[CapabilityNeedStatus, str]:
     problem = connection_problem(
         kind,
         connection,
@@ -114,7 +117,16 @@ def need_status(
     ]
     if unapproved:
         return "needs_approval", "Connected. Approve it for the jobs that use it."
-    return "ready", "Connected and reviewed for every job."
+    denied = [
+        request.job.name
+        for request in requests
+        if request.grant.status == JobGrant.Status.DENIED
+    ]
+    if len(denied) == len(requests):
+        return "denied", "Connected. Denied for every job that asks for it."
+    if denied:
+        return "ready", f"Connected. Denied for {join_names(denied)}."
+    return "ready", "Connected and approved for every job."
 
 
 def capability_needs(workspace: Workspace) -> list[CapabilityNeed]:

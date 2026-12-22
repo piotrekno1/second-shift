@@ -20,6 +20,8 @@ export type ConnectionConfirm = 'disconnect' | 'delete'
 export type ConnectionRequest = 'test' | 'revoke' | 'delete'
 
 export const CHECK_ACCESS = 'Check access'
+export const CHECK_AGAIN = 'Check again'
+export const SEND_TEST = 'Send test'
 const REPLACE_TOKEN = 'Replace token'
 // Up to this many repository names fit on a row. More are counted.
 export const REPOSITORIES_NAMED = 3
@@ -47,12 +49,51 @@ export function rowName(connection: Connection): string {
  * A GitHub App account on a server with no App. It can never sync, so the row
  * says so instead of offering checks that cannot pass.
  */
-export function appUnavailable(connection: Connection, access: ConnectionAccess): boolean {
+export function appUnavailable(
+  connection: Connection,
+  access: Pick<ConnectionAccess, 'githubApp'>,
+): boolean {
   return (
     connection.kind === 'source' &&
     connection.auth === 'app' &&
     connection.status === 'connected' &&
     !access.githubApp
+  )
+}
+
+/** What the newest evidence says: the last check, or the last run that used it. */
+export type ConnectionHealth = 'working' | 'check_failed' | 'call_failed' | 'untried'
+
+function timeOf(event: { at: string } | null | undefined): number {
+  return event ? Date.parse(event.at) : -Infinity
+}
+
+export function connectionHealth(connection: Connection): ConnectionHealth {
+  const check = connection.last_check
+  // Every delivery is saved as the check, so that alone tells how a webhook does.
+  if (isWebhook(connection)) return !check ? 'untried' : check.ok ? 'working' : 'check_failed'
+  const checked = check ? Date.parse(check.checked_at) : -Infinity
+  const worked = timeOf(connection.usage?.last_success)
+  const failed = timeOf(connection.usage?.last_failure)
+  if (check && !check.ok && checked > worked) return 'check_failed'
+  // Checking an API loads its spec again, without the credential. Only a call uses that.
+  const proven = Math.max(worked, check?.ok && connection.kind !== 'api' ? checked : -Infinity)
+  if (failed > proven) return 'call_failed'
+  return proven === -Infinity ? 'untried' : 'working'
+}
+
+/**
+ * Whether the connection is broken and someone should fix it. One that was
+ * disconnected on purpose is not. Jobs that still ask for it count as bindings to set up.
+ */
+export function isFailing(
+  connection: Connection,
+  access: Pick<ConnectionAccess, 'githubApp'>,
+): boolean {
+  if (connection.status === 'expired') return true
+  return (
+    connection.status === 'connected' &&
+    (appUnavailable(connection, access) || connectionHealth(connection) === 'check_failed')
   )
 }
 
@@ -121,7 +162,12 @@ export function fixLabel(connection: Connection, access: ConnectionAccess): stri
     return CHECK_ACCESS
   if (!editable(connection, access)) return null
   if (needsReconnect(connection)) return 'Reconnect'
-  if (connection.last_check && !connection.last_check.ok) return 'Fix'
+  const health = connectionHealth(connection)
+  // Checking an API does not try its credential, so that is edited.
+  if (health === 'call_failed' && connection.kind === 'api') return 'Edit'
+  // The service may only have been away, so try again first. Edit is in the menu.
+  if ((health === 'check_failed' || health === 'call_failed') && access.test)
+    return isWebhook(connection) ? SEND_TEST : CHECK_AGAIN
   return null
 }
 
@@ -130,7 +176,7 @@ export function testLabel(connection: Connection, access: ConnectionAccess): str
     return null
   if (connection.kind === 'mcp') return 'Check tools'
   if (connection.kind === 'api') return 'Check operations'
-  if (isWebhook(connection)) return 'Send test'
+  if (isWebhook(connection)) return SEND_TEST
   if (connection.kind === 'source') return CHECK_ACCESS
   return null
 }
@@ -141,14 +187,29 @@ export function rowStatus(
   access: ConnectionAccess,
 ): { status: string; label?: string; title?: string } {
   if (appUnavailable(connection, access)) return { status: 'error', label: 'Cannot sync' }
-  if (connection.status === 'connected' && connection.last_check?.ok === false)
+  if (connection.status === 'expired' && connection.kind === 'source')
+    return { status: 'error', label: 'Token expired' }
+  const health = connection.status === 'connected' ? connectionHealth(connection) : null
+  if (health === 'check_failed')
     return {
       status: 'error',
       label: isWebhook(connection) ? 'Delivery failed' : 'Check failed',
-      title: connection.last_check.message,
+      title: connection.last_check?.message,
     }
-  if (connection.status === 'expired' && connection.kind === 'source')
-    return { status: 'error', label: 'Token expired' }
+  if (health === 'call_failed')
+    return {
+      status: 'warning',
+      label: 'Last call failed',
+      title: connection.usage?.last_failure?.message,
+    }
+  if (health === 'untried')
+    return connection.kind === 'api'
+      ? {
+          status: 'untried',
+          label: 'Not tried yet',
+          title: "A job's first call shows whether the credential works.",
+        }
+      : { status: 'untried', label: isWebhook(connection) ? 'Not tried yet' : 'Not checked' }
   if (connection.auth === 'source' && connection.status === 'connected')
     return { status: 'connected', label: 'On' }
   return { status: connection.status }
