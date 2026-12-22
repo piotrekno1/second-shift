@@ -356,11 +356,3 @@ def failure_kind(error: BaseException) -> FailureKind:
             if kind in kinds:
                 return kind
     return FailureKind.FAILED
-
-
-def took_too_long(label: str) -> str:
-    """Why a tool call failed when the service answered too slowly."""
-    return (
-        f"{label} took longer than {settings.TOOL_CALL_TIMEOUT_SECONDS} seconds "
-        "to answer. Try a narrower request."
-    )

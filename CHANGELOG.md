@@ -38,7 +38,12 @@ also hold the notes for alphas, betas and release candidates.
 
 - Connections is one list. Each connection shows its binding, the jobs that
   use it, wait for approval or were denied, and one button for what to do next.
-  Problems come first. Tools and earlier results are under each row.
+  Problems come first. Open a connection's name for its tools and earlier results.
+  You can deny a job there too, and see which tools it asks for may change data.
+- GitHub accounts and GitHub tools are in the same list as other connections. To
+  let jobs use GitHub tools, choose **Add connection**, then **GitHub**.
+- A failed connection says why: the credential was refused, the service could not
+  be reached, it took too long, or it answered with an error.
 - Choosing which tools jobs may use is now the last step of connecting an MCP
   server or HTTP API, with each tool's description shown.
 - Jobs start active. Merging a job with a schedule or trigger is enough, with

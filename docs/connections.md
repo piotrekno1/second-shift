@@ -27,6 +27,11 @@ asks for it is covered. Bindings that jobs ask for but nothing serves yet are
 listed under **Not connected**, with what each job needs. The manifest side is in
 [MCP and API declarations](repository-configuration.md#mcp-and-api-declarations).
 
+Each connection shows the jobs that use it and anything that needs you. When a
+job waits for approval, the row lists the tools it asks for, and which of them
+may change data. **Deny** is in the row's menu. Open a connection's name for
+its address, tools, and last results.
+
 A connection's status comes from the newest thing that used it: a check, a
 webhook delivery, or a run's call.
 

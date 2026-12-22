@@ -315,7 +315,7 @@ def test_failed_check_leaves_saved_connection_alone(
         "secondshift.connections.outbound.BoundedTransport",
         lambda: httpx.MockTransport(lambda request: httpx.Response(401)),
     )
-    with pytest.raises(MCPError, match="request failed"):
+    with pytest.raises(MCPError, match="refused the credential"):
         update_mcp_connection(
             connection, None, "sntryu_bad_token", {"organization": "other"}
         )

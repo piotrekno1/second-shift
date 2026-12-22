@@ -2,7 +2,9 @@ import { defineQueryOptions } from '@pinia/colada'
 
 import { api, data, type PostBody } from '../services/api'
 import type { CapabilityNeed } from '../types'
+import { awaitsDecision } from '../utils/connectionRow'
 import { Root } from './changes'
+import type { GrantReview } from './jobs'
 
 export const connectionsQuery = defineQueryOptions({
   key: [Root.connections],
@@ -71,16 +73,17 @@ export const deleteConnection = (connectionId: number) =>
 export const testConnection = (connectionId: number) =>
   data(api.POST('/api/connections/{connection_id}/test', at(connectionId)))
 
-/** Approves every job still waiting on this binding. Denied grants stay denied. */
-export async function approveNeed(need: CapabilityNeed, connectionId: number): Promise<void> {
-  const pending = need.jobs.filter(
-    (job) => job.grant_status === 'pending' || job.grant_status === 'unconfigured',
-  )
-  for (const job of pending) {
+/** Decides for every job still waiting on this binding. Earlier decisions stay. */
+export async function reviewNeed(
+  need: CapabilityNeed,
+  connectionId: number,
+  decision: GrantReview['decision'],
+): Promise<void> {
+  for (const job of need.jobs.filter(awaitsDecision)) {
     // allowed_tools is omitted so each job is granted exactly the tools it requested.
     await api.POST('/api/jobs/{job_id}/capabilities/{capability_id}/grant', {
       params: { path: { job_id: job.job_id, capability_id: job.capability_id } },
-      body: { decision: 'approved', connection_id: connectionId },
+      body: { decision, connection_id: connectionId },
     })
   }
 }

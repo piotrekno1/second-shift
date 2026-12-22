@@ -1,5 +1,5 @@
-import type { CapabilityNeed, CapabilityNeedJob, Connection } from '../types'
-import { countLabel, expiresSoon, formatRelative, needsReconnect } from './format'
+import type { CapabilityNeed, CapabilityNeedJob, Connection, ConnectionCheck } from '../types'
+import { countLabel, expiresSoon, needsReconnect } from './format'
 
 // What a connection's row says and offers. ConnectionRow draws it.
 
@@ -17,7 +17,7 @@ export interface ConnectionAccess {
 /** A destructive action the row asks about first. */
 export type ConnectionConfirm = 'disconnect' | 'delete'
 /** The request a row waits for. */
-export type ConnectionRequest = 'test' | 'approve' | 'revoke' | 'delete'
+export type ConnectionRequest = 'test' | 'review' | 'revoke' | 'delete'
 
 export const CHECK_ACCESS = 'Check access'
 export const CHECK_AGAIN = 'Check again'
@@ -32,17 +32,10 @@ export function isWebhook(connection: Connection): boolean {
 }
 
 export function repositoriesLine(names: string[]): string {
-  if (!names.length) return 'no repositories added yet'
+  if (!names.length) return 'No repositories added yet'
   return names.length > REPOSITORIES_NAMED
     ? countLabel(names.length, 'repository', 'repositories')
     : names.join(', ')
-}
-
-/** The name on the row. GitHub's rows sit in a GitHub card, so theirs leave it out. */
-export function rowName(connection: Connection): string {
-  if (connection.provider !== 'github') return connection.display_name
-  if (connection.auth === 'source') return 'GitHub tools'
-  return connection.display_name.replace(/^GitHub · /, '')
 }
 
 /**
@@ -129,15 +122,24 @@ export function sourceImpact(
   connection: Connection,
   repositories: string[],
   access: ConnectionAccess,
-  toolsUseSource: boolean,
 ): string {
   if (appUnavailable(connection, access)) return 'This server has no GitHub App configured.'
   if (connection.status === 'connected' && connection.last_check?.ok !== false) return ''
   // The repositories are named on the line above, so this only says what happens to them.
   if (!repositories.length) return ''
-  const one = repositories.length === 1
-  const tools = toolsUseSource ? ` ${one ? 'Its' : 'Their'} jobs cannot use GitHub tools.` : ''
-  return `${one ? 'This repository' : 'These repositories'} cannot sync.${tools}`
+  return `${repositories.length === 1 ? 'This repository' : 'These repositories'} cannot sync.`
+}
+
+/** Whether a GitHub account's last check found access missing. */
+export function hasGaps(check: ConnectionCheck): boolean {
+  return !check.ok || (check.features ?? []).some((feature) => feature.ok === false)
+}
+
+/** The asked tools that the service did not mark read-only. Built-in providers offer only reads. */
+export function writingTools(connection: Connection, asked: string[]): string[] {
+  return connection.offered_tools
+    .filter((tool) => !tool.read_only && asked.includes(tool.name))
+    .map((tool) => tool.name)
 }
 
 /** The jobs that ask for a connection, by what an owner decided. */
@@ -176,17 +178,6 @@ export function unmetNeed(
     : undefined
 }
 
-/** When it was last seen working, for a row that has nothing wrong to say. */
-export function evidenceLine(connection: Connection, now = Date.now()): string {
-  if (connection.status !== 'connected' || connectionHealth(connection) !== 'working') return ''
-  const check = connection.last_check
-  const success = connection.usage?.last_success
-  if (check && isWebhook(connection)) return `delivered ${formatRelative(check.checked_at, now)}`
-  if (success && (!check || Date.parse(success.at) > Date.parse(check.checked_at)))
-    return `worked ${formatRelative(success.at, now)}`
-  return check ? `checked ${formatRelative(check.checked_at, now)}` : ''
-}
-
 /** Where a row sorts: broken first, then what waits for an owner, then the rest. */
 export function rowRank(
   connection: Connection,
@@ -197,7 +188,8 @@ export function rowRank(
   if (connection.status === 'revoked' && !needs.length) return 4
   const { status } = rowStatus(connection, access, needs)
   if (['error', 'expired', 'revoked'].includes(status)) return 0
-  return { warning: 1, pending: 2 }[status] ?? 3
+  // A working one can still need something, such as a token about to expire.
+  return { warning: 1, pending: 2 }[status] ?? (fixLabel(connection, access, needs) ? 1 : 3)
 }
 
 /** The one thing to do on a connection row, when something is wrong with it. */
@@ -279,7 +271,5 @@ export function rowStatus(
           title: "A job's first call shows whether the credential works.",
         }
       : { status: 'untried', label: isWebhook(connection) ? 'Not tried yet' : 'Not checked' }
-  if (connection.auth === 'source' && connection.status === 'connected')
-    return { status: 'connected', label: 'On' }
   return { status: connection.status }
 }

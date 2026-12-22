@@ -135,7 +135,7 @@ export const mixedNeeds: CapabilityNeed[] = [
       capability_id: index + 1,
       required: index !== 0,
       grant_status,
-      requested_tools: index === 1 ? ['search_events'] : ['search_issues'],
+      requested_tools: index === 1 ? ['create_issue', 'list_issues'] : ['list_issues'],
     })),
   },
 ]
@@ -173,7 +173,7 @@ export const customServer = connection({
     ...unused,
     jobs: 1,
     last_success: call(2 * hour),
-    last_failure: call(3 * day, 'Custom server took longer than 30 seconds to answer.'),
+    last_failure: call(3 * day, 'The service took too long to answer. Try again, or ask for less.'),
   },
 })
 export const apiOperations = [
@@ -214,7 +214,7 @@ export const services: Connection[] = [
       last_success: call(day),
       last_failure: call(
         2 * hour,
-        'Custom server took longer than 30 seconds to answer. Try a narrower request.',
+        'The service took too long to answer. Try again, or ask for less.',
       ),
     },
   }),
@@ -307,13 +307,4 @@ export const healthyToken = account({
   auth: 'token',
   expires_at: fromNow(80 * day),
   last_check: check(true, 'GitHub access works.'),
-})
-
-export const githubTools = connection({
-  provider: 'github',
-  binding_key: 'github',
-  display_name: 'GitHub tools',
-  auth: 'source',
-  available_tools: ['get_pull_request', 'list_commits', 'list_workflow_runs'],
-  last_check: check(true, 'Found 3 tools.'),
 })

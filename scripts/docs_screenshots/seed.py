@@ -177,7 +177,13 @@ def connections(ws: Workspace, owner: AbstractUser, admin: AbstractUser) -> dict
             **mcp,
             binding_key="tickets",
             display_name="Linear",
-            metadata={"settings": {"url": "https://mcp.linear.app/mcp"}},
+            metadata={
+                "settings": {"url": "https://mcp.linear.app/mcp"},
+                "offered_tools": {
+                    "list_issues": {"readOnly": True},
+                    "create_comment": {"readOnly": False},
+                },
+            },
             auth_strategy="oauth",
             require_approval=True,
             available_tools=[
