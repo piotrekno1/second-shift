@@ -173,7 +173,8 @@ code.new {
 .scope-new-label {
   color: var(--amber);
 }
-@media (max-width: 700px) {
+/* By the list's width, like the row it belongs to. */
+@container (max-width: 640px) {
   .scope-note {
     margin-left: 0;
   }

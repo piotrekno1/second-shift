@@ -34,6 +34,9 @@ also hold the notes for alphas, betas and release candidates.
   joined.
 - Adding GitHub repositories adds them to the workspace you started from,
   even if you switch workspace before GitHub sends you back.
+- On Connections, replacing a GitHub token can be cancelled, deleting a
+  connection says so, and a row no longer shows its form and the disconnect
+  question together.
 
 ## 0.2.0
 

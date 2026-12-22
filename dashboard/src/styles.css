@@ -801,10 +801,12 @@ body .account-menu {
 }
 .github-token-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
+/* On a phone the field keeps a line to itself and the buttons go under it. */
 .github-token-row .p-inputtext {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
   color: var(--ink);
   background: var(--field);

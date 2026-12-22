@@ -7,19 +7,16 @@ import EmptyState from '../components/EmptyState.vue'
 import { useQueryCache } from '@pinia/colada'
 import { connectionsChanged } from '../queries/changes'
 import AppIcon from '../components/AppIcon.vue'
-import OAuthScopeWarning from '../components/OAuthScopeWarning.vue'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
-import RowMenu from '../components/RowMenu.vue'
-import type { MenuItem } from 'primevue/menuitem'
 import ConnectionForm from '../components/ConnectionForm.vue'
+import ConnectionRow from '../components/ConnectionRow.vue'
 import DocsLink from '../components/DocsLink.vue'
 import GitHubTokenForm from '../components/GitHubTokenForm.vue'
-import SourceAccess from '../components/SourceAccess.vue'
+import GitHubToolsOffer from '../components/GitHubToolsOffer.vue'
 import PageHeader from '../components/PageHeader.vue'
 import ProviderIcon from '../components/ProviderIcon.vue'
-import StatusPill from '../components/StatusPill.vue'
 import {
   approveNeed,
   createMCPConnection,
@@ -30,20 +27,16 @@ import {
 } from '../queries/connections'
 import { useAppStore } from '../stores/app'
 import type { CapabilityNeed, Connection, Notice } from '../types'
+import {
+  editable,
+  replaceable,
+  type ConnectionAccess,
+  type ConnectionConfirm,
+  type ConnectionRequest,
+} from '../utils/connectionRow'
 import { DocsPage } from '../utils/docs'
 import { Action } from '../utils/permissions'
-import {
-  connectionUsageLine,
-  countLabel,
-  expiresSoon,
-  formatDate,
-  sourceAuthLabel,
-  formatRelative,
-  kindLabel,
-  needsReconnect,
-  providerLabel,
-  utcTitle,
-} from '../utils/format'
+import { countLabel, kindLabel, needsReconnect } from '../utils/format'
 import { errorMessage } from '../services/api'
 
 /** Which form is open: the header "Add", a need row, or a connection row. */
@@ -53,7 +46,14 @@ const app = useAppStore()
 const cache = useQueryCache()
 // Adding, editing and reconnecting all open the same form.
 const canEdit = computed(() => app.can(Action.AddConnections) && app.can(Action.EditConnections))
-const canTest = computed(() => app.can(Action.TestConnections))
+const access = computed<ConnectionAccess>(() => ({
+  edit: canEdit.value,
+  test: app.can(Action.TestConnections),
+  disconnect: app.can(Action.DisconnectConnections),
+  remove: app.can(Action.DeleteConnections),
+  replaceToken: app.can(Action.AddGitHubRepositories),
+  githubApp: Boolean(app.user?.github_app_configured),
+}))
 const route = useRoute()
 const router = useRouter()
 const requestedBinding = typeof route.query.binding === 'string' ? route.query.binding : null
@@ -69,25 +69,10 @@ const openForm = ref<OpenForm | null>(
       : null,
 )
 const busy = ref<string | null>(null)
-const confirmDelete = ref<number | null>(null)
-const confirmRevoke = ref<number | null>(null)
+/** The row that asks before a destructive action. One at a time. */
+const confirming = ref<{ id: number; action: ConnectionConfirm } | null>(null)
+const deletedText = ref('')
 const notices = reactive<Record<string, Notice>>({})
-// Rows list a few tools. Servers like Grafana offer dozens.
-const TOOLS_SHOWN = 6
-const expandedTools = ref<number[]>([])
-
-function shownTools(connection: Connection): string[] {
-  return expandedTools.value.includes(connection.id)
-    ? connection.available_tools
-    : connection.available_tools.slice(0, TOOLS_SHOWN)
-}
-
-function toggleTools(id: number): void {
-  expandedTools.value = expandedTools.value.includes(id)
-    ? expandedTools.value.filter((item) => item !== id)
-    : [...expandedTools.value, id]
-}
-
 // The sign-in callback sends a fixed code back. Only these texts are ever shown.
 const SIGN_IN_RESULTS: Record<string, string> = {
   invalid: 'That sign-in is no longer valid. Start again.',
@@ -132,17 +117,6 @@ const kindIcon: Record<string, string> = {
   mcp: 'server-network',
   api: 'api',
   source: 'source-repository',
-}
-const providerIcon: Record<Connection['provider'], string> = {
-  github: 'github',
-  sentry: 'server-network',
-  mcp: 'server-network',
-  api: 'api',
-  webhook: 'webhook',
-  anthropic: 'creation-outline',
-  openai: 'robot-outline',
-  openrouter: 'transit-connection-variant',
-  openai_compatible: 'server-outline',
 }
 
 // Model providers live on Models. Here are the connections jobs ask for by name.
@@ -215,57 +189,11 @@ const githubSummary = computed(() => {
     .join(' · ')
 })
 const GITHUB_TOOLS_BINDING = 'github'
-// Up to this many repository names fit on a row. More are counted.
-const REPOSITORIES_NAMED = 3
-
 /** The repositories that sync through this GitHub account. */
 function sourceRepositories(connection: Connection): string[] {
   return app.repositories
     .filter((repository) => repository.github_connection_id === connection.id)
     .map((repository) => repository.full_name)
-}
-
-function repositoriesLine(connection: Connection): string {
-  const names = sourceRepositories(connection)
-  if (!names.length) return 'no repositories added yet'
-  return names.length > REPOSITORIES_NAMED
-    ? countLabel(names.length, 'repository', 'repositories')
-    : names.join(', ')
-}
-
-/**
- * A GitHub App account on a server with no App. It can never sync, so the row
- * says so instead of offering checks that cannot pass.
- */
-function appUnavailable(connection: Connection): boolean {
-  return (
-    connection.kind === 'source' &&
-    connection.auth === 'app' &&
-    connection.status === 'connected' &&
-    !app.user?.github_app_configured
-  )
-}
-
-/** What disconnecting a GitHub account stops. It cannot be turned back on. */
-function sourceDisconnectLine(connection: Connection): string {
-  const count = sourceRepositories(connection).length
-  const stops = count ? `${repositoriesLine(connection)} will stop syncing. ` : ''
-  const instead = replaceable(connection) ? ' To change the token, use Replace token.' : ''
-  return `${stops}This cannot be undone.${instead}`
-}
-
-/** What stops working while this account's access is broken. */
-function sourceImpact(connection: Connection): string {
-  if (appUnavailable(connection)) return 'This server has no GitHub App configured.'
-  if (connection.status === 'connected' && connection.last_check?.ok !== false) return ''
-  // The repositories are named on the line above, so this only says what happens to them.
-  const count = sourceRepositories(connection).length
-  if (!count) return ''
-  const tools =
-    githubTools.value?.auth === 'source'
-      ? ` ${count === 1 ? 'Its' : 'Their'} jobs cannot use GitHub tools.`
-      : ''
-  return `${count === 1 ? 'This repository' : 'These repositories'} cannot sync.${tools}`
 }
 
 /** Turn GitHub tools on: one MCP connection that uses each repository's own GitHub access. */
@@ -356,28 +284,6 @@ function servedBindings(connection: Connection): CapabilityNeed[] {
   )
 }
 
-// Webhooks keep their last delivery, a test or a run report, as their check.
-function isWebhook(connection: Connection): boolean {
-  return connection.provider === 'webhook'
-}
-
-function editable(connection: Connection): boolean {
-  return (
-    canEdit.value &&
-    (connection.kind === 'mcp' || connection.kind === 'api' || connection.provider === 'webhook')
-  )
-}
-
-/** A GitHub token source. Its token is replaced, not edited, including once it expired. */
-function replaceable(connection: Connection): boolean {
-  return (
-    connection.kind === 'source' &&
-    connection.auth === 'token' &&
-    (connection.status === 'connected' || connection.status === 'expired') &&
-    app.can(Action.AddGitHubRepositories)
-  )
-}
-
 async function tokenReplaced(connection: Connection): Promise<void> {
   openForm.value = null
   await connectionsChanged(cache)
@@ -387,112 +293,6 @@ async function tokenReplaced(connection: Connection): Promise<void> {
   }
 }
 
-/** The one thing to do on a connection row, when something is wrong with it. */
-function fixLabel(connection: Connection): string | null {
-  if (replaceable(connection) && expiresSoon(connection.expires_at)) return 'Replace token'
-  // GitHub refused the token itself, so only a new one fixes it.
-  if (
-    replaceable(connection) &&
-    connection.last_check?.ok === false &&
-    !connection.last_check.features?.length
-  )
-    return 'Replace token'
-  // An App installation has no secret to edit. Checking again shows whether it is back.
-  if (
-    connection.kind === 'source' &&
-    connection.auth !== 'token' &&
-    connection.status === 'connected' &&
-    connection.last_check?.ok === false &&
-    !appUnavailable(connection) &&
-    canTest.value
-  )
-    return 'Check access'
-  if (!editable(connection)) return null
-  if (needsReconnect(connection)) return 'Reconnect'
-  if (connection.last_check && !connection.last_check.ok) return 'Fix'
-  return null
-}
-
-/** Run the row's fix: check again, or open its form. */
-function fix(connection: Connection): void {
-  if (fixLabel(connection) === 'Check access')
-    void sendTest(connection, `connection-${connection.id}`)
-  else toggle({ mode: 'edit', id: connection.id })
-}
-
-function testLabel(connection: Connection): string | null {
-  if (!canTest.value || connection.status !== 'connected' || appUnavailable(connection)) return null
-  if (connection.kind === 'mcp') return 'Check tools'
-  if (connection.kind === 'api') return 'Check operations'
-  if (connection.provider === 'webhook') return 'Send test'
-  if (connection.kind === 'source') return 'Check access'
-  return null
-}
-
-// One shared menu for every row's other actions.
-function rowMenuFor(connection: Connection): { items: MenuItem[]; danger: MenuItem[] } {
-  const items: MenuItem[] = []
-  const test = testLabel(connection)
-  if (test)
-    items.push({
-      label: test,
-      appIcon: connection.provider === 'webhook' ? 'send-outline' : 'refresh',
-      command: () => sendTest(connection, `connection-${connection.id}`),
-    })
-  if (editable(connection))
-    items.push({
-      label: needsReconnect(connection) ? 'Reconnect' : 'Edit',
-      appIcon: 'pencil-outline',
-      command: () => toggle({ mode: 'edit', id: connection.id }),
-    })
-  if (replaceable(connection))
-    items.push({
-      label: 'Replace token',
-      appIcon: 'shield-key-outline',
-      command: () => toggle({ mode: 'edit', id: connection.id }),
-    })
-  // GitHub sources: whether pull requests, issues and commits name SecondShift.
-  // A disconnected source opens nothing, so the setting means nothing there.
-  if (
-    connection.kind === 'source' &&
-    connection.status === 'connected' &&
-    !appUnavailable(connection) &&
-    canEdit.value
-  )
-    items.push({
-      label: connection.attribution ? "Don't mention SecondShift" : 'Mention SecondShift',
-      appIcon: 'check-decagram-outline',
-      command: () => setAttribution(connection, !connection.attribution),
-    })
-  const danger: MenuItem[] = []
-  if (
-    connection.status !== 'revoked' &&
-    !appUnavailable(connection) &&
-    app.can(Action.DisconnectConnections)
-  )
-    danger.push({
-      label: connection.auth === 'source' ? 'Turn off…' : 'Disconnect…',
-      appIcon: 'power-plug-off-outline',
-      command: () => {
-        confirmRevoke.value = connection.id
-        confirmDelete.value = null
-      },
-    })
-  // An App account this server cannot use has nothing to disconnect, so it is deleted at once.
-  if (
-    (connection.status === 'revoked' || appUnavailable(connection)) &&
-    app.can(Action.DeleteConnections)
-  )
-    danger.push({
-      label: 'Delete…',
-      appIcon: 'trash-can-outline',
-      command: () => {
-        confirmDelete.value = connection.id
-        confirmRevoke.value = null
-      },
-    })
-  return { items, danger }
-}
 const connectionsSubtitle = computed(() => {
   // Everything the sidebar note sums up, spelled out. When nothing needs doing, say so.
   const waiting = app.needs.filter((need) => need.status === 'needs_approval').length
@@ -518,7 +318,18 @@ function isOpen(form: OpenForm): boolean {
 
 function toggle(form: OpenForm): void {
   openForm.value = isOpen(form) ? null : form
-  confirmDelete.value = null
+  confirming.value = null
+}
+
+/** Ask on a row, or stop asking. The row's own form makes way for the question. */
+function confirm(id: number, action: ConnectionConfirm | null): void {
+  confirming.value = action && { id, action }
+  if (action && isOpen({ mode: 'edit', id })) openForm.value = null
+}
+
+const ROW_REQUESTS: ConnectionRequest[] = ['test', 'revoke', 'delete']
+function rowRequest(id: number): ConnectionRequest | undefined {
+  return ROW_REQUESTS.find((request) => busy.value === `${request}-${id}`)
 }
 
 function pendingJobs(need: CapabilityNeed): number {
@@ -546,13 +357,15 @@ async function formDone(notice: Notice, binding: string): Promise<void> {
 async function act(
   key: string,
   noticeKey: string,
-  action: () => Promise<string>,
+  /** Does the work and returns what to say. Null says nothing here. */
+  action: () => Promise<string | null>,
   fallback: string,
 ): Promise<void> {
   busy.value = key
   delete notices[noticeKey]
   try {
-    notices[noticeKey] = { ok: true, text: await action() }
+    const text = await action()
+    if (text) notices[noticeKey] = { ok: true, text }
   } catch (error) {
     notices[noticeKey] = { ok: false, text: errorMessage(error, fallback) }
   } finally {
@@ -608,7 +421,7 @@ function sendTest(connection: Connection, noticeKey: string): Promise<void> {
 
 // The row menu asks first. This runs from the confirm strip under the row.
 async function disconnect(connection: Connection): Promise<void> {
-  confirmRevoke.value = null
+  confirming.value = null
   return act(
     `revoke-${connection.id}`,
     `connection-${connection.id}`,
@@ -624,14 +437,17 @@ async function disconnect(connection: Connection): Promise<void> {
 }
 
 async function remove(connection: Connection): Promise<void> {
-  confirmDelete.value = null
+  confirming.value = null
+  deletedText.value = ''
   await act(
     `delete-${connection.id}`,
     `connection-${connection.id}`,
     async () => {
       await deleteConnection(connection.id)
+      // The row goes away with the connection, so the page says it.
+      deletedText.value = `Deleted ${connection.display_name}.`
       await connectionsChanged(cache)
-      return 'Deleted.'
+      return null
     },
     'Unable to delete',
   )
@@ -693,6 +509,9 @@ onMounted(async () => {
 
     <PageNotice v-if="pageNotice" :tone="pageNotice.ok ? 'success' : 'error'">{{
       pageNotice.text
+    }}</PageNotice>
+    <PageNotice v-if="deletedText" tone="success" floating dismissible @close="deletedText = ''">{{
+      deletedText
     }}</PageNotice>
 
     <section v-if="isOpen({ mode: 'add' })" class="panel add-connection-panel">
@@ -782,7 +601,7 @@ onMounted(async () => {
                 />
                 <template v-else-if="need.status === 'unavailable' && need.connection">
                   <Button
-                    v-if="editable(need.connection)"
+                    v-if="editable(need.connection, access)"
                     :label="
                       isOpen({ mode: 'need', binding: need.binding })
                         ? 'Cancel'
@@ -863,35 +682,12 @@ onMounted(async () => {
                 >Repositories</RouterLink
               >, with the GitHub App or a personal token.
             </p>
-            <!-- GitHub tools are off until someone turns them on. Then they list as a connection below. -->
-            <div v-if="section.key === 'tools' && !githubTools" class="need">
-              <ListRow class="need-row" compact>
-                <template #lead>
-                  <div class="row-glyph"><ProviderIcon provider="github" fallback="github" /></div>
-                </template>
-                <div class="need-primary">
-                  <strong class="connection-name">GitHub tools</strong>
-                  <span
-                    >Let jobs read pull requests, commits and Actions runs. Each job reads only its
-                    own repository.</span
-                  >
-                </div>
-                <template #status>
-                  <StatusPill status="pending" label="Off" />
-                </template>
-                <template #actions>
-                  <div class="need-actions">
-                    <Button
-                      v-if="canEdit && githubSources.length"
-                      label="Turn on"
-                      size="small"
-                      :loading="busy === 'github-tools'"
-                      @click="turnOnGitHubTools"
-                    />
-                  </div>
-                </template>
-              </ListRow>
-            </div>
+            <GitHubToolsOffer
+              v-if="section.key === 'tools' && !githubTools"
+              :can-turn-on="canEdit && githubSources.length > 0"
+              :loading="busy === 'github-tools'"
+              @turn-on="turnOnGitHubTools"
+            />
             <p
               v-if="section.key === 'tools' && notices['github-tools']"
               class="need-notice"
@@ -902,300 +698,43 @@ onMounted(async () => {
               />
               {{ notices['github-tools'].text }}
             </p>
-            <article
+            <ConnectionRow
               v-for="connection in section.connections"
               :id="`connection-${connection.id}`"
               :key="connection.id"
-              class="need"
-              :class="{ unavailable: connection.status !== 'connected' }"
+              :connection="connection"
+              :access="access"
+              :repositories="sourceRepositories(connection)"
+              :served="servedBindings(connection)"
+              :tools-use-source="githubTools?.auth === 'source'"
+              :busy="rowRequest(connection.id)"
+              :notice="notices[`connection-${connection.id}`]"
+              :confirming="confirming?.id === connection.id ? confirming.action : null"
+              :open="isOpen({ mode: 'edit', id: connection.id })"
+              @test="sendTest(connection, `connection-${connection.id}`)"
+              @edit="toggle({ mode: 'edit', id: connection.id })"
+              @attribution="(value) => setAttribution(connection, value)"
+              @confirm="(action) => confirm(connection.id, action)"
+              @disconnect="disconnect(connection)"
+              @remove="remove(connection)"
             >
-              <ListRow class="need-row" compact>
-                <template #lead>
-                  <div class="row-glyph">
-                    <ProviderIcon
-                      :provider="connection.provider"
-                      :fallback="providerIcon[connection.provider] ?? kindIcon[connection.kind]"
-                    />
-                  </div>
-                </template>
-                <div class="need-primary">
-                  <strong class="connection-name">{{
-                    group.key === 'github' && connection.auth === 'source'
-                      ? 'GitHub tools'
-                      : group.key === 'github'
-                        ? connection.display_name.replace(/^GitHub · /, '')
-                        : connection.display_name
-                  }}</strong>
-                  <span v-if="connection.kind === 'source'"
-                    >{{ sourceAuthLabel(connection.auth) }} ·
-                    <RouterLink
-                      v-if="sourceRepositories(connection).length > REPOSITORIES_NAMED"
-                      :to="{
-                        path: workspacePath('/repositories'),
-                        query: { account: connection.id },
-                      }"
-                      class="need-job"
-                      >{{ repositoriesLine(connection) }}</RouterLink><template v-else>{{
-                      repositoriesLine(connection)
-                    }}</template></span
-                  >
-                  <span v-else-if="connection.auth === 'source'"
-                    >{{ countLabel(connection.available_tools.length, 'tool') }} · each job reads
-                    only its own repository</span
-                  >
-                  <span v-else
-                    >{{ kindLabel(connection.kind) }} · {{ providerLabel(connection.provider)
-                    }}<template v-if="connection.target"> → {{ connection.target }}</template></span
-                  >
-                  <small
-                    v-if="connection.kind === 'source' && sourceImpact(connection)"
-                    class="expired"
-                    >{{ sourceImpact(connection) }}
-                    <DocsLink
-                      v-if="appUnavailable(connection)"
-                      :page="DocsPage.GitHubAccess"
-                      section="register-the-app"
-                      >Setup guide</DocsLink
-                    ><template v-if="appUnavailable(connection)"> · </template
-                    ><DocsLink
-                      v-if="appUnavailable(connection)"
-                      :page="DocsPage.EnvironmentVariables"
-                      section="github-app-repository-access"
-                      >Configuration</DocsLink
-                    ></small
-                  >
-                  <small
-                    v-if="connection.kind === 'source' && connection.auth === 'token'"
-                    :class="{
-                      expiring: expiresSoon(connection.expires_at),
-                      expired: connection.status === 'expired',
-                    }"
-                    :title="
-                      connection.expires_at
-                        ? `${formatDate(connection.expires_at)} · ${utcTitle(connection.expires_at)}`
-                        : undefined
-                    "
-                    >{{
-                      !connection.expires_at
-                        ? 'Token does not expire'
-                        : connection.status === 'expired'
-                          ? `Token expired ${formatRelative(connection.expires_at)}. Syncs and runs stop until you replace it.`
-                          : `Token expires ${formatRelative(connection.expires_at)}`
-                    }}</small
-                  >
-                  <small v-if="servedBindings(connection).length" class="served">
-                    <template v-if="connection.auth === 'source'">Used by </template
-                    ><template v-else>Serves </template
-                    ><template
-                      v-for="(need, index) in servedBindings(connection)"
-                      :key="need.binding"
-                      ><template v-if="index">, </template
-                      ><template v-if="connection.auth !== 'source'"
-                        ><code>{{ need.binding }}</code> for </template
-                      ><template v-for="(job, jobIndex) in need.jobs" :key="job.job_id"
-                        ><template v-if="jobIndex">, </template
-                        ><RouterLink :to="workspacePath(`/jobs/${job.job_id}`)" class="need-job">{{
-                          job.job_name
-                        }}</RouterLink
-                        ><template v-if="need.required && !job.required">
-                          (optional)</template
-                        ></template
-                      ></template
-                    >
-                  </small>
-                  <small
-                    v-else-if="
-                      connection.kind !== 'source' &&
-                      connectionUsageLine(connection.usage, connection.kind)
-                    "
-                    :title="
-                      connection.usage?.last_used_at
-                        ? `Last used ${formatDate(connection.usage.last_used_at)}`
-                        : undefined
-                    "
-                  >
-                    {{ connectionUsageLine(connection.usage, connection.kind) }}
-                  </small>
-                  <small v-if="connection.available_tools.length" class="mono-line">
-                    {{ shownTools(connection).join(', ') }}
-                    <button
-                      v-if="connection.available_tools.length > TOOLS_SHOWN"
-                      type="button"
-                      class="link-button"
-                      @click="toggleTools(connection.id)"
-                    >
-                      {{
-                        expandedTools.includes(connection.id)
-                          ? 'fewer'
-                          : `+${connection.available_tools.length - TOOLS_SHOWN} more`
-                      }}
-                    </button>
-                  </small>
-                </div>
-                <template #status>
-                  <StatusPill
-                    v-if="appUnavailable(connection)"
-                    status="error"
-                    label="Cannot sync"
-                  />
-                  <StatusPill
-                    v-else-if="
-                      connection.status === 'connected' &&
-                      connection.last_check &&
-                      !connection.last_check.ok
-                    "
-                    status="error"
-                    :label="isWebhook(connection) ? 'Delivery failed' : 'Check failed'"
-                    :title="connection.last_check.message"
-                  />
-                  <StatusPill
-                    v-else-if="connection.status === 'expired' && connection.kind === 'source'"
-                    status="error"
-                    label="Token expired"
-                  />
-                  <StatusPill
-                    v-else
-                    :status="connection.status"
-                    :label="
-                      connection.auth === 'source' && connection.status === 'connected'
-                        ? 'On'
-                        : undefined
-                    "
-                  />
-                </template>
-                <template #actions>
-                  <div class="need-actions">
-                    <Button
-                      v-if="fixLabel(connection)"
-                      :label="
-                        isOpen({ mode: 'edit', id: connection.id })
-                          ? 'Cancel'
-                          : fixLabel(connection)!
-                      "
-                      size="small"
-                      :loading="busy === `test-${connection.id}`"
-                      @click="fix(connection)"
-                    />
-                    <RowMenu
-                      :label="`More actions for ${connection.display_name}`"
-                      v-bind="rowMenuFor(connection)"
-                    />
-                  </div>
-                </template>
-              </ListRow>
-              <p
-                v-if="notices[`connection-${connection.id}`]"
-                class="need-notice"
-                :class="{ ok: notices[`connection-${connection.id}`].ok }"
-              >
-                <AppIcon
-                  :name="
-                    notices[`connection-${connection.id}`].ok
-                      ? 'check-circle-outline'
-                      : 'alert-circle-outline'
-                  "
+              <template v-if="isOpen({ mode: 'edit', id: connection.id })">
+                <GitHubTokenForm
+                  v-if="replaceable(connection, access)"
+                  class="need-setup inset"
+                  :connection-id="connection.id"
+                  @connected="tokenReplaced(connection)"
+                  @cancel="openForm = null"
                 />
-                {{ notices[`connection-${connection.id}`].text }}
-              </p>
-              <p
-                v-else-if="connection.last_check && !appUnavailable(connection)"
-                class="need-notice"
-                :class="{ ok: connection.last_check.ok }"
-                :title="`${formatDate(connection.last_check.checked_at)} · ${utcTitle(connection.last_check.checked_at)}`"
-              >
-                <AppIcon
-                  :name="connection.last_check.ok ? 'check-circle-outline' : 'alert-circle-outline'"
+                <ConnectionForm
+                  v-else
+                  class="inset"
+                  :connection="connection"
+                  @done="formDone"
+                  @cancel="openForm = null"
                 />
-                {{ connection.last_check.message }}
-                <span class="check-age"
-                  >{{ isWebhook(connection) ? 'Last delivery' : 'Checked' }}
-                  {{ formatRelative(connection.last_check.checked_at) }}</span
-                >
-              </p>
-              <SourceAccess
-                v-if="
-                  connection.kind === 'source' &&
-                  connection.status === 'connected' &&
-                  connection.last_check &&
-                  !appUnavailable(connection)
-                "
-                :check="connection.last_check"
-              />
-              <OAuthScopeWarning :connection="connection" />
-              <div v-if="confirmRevoke === connection.id" class="confirm-strip" role="alert">
-                <span v-if="connection.auth === 'source'"
-                  >Turning off GitHub tools blocks jobs that name
-                  <code>{{ connection.binding_key }}</code> until you turn them on again. Repository
-                  access stays as it is.</span
-                >
-                <span v-else-if="connection.kind === 'source'">{{
-                  sourceDisconnectLine(connection)
-                }}</span>
-                <span v-else
-                  >Disconnecting discards the stored URL or token.
-                  {{
-                    connection.usage?.jobs
-                      ? `${countLabel(connection.usage.jobs, 'job')} that use${connection.usage.jobs === 1 ? 's' : ''} it will be blocked`
-                      : 'Jobs that use it are blocked'
-                  }}
-                  until you reconnect.</span
-                >
-                <Button
-                  label="Cancel"
-                  severity="secondary"
-                  text
-                  size="small"
-                  @click="confirmRevoke = null"
-                />
-                <Button
-                  :label="connection.auth === 'source' ? 'Turn off' : 'Disconnect'"
-                  severity="danger"
-                  size="small"
-                  :loading="busy === `revoke-${connection.id}`"
-                  @click="disconnect(connection)"
-                />
-              </div>
-              <div v-if="confirmDelete === connection.id" class="confirm-strip" role="alert">
-                <span v-if="connection.kind === 'source' && sourceRepositories(connection).length"
-                  >Deleting also removes {{ repositoriesLine(connection) }} from SecondShift. Run
-                  history stays, and adding a repository again brings it back.</span
-                >
-                <span v-else-if="connection.kind === 'source'"
-                  >No repository uses this account.</span
-                >
-                <span v-else
-                  >Deleting removes the connection. Jobs that used it go back to awaiting
-                  approval.</span
-                >
-                <Button
-                  label="Cancel"
-                  severity="secondary"
-                  text
-                  size="small"
-                  @click="confirmDelete = null"
-                />
-                <Button
-                  label="Delete"
-                  severity="danger"
-                  size="small"
-                  :loading="busy === `delete-${connection.id}`"
-                  @click="remove(connection)"
-                />
-              </div>
-              <GitHubTokenForm
-                v-if="isOpen({ mode: 'edit', id: connection.id }) && replaceable(connection)"
-                class="need-setup inset"
-                :connection-id="connection.id"
-                @connected="tokenReplaced(connection)"
-              />
-              <ConnectionForm
-                v-else-if="isOpen({ mode: 'edit', id: connection.id })"
-                class="inset"
-                :connection="connection"
-                @done="formDone"
-                @cancel="openForm = null"
-              />
-            </article>
+              </template>
+            </ConnectionRow>
           </template>
         </div>
       </div>
