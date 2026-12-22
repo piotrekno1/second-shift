@@ -65,6 +65,13 @@ class RunSchema(Schema):
     model_cost_partial: bool
 
 
+class RunNowSchema(Schema):
+    # The pull request to review at its latest commit.
+    pull_request: int | None = Field(default=None, gt=0)
+    # Post the review there, if the job comments on pull requests.
+    comment: bool = False
+
+
 class RunEventSchema(Schema):
     id: int
     level: str

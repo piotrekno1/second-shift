@@ -124,7 +124,12 @@ def test_objects_in_another_workspace_are_not_found(client: Client) -> None:
     client.force_login(person)
 
     assert client.get(f"/api/jobs/{theirs.pk}").status_code == 404
-    assert client.post(f"/api/jobs/{theirs.pk}/run").status_code == 404
+    assert (
+        client.post(
+            f"/api/jobs/{theirs.pk}/run", content_type="application/json"
+        ).status_code
+        == 404
+    )
     assert client.get(f"/api/repositories/{theirs.repository_id}").status_code == 404
 
 
@@ -158,7 +163,7 @@ def test_members_cannot_start_runs(client: Client, team: dict[str, object]) -> N
     job = job_in(team["workspace"])  # type: ignore[arg-type]
     client.force_login(team[Role.MEMBER])
 
-    response = client.post(f"/api/jobs/{job.pk}/run")
+    response = client.post(f"/api/jobs/{job.pk}/run", content_type="application/json")
 
     assert response.status_code == 403
     assert response.json()["detail"] == (

@@ -5,6 +5,7 @@ import type { JobTrigger } from '../src/types'
 import {
   authorizationHeader,
   eventOutcome,
+  parsePullRequest,
   parseRunsPerHour,
   receivesRequests,
   startedByLabel,
@@ -96,4 +97,11 @@ test('reads the runs per hour field', () => {
   assert.match(parseRunsPerHour('0', 60).problem, /at least 1/)
   assert.match(parseRunsPerHour('2.5', 60).problem, /whole number/)
   assert.match(parseRunsPerHour('61', 60).problem, /at most 60/)
+})
+
+test('reads a pull request number', () => {
+  assert.equal(parsePullRequest(' 42 '), 42)
+  assert.equal(parsePullRequest('#42'), 42)
+  for (const draft of ['', '0', '-1', '4.2', 'main', '99999999999'])
+    assert.equal(parsePullRequest(draft), null)
 })

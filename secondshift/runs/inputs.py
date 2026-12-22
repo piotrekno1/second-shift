@@ -32,6 +32,8 @@ class RunRequest:
     subject: str = ""
     # When it happened, if the sender says. Deliveries can arrive out of order.
     occurred_at: datetime | None = None
+    # Off when someone asked for a review without posting it.
+    comment: bool = True
 
 
 class HistoryFile(Record):
@@ -48,7 +50,7 @@ class HistoryFiles(Record):
 
 
 class PullRequestPayload(Record):
-    """The pull request that started a run, as its trigger payload holds it."""
+    """The pull request a run reviews, as its stored payload holds it."""
 
     number: int
     # The author's own text.

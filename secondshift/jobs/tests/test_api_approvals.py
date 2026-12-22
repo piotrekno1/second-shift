@@ -138,7 +138,7 @@ def test_a_removed_job_cannot_run_or_be_resumed(
     job.save(update_fields=["removed_at"])
     client.force_login(user)
 
-    run = client.post(f"/api/jobs/{job.pk}/run")
+    run = client.post(f"/api/jobs/{job.pk}/run", content_type="application/json")
     enabled = client.post(
         f"/api/jobs/{job.pk}/enabled",
         data=json.dumps({"enabled": True}),
@@ -284,7 +284,7 @@ def test_run_now_works_while_the_job_is_paused(
     Job.objects.filter(pk=job.pk).update(enabled=False)
     client.force_login(user)
 
-    response = client.post(f"/api/jobs/{job.pk}/run")
+    response = client.post(f"/api/jobs/{job.pk}/run", content_type="application/json")
 
     assert response.status_code == 200
     job.refresh_from_db()
@@ -307,7 +307,7 @@ def test_run_now_needs_an_enabled_repository(
     monkeypatch.setattr("secondshift.runs.services.enqueue_run", lambda run: None)
     client.force_login(user)
 
-    response = client.post(f"/api/jobs/{job.pk}/run")
+    response = client.post(f"/api/jobs/{job.pk}/run", content_type="application/json")
 
     assert response.status_code == 409
     assert response.json()["detail"] == "Enable the repository before running its jobs."
@@ -328,10 +328,12 @@ def test_run_now_refuses_while_a_run_is_active_and_names_it(
         "secondshift.runs.services.enqueue_run", lambda run: queued.append(run.pk)
     )
     client.force_login(user)
-    first = client.post(f"/api/jobs/{job.pk}/run").json()
+    first = client.post(
+        f"/api/jobs/{job.pk}/run", content_type="application/json"
+    ).json()
     Run.objects.filter(pk=first["id"]).update(status=status)
 
-    response = client.post(f"/api/jobs/{job.pk}/run")
+    response = client.post(f"/api/jobs/{job.pk}/run", content_type="application/json")
 
     assert response.status_code == 409
     assert response.json() == {
@@ -355,10 +357,12 @@ def test_run_now_works_again_once_the_last_run_finished(
     user, _, job = approval_setup
     monkeypatch.setattr("secondshift.runs.services.enqueue_run", lambda run: None)
     client.force_login(user)
-    first = client.post(f"/api/jobs/{job.pk}/run").json()
+    first = client.post(
+        f"/api/jobs/{job.pk}/run", content_type="application/json"
+    ).json()
     Run.objects.filter(pk=first["id"]).update(status=status)
 
-    response = client.post(f"/api/jobs/{job.pk}/run")
+    response = client.post(f"/api/jobs/{job.pk}/run", content_type="application/json")
 
     assert response.status_code == 200
     assert response.json()["id"] != first["id"]
@@ -410,7 +414,7 @@ def test_run_now_names_the_missing_model(
     monkeypatch.setattr("secondshift.runs.services.enqueue_run", lambda run: None)
     client.force_login(user)
 
-    response = client.post(f"/api/jobs/{job.pk}/run")
+    response = client.post(f"/api/jobs/{job.pk}/run", content_type="application/json")
 
     assert response.status_code == 409
     assert NOTHING_CHOSEN in response.json()["detail"]

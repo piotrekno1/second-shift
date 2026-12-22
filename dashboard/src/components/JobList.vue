@@ -6,6 +6,7 @@ import PageNotice from './PageNotice.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import JobAccessReview from './JobAccessReview.vue'
+import RunReviewDialog from './RunReviewDialog.vue'
 import ListRow from './ListRow.vue'
 import StatusPill from './StatusPill.vue'
 import { useAction } from '../composables/useAction'
@@ -15,6 +16,8 @@ import type { Job } from '../types'
 import { Action } from '../utils/permissions'
 import { REMOVED_JOB, runBlocker } from '../utils/readiness'
 import { ceilingSentence } from '../utils/spend'
+import { reviewsPullRequests } from '../utils/triggers'
+import type { RunNowResult } from '../services/runs'
 import {
   accessLabel,
   accessNeedsAction,
@@ -42,6 +45,8 @@ const app = useAppStore()
 const expandedJobId = ref<number | null>(props.review)
 const { running: action, error, run } = useAction()
 const { mutateAsync: startRun } = useStartJobRun()
+// The pull request job whose Run now is asking for a number.
+const reviewing = ref<Job | null>(null)
 const startedRun = ref<{ id: number; job: string; started: boolean } | null>(null)
 
 const jobGroups = computed(() => {
@@ -82,24 +87,36 @@ const NOTICE_MS = 6000
 let noticeTimer: number | undefined
 onBeforeUnmount(() => window.clearTimeout(noticeTimer))
 
-async function runNow(jobId: number): Promise<void> {
+async function runNow(job: Job): Promise<void> {
   startedRun.value = null
-  await run(`run-${jobId}`, async () => {
-    const started = await startRun(jobId)
-    // Stay on the list so several jobs can be started. Link to the run, which
-    // is the one still in progress when the job already had one.
-    const job = app.jobs.find((item) => item.id === jobId)?.name ?? 'the job'
-    startedRun.value = { id: started.id, job, started: started.started }
-    // The notice covers part of the page, so it goes away on its own.
-    window.clearTimeout(noticeTimer)
-    noticeTimer = window.setTimeout(() => {
-      startedRun.value = null
-    }, NOTICE_MS)
+  if (reviewsPullRequests(job)) {
+    reviewing.value = job
+    return
+  }
+  await run(`run-${job.id}`, async () => {
+    showStarted(job, await startRun({ jobId: job.id }))
   })
+}
+
+// Stay on the list so several jobs can be started. Link to the run, which
+// is the one still in progress when the job already had one.
+function showStarted(job: Job, started: RunNowResult): void {
+  startedRun.value = { id: started.id, job: job.name, started: started.started }
+  // The notice covers part of the page, so it goes away on its own.
+  window.clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => {
+    startedRun.value = null
+  }, NOTICE_MS)
 }
 </script>
 
 <template>
+  <RunReviewDialog
+    v-if="reviewing"
+    :job="reviewing"
+    @started="showStarted(reviewing, $event)"
+    @close="reviewing = null"
+  />
   <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
   <PageNotice
     v-if="startedRun"
@@ -230,7 +247,7 @@ async function runNow(jobId: number): Promise<void> {
               "
               :aria-busy="action === `run-${job.id}`"
               :disabled="action === `run-${job.id}` || Boolean(runBlockedBy(job))"
-              @click="runNow(job.id)"
+              @click="runNow(job)"
             >
               <AppIcon
                 :name="action === `run-${job.id}` ? 'loading' : 'play-outline'"

@@ -9,6 +9,7 @@ METADATA_READ = {"metadata": "read"}
 WRITE = {"contents": "write", "pull_requests": "write"}
 ISSUES_READ = {"issues": "read"}
 ISSUES_WRITE = {"issues": "write"}
+PULL_REQUESTS_READ = {"pull_requests": "read"}
 # Enough to read a pull request and comment on it, and nothing on issues.
 PULL_REQUESTS_WRITE = {"pull_requests": "write"}
 

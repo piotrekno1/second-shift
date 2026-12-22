@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TRIGGER_DISPLAY } from '../utils/triggers'
+import { reviewsPullRequests, TRIGGER_DISPLAY } from '../utils/triggers'
 import { workspacePath } from '../services/workspace'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
@@ -24,6 +24,8 @@ import { errorMessage } from '../services/api'
 import { useLiveRefresh } from '../composables/useLiveRefresh'
 import { jobQuery, useSaveJobLimits, useSetJobEnabled } from '../queries/jobs'
 import { useStartJobRun } from '../queries/runs'
+import type { RunNowResult } from '../services/runs'
+import RunReviewDialog from '../components/RunReviewDialog.vue'
 import { isRunActive } from '../utils/runStatus'
 import { useAppStore } from '../stores/app'
 import type { JobDetail } from '../types'
@@ -169,11 +171,21 @@ function asksToWrite(item: JobDetail): boolean {
   return item.open_pull_request || Boolean(item.open_issues) || item.comment_on_pull_request
 }
 
-async function runNow(): Promise<void> {
-  const started = await startRun(jobId).catch(() => null)
-  // Starting a run from its job means "show me this run". While one is
-  // still in progress, that is the run to show.
-  if (started) await router.push(workspacePath(`/runs/${started.id}`))
+const reviewing = ref(false)
+
+async function runNow(item: JobDetail): Promise<void> {
+  if (reviewsPullRequests(item)) {
+    reviewing.value = true
+    return
+  }
+  const started = await startRun({ jobId }).catch(() => null)
+  if (started) await showRun(started)
+}
+
+// Starting a run from its job means "show me this run". While one is
+// still in progress, that is the run to show.
+async function showRun(started: RunNowResult): Promise<void> {
+  await router.push(workspacePath(`/runs/${started.id}`))
 }
 
 onMounted(openFromLink)
@@ -218,12 +230,18 @@ useLiveRefresh(
           runNowTitle(job)
         "
         :loading="starting"
-        @click="runNow"
+        @click="runNow(job)"
       >
         <template #icon><AppIcon name="play" /></template>
       </Button>
     </PageHeader>
 
+    <RunReviewDialog
+      v-if="job && reviewing"
+      :job="job"
+      @started="showRun"
+      @close="reviewing = false"
+    />
     <EmptyState v-if="loading" panel icon="loading" title="Loading job" />
     <EmptyState
       v-else-if="!job"

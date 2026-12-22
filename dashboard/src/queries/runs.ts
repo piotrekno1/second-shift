@@ -1,7 +1,7 @@
 import { defineQueryOptions, useMutation, useQueryCache, type QueryCache } from '@pinia/colada'
 
 import { api, data } from '../services/api'
-import { startJobRun } from '../services/runs'
+import { startJobRun, type RequestedReview } from '../services/runs'
 import type { Run, RunFileName, RunPage, RunQuery } from '../types'
 import { Root, runsChanged } from './changes'
 
@@ -67,7 +67,8 @@ export const runFileQuery = defineQueryOptions(
 export function useStartJobRun() {
   const cache = useQueryCache()
   return useMutation({
-    mutation: (jobId: number) => startJobRun(jobId),
+    mutation: ({ jobId, review }: { jobId: number; review?: RequestedReview }) =>
+      startJobRun(jobId, review),
     onSettled: () => runsChanged(cache),
   })
 }

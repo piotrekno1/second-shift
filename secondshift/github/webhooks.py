@@ -26,6 +26,8 @@ class InvalidPullRequestEvent(GitHubError):
 
 
 class GitHubPullRequest(BaseModel):
+    """A pull request, as events and the REST API both describe it."""
+
     author: str = Field(validation_alias=AliasPath("user", "login"))
     draft: bool = Field(strict=True)
     title: str

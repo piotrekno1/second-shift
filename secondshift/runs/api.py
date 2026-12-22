@@ -22,6 +22,7 @@ from secondshift.runs.schemas import (
     RunFileName,
     RunInProgressSchema,
     RunListQuery,
+    RunNowSchema,
     RunPageSchema,
     RunSchema,
     ScheduledSkillSchema,
@@ -205,12 +206,18 @@ def run_saved_file(request: HttpRequest, run_id: int, name: str) -> FileResponse
 
 @router.post("/jobs/{job_id}/run", response={200: RunSchema, 409: RunInProgressSchema})
 def run_job(
-    request: HttpRequest, job_id: int
+    request: HttpRequest, job_id: int, payload: RunNowSchema | None = None
 ) -> RunSchema | Status[RunInProgressSchema]:
+    payload = payload or RunNowSchema()
     job = job_for_request(request, job_id)
     require(request, Action.RUN_JOBS)
     try:
-        run = start_manual_run(job, submitted_by=request.user)
+        run = start_manual_run(
+            job,
+            submitted_by=request.user,
+            pull_request=payload.pull_request,
+            comment=payload.comment,
+        )
     except RunInProgress as error:
         return Status(409, RunInProgressSchema(detail=str(error), run_id=error.run.pk))
     except RunRefused as error:

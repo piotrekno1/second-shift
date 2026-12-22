@@ -238,11 +238,15 @@ def test_a_created_run_keeps_its_limits(
 ) -> None:
     monkeypatch.setattr("secondshift.runs.services.enqueue_run", lambda run: None)
     client.force_login(workspace_owner(job.workspace))
-    first = client.post(f"/api/jobs/{job.pk}/run").json()
+    first = client.post(
+        f"/api/jobs/{job.pk}/run", content_type="application/json"
+    ).json()
     Run.objects.filter(pk=first["id"]).update(status=Run.Status.SUCCEEDED)
 
     post(client, f"/api/jobs/{job.pk}/limits", {"token_budget": 6_000_000})
-    second = client.post(f"/api/jobs/{job.pk}/run").json()
+    second = client.post(
+        f"/api/jobs/{job.pk}/run", content_type="application/json"
+    ).json()
 
     assert first["token_budget"] == 2_000_000
     assert second["token_budget"] == 6_000_000

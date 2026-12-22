@@ -31,6 +31,11 @@ class JobArguments(ToolArguments):
     job_id: int
 
 
+class RunJobArguments(JobArguments):
+    pull_request: int | None = Field(None, gt=0)
+    comment: bool = False
+
+
 class RunArguments(ToolArguments):
     run_id: int
 

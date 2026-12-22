@@ -8,11 +8,17 @@ export interface RunNowResult {
   started: boolean
 }
 
+/** The pull request to review, and whether to post the review on it. */
+export interface RequestedReview {
+  pull_request?: number
+  comment: boolean
+}
+
 /** Run now. While the job has an unfinished run, that run is returned instead. */
-export async function startJobRun(jobId: number): Promise<RunNowResult> {
+export async function startJobRun(jobId: number, review?: RequestedReview): Promise<RunNowResult> {
   try {
     const run = await data(
-      api.POST('/api/jobs/{job_id}/run', { params: { path: { job_id: jobId } } }),
+      api.POST('/api/jobs/{job_id}/run', { params: { path: { job_id: jobId } }, body: review }),
     )
     return { id: run.id, started: true }
   } catch (error) {

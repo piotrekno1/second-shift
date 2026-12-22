@@ -14,7 +14,7 @@ from secondshift.connections.github import shows_attribution
 from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
 from secondshift.github.issues import app_comment, comment_on_issue, edit_comment
-from secondshift.github.pulls import pull_request_state
+from secondshift.github.pulls import read_pull_request
 from secondshift.repositories.github.access import GitHubAccess, github_access
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.runs.artifacts import read_text
@@ -83,10 +83,10 @@ def comment_body(run: Run, pull_request: PullRequestPayload) -> str:
 
 def outdated(access: GitHubAccess, pull_request: PullRequestPayload) -> str:
     """Why the review no longer fits the pull request, or an empty string."""
-    state = pull_request_state(access.token, access.full_name, pull_request.number)
-    if not state.open:
+    current = read_pull_request(access.token, access.full_name, pull_request.number)
+    if current.state != "open":
         return "The pull request is no longer open."
-    if state.head_sha != pull_request.head_sha:
+    if current.head_sha != pull_request.head_sha:
         return "The pull request has newer commits than the reviewed one."
     return ""
 

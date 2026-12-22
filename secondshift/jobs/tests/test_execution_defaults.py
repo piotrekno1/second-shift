@@ -326,7 +326,9 @@ def test_run_refusal_reports_the_actual_agent_blocker(
         model_workspace(run)
         expected = NOTHING_CHOSEN
     client.force_login(owner)
-    response = client.post(f"/api/jobs/{run.job_id}/run")
+    response = client.post(
+        f"/api/jobs/{run.job_id}/run", content_type="application/json"
+    )
     assert response.status_code == 409
     assert response.json()["detail"] == expected
 

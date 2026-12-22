@@ -17,6 +17,9 @@ also hold the notes for alphas, betas and release candidates.
   keeps one comment and updates it after each push. A review of an older commit
   is not posted. An owner turns on **GitHub writes** for the repository,
   and the GitHub App needs Pull requests write access. ([#656](https://github.com/piotrekno1/second-shift/issues/656))
+- **Run now** on a pull request job asks for a pull request number and reviews its
+  latest commit. The review stays in SecondShift unless you choose to post it.
+  `run_job` over MCP takes `pull_request` and `comment`. ([#691](https://github.com/piotrekno1/second-shift/issues/691))
 - A trigger request that arrives while its job is running now waits and starts
   when the job is free, instead of being refused. Each pull request waits with
   its latest commit, and a push stops the review of the commit before it. Set
