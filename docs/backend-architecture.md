@@ -306,9 +306,9 @@ are squashed into one per app.
 `connections` has a second one, because it and `workspaces` refer to each
 other. Each lists the migrations it replaces, so a database from 0.1.0b17
 counts them as applied and a new database runs only these. A database from
-an older beta upgrades to 0.1.0b17 first. `migrate` refuses a database that
-applied only part of what a squashed migration replaces, because Django
-would otherwise skip or half-apply it.
+an older beta must upgrade to 0.1.0b17 and run `migrate` there first.
+`migrate` does not check for this, and Django would skip or half-apply the
+squashed migrations.
 
 For a new control-plane database, run `python manage.py migrate`. For a new
 runner database, use the runner's settings:
