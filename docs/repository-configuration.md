@@ -507,8 +507,9 @@ jobs:
 ```
 
 The repository must be connected through the GitHub App. A personal access token
-does not work. Follow the [GitHub App webhook setup](github-app.md#receive-pull-request-events),
-once for the server. The job needs no other setup, and its page says if
+does not work. An App [created from the dashboard](github-app.md#create-the-app) is
+ready. For one set up by hand, follow the
+[webhook setup](github-app.md#receive-pull-request-events) once for the server. The job needs no other setup, and its page says if
 something is missing. A signed event can start a run when a same-repository pull request targeting the followed
 branch is opened, reopened, marked ready, or updated with new commits.
 Drafts, forks, and the App's own activity are ignored.

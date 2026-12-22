@@ -94,6 +94,18 @@ class GitHubAvailableRepositorySchema(Schema):
     default_branch: str
 
 
+class GitHubAppCreateSchema(Schema):
+    # Empty for the person's own account.
+    organization: str = Field(default="", pattern=r"^[A-Za-z0-9-]{0,39}$")
+
+
+class GitHubAppFormSchema(Schema):
+    """What the browser posts to GitHub to propose the App."""
+
+    url: str
+    manifest: str
+
+
 class GitHubAppStatusSchema(Schema):
     configured: bool
     error: str

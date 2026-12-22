@@ -128,6 +128,10 @@ of these sandbox choices.
 
 ## GitHub App repository access
 
+You need these only for an App you registered by hand. The dashboard can
+[create the App](github-app.md#create-the-app) and keep its credentials in the
+database. Settings win over it.
+
 Set these together in **web and worker only**, or in the checkout's `.env` for
 process-compose development. They are separate from GitHub sign-in. Without
 them, owners can still connect repositories with a

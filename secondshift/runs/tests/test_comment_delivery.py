@@ -9,6 +9,7 @@ from django.utils import timezone
 from secondshift.connections.models import Connection
 from secondshift.connections.tests.factories import connect_model
 from secondshift.github.errors import GitHubError
+from secondshift.github.tests.factories import configure_app
 from secondshift.github.webhooks import GitHubPullRequest
 from secondshift.jobs.models import Job
 from secondshift.repositories.github.access import GitHubAccess
@@ -87,7 +88,7 @@ def url(key: int) -> str:
 
 @pytest.fixture
 def github(monkeypatch: pytest.MonkeyPatch, settings: Any) -> GitHub:
-    settings.GITHUB_APP_ID = "42"
+    configure_app(settings, app_id="42")
     fake = GitHub()
     monkeypatch.setattr(comment_delivery, "github_access", fake.access)
     monkeypatch.setattr(comment_delivery, "read_pull_request", fake.read)

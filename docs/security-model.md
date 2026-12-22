@@ -90,6 +90,7 @@ All credentials are encrypted in the database with `SECONDSHIFT_ENCRYPTION_KEY`.
 | MCP and API credentials | The worker or gateway, inside the broker call | The sandbox, the model, audit events |
 | OAuth refresh tokens | The worker, when a token expires | The sandbox, the model |
 | Webhook URL | The worker, when delivering | The sandbox, the model |
+| GitHub App key and secrets | The web app and worker, to make short-lived tokens and check events | The sandbox, the model, API responses, the runner |
 | Webhook trigger secret | The web app, to check a request | The sandbox, the model. Shown once |
 | Gateway run token | Held by the built-in agent for one model call | The sandbox. Only its hash is stored |
 | Subscription login | The control plane, to seal it for the runner. The runner, for its agent container | The sandbox, plans, logs, API responses |

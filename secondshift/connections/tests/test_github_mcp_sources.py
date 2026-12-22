@@ -19,6 +19,7 @@ from secondshift.connections.models import Connection
 from secondshift.connections.repository_ref import RepositoryRef
 from secondshift.connections.serialization import serialize_connection
 from secondshift.github import app, credentials
+from secondshift.github.tests.factories import APP, configure_app
 from secondshift.workspaces.models import Workspace
 
 PAT = "github_pat_" + "a" * 40
@@ -187,12 +188,13 @@ def test_a_call_uses_the_repository_token_and_redacts_it(
 
 
 def test_an_app_repository_gets_a_token_for_it_alone(
-    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch, settings: Any
 ) -> None:
+    configure_app(settings)
     source = app_source(workspace)
     repo = repository(workspace, source)
     monkeypatch.setattr(
-        app, "installation_permissions", lambda installation: {"contents": "read"}
+        app, "installation_permissions", lambda app, installation: {"contents": "read"}
     )
     mint = Mock(return_value="ghs_minted")
     monkeypatch.setattr(app, "installation_token", mint)
@@ -200,14 +202,14 @@ def test_an_app_repository_gets_a_token_for_it_alone(
     assert github_mcp.github_source_token(repo) == "ghs_minted"
 
     # Only the permissions the installation granted, and read access only.
-    mint.assert_called_once_with("42", 7, {"contents": "read"})
+    mint.assert_called_once_with(APP, "42", 7, {"contents": "read"})
 
 
 def test_app_tokens_never_ask_for_write_access(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         app,
         "installation_permissions",
-        lambda installation: {
+        lambda app, installation: {
             "contents": "write",
             "pull_requests": "write",
             "actions": "read",
@@ -218,10 +220,10 @@ def test_app_tokens_never_ask_for_write_access(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(app, "installation_token", mint)
 
     credentials.read_token_for(
-        credentials.AppInstallation("42"), 7, github_mcp.GITHUB_TOOL_PERMISSIONS
+        credentials.AppInstallation(APP, "42"), 7, github_mcp.GITHUB_TOOL_PERMISSIONS
     )
 
-    assert mint.call_args.args[2] == {
+    assert mint.call_args.args[3] == {
         "contents": "read",
         "pull_requests": "read",
         "actions": "read",

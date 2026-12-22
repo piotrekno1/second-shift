@@ -1,17 +1,13 @@
 """Links to a run's page, and what SecondShift does to text it puts on GitHub."""
 
-import ipaddress
 import re
-from urllib.parse import urlsplit
-
-from django.conf import settings
 
 from secondshift.runner_protocol.sandbox import (
     SANDBOX_PULL_REQUEST_DIR,
     SANDBOX_WORKSPACE_DIR,
 )
 from secondshift.runs.models import Run
-from secondshift.workspaces.links import workspace_url
+from secondshift.workspaces.links import reachable_from_github, workspace_url
 
 # A Markdown link to a repository file in the sandbox, such as
 # [a.py](/workspace/a.py:3).
@@ -24,18 +20,6 @@ SANDBOX_LINK = re.compile(
 
 def run_url(run: Run) -> str:
     return workspace_url(run.task.repository.workspace.slug, f"/runs/{run.pk}")
-
-
-def reachable_from_github() -> bool:
-    """False when the dashboard runs on this machine only, like localhost."""
-    host = urlsplit(settings.FRONTEND_URL).hostname or ""
-    if host == "localhost" or host.endswith(".localhost"):
-        return False
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return True
-    return not (address.is_loopback or address.is_unspecified)
 
 
 def run_reference(run: Run) -> str:

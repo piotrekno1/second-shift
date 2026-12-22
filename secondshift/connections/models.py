@@ -8,6 +8,7 @@ from django.db import models
 from django.utils import timezone
 from encrypted_model_fields.fields import EncryptedTextField
 
+from secondshift.github.app import AppCredentials
 from secondshift.workspaces.models import Workspace
 
 # Where a connection's metadata keeps its latest check. See checks.py.
@@ -254,3 +255,39 @@ class AgentCredentialCleanup(models.Model):
 
     def __str__(self) -> str:
         return f"Runner cleanup for {self.credential_key.hex}"
+
+
+class GitHubApp(models.Model):
+    """The GitHub App created in the dashboard. It serves the whole server.
+
+    The SECONDSHIFT_GITHUB_APP_* settings win over it.
+    """
+
+    # Every row takes this ID, so there is never a second one.
+    ONLY_ID = 1
+
+    app_id = models.CharField(max_length=40)
+    slug = models.CharField(max_length=200)
+    client_id = models.CharField(max_length=200)
+    client_secret = EncryptedTextField()
+    private_key = EncryptedTextField()
+    # Empty when the App was created without a webhook.
+    webhook_secret = EncryptedTextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "GitHub App"
+
+    def __str__(self) -> str:
+        return self.slug
+
+    @property
+    def credentials(self) -> AppCredentials:
+        return AppCredentials(
+            app_id=self.app_id,
+            slug=self.slug,
+            client_id=self.client_id,
+            client_secret=self.client_secret,
+            private_key=self.private_key,
+            webhook_secret=self.webhook_secret,
+        )

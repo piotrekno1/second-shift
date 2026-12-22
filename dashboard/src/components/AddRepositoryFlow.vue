@@ -10,6 +10,7 @@ import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import AppIcon from './AppIcon.vue'
 import DocsLink from './DocsLink.vue'
+import GitHubAppForm from './GitHubAppForm.vue'
 import GitHubTokenForm from './GitHubTokenForm.vue'
 import LocalDirectoryPicker from './LocalDirectoryPicker.vue'
 import SearchInput from './SearchInput.vue'
@@ -74,8 +75,8 @@ const source = ref<Source | undefined>(
 // GitHub: connect once, then pick from a list.
 const connectingAnother = ref(route.query.connect === '1')
 const showConnect = computed(() => !githubConnected.value || connectingAnother.value)
-// The token form is long, so it opens on request. Without a GitHub App it is the only way.
-const useToken = ref(!githubConfigured.value)
+// The token form is long, so it opens on request.
+const useToken = ref(false)
 // Connected, but GitHub refused to list anything, so the list cannot help.
 const githubBroken = computed(
   () => Boolean(githubError.value) && !githubSources.value.length && !githubLoading.value,
@@ -221,29 +222,26 @@ function chooseDirectory(path: string): void {
             <template #icon><AppIcon name="github" /></template>
           </Button>
         </div>
-        <div v-else class="add-repository-option">
+        <div v-else class="add-repository-option open">
           <div>
-            <strong>GitHub App</strong
+            <strong>GitHub App <span class="mcp-flag ok">Recommended</span></strong
             ><span
-              >Not configured on this server.
-              <DocsLink :page="DocsPage.GitHubAccess" section="register-the-app"
-                >Setup guide</DocsLink
-              >
-              ·
-              <DocsLink :page="DocsPage.EnvironmentVariables" section="github-app-repository-access"
-                >Configuration</DocsLink
+              >Create one for this server. GitHub opens with everything filled in. Without an
+              organization, it belongs to your own account.
+              <DocsLink :page="DocsPage.GitHubAccess" section="create-the-app"
+                >How it works</DocsLink
               ></span
             >
           </div>
+          <GitHubAppForm />
         </div>
         <div class="add-repository-option" :class="{ open: useToken }">
           <div>
             <strong>Personal access token</strong
-            ><span>{{
-              githubConfigured
-                ? 'For an organization where you cannot install apps. Stored encrypted.'
-                : 'A fine-grained token. Stored encrypted.'
-            }}</span>
+            ><span
+              >For an organization where you cannot install apps. New pull requests cannot start
+              jobs with a token.</span
+            >
           </div>
           <Button
             v-if="!useToken"

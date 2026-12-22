@@ -14,6 +14,7 @@ from django.utils import timezone
 from secondshift.connections.models import Connection
 from secondshift.github import repos, rest
 from secondshift.github.errors import GitHubError
+from secondshift.github.tests.factories import configure_app
 from secondshift.jobs import autosync, repository_sync
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.jobs.tests.factories import make_job
@@ -53,11 +54,7 @@ def add_and_sync(
 
 @pytest.fixture
 def app_settings(settings: Any) -> Any:
-    settings.GITHUB_APP_ID = "123"
-    settings.GITHUB_APP_SLUG = "secondshift-test"
-    settings.GITHUB_APP_CLIENT_ID = "client"
-    settings.GITHUB_APP_CLIENT_SECRET = "secret"
-    settings.GITHUB_APP_PRIVATE_KEY = "configured-key"
+    configure_app(settings)
     return settings
 
 
@@ -69,7 +66,7 @@ def owner_client(workspace: Any) -> Any:
 
 
 @pytest.fixture
-def source_connection(workspace: Any) -> Any:
+def source_connection(workspace: Any, app_settings: Any) -> Any:
     return Connection.objects.create(
         workspace=workspace,
         provider=Connection.Provider.GITHUB,
@@ -80,6 +77,9 @@ def source_connection(workspace: Any) -> Any:
     )
 
 
+EXPIRED_URL = "/repositories/new?source=github&problem=expired"
+
+
 def test_start_is_owner_only_and_callback_rejects_forgery(
     owner_client: Any, workspace: Any, app_settings: Any
 ) -> None:
@@ -87,12 +87,8 @@ def test_start_is_owner_only_and_callback_rejects_forgery(
     assert response.status_code == 302
     state = parse_qs(urlparse(response.url).query)["state"][0]
     assert state
-    assert (
-        owner_client.get(
-            "/github/callback/", {"state": "forged", "installation_id": "999"}
-        ).status_code
-        == 400
-    )
+    forged = {"state": "forged", "installation_id": "999"}
+    assert owner_client.get("/github/callback/", forged).url == EXPIRED_URL
     membership = workspace.memberships.get()
     membership.role = WorkspaceMembership.Role.ADMIN
     membership.save()
@@ -125,12 +121,8 @@ def test_callback_links_only_verified_installations(
     assert connection.external_account_id == "42"
     assert connection.kind == Connection.Kind.SOURCE
     assert connection.access_token == ""
-    assert (
-        owner_client.get(
-            "/github/callback/", {"state": state, "code": "code"}
-        ).status_code
-        == 400
-    )
+    again = owner_client.get("/github/callback/", {"state": state, "code": "code"})
+    assert again.url == EXPIRED_URL
 
 
 def test_callback_expiry_and_workspace_binding(
@@ -139,15 +131,11 @@ def test_callback_expiry_and_workspace_binding(
     owner_client.get("/github/connect/")
     session = owner_client.session
     pending = session[STATE_KEY]
-    pending["time"] = time.time() - 601
+    pending["time"] = time.time() - 3601
     session[STATE_KEY] = pending
     session.save()
-    assert (
-        owner_client.get(
-            "/github/callback/", {"state": pending["state"], "code": "code"}
-        ).status_code
-        == 400
-    )
+    answer = {"state": pending["state"], "code": "code"}
+    assert owner_client.get("/github/callback/", answer).url == EXPIRED_URL
 
 
 def test_callback_adds_to_the_workspace_the_flow_started_in(
@@ -194,7 +182,7 @@ def test_available_repositories_enforces_workspace(
 ) -> None:
     monkeypatch.setattr(
         "secondshift.repositories.github.sync.installation_repositories",
-        lambda installation: [
+        lambda app, installation: [
             {"id": 7, "full_name": "owner/project", "default_branch": "main"}
         ],
     )

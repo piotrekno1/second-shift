@@ -10,6 +10,7 @@ from django.utils import timezone
 from secondshift.connections.models import Connection
 from secondshift.github import app, permissions
 from secondshift.github.errors import GitHubError
+from secondshift.github.tests.factories import configure_app
 from secondshift.github.tokens import TokenOwner
 from secondshift.repositories.github import check as github_check
 from secondshift.repositories.github.access import GitHubAccess
@@ -24,11 +25,7 @@ SETTINGS_URL = "https://github.com/settings/installations/42"
 @pytest.fixture(autouse=True)
 def app_settings(settings: Any) -> Any:
     """CI has no App credentials. Tests that need none blank them again."""
-    settings.GITHUB_APP_ID = "123"
-    settings.GITHUB_APP_SLUG = "secondshift-test"
-    settings.GITHUB_APP_CLIENT_ID = "client"
-    settings.GITHUB_APP_CLIENT_SECRET = "secret"
-    settings.GITHUB_APP_PRIVATE_KEY = "configured-key"
+    configure_app(settings)
     return settings
 
 

@@ -1,31 +1,39 @@
 """Browser authorization verifies installations with the authorizing user's token."""
 
-import secrets
-import time
+import logging
+from urllib.parse import urlencode
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect
-from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from secondshift.connections.github import link_installations
+from secondshift.connections.github_app import github_app
 from secondshift.github import installations
-from secondshift.github.app import configured
+from secondshift.github.app_manifest import created_app
 from secondshift.github.errors import GitHubError
+from secondshift.repositories.github import state
+from secondshift.repositories.github.app_setup import (
+    APP_STATE_KEY,
+    callback_url,
+    keep_app,
+)
 from secondshift.workspaces.access import (
     AccessDenied,
     Action,
     WorkspaceNotFound,
     require,
-    select_workspace,
 )
 from secondshift.workspaces.links import workspace_path
 from secondshift.workspaces.models import Workspace
 
 STATE_KEY = "secondshift.github_installation"
+# Without a workspace, the dashboard opens it in the tab's own.
+ADD_REPOSITORY_PAGE = "/repositories/new"
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -38,70 +46,79 @@ def github_start(request: HttpRequest) -> HttpResponse:
         raise Http404 from error
     except AccessDenied as error:
         raise PermissionDenied(str(error)) from error
-    if not configured():
+    app = github_app()
+    if app is None:
         return redirect(added_from_github(workspace))
-    state = secrets.token_urlsafe(32)
-    request.session[STATE_KEY] = {
-        "state": state,
-        "workspace": workspace.pk,
-        "time": time.time(),
-    }
+    new_state = state.start(request, STATE_KEY, workspace)
     if request.GET.get("install"):
-        return redirect(installations.installation_url(state))
-    return redirect(installations.authorization_url(state, callback_url()))
+        return redirect(installations.installation_url(app, new_state))
+    return redirect(installations.authorization_url(app, new_state, callback_url()))
+
+
+@login_required
+@require_GET
+def github_app_created(request: HttpRequest) -> HttpResponse:
+    """GitHub sends the person here with a code for the App they just created."""
+    if not state.returned(request, APP_STATE_KEY):
+        return back_with(state.Problem.EXPIRED)
+    del request.session[APP_STATE_KEY]
+    try:
+        workspace = require(request, Action.ADD_GITHUB_REPOSITORIES)
+        app = created_app(request.GET.get("code", ""))
+    except AccessDenied as error:
+        raise PermissionDenied(str(error)) from error
+    except GitHubError:
+        return back_with(state.Problem.APP_NOT_CREATED)
+    if not keep_app(app):
+        return back_with(state.Problem.APP_EXISTS)
+    # Straight on to installing it, which also picks the repositories.
+    return redirect(
+        installations.installation_url(app, state.start(request, STATE_KEY, workspace))
+    )
 
 
 @login_required
 @require_GET
 def github_callback(request: HttpRequest) -> HttpResponse:
-    pending = request.session.get(STATE_KEY, {})
-    state = request.GET.get("state", "")
-    if (
-        not state
-        or not secrets.compare_digest(state, pending.get("state", ""))
-        or time.time() - pending.get("time", 0) > 600
-        # GitHub's redirect names no workspace: use the one the flow started in.
-        or select_workspace(request, pending.get("workspace", 0)) is None
-    ):
-        return HttpResponseBadRequest(
-            "GitHub authorization expired or does not match this workspace."
-        )
+    if request.GET.get("setup_action") == "request":
+        # An organization's owner gets the request. Nothing is linked yet.
+        return back_with(state.Problem.NEEDS_APPROVAL)
+    app = github_app()
+    if app is None or not state.returned(request, STATE_KEY):
+        return back_with(state.Problem.EXPIRED)
     try:
         workspace = require(request, Action.ADD_GITHUB_REPOSITORIES)
     except AccessDenied as error:
         raise PermissionDenied(str(error)) from error
-    if request.GET.get("setup_action") == "request":
-        request.session.pop(STATE_KEY, None)
-        return HttpResponseBadRequest(
-            "Your organization must approve the GitHub App installation. Connect again after approval."
-        )
     if request.GET.get("error"):
         request.session.pop(STATE_KEY, None)
-        return HttpResponseBadRequest("GitHub authorization was cancelled.")
+        return back_with(state.Problem.CANCELLED)
     code = request.GET.get("code", "")
     if not code:
         # Installations that already exist still require user authorization.
-        return redirect(installations.authorization_url(state, callback_url()))
+        return redirect(
+            installations.authorization_url(app, request.GET["state"], callback_url())
+        )
     request.session.pop(STATE_KEY, None)
     try:
-        token = installations.user_token(code, callback_url())
-        if not link_installations(workspace, installations.user_installations(token)):
-            state = secrets.token_urlsafe(32)
-            request.session[STATE_KEY] = {
-                "state": state,
-                "workspace": workspace.pk,
-                "time": time.time(),
-            }
-            return redirect(installations.installation_url(state))
+        token = installations.user_token(app, code, callback_url())
+        installed = installations.user_installations(app, token)
+        if not link_installations(workspace, installed):
+            new_state = state.start(request, STATE_KEY, workspace)
+            return redirect(installations.installation_url(app, new_state))
     except GitHubError as error:
-        return HttpResponseBadRequest(str(error))
+        # These messages never contain a code or token.
+        logger.warning("connecting GitHub failed: %s", error)
+        return back_with(state.Problem.FAILED)
     return redirect(added_from_github(workspace))
 
 
 def added_from_github(workspace: Workspace) -> str:
     """The dashboard's Add repository page, back in the workspace."""
-    return workspace_path(workspace.slug, "/repositories/new?source=github")
+    return workspace_path(workspace.slug, f"{ADD_REPOSITORY_PAGE}?source=github")
 
 
-def callback_url() -> str:
-    return settings.FRONTEND_URL.rstrip("/") + reverse("github-callback")
+def back_with(problem: state.Problem) -> HttpResponse:
+    """The Add repository page, saying what went wrong on GitHub."""
+    query = urlencode({"source": "github", "problem": problem})
+    return redirect(f"{ADD_REPOSITORY_PAGE}?{query}")

@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from secondshift.connections.dao import connected_github_sources
-from secondshift.connections.github import connection_source, usable_source
+from secondshift.connections.github import can_check, connection_source
 from secondshift.connections.models import Connection
 from secondshift.github import credentials, repos
-from secondshift.github.app import configured, installation_repositories
+from secondshift.github.app import installation_repositories
 from secondshift.github.errors import GitHubError
 from secondshift.github.git import authenticated_git
 from secondshift.github.identity import clone_url
@@ -114,7 +114,7 @@ def source_repositories(connection: Connection) -> list[dict]:
     """What a source connection can import, as GitHub lists it."""
     source = connection_source(connection)
     if isinstance(source, credentials.AppInstallation):
-        return installation_repositories(source.installation_id)
+        return installation_repositories(source.app, source.installation_id)
     return repos.token_repositories(source.token)
 
 
@@ -124,10 +124,7 @@ def available_github_sources(
     available = []
     errors = []
     for connection in connected_github_sources(workspace.pk):
-        if not usable_source(connection) or (
-            connection.auth_strategy == Connection.AuthStrategy.MANAGED
-            and not configured()
-        ):
+        if not can_check(connection):
             continue
         try:
             repositories = source_repositories(connection)

@@ -8,9 +8,8 @@ sandbox or the model.
 
 import logging
 
-from django.conf import settings
-
 from secondshift.connections.github import shows_attribution
+from secondshift.connections.github_app import github_app
 from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
 from secondshift.github.issues import app_comment, comment_on_issue, edit_comment
@@ -99,10 +98,13 @@ def post_comment(
     The comment is looked up on GitHub each time. One whose reply was lost is
     found there too, so a retry never posts it twice.
     """
+    app = github_app()
+    if app is None:
+        raise GitHubError("Commenting needs the server's GitHub App.")
     token, full_name, number = access.token, access.full_name, pull_request.number
     body = comment_body(run, pull_request)
     existing = app_comment(
-        token, full_name, number, int(settings.GITHUB_APP_ID), comment_marker(run)
+        token, full_name, number, int(app.app_id), comment_marker(run)
     )
     if existing is not None:
         url = edit_comment(token, full_name, existing, body)

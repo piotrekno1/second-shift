@@ -13,8 +13,8 @@ from django.conf import settings
 
 from secondshift.connections.dao import has_github_token_sources
 from secondshift.connections.github import can_check
+from secondshift.connections.github_app import configured
 from secondshift.github import repos
-from secondshift.github.app import configured
 from secondshift.github.errors import GitHubError
 from secondshift.repositories.dao import (
     repositories_to_sync,

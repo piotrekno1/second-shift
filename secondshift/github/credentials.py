@@ -18,6 +18,7 @@ PULL_REQUESTS_WRITE = {"pull_requests": "write"}
 class AppInstallation:
     """A GitHub App installation. Each token is minted for one request."""
 
+    app: app.AppCredentials
     installation_id: str
 
 
@@ -41,7 +42,9 @@ def token_for(
     """
     if isinstance(source, PersonalToken):
         return source.token
-    return app.installation_token(source.installation_id, repository_id, permissions)
+    return app.installation_token(
+        source.app, source.installation_id, repository_id, permissions
+    )
 
 
 def read_token_for(
@@ -55,10 +58,10 @@ def read_token_for(
     """
     if isinstance(source, PersonalToken):
         return source.token
-    granted = app.installation_permissions(source.installation_id)
+    granted = app.installation_permissions(source.app, source.installation_id)
     permissions = {
         name: "read" for name in wanted if granted.get(name) in {"read", "write"}
     }
     return app.installation_token(
-        source.installation_id, repository_id, permissions or METADATA_READ
+        source.app, source.installation_id, repository_id, permissions or METADATA_READ
     )

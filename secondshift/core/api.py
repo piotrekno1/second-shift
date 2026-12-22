@@ -6,6 +6,7 @@ from ninja.security import django_auth
 
 from secondshift.connections.dao import connected_count
 from secondshift.connections.execution import execution_status
+from secondshift.connections.github_app import configured as github_app_configured
 from secondshift.core.schemas import (
     FailingJobSchema,
     OnboardingRunSchema,
@@ -14,7 +15,6 @@ from secondshift.core.schemas import (
     SpendReportSchema,
     UserSchema,
 )
-from secondshift.github.app import configured as github_app_configured
 from secondshift.jobs.access import job_for_request
 from secondshift.jobs.dao import enabled_job_count
 from secondshift.repositories.access import repository_for_request
