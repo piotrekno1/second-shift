@@ -110,6 +110,7 @@ const needStatus: Record<CapabilityNeed['status'], { label: string; pill: string
     missing: { label: 'Not connected', pill: 'pending', icon: 'link-variant-off' },
     unavailable: { label: 'Needs attention', pill: 'failed', icon: 'alert-outline' },
     needs_approval: { label: 'Awaiting approval', pill: 'pending', icon: 'shield-alert-outline' },
+    denied: { label: 'Denied', pill: 'denied', icon: 'cancel' },
     ready: { label: 'Ready', pill: 'connected', icon: 'check' },
   }
 const kindIcon: Record<string, string> = {
@@ -244,12 +245,16 @@ function needJobLabel(need: CapabilityNeed, job: CapabilityNeed['jobs'][number])
   return same > 1 ? `${job.job_name} (${job.repository})` : job.job_name
 }
 
-const openNeeds = computed(() => app.needs.filter((need) => need.status !== 'ready'))
+// A denied binding was decided on, so there is nothing left to set up.
+const openNeeds = computed(() =>
+  app.needs.filter((need) => need.status !== 'ready' && need.status !== 'denied'),
+)
 // What blocks a job comes first: broken, then missing, then waiting on approval. Optional last.
 const SETUP_ORDER: Record<CapabilityNeed['status'], number> = {
   unavailable: 0,
   missing: 1,
   needs_approval: 2,
+  denied: 3,
   ready: 3,
 }
 const setupNeeds = computed(() =>
@@ -277,11 +282,11 @@ const needGroups = computed(() =>
   ].filter((group) => group.needs.length),
 )
 
-/** Ready bindings this connection serves, so the page says it once, on the connection. */
+/** Ready bindings this connection serves, with the jobs that were approved. */
 function servedBindings(connection: Connection): CapabilityNeed[] {
-  return app.needs.filter(
-    (need) => need.status === 'ready' && need.connection?.id === connection.id,
-  )
+  return app.needs
+    .filter((need) => need.status === 'ready' && need.connection?.id === connection.id)
+    .map((need) => ({ ...need, jobs: need.jobs.filter((job) => job.grant_status === 'approved') }))
 }
 
 async function tokenReplaced(connection: Connection): Promise<void> {
@@ -305,7 +310,8 @@ const connectionsSubtitle = computed(() => {
   // An empty list says so itself.
   if (!connections.value.length && !app.needs.length) return undefined
   const total = countLabel(connections.value.length, 'connection')
-  return app.needs.length ? `${total} · every job has what it needs` : total
+  const denied = app.needs.some((need) => need.jobs.some((job) => job.grant_status === 'denied'))
+  return app.needs.length && !denied ? `${total} · every job has what it needs` : total
 })
 
 function isOpen(form: OpenForm): boolean {

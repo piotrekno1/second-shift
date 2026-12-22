@@ -202,7 +202,7 @@ class NeedSchema(Schema):
     kind: str
     required: bool
     requested_tools: list[str]
-    status: Literal["missing", "unavailable", "needs_approval", "ready"]
+    status: Literal["missing", "unavailable", "needs_approval", "denied", "ready"]
     detail: str
     jobs: list[NeedJobSummary]
 

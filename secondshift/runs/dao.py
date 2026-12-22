@@ -37,6 +37,7 @@ from secondshift.runs.constants import (
 )
 from secondshift.runs.models import (
     AgentLease,
+    ConnectionCall,
     LoginHome,
     Run,
     RunAccessNeed,
@@ -597,6 +598,43 @@ def add_event_once(run_id: int, message: str, level: str) -> None:
     RunEvent.objects.get_or_create(
         run_id=run_id, message=message, defaults={"level": level}
     )
+
+
+# Connection calls
+
+
+def save_connection_call(
+    run_id: int, connection_id: int, ok: bool, message: str, at: datetime
+) -> None:
+    """Replace the connection's latest call with this outcome."""
+    ConnectionCall.objects.bulk_create(
+        [
+            ConnectionCall(
+                run_id=run_id,
+                connection_id=connection_id,
+                ok=ok,
+                message=message,
+                at=at,
+            )
+        ],
+        update_conflicts=True,
+        unique_fields=["connection", "ok"],
+        update_fields=["run", "message", "at"],
+    )
+
+
+def workspace_connection_calls(workspace_id: int) -> list[ConnectionCall]:
+    """The latest working and failed call of each of the workspace's connections."""
+    return list(
+        ConnectionCall.objects.filter(connection__workspace_id=workspace_id)
+        .select_related("run__job")
+        # Only the run's name is shown.
+        .defer("run__execution_plan", "run__outputs", "run__output_excerpt")
+    )
+
+
+def forget_connection_calls(connection_id: int) -> None:
+    ConnectionCall.objects.filter(connection_id=connection_id).delete()
 
 
 # MCP sessions

@@ -62,6 +62,11 @@ Check these after you upgrade:
 - On Connections, replacing a GitHub token can be cancelled, deleting a
   connection says so, and a row no longer shows its form and the disconnect
   question together.
+- Connections shows whether each one works. A failed **Check tools** or
+  **Check operations** stays after a reload, a run's failed call shows with a
+  link to the run, and a connection nothing has tried says so. Disconnected
+  connections no longer count as failing, and denied jobs no longer show as
+  ready.
 
 ## 0.2.0
 

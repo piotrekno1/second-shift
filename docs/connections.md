@@ -27,6 +27,17 @@ asks for it is covered. Bindings that jobs ask for but nothing serves yet are
 listed under **To set up**, with what each job needs. The manifest side is in
 [MCP and API declarations](repository-configuration.md#mcp-and-api-declarations).
 
+A connection's status comes from the newest thing that used it: a check, a
+webhook delivery, or a run's call.
+
+- **Check failed**: the last **Check tools**, **Check operations** or delivery
+  did not work. Runs still try the connection, since the service may only have
+  been away.
+- **Last call failed**: a run could not reach the service, or the service
+  refused the credential. The row links to the run.
+- **Not tried yet**: nothing has used the credential. Checking an HTTP API
+  only loads its spec again, so its first call from a job settles this.
+
 Whether a job then needs an owner's approval is set on each connection. See
 [require approval for each job](services.md#require-approval-for-each-job).
 

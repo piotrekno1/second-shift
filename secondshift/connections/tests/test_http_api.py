@@ -31,7 +31,7 @@ from secondshift.repositories.github.scope import repository_ref
 from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.execution.external_tools import external_tools
 from secondshift.runs.execution.tool_broker import call_external_tool_step
-from secondshift.runs.models import Run
+from secondshift.runs.models import ConnectionCall, Run
 from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
@@ -331,7 +331,7 @@ def test_base_url_is_checked(fake: FakeAPI, workspace: Workspace) -> None:
 
 
 def test_operation_choice_and_recheck_keep_the_base_url(
-    fake: FakeAPI, workspace: Workspace
+    fake: FakeAPI, workspace: Workspace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     connection = connect(workspace)
     update_api_connection(connection, None, None, None, ["listCharges", "createCharge"])
@@ -346,6 +346,20 @@ def test_operation_choice_and_recheck_keep_the_base_url(
     assert connection.endpoint_url == BASE
     assert connection.available_tools == ["listCharges"]
     assert "different server" in message and "api.example.com" in message
+    assert connection.last_check is not None
+    assert (connection.last_check["ok"], connection.last_check["message"]) == (
+        True,
+        message,
+    )
+
+    monkeypatch.setattr(fake, "handle", lambda request: httpx.Response(500))
+    with pytest.raises(APIError):
+        recheck_api_connection(connection)
+    connection.refresh_from_db()
+    assert connection.last_check is not None and connection.last_check["ok"] is False
+    # A new credential makes the old result meaningless.
+    update_api_connection(connection, None, "new-token", None, None)
+    assert connection.last_check is None
 
 
 def test_api_endpoints(
@@ -448,6 +462,39 @@ def test_job_calls_an_approved_operation(fake: FakeAPI, api_run: Run) -> None:
     event = api_run.events.get()
     assert event.message == "Tool completed: api.billing.listCharges"
     assert TOKEN not in json.dumps(event.metadata)
+
+
+def test_calls_show_whether_the_credential_works(
+    fake: FakeAPI, api_run: Run, client: Client, owner: Any, monkeypatch: Any
+) -> None:
+    def call(call_id: str) -> None:
+        call_external_tool_step(api_run.pk, "api.billing.listCharges", {}, call_id)
+
+    call("c1")
+    [success] = ConnectionCall.objects.all()
+    assert (success.ok, success.run_id) == (True, api_run.pk)
+
+    # A request the API turns down says nothing about the credential.
+    monkeypatch.setattr(fake, "handle", lambda request: httpx.Response(404))
+    call("c2")
+    assert ConnectionCall.objects.count() == 1
+
+    monkeypatch.setattr(
+        fake, "handle", lambda request: httpx.Response(401, text="secret detail")
+    )
+    call("c3")
+    failure = ConnectionCall.objects.get(ok=False)
+    assert failure.message == "The service answered HTTP 401."
+
+    connection = Connection.objects.get(binding_key="billing")
+    client.force_login(owner)
+    response = client.post(
+        f"/api/connections/{connection.pk}/api",
+        data=json.dumps({"token": "new-token"}),
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert not ConnectionCall.objects.exists()
 
 
 def test_unapproved_operations_and_changed_base_urls_stop_the_call(

@@ -29,7 +29,7 @@ from secondshift.runs.constants import (
     RETRY_NOTIFICATION_WORKFLOW,
     RETRY_PULL_REQUEST_WORKFLOW,
 )
-from secondshift.runs.models import Run, RunDelivery, RunEvent
+from secondshift.runs.models import ConnectionCall, Run, RunDelivery, RunEvent
 from secondshift.runs.orchestration import workflows
 from secondshift.runs.orchestration.reconciliation import (
     RETRY_STOPPED_MESSAGE,
@@ -115,6 +115,8 @@ def test_a_sent_notification_is_recorded_and_never_sent_twice(
     assert delivery.target == "engineering-alerts"
     assert delivery.attempts == 1
     assert receiver.sent == [run.pk]
+    call = ConnectionCall.objects.get()
+    assert (call.ok, call.run_id) == (True, run.pk)
 
 
 @pytest.mark.django_db
@@ -130,6 +132,8 @@ def test_a_rejected_notification_is_failed_and_retryable(
     assert delivery.status == RunDelivery.Status.FAILED
     assert delivery.status_code == 404
     assert deliveries.retryable(delivery)
+    call = ConnectionCall.objects.get()
+    assert (call.ok, call.message) == (False, delivery.message)
 
 
 @pytest.mark.django_db

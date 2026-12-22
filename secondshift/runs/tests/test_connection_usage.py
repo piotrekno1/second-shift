@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -6,7 +7,8 @@ from django.test import Client
 from secondshift.connections.models import Connection
 from secondshift.gateway.models import ModelUsage
 from secondshift.jobs.models import CapabilityRequest, JobGrant
-from secondshift.runs.models import Run
+from secondshift.runs.dao import save_connection_call
+from secondshift.runs.models import ConnectionCall, Run
 from secondshift.runs.reporting.connection_usage import connection_usage
 from secondshift.runs.tests.test_health import NOW, add_run, add_usage
 from secondshift.runs.tests.test_run_queries import make_job, make_workspace
@@ -79,4 +81,27 @@ def test_connections_api_includes_usage(client: Client) -> None:
         "spend_7d_usd": 0,
         "spend_partial": False,
         "last_used_at": None,
+        "last_success": None,
+        "last_failure": None,
     }
+
+
+@pytest.mark.django_db
+def test_usage_names_the_latest_working_and_failed_run() -> None:
+    workspace = make_workspace("team")
+    alerts = make_connection(workspace, "alerts", Connection.Kind.NOTIFICATION)
+    job = make_job(workspace, "acme/api", "a")
+    first = add_run(job, Run.Status.SUCCEEDED, 60)
+    second = add_run(job, Run.Status.FAILED, 30)
+    save_connection_call(first.pk, alerts.pk, True, "", NOW - timedelta(hours=2))
+    save_connection_call(first.pk, alerts.pk, False, "Old", NOW - timedelta(hours=1))
+    save_connection_call(second.pk, alerts.pk, False, "HTTP 404", NOW)
+
+    usage = connection_usage(workspace, now=NOW)[alerts.pk]
+
+    assert usage.last_success and usage.last_success.run_id == first.pk
+    assert usage.last_failure and usage.last_failure.run_id == second.pk
+    assert usage.last_failure.message == "HTTP 404"
+    assert usage.last_failure.run_name == job.name
+    # One row per outcome, however many calls there were.
+    assert ConnectionCall.objects.count() == 2

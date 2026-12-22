@@ -16,6 +16,7 @@ from secondshift.connections.mcp.client import (
 from secondshift.connections.mcp.custom import CUSTOM_MCP
 from secondshift.connections.mcp.github import GITHUB_MCP
 from secondshift.connections.models import Connection
+from secondshift.connections.services import revoke_connection
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
 from secondshift.workspaces.tests.factories import make_user
@@ -170,7 +171,9 @@ def test_a_failed_listing_is_tried_again_later(
 ) -> None:
     owner = make_user("tools-owner")
     workspace = create_workspace(name="Tools", slug="tools", owner=owner)
-    saved_connection(workspace, Connection.Provider.GITHUB, {"tools": {}})
+    connection = saved_connection(
+        workspace, Connection.Provider.GITHUB, {"tools": {"kept": {}}}
+    )
 
     def unavailable(connection: Connection) -> dict[str, Any]:
         raise MCPError("GitHub is unavailable.")
@@ -179,3 +182,32 @@ def test_a_failed_listing_is_tried_again_later(
 
     assert client.refresh_built_in_tools() == 0
     assert client.refresh_built_in_tools() == 0
+    # The failure is kept with the connection, and its tools stay.
+    connection.refresh_from_db()
+    assert connection.last_check is not None
+    assert connection.last_check["ok"] is False
+    assert connection.last_check["message"] == "GitHub is unavailable."
+    assert connection.tool_definitions == {"kept": {}}
+
+
+@pytest.mark.django_db
+def test_a_check_is_kept_until_the_connection_is_disconnected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner = make_user("tools-owner")
+    workspace = create_workspace(name="Tools", slug="tools", owner=owner)
+    connection = saved_connection(workspace, CUSTOM_MCP.key, {})
+    offered = {"search": {"description": "Search", "inputSchema": {"type": "object"}}}
+    monkeypatch.setattr(client, "discover_tools", lambda connection: offered)
+
+    assert client.recheck_mcp_connection(connection) == "Found 1 tool."
+    connection.refresh_from_db()
+    assert connection.last_check is not None
+    assert (connection.last_check["ok"], connection.last_check["message"]) == (
+        True,
+        "Found 1 tool.",
+    )
+
+    revoke_connection(connection)
+    connection.refresh_from_db()
+    assert connection.last_check is None

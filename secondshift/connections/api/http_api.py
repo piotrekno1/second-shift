@@ -21,6 +21,7 @@ from secondshift.connections.schemas import (
     ConnectionSchema,
 )
 from secondshift.connections.services import ConnectionConflict
+from secondshift.runs.dao import forget_connection_calls
 from secondshift.workspaces.access import Action, require
 
 router = Router(auth=django_auth, tags=["connections"])
@@ -87,6 +88,9 @@ def update_api(
             payload.base_url,
             payload.operations,
         )
+        if payload.token or payload.base_url is not None:
+            # Earlier calls used the old credential or address.
+            forget_connection_calls(connection.pk)
     except ConnectionConflict as error:
         raise HttpError(409, str(error)) from error
     except APIError as error:

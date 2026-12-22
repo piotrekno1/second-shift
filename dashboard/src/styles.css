@@ -1253,6 +1253,9 @@ body .account-menu {
 .need-notice.ok {
   color: var(--mint);
 }
+.need-notice.warning {
+  color: var(--amber);
+}
 .need-notice.inline {
   margin: 2px 0 0;
 }

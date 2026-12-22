@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 
 import { api, ApiError, AuthenticationRequired, data, errorMessage } from '../services/api'
 import { signInUrl } from '../utils/signIn'
+import { isFailing } from '../utils/connectionRow'
 import { awaitsApproval } from '../utils/format'
 import { setupSteps, type SetupStep } from '../utils/readiness'
 import { Action, allows } from '../utils/permissions'
@@ -64,13 +65,13 @@ export const useAppStore = defineStore('app', () => {
   const jobsAwaitingApproval = computed(
     () => jobs.value.filter((job) => awaitsApproval(job.grant_status)).length,
   )
-  /** Connections that are not working: disconnected, or their last check failed. Model providers count on Models. */
+  /** Connections someone should fix. Model providers count on Models. */
   const brokenConnections = computed(
     () =>
       connections.value.filter(
         (connection) =>
           connection.kind !== 'model' &&
-          (connection.status !== 'connected' || connection.last_check?.ok === false),
+          isFailing(connection, { githubApp: Boolean(user.value?.github_app_configured) }),
       ).length,
   )
   /** Required bindings with no working connection yet. Approval waits are counted on Jobs. */

@@ -194,6 +194,8 @@ const STATUS_LABELS: Record<string, string> = {
   removed: 'Removed from manifest',
   // Same words the Connections page uses for a binding with no connection.
   unconfigured: 'Not connected',
+  // The menu item that leads here is Disconnect.
+  revoked: 'Disconnected',
 }
 
 const KIND_LABELS: Record<string, string> = {

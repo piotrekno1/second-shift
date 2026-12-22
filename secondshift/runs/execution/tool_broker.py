@@ -31,6 +31,11 @@ from secondshift.runs.constants import (
     EVENT_TOOL,
 )
 from secondshift.runs.dao import add_event, get_run
+from secondshift.runs.execution.connection_calls import (
+    record_failure,
+    record_request_error,
+    record_success,
+)
 from secondshift.runs.execution.consent import approved_connection
 from secondshift.runs.execution.mcp_sessions import RunMCPSessions
 from secondshift.runs.execution.step_details import remote_reason
@@ -59,12 +64,17 @@ def broker_connection(run: Run, name: str) -> Authorization:
     connection = approved_connection(run, capability, str(tool.provider_tool))
     if connection is None:
         raise ExternalToolError("Access to this tool is no longer approved.")
-    return adapter.authorize(
-        connection,
-        capability.external or {},
-        repository_ref(run.repository),
-        str(tool.provider_tool),
-    )
+    try:
+        return adapter.authorize(
+            connection,
+            capability.external or {},
+            repository_ref(run.repository),
+            str(tool.provider_tool),
+        )
+    except ExternalRequestError as error:
+        # The sign-in could not be renewed.
+        record_request_error(run.pk, connection.pk, error)
+        raise
 
 
 def schema_problem(error: ValidationError) -> str:
@@ -132,6 +142,7 @@ def call_external_tool_step(
         failure: dict[str, Any] = {EVENT_REASON: str(error)}
         if isinstance(error, ExternalRequestError):
             failure |= failure_details(error.kind, error.remote_reason)
+            record_request_error(run.pk, authorization.connection.pk, error)
         add_event(
             run.pk,
             f"Tool failed: {name}",
@@ -151,6 +162,10 @@ def call_external_tool_step(
     # An HTTP API's error status reaches the model as data, but the timeline
     # shows the call as failed, with the status and the start of its body.
     status = api_error_status(tool.kind, result)
+    if not status:
+        record_success(run.pk, authorization.connection.pk)
+    elif status_kind(status) == FailureKind.REFUSED:
+        record_failure(run.pk, authorization.connection.pk, http_error(status))
     add_event(
         run.pk,
         f"Tool failed: {name}" if status else f"Tool completed: {name}",
@@ -160,7 +175,7 @@ def call_external_tool_step(
             "ok": not status,
             **(
                 {
-                    EVENT_REASON: f"The service answered HTTP {status}.",
+                    EVENT_REASON: http_error(status),
                     **failure_details(status_kind(status), api_error_body(result)),
                 }
                 if status
@@ -175,6 +190,10 @@ def call_external_tool_step(
     if len(text) > limit:
         return {"output": text[:limit], "output_truncated": True}
     return result
+
+
+def http_error(status: int) -> str:
+    return f"The service answered HTTP {status}."
 
 
 def failure_details(kind: FailureKind, reason: str) -> dict[str, Any]:
