@@ -38,15 +38,25 @@ what its step needs.
 
 When the public address starts with `https://`, the App also sends
 [pull request events](#receive-pull-request-events). GitHub cannot reach
-`localhost`, so an App created there has no webhook.
+`localhost`, so an App created there has no webhook. Once the server has a public
+HTTPS address, [replace the App](#replace-the-app) to get one.
 
 Only the account that owns the App can install it. To install it on other
 accounts, make it public in its settings on GitHub.
 
-To replace the App, delete it on GitHub and in the Django admin at `/-/admin/`
-under **GitHub Apps**, then create a new one. The admin needs a staff account,
-which `python manage.py createsuperuser` makes. An App you set up by hand cannot
-be moved into the database, and keeps working from its settings.
+If something goes wrong on GitHub, you come back to **Connect GitHub**, which says
+what to do. When an organization's owner must approve the App first, connect
+again after they have.
+
+### Replace the App
+
+1. Delete the App on GitHub.
+2. Delete it in the Django admin at `/-/admin/` under **GitHub Apps**. The admin
+   needs a staff account, which `python manage.py createsuperuser` makes.
+3. [Create a new one](#create-the-app).
+
+An App you set up by hand cannot be moved into the database, and keeps working
+from its settings.
 
 ## Register the App
 
@@ -133,7 +143,9 @@ This needs the GitHub App. Repositories connected with a personal access token
 cannot start jobs from pull request events.
 
 An App [created from the dashboard](#create-the-app) on a public HTTPS address
-is ready. Only step 3 is left. For an App you registered by hand:
+is ready. Only step 3 is left. One created on `localhost` has no webhook, and a
+webhook secret in the environment does not add one.
+[Replace the App](#replace-the-app) instead. For an App you registered by hand:
 
 1. In the GitHub App settings, grant **Pull requests: Read-only** (or keep
    **Read and write** for drafts or [comments](#pull-request-comments)). Subscribe to **Pull request**

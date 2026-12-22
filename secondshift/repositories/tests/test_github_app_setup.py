@@ -79,6 +79,15 @@ def started(client: Client) -> str:
     return parse_qs(urlsplit(propose(client).json()["url"]).query)["state"][0]
 
 
+def problem(response: Any) -> str | None:
+    """Why GitHub's answer was refused, as the dashboard is told."""
+    if response.status_code != 302:
+        return None
+    url = urlsplit(response.url)
+    assert url.path == "/repositories/new"
+    return parse_qs(url.query)["problem"][0]
+
+
 def test_the_form_proposes_an_app_ready_for_every_feature(client: Client) -> None:
     form = propose(client).json()
 
@@ -197,7 +206,7 @@ def test_events_and_new_sign_ins_use_the_saved_app_at_once(
 def test_a_forged_state_is_refused(client: Client, github: Mock, given: str) -> None:
     started(client)
     response = client.get(CREATED_PATH, {"state": given, "code": "code"})
-    assert response.status_code == 400
+    assert problem(response) == "expired"
     github.assert_not_called()
 
 
@@ -207,14 +216,15 @@ def test_an_expired_state_is_refused(
     sent = started(client)
     later = state.time.time() + 3601
     monkeypatch.setattr(state.time, "time", lambda: later)
-    assert client.get(CREATED_PATH, {"state": sent, "code": "c"}).status_code == 400
+    response = client.get(CREATED_PATH, {"state": sent, "code": "c"})
+    assert problem(response) == "expired"
     github.assert_not_called()
 
 
 def test_a_code_works_once(client: Client, github: Mock) -> None:
     answer = {"state": started(client), "code": "code"}
-    assert client.get(CREATED_PATH, answer).status_code == 302
-    assert client.get(CREATED_PATH, answer).status_code == 400
+    assert client.get(CREATED_PATH, answer).url.startswith("https://github.com/")
+    assert problem(client.get(CREATED_PATH, answer)) == "expired"
     assert github.call_count == 1
 
 
@@ -230,9 +240,8 @@ def test_a_failed_exchange_saves_nothing_and_says_what_to_do(
 ) -> None:
     github.return_value = reply
     response = client.get(CREATED_PATH, {"state": started(client), "code": "code"})
-    assert response.status_code == 400
-    assert "delete it on GitHub, then try again" in response.content.decode()
-    assert "the-client-secret" not in response.content.decode()
+    assert problem(response) == "app_not_created"
+    assert "the-client-secret" not in response.url
     assert not GitHubApp.objects.exists()
 
 
@@ -245,8 +254,7 @@ def test_a_second_app_never_replaces_the_first(client: Client, github: Mock) -> 
     github.side_effect = answer
     response = client.get(CREATED_PATH, {"state": started(client), "code": "code"})
 
-    assert response.status_code == 400
-    assert "already has a GitHub App" in response.content.decode()
+    assert problem(response) == "app_exists"
     assert GitHubApp.objects.get().slug == "first"
 
 
@@ -262,7 +270,7 @@ def test_the_environments_app_wins(client: Client, github: Mock, settings: Any) 
     assert propose(client).status_code == 409
     GitHubApp.objects.all().delete()
     response = client.get(CREATED_PATH, {"state": sent, "code": "code"})
-    assert response.status_code == 400
+    assert problem(response) == "app_exists"
     assert not GitHubApp.objects.exists()
 
 
@@ -288,3 +296,28 @@ def test_an_app_without_a_webhook_says_events_cannot_arrive(
     assert app is not None and app.webhook_secret == ""
     # An empty secret must never accept an unsigned event.
     assert Client().post(WEBHOOK_PATH, {}, "application/json").status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ({"error": "access_denied"}, "cancelled"),
+        ({"setup_action": "request"}, "needs_approval"),
+        ({"code": "refused"}, "failed"),
+    ],
+)
+def test_a_failed_installation_returns_to_the_dashboard(
+    client: Client, github: Mock, answer: dict[str, str], expected: str
+) -> None:
+    created = client.get(CREATED_PATH, {"state": started(client), "code": "code"})
+    sent = parse_qs(urlsplit(created.url).query)["state"][0]
+    github.return_value = httpx.Response(200, json={"error": "bad_verification_code"})
+
+    response = client.get("/github/callback/", {"state": sent, **answer})
+
+    assert problem(response) == expected
+
+
+def test_an_approval_without_a_state_still_says_what_is_missing(client: Client) -> None:
+    response = client.get("/github/callback/", {"setup_action": "request"})
+    assert problem(response) == "needs_approval"

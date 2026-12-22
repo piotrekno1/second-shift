@@ -7,15 +7,12 @@ from django.urls import reverse
 from secondshift.connections.dao import save_github_app
 from secondshift.connections.github_app import configured
 from secondshift.github.app import AppCredentials
-from secondshift.github.app_manifest import AppForm, app_form, created_app
-from secondshift.github.errors import GitHubError
+from secondshift.github.app_manifest import AppForm, app_form
 from secondshift.repositories.github import state
 from secondshift.workspaces.links import reachable_from_github
 from secondshift.workspaces.models import Workspace
 
 APP_STATE_KEY = "secondshift.github_app"
-# How long GitHub's code can be exchanged.
-APP_STATE_SECONDS = 3600
 
 
 def public_url(name: str) -> str:
@@ -41,12 +38,6 @@ def new_app_form(
     )
 
 
-def keep_created_app(code: str) -> AppCredentials:
-    """Save the App behind GitHub's code. The server keeps only one."""
-    app = created_app(code)
-    if configured() or not save_github_app(app):
-        raise GitHubError(
-            "This server already has a GitHub App. "
-            "Delete the one you just created on GitHub."
-        )
-    return app
+def keep_app(app: AppCredentials) -> bool:
+    """Save a new App. False when the server already has one, as it keeps only one."""
+    return not configured() and save_github_app(app)

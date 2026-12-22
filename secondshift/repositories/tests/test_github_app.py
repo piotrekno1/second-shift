@@ -77,6 +77,9 @@ def source_connection(workspace: Any, app_settings: Any) -> Any:
     )
 
 
+EXPIRED_URL = "/repositories/new?source=github&problem=expired"
+
+
 def test_start_is_owner_only_and_callback_rejects_forgery(
     owner_client: Any, workspace: Any, app_settings: Any
 ) -> None:
@@ -84,12 +87,8 @@ def test_start_is_owner_only_and_callback_rejects_forgery(
     assert response.status_code == 302
     state = parse_qs(urlparse(response.url).query)["state"][0]
     assert state
-    assert (
-        owner_client.get(
-            "/github/callback/", {"state": "forged", "installation_id": "999"}
-        ).status_code
-        == 400
-    )
+    forged = {"state": "forged", "installation_id": "999"}
+    assert owner_client.get("/github/callback/", forged).url == EXPIRED_URL
     membership = workspace.memberships.get()
     membership.role = WorkspaceMembership.Role.ADMIN
     membership.save()
@@ -122,12 +121,8 @@ def test_callback_links_only_verified_installations(
     assert connection.external_account_id == "42"
     assert connection.kind == Connection.Kind.SOURCE
     assert connection.access_token == ""
-    assert (
-        owner_client.get(
-            "/github/callback/", {"state": state, "code": "code"}
-        ).status_code
-        == 400
-    )
+    again = owner_client.get("/github/callback/", {"state": state, "code": "code"})
+    assert again.url == EXPIRED_URL
 
 
 def test_callback_expiry_and_workspace_binding(
@@ -136,15 +131,11 @@ def test_callback_expiry_and_workspace_binding(
     owner_client.get("/github/connect/")
     session = owner_client.session
     pending = session[STATE_KEY]
-    pending["time"] = time.time() - 601
+    pending["time"] = time.time() - 3601
     session[STATE_KEY] = pending
     session.save()
-    assert (
-        owner_client.get(
-            "/github/callback/", {"state": pending["state"], "code": "code"}
-        ).status_code
-        == 400
-    )
+    answer = {"state": pending["state"], "code": "code"}
+    assert owner_client.get("/github/callback/", answer).url == EXPIRED_URL
 
 
 def test_callback_adds_to_the_workspace_the_flow_started_in(

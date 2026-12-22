@@ -106,10 +106,7 @@ def created_app(code: str) -> AppCredentials:
         app = CreatedApp.model_validate(reply)
     except (GitHubError, ValidationError):
         # Both causes can hold the code or a credential, so neither is chained.
-        raise GitHubError(
-            "GitHub did not return the new App's credentials. If the App was "
-            "created, delete it on GitHub, then try again."
-        ) from None
+        raise GitHubError("GitHub did not return the new App's credentials.") from None
     return AppCredentials(
         app_id=str(app.id),
         slug=app.slug,

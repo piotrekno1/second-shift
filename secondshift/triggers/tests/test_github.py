@@ -11,7 +11,7 @@ from django.http import HttpResponse
 from django.test import Client
 from django.utils import timezone
 
-from secondshift.connections.models import Connection
+from secondshift.connections.models import Connection, GitHubApp
 from secondshift.connections.tests.factories import connect_model
 from secondshift.github.tests.factories import configure_app
 from secondshift.jobs.manifest import TriggerKind
@@ -459,7 +459,7 @@ def test_reopening_reviews_a_commit_again_only_if_its_run_failed(
             "personal access token",
         ),
         ({"status": Connection.Status.REVOKED}, WEBHOOK_SECRET, "disconnected"),
-        ({}, "", "webhook secret"),
+        ({}, "", "Add its webhook secret."),
     ],
 )
 def test_github_trigger_says_why_events_cannot_reach_it(
@@ -478,6 +478,17 @@ def test_github_trigger_says_why_events_cannot_reach_it(
     client.force_login(owner)
     [trigger] = client.get(f"/api/jobs/{review_job.pk}/triggers").json()
     assert reason in trigger["problem"]
+
+
+def test_an_app_created_without_a_webhook_is_replaced(
+    client: Client, owner: AbstractUser, review_job: Job, settings: LazySettings
+) -> None:
+    configure_app(settings, app_id="", webhook_secret=WEBHOOK_SECRET)
+    GitHubApp.objects.create(pk=GitHubApp.ONLY_ID, app_id="1", slug="local")
+    client.force_login(owner)
+    [trigger] = client.get(f"/api/jobs/{review_job.pk}/triggers").json()
+    # The environment's secret does not reach an App created in the dashboard.
+    assert "Replace the App." in trigger["problem"]
 
 
 def test_a_pull_request_job_needs_no_setup(

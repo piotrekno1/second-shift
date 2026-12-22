@@ -3,12 +3,14 @@ import { workspacePath } from '../services/workspace'
 import PageNotice from './PageNotice.vue'
 import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
+import DocsLink from './DocsLink.vue'
 import { computed, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import StatusPill from './StatusPill.vue'
 import { fetchJobTriggers, rotateTriggerSecret, setTriggerRunsPerHour } from '../queries/triggers'
 import type { JobTrigger, TriggerChange } from '../types'
+import { DocsPage } from '../utils/docs'
 import { formatDate, formatRelative } from '../utils/format'
 import {
   authorizationHeader,
@@ -129,7 +131,18 @@ defineExpose({ load })
 <template>
   <section v-if="loaded && triggers.length" id="triggers" class="panel job-triggers-panel">
     <div v-for="{ trigger, display, rules } in triggerRows" :key="trigger.kind" class="job-trigger">
-      <PanelHeader :title="display.title" :description="triggerState(trigger)">
+      <PanelHeader :title="display.title">
+        <template #description>
+          <p>
+            {{ triggerState(trigger) }}
+            <DocsLink
+              v-if="trigger.declared && trigger.problem"
+              :page="DocsPage.GitHubAccess"
+              section="receive-pull-request-events"
+              >How to fix it</DocsLink
+            >
+          </p>
+        </template>
         <div v-if="canManage" class="job-trigger-actions">
           <template v-if="display.usesJobSecret && trigger.declared">
             <span v-if="confirmingRotate" class="invite-confirm">

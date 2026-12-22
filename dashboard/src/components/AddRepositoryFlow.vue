@@ -238,7 +238,10 @@ function chooseDirectory(path: string): void {
         <div class="add-repository-option" :class="{ open: useToken }">
           <div>
             <strong>Personal access token</strong
-            ><span>For an organization where you cannot install apps. Stored encrypted.</span>
+            ><span
+              >For an organization where you cannot install apps. New pull requests cannot start
+              jobs with a token.</span
+            >
           </div>
           <Button
             v-if="!useToken"
