@@ -70,6 +70,9 @@ def features(
             FeatureCheck("tools", "GitHub tools", None, unknown),
             FeatureCheck("draft_pull_requests", "Draft pull requests", None, unknown),
             FeatureCheck("issues", "Issues", None, unknown),
+            FeatureCheck(
+                "pull_request_comments", "Pull request comments", None, unknown
+            ),
         ]
     missing_tools = [name for name in permissions.TOOLS if not reads[name]]
     sync = (
@@ -110,7 +113,15 @@ def features(
         "Can open issues.",
         "an issue opens",
     )
-    return [sync, tools, drafts, issues]
+    comments = write_feature(
+        writes,
+        "pull_request_comments",
+        "Pull request comments",
+        permissions.PULL_REQUEST_COMMENTS,
+        "Can comment on pull requests.",
+        "a comment is posted",
+    )
+    return [sync, tools, drafts, issues, comments]
 
 
 def write_feature(

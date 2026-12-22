@@ -181,6 +181,8 @@ def serialize_job_detail(job: Job, can_edit_limits: bool) -> JobDetailSchema:
         if (issues := job.issue_settings)
         else None,
         issues_allowed=job.repository.receives_issues,
+        comment_on_pull_request=job.comment_on_pull_request,
+        pull_request_comments_allowed=job.repository.receives_pull_request_comments,
         repository_revision=job.repository.config_sha,
         skill_revision=(job.skill_source or {}).get("ref") or job.repository.config_sha,
         repository_enabled=job.repository.enabled,

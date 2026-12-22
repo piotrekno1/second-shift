@@ -248,6 +248,9 @@ class JobManifest(BaseModel):
     # hand one back to a person per run. An owner still allows issues for the
     # repository.
     approved_issues: ApprovedIssuesManifest | None = None
+    # Post each review's report as one comment on the pull request that
+    # started it. An owner still allows comments for the repository.
+    comment_on_pull_request: bool = False
 
     @field_validator("open_issues", mode="before")
     @classmethod
@@ -361,6 +364,17 @@ class JobManifest(BaseModel):
     def validate_webhook_is_a_trigger(self) -> Self:
         if self.webhook is not None and TriggerKind.WEBHOOK not in self.triggers:
             raise ValueError("webhook settings need triggers: [webhook]")
+        return self
+
+    @model_validator(mode="after")
+    def validate_comment_has_a_pull_request(self) -> Self:
+        if (
+            self.comment_on_pull_request
+            and TriggerKind.GITHUB_PULL_REQUEST not in self.triggers
+        ):
+            raise ValueError(
+                "comment_on_pull_request needs triggers: [github_pull_request]"
+            )
         return self
 
     @model_validator(mode="after")

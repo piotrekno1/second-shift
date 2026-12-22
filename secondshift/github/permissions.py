@@ -14,6 +14,7 @@ SYNC = ("contents",)
 TOOLS = ("pull_requests", "issues", "actions", "statuses")
 DRAFT_PULL_REQUESTS = ("contents", "pull_requests")
 ISSUES = ("issues",)
+PULL_REQUEST_COMMENTS = ("pull_requests",)
 
 
 def probe_paths(branch: str) -> dict[str, str]:

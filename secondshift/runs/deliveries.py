@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import transaction
 
 from secondshift.runs.constants import (
+    RETRY_COMMENT_WORKFLOW,
     RETRY_HAND_BACK_WORKFLOW,
     RETRY_ISSUES_WORKFLOW,
     RETRY_NOTIFICATION_WORKFLOW,
@@ -30,13 +31,14 @@ GITHUB_DELIVERIES = frozenset(
         RunDelivery.Kind.PULL_REQUEST,
         RunDelivery.Kind.ISSUES,
         RunDelivery.Kind.HAND_BACK,
+        RunDelivery.Kind.COMMENT,
     }
 )
 
 
 def retryable(delivery: RunDelivery) -> bool:
-    # Pull requests, issues and hand-backs need no connection. The
-    # repository's own GitHub access sends them.
+    # What goes to GitHub needs no connection. The repository's own GitHub
+    # access sends it.
     return delivery.status == RunDelivery.Status.FAILED and (
         delivery.kind in GITHUB_DELIVERIES or delivery.connection_id is not None
     )
@@ -66,6 +68,9 @@ def retry_delivery(run: Run, delivery_id: int) -> RunDelivery:
         workflow_id = enqueue_retry(
             RETRY_HAND_BACK_WORKFLOW, f"hand-back-{run.pk}", run.pk
         )
+    elif delivery.kind == RunDelivery.Kind.COMMENT:
+        add_event(run.pk, "Retrying the comment.")
+        workflow_id = enqueue_retry(RETRY_COMMENT_WORKFLOW, f"comment-{run.pk}", run.pk)
     else:
         add_event(run.pk, f"Retrying the notification to {delivery.target}.")
         workflow_id = enqueue_retry(

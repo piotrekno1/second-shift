@@ -1,0 +1,308 @@
+"""Posting a finished review on its pull request."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from django.utils import timezone
+
+from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import connect_model
+from secondshift.github.errors import GitHubError
+from secondshift.github.pulls import PullRequestState
+from secondshift.jobs.models import Job
+from secondshift.repositories.github.access import GitHubAccess
+from secondshift.repositories.models import Repository
+from secondshift.runs import comment_delivery, deliveries, services
+from secondshift.runs.artifacts import store_run_text
+from secondshift.runs.constants import RETRY_COMMENT_WORKFLOW, RunStart
+from secondshift.runs.inputs import PullRequestPayload, RunRequest
+from secondshift.runs.models import Run, RunDelivery
+from secondshift.runs.orchestration import workflows
+from secondshift.runs.services import start_manual_run, start_run
+from secondshift.runs.tests.test_collection import artifact_root  # noqa: F401
+from secondshift.runs.tests.test_publishing import github_source, queue  # noqa: F401
+from secondshift.runs.tests.test_workflows import execution_run
+from secondshift.workspaces.dao import workspace_owner
+
+FIRST_SHA = "b" * 40
+SECOND_SHA = "c" * 40
+REPORT = "Rename it in [a.py](/pull_request/files/src/a.py:3)."
+
+
+class GitHub:
+    """One open pull request, and the comments SecondShift leaves on it."""
+
+    def __init__(self) -> None:
+        self.state = PullRequestState(open=True, head_sha=FIRST_SHA)
+        self.comments: dict[int, str] = {}
+        self.permissions: list[dict[str, str]] = []
+        self.lose_reply = False
+
+    def access(self, repository: Repository, permissions: dict[str, str]) -> Any:
+        self.permissions.append(permissions)
+        return GitHubAccess(42, "current/project", "ghs_token", {})
+
+    def read(self, token: str, full_name: str, number: int) -> PullRequestState:
+        assert (token, full_name, number) == ("ghs_token", "current/project", 7)
+        return self.state
+
+    def find(
+        self, token: str, full_name: str, number: int, app_id: int, marker: str
+    ) -> int | None:
+        assert (number, app_id) == (7, 42)
+        found = (key for key, body in self.comments.items() if body.startswith(marker))
+        return next(found, None)
+
+    def add(self, token: str, full_name: str, number: int, body: str) -> str:
+        key = len(self.comments) + 1
+        self.comments[key] = body
+        if self.lose_reply:
+            raise GitHubError("GitHub could not be reached.")
+        return url(key)
+
+    def edit(self, token: str, full_name: str, comment_id: int, body: str) -> str:
+        self.comments[comment_id] = body
+        return url(comment_id)
+
+
+def url(key: int) -> str:
+    return f"https://github.com/current/project/pull/7#issuecomment-{key}"
+
+
+@pytest.fixture
+def github(monkeypatch: pytest.MonkeyPatch, settings: Any) -> GitHub:
+    settings.GITHUB_APP_ID = "42"
+    fake = GitHub()
+    monkeypatch.setattr(comment_delivery, "github_access", fake.access)
+    monkeypatch.setattr(comment_delivery, "pull_request_state", fake.read)
+    monkeypatch.setattr(comment_delivery, "app_comment", fake.find)
+    monkeypatch.setattr(comment_delivery, "comment_on_issue", fake.add)
+    monkeypatch.setattr(comment_delivery, "edit_comment", fake.edit)
+    return fake
+
+
+@pytest.fixture
+def job(db: object, artifact_root: Path, monkeypatch: pytest.MonkeyPatch) -> Job:  # noqa: F811
+    """An idle job that comments on pull requests, in a repository that lets it."""
+    monkeypatch.setattr(services, "enqueue_run", lambda run: None)
+    earlier = execution_run(db)
+    Run.objects.filter(pk=earlier.pk).update(status=Run.Status.SUCCEEDED)
+    Repository.objects.filter(pk=earlier.repository.pk).update(
+        allow_pull_request_comments=True, enabled=True
+    )
+    Job.objects.filter(pk=earlier.job_id).update(
+        comment_on_pull_request=True, name="Product review"
+    )
+    job = Job.objects.select_related("repository__workspace").get(pk=earlier.job_id)
+    connect_model(job.workspace)
+    return job
+
+
+def finished_review(job: Job, head_sha: str = FIRST_SHA, report: str = REPORT) -> Run:
+    """A successful review of pull request 7, not delivered yet."""
+    payload = PullRequestPayload(number=7, base_sha="a" * 40, head_sha=head_sha)
+    request = RunRequest(payload.model_dump_json().encode(), subject="pull/7")
+    run = start_run(job, RunStart.GITHUB_PULL_REQUEST, request)
+    assert delivery(run).status == RunDelivery.Status.PENDING
+    run.status = Run.Status.SUCCEEDED
+    run.finished_at = timezone.now()
+    run.output_path = store_run_text(run, report).path
+    run.save()
+    return run
+
+
+def delivery(run: Run) -> RunDelivery:
+    return RunDelivery.objects.get(run=run, kind=RunDelivery.Kind.COMMENT)
+
+
+def test_a_review_is_posted_with_the_commit_it_is_about(
+    job: Job, github: GitHub
+) -> None:
+    run = finished_review(job)
+
+    workflows.comment_step(run.pk)
+
+    [body] = github.comments.values()
+    # The hidden marker stays on a line of its own, so the next one is Markdown.
+    marker, first, *_ = body.splitlines()
+    assert marker == f"<!-- review by job {job.pk} -->"
+    assert first == f"**Product review** reviewed {FIRST_SHA}."
+    # A sandbox path leads nowhere on GitHub.
+    assert "Rename it in `src/a.py:3`." in body
+    assert f"run {run.pk}" in body
+    # Only pull requests, never code or issues.
+    assert github.permissions == [{"pull_requests": "write"}]
+    done = delivery(run)
+    assert (done.status, done.external_url) == ("delivered", url(1))
+    assert done.target == "Pull request #7"
+    assert done.message == "Commented on #7."
+
+
+def test_the_next_commits_review_updates_the_same_comment(
+    job: Job, github: GitHub
+) -> None:
+    workflows.comment_step(finished_review(job).pk)
+    github.state = PullRequestState(open=True, head_sha=SECOND_SHA)
+    run = finished_review(job, SECOND_SHA, "All good now.")
+
+    workflows.comment_step(run.pk)
+
+    [body] = github.comments.values()
+    assert SECOND_SHA in body
+    assert FIRST_SHA not in body
+    assert "All good now." in body
+    assert delivery(run).message == "Updated the comment on #7."
+
+
+def test_a_lost_reply_does_not_post_twice(
+    job: Job,
+    github: GitHub,
+    queue: Any,  # noqa: F811
+) -> None:
+    github.lose_reply = True
+    run = finished_review(job)
+    workflows.comment_step(run.pk)
+    failed = delivery(run)
+    assert failed.status == RunDelivery.Status.FAILED
+
+    deliveries.retry_delivery(run, failed.pk)
+    workflows.comment_step(run.pk)
+
+    assert queue.enqueue.call_args.args[0]["workflow_name"] == RETRY_COMMENT_WORKFLOW
+    assert len(github.comments) == 1
+    assert delivery(run).status == RunDelivery.Status.DELIVERED
+    assert delivery(run).attempts == 2
+
+
+def test_a_crash_before_the_outcome_is_saved_does_not_post_twice(
+    job: Job, github: GitHub
+) -> None:
+    run = finished_review(job)
+    workflows.comment_step(run.pk)
+    RunDelivery.objects.filter(run=run).update(status=RunDelivery.Status.PENDING)
+
+    workflows.comment_step(run.pk)
+
+    assert len(github.comments) == 1
+
+
+@pytest.mark.parametrize(
+    ("state", "reason"),
+    [
+        (
+            PullRequestState(open=True, head_sha=SECOND_SHA),
+            "The pull request has newer commits than the reviewed one.",
+        ),
+        (
+            PullRequestState(open=False, head_sha=FIRST_SHA),
+            "The pull request is no longer open.",
+        ),
+    ],
+)
+def test_an_outdated_review_is_not_posted(
+    job: Job, github: GitHub, state: PullRequestState, reason: str
+) -> None:
+    run = finished_review(job)
+    github.state = state
+
+    workflows.comment_step(run.pk)
+
+    assert github.comments == {}
+    assert (delivery(run).status, delivery(run).message) == ("skipped", reason)
+
+
+def test_nothing_is_posted_without_an_owners_approval(job: Job, github: GitHub) -> None:
+    run = finished_review(job)
+    Repository.objects.update(allow_pull_request_comments=False)
+
+    workflows.comment_step(run.pk)
+
+    assert github.permissions == []
+    assert delivery(run).status == RunDelivery.Status.SKIPPED
+    assert "An owner has not allowed" in delivery(run).message
+
+
+def test_a_failed_review_leaves_the_comment_alone(job: Job, github: GitHub) -> None:
+    run = finished_review(job)
+    Run.objects.filter(pk=run.pk).update(status=Run.Status.FAILED)
+
+    workflows.comment_step(run.pk)
+
+    assert github.comments == {}
+    assert delivery(run).message == "The run did not succeed."
+
+
+def test_missing_write_access_says_what_to_fix(
+    job: Job, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(repository: Repository, permissions: dict[str, str]) -> Any:
+        raise GitHubError("GitHub access failed.")
+
+    monkeypatch.setattr(comment_delivery, "github_access", refused)
+    run = finished_review(job)
+
+    workflows.comment_step(run.pk)
+
+    assert delivery(run).status == RunDelivery.Status.FAILED
+    assert "Pull requests write permission" in delivery(run).message
+
+
+def test_a_long_report_is_cut_and_says_so(job: Job, github: GitHub) -> None:
+    run = finished_review(job, report="x" * 70_000)
+
+    workflows.comment_step(run.pk)
+
+    [body] = github.comments.values()
+    assert len(body) < 65_000
+    assert comment_delivery.REPORT_CUT in body
+    assert f"run {run.pk}" in body
+
+
+def test_without_attribution_nothing_names_secondshift(
+    job: Job, github: GitHub
+) -> None:
+    run = finished_review(job)
+    github_source(run, Connection.AuthStrategy.API_KEY)
+
+    workflows.comment_step(run.pk)
+
+    [body] = github.comments.values()
+    assert "secondshift" not in body.casefold()
+    assert FIRST_SHA in body
+
+
+def test_a_review_is_posted_before_the_run_notifies(
+    job: Job, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+    monkeypatch.setattr(workflows, "comment_step", lambda run_id: order.append("post"))
+    monkeypatch.setattr(workflows, "notify", lambda run_id: order.append("notify"))
+
+    workflows.deliver(finished_review(job).pk)
+
+    assert order == ["post", "notify"]
+
+
+def test_a_run_no_pull_request_started_posts_nothing(job: Job, github: GitHub) -> None:
+    manual = start_manual_run(job)
+
+    assert not manual.deliveries.filter(kind=RunDelivery.Kind.COMMENT).exists()
+    comment_delivery.comment_on_run_pull_request(manual.pk)
+    assert github.comments == {}
+
+
+def test_the_job_and_run_pages_show_the_comment(
+    client: Any, job: Job, github: GitHub
+) -> None:
+    run = finished_review(job)
+    workflows.comment_step(run.pk)
+    client.force_login(workspace_owner(job.workspace))
+
+    page = client.get(f"/api/jobs/{job.pk}").json()
+    detail = client.get(f"/api/runs/{run.pk}").json()
+
+    assert page["comment_on_pull_request"] is True
+    assert page["pull_request_comments_allowed"] is True
+    [shown] = [item for item in detail["deliveries"] if item["kind"] == "comment"]
+    assert (shown["status"], shown["url"]) == ("delivered", url(1))

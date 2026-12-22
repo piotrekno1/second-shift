@@ -90,7 +90,7 @@ This needs the GitHub App. Repositories connected with a personal access token
 cannot start jobs from pull request events.
 
 1. In the GitHub App settings, grant **Pull requests: Read-only** (or keep
-   **Read and write** if already granted). Subscribe to **Pull request**
+   **Read and write** for drafts or [comments](#pull-request-comments)). Subscribe to **Pull request**
    events and approve the permission change on existing installations.
 2. Enable the App webhook with URL
    `https://secondshift.example.com/api/triggers/github`. Set a webhook
@@ -113,10 +113,11 @@ checks three things:
     Commit statuses.
   - **Draft pull requests** need write access to Contents and Pull requests.
   - **Issues** need write access to Issues.
+  - **Pull request comments** need write access to Pull requests.
 
 For the App, SecondShift reads the installation's permissions. For a token, it
 makes one read request per permission. A token's write access cannot be checked
-without writing, so it is checked when a draft pull request or an issue opens.
+without writing, so it is checked on the first write, such as opening an issue.
 
 Each gap links to the page on GitHub that fixes it. The worker checks each
 GitHub connection once a day, and right away when a sync fails.
@@ -158,6 +159,20 @@ repository permission:
 
 Opening issues asks for a token limited to the run's repository and to issues.
 It is used after the run and never reaches the sandbox or the model.
+
+## Pull request comments
+
+Jobs that set
+[`comment_on_pull_request`](repository-configuration.md#comment-on-the-pull-request)
+can post their review on the pull request, when an owner allows comments for the
+repository. For this, the App needs **Pull requests: Read and write**.
+
+Commenting asks for a token limited to the run's repository and to pull requests,
+so it cannot change code or issues. SecondShift updates only comments GitHub says
+this App posted. The token is used after the run and never reaches the sandbox or
+the model.
+
+## Disconnect a repository
 
 Disconnecting the source connection blocks future syncs and new run checkouts.
 Removing repository access or uninstalling the App is detected by the next sync,

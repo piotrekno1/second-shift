@@ -53,6 +53,7 @@ This page is the reference for every field.
 | `jobs.<key>.open_pull_request` | No | Set to `true` to open a draft pull request with each run's changes. An owner must allow pull requests for the repository. See [draft pull requests](#draft-pull-requests). |
 | `jobs.<key>.open_issues` | No | Set to `true`, or to `labels` and `max`, to let the agent propose GitHub issues. They open after each successful run. An owner must allow issues for the repository. See [GitHub issues](#github-issues). |
 | `jobs.<key>.approved_issues` | No | The `label` that approves an issue for the job, and the `hand_back` label an issue gets when the agent hands it back to a person. An owner must allow issues for the repository. See [Approved issues](#approved-issues). |
+| `jobs.<key>.comment_on_pull_request` | No | Set to `true` to post each review as a comment on its pull request. Needs `triggers: [github_pull_request]`. An owner must allow comments for the repository. See [comment on the pull request](#comment-on-the-pull-request). |
 | `jobs.<key>.requires` | No | MCP tools and HTTP API operations the job needs. See below. |
 
 Skill paths must stay inside the repository. Unknown fields are rejected.
@@ -513,7 +514,8 @@ branch is opened, reopened, marked ready, or updated with new commits.
 Drafts, forks, and the App's own activity are ignored.
 
 The run uses the synced job, skill, and approvals from the followed
-branch. It does not post a review comment.
+branch. The report stays in SecondShift unless the job
+[comments on the pull request](#comment-on-the-pull-request).
 
 The changes are read-only files in the sandbox, and the prompt says where:
 
@@ -540,6 +542,57 @@ something in a connected service during the run, a stop can leave that half done
 Each commit of a pull request is reviewed once. If its run failed or was
 stopped, reopen the pull request or redeliver the event from the App's
 settings on GitHub to try again.
+
+### Comment on the pull request
+
+Set `comment_on_pull_request` to post each review where its author works:
+
+```yaml
+version: 1
+jobs:
+  product-review:
+    name: Product decision review
+    skill: .agents/skills/product-review/SKILL.md
+    triggers: [github_pull_request]
+    comment_on_pull_request: true
+```
+
+A skill for it can be short, because the prompt already says where the changes are:
+
+```markdown
+---
+name: product-review
+description: Reviews a pull request for changes to what users see or pay.
+---
+
+Read the diff and the changed files. List each change to pricing, limits, defaults
+or wording that users will notice. For each one, name the file and line, and say
+what a product owner should decide. If there are none, say so in one sentence.
+```
+
+The configuration only asks. A workspace owner turns on **Pull request comments**
+in the repository's settings, and the GitHub App needs
+[write access to Pull requests](github-app.md#pull-request-comments).
+
+After a successful run, SecondShift posts the report with the commit it is about.
+Each job keeps one comment per pull request. The review of the next commit
+replaces the text of that comment, so the page does not fill up. GitHub notifies
+people about a new comment but not about an update.
+
+Nothing is posted when:
+
+- the pull request got newer commits during the run, or is no longer open
+- the run failed or was stopped. An earlier comment stays, with its own commit
+- someone started the job with **Run now**, a schedule or a webhook
+
+The run page says what happened and links the comment. If posting failed, choose
+**Retry** there. It sends the stored report again without running the agent, and
+does not post twice. A report past about 60,000 characters is cut, and the comment
+says so.
+
+Everyone who can read the pull request can read the comment. On a public
+repository that is everyone, so give the job no tools whose results should stay
+private.
 
 ## Deliver reports to a webhook
 

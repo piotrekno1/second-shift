@@ -400,3 +400,26 @@ jobs:
     job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)
     assert job.open_issues is None
     assert build_execution_plan(job).stored()["issues"] is None
+
+
+def test_a_job_can_ask_to_comment_on_pull_requests(db, tmp_path: Path) -> None:
+    repository = make_repository(make_workspace(), config_sha="a" * 40)
+    path = tmp_path / ".secondshift.yaml"
+    path.write_text(
+        """
+version: 1
+jobs:
+  review:
+    name: Review
+    skill: .agents/skills/review/SKILL.md
+    triggers: [github_pull_request]
+    comment_on_pull_request: true
+""".strip()
+    )
+
+    job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)
+    assert build_execution_plan(job).comment_on_pull_request is True
+
+    path.write_text(path.read_text().replace("\n    comment_on_pull_request: true", ""))
+    job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)
+    assert build_execution_plan(job).comment_on_pull_request is False

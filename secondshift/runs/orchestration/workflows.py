@@ -22,10 +22,12 @@ from secondshift.repositories.sources import source_snapshot
 from secondshift.runner_protocol.sandbox import SANDBOX_SKILL_DIR
 from secondshift.runner_protocol.sessions import RunnerSessionSpec
 from secondshift.runs.artifacts import read_output_excerpt, store_collection
+from secondshift.runs.comment_delivery import comment_on_run_pull_request
 from secondshift.runs.constants import (
     CHECK_AGENT_LOGIN_WORKFLOW,
     EVENT_PHASE,
     EXECUTE_RUN_WORKFLOW,
+    RETRY_COMMENT_WORKFLOW,
     RETRY_HAND_BACK_WORKFLOW,
     RETRY_ISSUES_WORKFLOW,
     RETRY_NOTIFICATION_WORKFLOW,
@@ -535,6 +537,16 @@ def retry_hand_back_workflow(run_id: int) -> None:
     hand_back_step(run_id)
 
 
+@durable.step(name="secondshift.comment_on_pull_request")
+def comment_step(run_id: int) -> None:
+    comment_on_run_pull_request(run_id)
+
+
+@durable.workflow(name=RETRY_COMMENT_WORKFLOW)
+def retry_comment_workflow(run_id: int) -> None:
+    comment_step(run_id)
+
+
 def deliver(run_id: int) -> None:
     """Publish first, so the notification can link to the pull request and issues."""
     try:
@@ -549,6 +561,13 @@ def deliver(run_id: int) -> None:
         hand_back_step(run_id)
     except Exception:
         logger.exception("could not hand back an issue for run %s", run_id)
+    try:
+        # Only runs that ask for it have this step, so a run that started
+        # before the step existed keeps its step numbers.
+        if get_run(run_id).plan.comment_on_pull_request:
+            comment_step(run_id)
+    except Exception:
+        logger.exception("could not comment for run %s", run_id)
     notify(run_id)
 
 

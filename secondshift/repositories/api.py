@@ -43,6 +43,7 @@ from secondshift.repositories.schemas import (
     RepositoryDetailSchema,
     RepositoryEnabledSchema,
     RepositoryIssuesSchema,
+    RepositoryPullRequestCommentsSchema,
     RepositoryPullRequestsSchema,
     RepositorySchema,
 )
@@ -272,6 +273,26 @@ def set_repository_issues(
         raise HttpError(409, "Only GitHub repositories can receive issues.")
     repository.allow_issues = payload.allow
     repository.save(update_fields=["allow_issues", "updated_at"])
+    return serialize_repository_detail(request, repository)
+
+
+@router.post(
+    "/repositories/{repository_id}/pull-request-comments",
+    response=RepositoryDetailSchema,
+    auth=django_auth,
+)
+def set_repository_pull_request_comments(
+    request: HttpRequest,
+    repository_id: int,
+    payload: RepositoryPullRequestCommentsSchema,
+) -> RepositoryDetailSchema:
+    """Let jobs post their review on the pull request it is about."""
+    repository = repository_for_request(request, repository_id)
+    require(request, Action.ALLOW_PULL_REQUEST_COMMENTS)
+    if payload.allow and not repository.is_github:
+        raise HttpError(409, "Only GitHub repositories have pull requests.")
+    repository.allow_pull_request_comments = payload.allow
+    repository.save(update_fields=["allow_pull_request_comments", "updated_at"])
     return serialize_repository_detail(request, repository)
 
 

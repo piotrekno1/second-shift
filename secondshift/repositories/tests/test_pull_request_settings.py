@@ -114,3 +114,44 @@ def test_local_repositories_cannot_receive_issues(
     assert (
         client.get(f"/api/repositories/{repository.pk}").json()["allow_issues"] is False
     )
+
+
+def post_comments(client: Client, repository: Repository, allow: bool) -> object:
+    return client.post(
+        f"/api/repositories/{repository.pk}/pull-request-comments",
+        {"allow": allow},
+        content_type="application/json",
+    )
+
+
+def test_only_owners_let_jobs_comment_on_pull_requests(
+    client: Client, workspace: Workspace
+) -> None:
+    repository = github_repository(workspace)
+    admin = make_user("admin")
+    workspace.memberships.create(user=admin, role="admin")
+
+    client.force_login(admin)
+    refused = post_comments(client, repository, True)
+    client.force_login(workspace_owner(workspace))
+    allowed = post_comments(client, repository, True)
+
+    assert refused.status_code == 403
+    assert allowed.json()["allow_pull_request_comments"] is True
+    # Each kind of write is allowed on its own.
+    assert allowed.json()["allow_pull_requests"] is False
+    assert allowed.json()["allow_issues"] is False
+    off = post_comments(client, repository, False)
+    assert off.json()["allow_pull_request_comments"] is False
+
+
+@override_settings(LOCAL_REPOSITORIES_ENABLED=True)
+def test_local_repositories_have_no_pull_requests_to_comment_on(
+    client: Client, workspace: Workspace, tmp_path: Path
+) -> None:
+    root = tmp_path / "project"
+    create_local_repository(root)
+    repository = attach_local_repository(workspace, str(root))
+    client.force_login(workspace_owner(workspace))
+
+    assert post_comments(client, repository, True).status_code == 409

@@ -13,6 +13,7 @@ from secondshift.jobs.models import JOB_REMOVED, Job
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.readiness import execution_problems
 from secondshift.runs.artifacts import store_run_payload
+from secondshift.runs.comment_delivery import record_pending_comment
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import (
     active_run_about,
@@ -167,6 +168,7 @@ def admit_run(
             run.input_snapshot = inputs.stored()
             run.save(update_fields=["input_snapshot"])
             del run.inputs
+            record_pending_comment(run)
     return run
 
 

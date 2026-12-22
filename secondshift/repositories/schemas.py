@@ -53,6 +53,10 @@ class RepositoryIssuesSchema(Schema):
     allow: bool
 
 
+class RepositoryPullRequestCommentsSchema(Schema):
+    allow: bool
+
+
 class RepositoryValidationSchema(Schema):
     status: ValidationStatus
     message: str
@@ -83,6 +87,7 @@ class RepositoryDetailSchema(RepositorySchema):
     pull_request_ci: bool
     # GitHub repositories only, like pull requests.
     allow_issues: bool
+    allow_pull_request_comments: bool
     validation: RepositoryValidationSchema
     jobs: list[RepositoryJobSchema]
 

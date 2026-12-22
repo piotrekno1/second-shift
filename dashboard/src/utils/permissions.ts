@@ -24,6 +24,7 @@ export const Action = {
   ManageTriggers: 'turn job triggers on or off',
   AllowPullRequests: 'let tasks open pull requests',
   AllowIssues: 'let jobs open issues',
+  AllowPullRequestComments: 'let jobs comment on pull requests',
 } as const
 
 export type Action = (typeof Action)[keyof typeof Action]

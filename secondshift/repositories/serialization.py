@@ -112,6 +112,7 @@ def serialize_repository_detail(
         allow_pull_requests=repository.allow_pull_requests,
         pull_request_ci=repository.pull_request_ci,
         allow_issues=repository.allow_issues,
+        allow_pull_request_comments=repository.allow_pull_request_comments,
         validation=validate_repository(repository),
         jobs=[
             RepositoryJobSchema(

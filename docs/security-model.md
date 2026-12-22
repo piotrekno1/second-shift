@@ -76,7 +76,9 @@ short-lived write token. The token never reaches the sandbox or the model. The
 patch cannot hold a credential either, since none ever enter the sandbox.
 Issues work the same way. The agent only proposes them through a tool, and the
 worker opens them after the run with a token limited to the repository's
-issues.
+issues. A review's comment is posted by the worker too, with a token limited to
+the repository's pull requests. It goes only to the pull request that started the
+run, and the model cannot choose another.
 
 ## Where secrets live
 
@@ -353,6 +355,11 @@ requests and issues use short-lived tokens.
   code can try to steer the agent, such as asking it to report no problems. The
   skill, setup commands and approvals come from the followed branch, so a pull
   request cannot change them. Give a review job only the tools it needs.
+- **A review comment is model output that others can read.** Text in a pull
+  request can steer the report, including to repeat what the job's tools
+  returned. Anyone who can read the pull request can read the comment. Do not
+  let a job that comments use tools with private data, above all on a public
+  repository. Pull requests from forks never start a run.
 - **A trigger payload is stored with its run.** Anyone who can view the run
   can read it in the **Agent input**, and the model provider sees it. Keep
   secrets out of what the sender sends, such as alert labels and annotations.

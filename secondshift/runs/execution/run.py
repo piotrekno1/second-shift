@@ -196,7 +196,7 @@ def run_prompt(run: Run) -> str:
     if submission_input := run.inputs.submission_input:
         prompt = f"{prompt}\n\nInput from the person submitting this task:\n{submission_input}"
     if pull_request := run.inputs.pull_request:
-        prompt = f"{prompt}\n\n{pull_request_note(pull_request)}"
+        prompt = f"{prompt}\n\n{pull_request_note(pull_request, run.plan)}"
     elif payload := run_payload(run):
         prompt = f"{prompt}\n\n{payload_note(payload)}"
     plan = run.plan

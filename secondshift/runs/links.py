@@ -1,12 +1,25 @@
-"""Links to a run's page, and the footer SecondShift leaves on GitHub."""
+"""Links to a run's page, and what SecondShift does to text it puts on GitHub."""
 
 import ipaddress
+import re
 from urllib.parse import urlsplit
 
 from django.conf import settings
 
+from secondshift.runner_protocol.sandbox import (
+    SANDBOX_PULL_REQUEST_DIR,
+    SANDBOX_WORKSPACE_DIR,
+)
 from secondshift.runs.models import Run
 from secondshift.workspaces.links import workspace_url
+
+# A Markdown link to a repository file in the sandbox, such as
+# [a.py](/workspace/a.py:3).
+SANDBOX_LINK = re.compile(
+    r"\[([^\]\n]*)\]\("
+    rf"(?:{re.escape(SANDBOX_WORKSPACE_DIR)}|{re.escape(SANDBOX_PULL_REQUEST_DIR)}/files)"
+    r"/([^)\s]+)\)"
+)
 
 
 def run_url(run: Run) -> str:
@@ -36,3 +49,19 @@ def attribution_footer(action: str, run: Run) -> str:
     return (
         f"{action} by SecondShift from {run_reference(run)} at {run.commit_sha[:12]}."
     )
+
+
+def repository_paths(report: str) -> str:
+    """Links to sandbox files as repository paths, such as `a.py:3`.
+
+    Agents link the files they changed by their path in the sandbox. On
+    GitHub such a link leads nowhere, and the diff shows the files anyway.
+    Link text other than the file's name stays in front of the path.
+    """
+
+    def path(match: re.Match[str]) -> str:
+        text, target = match[1].strip(), match[2]
+        name = target.split(":")[0].rsplit("/", 1)[-1]
+        return f"`{target}`" if text in ("", name, target) else f"{text} (`{target}`)"
+
+    return SANDBOX_LINK.sub(path, report)

@@ -63,6 +63,7 @@ class Action(StrEnum):
     REVIEW_CAPABILITIES = "review capabilities"
     ALLOW_PULL_REQUESTS = "let tasks open pull requests"
     ALLOW_ISSUES = "let jobs open issues"
+    ALLOW_PULL_REQUEST_COMMENTS = "let jobs comment on pull requests"
     INVITE_PEOPLE = "invite people"
     MANAGE_MEMBERS = "change roles or remove people"
     # Admins: running the work that owners approved.
