@@ -48,12 +48,34 @@ If something goes wrong on GitHub, you come back to **Connect GitHub**, which sa
 what to do. When an organization's owner must approve the App first, connect
 again after they have.
 
+### Change a key or secret
+
+You don't need a new App for this. For an App created from the dashboard:
+
+1. In the App's settings on GitHub, generate a new private key and client secret.
+   If the App has a webhook, set a new webhook secret too. SecondShift never
+   shows the saved ones.
+2. Set all the [`SECONDSHIFT_GITHUB_APP_*` variables](#configure-secondshift) on
+   web and worker, including `SECONDSHIFT_GITHUB_APP_WEBHOOK_SECRET` if the App
+   has a webhook. The App's settings on GitHub show its ID, slug and client ID.
+3. Restart web and worker, and check that a repository syncs. Then delete the old
+   key and client secret on GitHub.
+
+The settings win over the saved App. It is still the same App, so its
+repositories stay connected.
+
 ### Replace the App
+
+Replacing the App disconnects every repository that uses it, in every workspace.
+Run history is kept.
 
 1. Delete the App on GitHub.
 2. Delete it in the Django admin at `/-/admin/` under **GitHub Apps**. The admin
    needs a staff account, which `python manage.py createsuperuser` makes.
-3. [Create a new one](#create-the-app).
+3. [Create a new one](#create-the-app) and install it.
+4. In each workspace, disconnect the old GitHub account under **Connections**.
+   This removes its repositories and their jobs.
+5. Connect GitHub in each workspace and add the repositories again.
 
 An App you set up by hand cannot be moved into the database, and keeps working
 from its settings.
