@@ -10,22 +10,12 @@ from secondshift.github.app import AppCredentials
 from secondshift.github.app_manifest import AppForm, app_form, created_app
 from secondshift.github.errors import GitHubError
 from secondshift.repositories.github import state
-from secondshift.workspaces.access import Action, administers_server, permitted_actions
 from secondshift.workspaces.links import reachable_from_github
 from secondshift.workspaces.models import Workspace
 
 APP_STATE_KEY = "secondshift.github_app"
 # How long GitHub's code can be exchanged.
 APP_STATE_SECONDS = 3600
-
-
-def can_create_app(request: HttpRequest) -> bool:
-    """The App serves every workspace, so creating it is up to who runs the server."""
-    return (
-        Action.ADD_GITHUB_REPOSITORIES in permitted_actions(request)
-        and administers_server(request)
-        and not configured()
-    )
 
 
 def public_url(name: str) -> str:
@@ -54,7 +44,7 @@ def new_app_form(
 def keep_created_app(code: str) -> AppCredentials:
     """Save the App behind GitHub's code. The server keeps only one."""
     app = created_app(code)
-    if not save_github_app(app):
+    if configured() or not save_github_app(app):
         raise GitHubError(
             "This server already has a GitHub App. "
             "Delete the one you just created on GitHub."

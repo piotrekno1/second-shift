@@ -75,9 +75,8 @@ const source = ref<Source | undefined>(
 // GitHub: connect once, then pick from a list.
 const connectingAnother = ref(route.query.connect === '1')
 const showConnect = computed(() => !githubConnected.value || connectingAnother.value)
-const canCreateApp = computed(() => Boolean(app.user?.can_create_github_app))
-// The token form is long, so it opens on request, unless it is the only way.
-const useToken = ref(!githubConfigured.value && !canCreateApp.value)
+// The token form is long, so it opens on request.
+const useToken = ref(false)
 // Connected, but GitHub refused to list anything, so the list cannot help.
 const githubBroken = computed(
   () => Boolean(githubError.value) && !githubSources.value.length && !githubLoading.value,
@@ -223,7 +222,7 @@ function chooseDirectory(path: string): void {
             <template #icon><AppIcon name="github" /></template>
           </Button>
         </div>
-        <div v-else-if="canCreateApp" class="add-repository-option open">
+        <div v-else class="add-repository-option open">
           <div>
             <strong>GitHub App <span class="mcp-flag ok">Recommended</span></strong
             ><span
@@ -236,25 +235,10 @@ function chooseDirectory(path: string): void {
           </div>
           <GitHubAppForm />
         </div>
-        <div v-else class="add-repository-option">
-          <div>
-            <strong>GitHub App</strong
-            ><span
-              >This server has none yet. Ask its administrator to create one.
-              <DocsLink :page="DocsPage.GitHubAccess" section="create-the-app"
-                >Setup guide</DocsLink
-              ></span
-            >
-          </div>
-        </div>
         <div class="add-repository-option" :class="{ open: useToken }">
           <div>
             <strong>Personal access token</strong
-            ><span>{{
-              githubConfigured || canCreateApp
-                ? 'For an organization where you cannot install apps. Stored encrypted.'
-                : 'A fine-grained token. Stored encrypted.'
-            }}</span>
+            ><span>For an organization where you cannot install apps. Stored encrypted.</span>
           </div>
           <Button
             v-if="!useToken"

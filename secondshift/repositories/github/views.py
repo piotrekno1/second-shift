@@ -15,7 +15,6 @@ from secondshift.repositories.github.app_setup import (
     APP_STATE_KEY,
     APP_STATE_SECONDS,
     callback_url,
-    can_create_app,
     keep_created_app,
 )
 from secondshift.workspaces.access import (
@@ -59,14 +58,14 @@ def github_app_created(request: HttpRequest) -> HttpResponse:
             "Creating the GitHub App expired or does not match this session."
         )
     del request.session[APP_STATE_KEY]
-    if not can_create_app(request):
-        raise PermissionDenied("You can no longer create this server's GitHub App.")
     try:
+        workspace = require(request, Action.ADD_GITHUB_REPOSITORIES)
         app = keep_created_app(request.GET.get("code", ""))
+    except AccessDenied as error:
+        raise PermissionDenied(str(error)) from error
     except GitHubError as error:
         return HttpResponseBadRequest(str(error))
     # Straight on to installing it, which also picks the repositories.
-    workspace = require(request, Action.ADD_GITHUB_REPOSITORIES)
     return redirect(
         installations.installation_url(app, state.start(request, STATE_KEY, workspace))
     )

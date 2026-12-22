@@ -1424,11 +1424,6 @@ export interface components {
        */
       github_app_configured: boolean
       /**
-       * Can Create Github App
-       * @default false
-       */
-      can_create_github_app: boolean
-      /**
        * Environment
        * @default Production
        */

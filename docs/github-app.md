@@ -20,10 +20,10 @@ Each SecondShift server has its own App. Create it from the dashboard:
 3. GitHub asks where to install the App. Select the repositories SecondShift
    should read, then import one.
 
-The button shows to the server's administrator while the server has no App. That
-is a staff account, or the workspace owner when the server has only one
-workspace. To create the App in an organization, you must be allowed to manage
-its GitHub Apps.
+The button shows to workspace owners while the server has no App. All workspaces
+share the App, so if several teams use the server, create it before inviting
+them. To create it in an organization, you must be allowed to manage its GitHub
+Apps.
 
 SecondShift fills in the addresses from `SECONDSHIFT_PUBLIC_URL` and saves the
 App's credentials encrypted in its database. Web and worker use them at once,

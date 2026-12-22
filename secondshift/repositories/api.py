@@ -24,7 +24,7 @@ from secondshift.repositories.dao import (
     active_repositories_with_job_counts,
     request_sync,
 )
-from secondshift.repositories.github.app_setup import can_create_app, new_app_form
+from secondshift.repositories.github.app_setup import new_app_form
 from secondshift.repositories.github.sync import (
     GitHubRepositoryExistsError,
     available_github_sources,
@@ -121,10 +121,8 @@ def create_github_app(
 ) -> GitHubAppFormSchema:
     """Start creating the server's GitHub App. The browser posts this to GitHub."""
     workspace = require(request, Action.ADD_GITHUB_REPOSITORIES)
-    if not can_create_app(request):
-        raise HttpError(
-            403, "Only the server's administrator can create its first App."
-        )
+    if configured():
+        raise HttpError(409, "This server already has a GitHub App.")
     form = new_app_form(request, workspace, payload.organization)
     return GitHubAppFormSchema(url=form.url, manifest=form.manifest)
 

@@ -190,8 +190,7 @@ def test_events_and_new_sign_ins_use_the_saved_app_at_once(
 
     assert send_unsigned() == "Invalid GitHub webhook signature."
     assert "client_id=Iv1.created" in client.get("/github/connect/").url
-    me = client.get("/api/me").json()
-    assert (me["github_app_configured"], me["can_create_github_app"]) == (True, False)
+    assert client.get("/api/me").json()["github_app_configured"] is True
 
 
 @pytest.mark.parametrize("given", ["", "forged", "förged"])
@@ -251,7 +250,8 @@ def test_a_second_app_never_replaces_the_first(client: Client, github: Mock) -> 
     assert GitHubApp.objects.get().slug == "first"
 
 
-def test_the_environments_app_wins(client: Client, settings: Any) -> None:
+def test_the_environments_app_wins(client: Client, github: Mock, settings: Any) -> None:
+    sent = started(client)
     GitHubApp.objects.create(pk=GitHubApp.ONLY_ID, app_id="1", slug="saved")
     app = github_app()
     assert app is not None and app.slug == "saved"
@@ -259,45 +259,24 @@ def test_the_environments_app_wins(client: Client, settings: Any) -> None:
     given = configure_app(settings)
 
     assert github_app() == given
-    assert client.get("/api/me").json()["can_create_github_app"] is False
-    assert propose(client).status_code == 403
+    assert propose(client).status_code == 409
+    GitHubApp.objects.all().delete()
+    response = client.get(CREATED_PATH, {"state": sent, "code": "code"})
+    assert response.status_code == 400
+    assert not GitHubApp.objects.exists()
 
 
-@pytest.mark.parametrize(
-    ("role", "staff", "several", "allowed"),
-    [
-        ("owner", False, False, True),
-        # The App would serve the other workspace too.
-        ("owner", False, True, False),
-        ("owner", True, True, True),
-        ("admin", False, False, False),
-        # Creating it leads on to connecting GitHub, which only owners can do.
-        ("admin", True, False, False),
-    ],
-)
-def test_only_who_runs_the_server_creates_its_app(
-    client: Client,
-    owner: AbstractUser,
-    github: Mock,
-    role: str,
-    staff: bool,
-    several: bool,
-    allowed: bool,
+def test_only_owners_create_the_app(
+    client: Client, owner: AbstractUser, github: Mock
 ) -> None:
     sent = started(client)
-    WorkspaceMembership.objects.filter(user=owner).update(role=role)
-    owner.is_staff = staff
-    owner.save()
-    if several:
-        make_workspace(owner=make_user("other"), slug="other")
+    WorkspaceMembership.objects.filter(user=owner).update(role="admin")
 
-    assert client.get("/api/me").json()["can_create_github_app"] is allowed
-    assert propose(client).status_code == (200 if allowed else 403)
-    # Losing the right after starting stops the App from being saved.
-    if not allowed:
-        response = client.get(CREATED_PATH, {"state": sent, "code": "code"})
-        assert response.status_code == 403
-        github.assert_not_called()
+    assert propose(client).status_code == 403
+    # Losing the role after starting stops the App from being saved.
+    response = client.get(CREATED_PATH, {"state": sent, "code": "code"})
+    assert response.status_code == 403
+    github.assert_not_called()
 
 
 def test_an_app_without_a_webhook_says_events_cannot_arrive(

@@ -54,10 +54,6 @@ def get_workspace_by_slug(slug: str) -> Workspace:
     return Workspace.objects.get(slug=slug)
 
 
-def has_several_workspaces() -> bool:
-    return Workspace.objects.count() > 1
-
-
 def find_workspace_by_slug(slug: str) -> Workspace | None:
     return Workspace.objects.filter(slug=slug).first()
 
