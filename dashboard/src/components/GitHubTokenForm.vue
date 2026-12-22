@@ -11,7 +11,7 @@ import { useGitHubRepositoriesStore } from '../stores/githubRepositories'
 
 /** Paste a fine-grained token. With connectionId, it replaces that connection's token. */
 const props = withDefaults(defineProps<{ connectionId?: number | null }>(), { connectionId: null })
-const emit = defineEmits<{ connected: [] }>()
+const emit = defineEmits<{ connected: []; cancel: [] }>()
 
 const github = useGitHubRepositoriesStore()
 const { connecting, tokenError } = storeToRefs(github)
@@ -47,6 +47,14 @@ async function submit(): Promise<void> {
       >
         <template #icon><AppIcon name="check" /></template>
       </Button>
+      <Button
+        v-if="connectionId !== null"
+        label="Cancel"
+        severity="secondary"
+        text
+        :disabled="connecting"
+        @click="emit('cancel')"
+      />
     </div>
     <div v-if="connectionId === null" class="github-token-guide">
       <ol>

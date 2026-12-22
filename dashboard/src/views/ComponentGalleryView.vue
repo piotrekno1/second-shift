@@ -3,7 +3,9 @@ import Button from 'primevue/button'
 import Select from 'primevue/select'
 import { ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
+import ConnectionRow from '../components/ConnectionRow.vue'
 import EmptyState from '../components/EmptyState.vue'
+import GitHubToolsOffer from '../components/GitHubToolsOffer.vue'
 import ListRow from '../components/ListRow.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageNotice from '../components/PageNotice.vue'
@@ -12,6 +14,19 @@ import RowMenu from '../components/RowMenu.vue'
 import RunRow from '../components/RunRow.vue'
 import StatusPill from '../components/StatusPill.vue'
 import GallerySample from './gallery/GallerySample.vue'
+import {
+  accountWithoutApp,
+  connected,
+  extraScopes,
+  githubAccounts,
+  githubTools,
+  healthyToken,
+  noAppAccess,
+  ownerAccess,
+  readOnlyAccess,
+  served,
+  services,
+} from './gallery/connections'
 import { dangerItems, menuItems, runs, statuses } from './gallery/samples'
 
 // The shared components in every state they show, with sample data. Development builds only.
@@ -19,6 +34,7 @@ import { dangerItems, menuItems, runs, statuses } from './gallery/samples'
 const sections = [
   { id: 'list-row', label: 'ListRow' },
   { id: 'run-row', label: 'RunRow' },
+  { id: 'connection-row', label: 'ConnectionRow' },
   { id: 'empty-state', label: 'EmptyState' },
   { id: 'panel-header', label: 'PanelHeader' },
   { id: 'page-notice', label: 'PageNotice' },
@@ -96,77 +112,6 @@ const allRuns = Object.values(runs)
               <span class="row-meta">Without a lead the title starts at the edge.</span>
               <template #status><StatusPill status="canceled" label="Paused" /></template>
             </ListRow>
-          </div>
-        </section>
-      </GallerySample>
-
-      <GallerySample
-        title="Compact rows with actions"
-        note="Settings lists. A row without a menu keeps its place, so buttons line up. On a phone they go under the title."
-      >
-        <section class="panel services-panel">
-          <PanelHeader title="Connections" :count="3" />
-          <div class="need-list">
-            <article class="need">
-              <ListRow class="need-row" compact>
-                <template #lead>
-                  <div class="row-glyph"><AppIcon name="github" /></div>
-                </template>
-                <div class="need-primary">
-                  <strong class="connection-name">GitHub</strong>
-                  <span>App installation · acme organization · 14 repositories</span>
-                </div>
-                <template #status><StatusPill status="connected" label="Connected" /></template>
-                <template #actions>
-                  <div class="need-actions">
-                    <RowMenu
-                      label="More actions for GitHub"
-                      :items="menuItems"
-                      :danger="dangerItems"
-                    />
-                  </div>
-                </template>
-              </ListRow>
-            </article>
-            <article class="need unavailable">
-              <ListRow class="need-row" compact>
-                <template #lead>
-                  <div class="row-glyph"><AppIcon name="api" /></div>
-                </template>
-                <div class="need-primary">
-                  <strong class="connection-name">Sentry</strong>
-                  <span>Error tracker · Sentry</span>
-                  <small class="expired">The token expired on 2 December.</small>
-                </div>
-                <template #status><StatusPill status="expired" label="Expired" /></template>
-                <template #actions>
-                  <div class="need-actions">
-                    <Button label="Reconnect" size="small" />
-                    <RowMenu label="More actions for Sentry" :items="[]" :danger="dangerItems" />
-                  </div>
-                </template>
-              </ListRow>
-            </article>
-            <article class="need">
-              <ListRow class="need-row" compact>
-                <template #lead>
-                  <div class="row-glyph"><AppIcon name="github" /></div>
-                </template>
-                <div class="need-primary">
-                  <strong class="connection-name">GitHub tools</strong>
-                  <span
-                    >Let jobs read pull requests, commits and Actions runs. Each job reads only its
-                    own repository.</span
-                  >
-                </div>
-                <template #status><StatusPill status="pending" label="Off" /></template>
-                <template #actions>
-                  <div class="need-actions">
-                    <Button label="Turn on" size="small" />
-                  </div>
-                </template>
-              </ListRow>
-            </article>
           </div>
         </section>
       </GallerySample>
@@ -288,6 +233,114 @@ const allRuns = Object.values(runs)
     </section>
 
     <section :id="sections[2].id" class="gallery-section">
+      <h2>ConnectionRow</h2>
+      <GallerySample
+        title="Working and broken"
+        note="The button is the one fix. Everything else is in the menu. Connected, check failed, delivery failed, expired and disconnected."
+      >
+        <section class="panel services-panel">
+          <PanelHeader title="Connections" :count="services.length + 1" />
+          <div class="need-list">
+            <ConnectionRow :connection="connected" :access="ownerAccess" :served="served" />
+            <ConnectionRow
+              v-for="item in services"
+              :key="item.id"
+              :connection="item"
+              :access="ownerAccess"
+            />
+          </div>
+        </section>
+      </GallerySample>
+      <GallerySample
+        title="GitHub accounts"
+        note="Working, token expiring soon, token expired, access missing, and a server without a GitHub App."
+      >
+        <section class="panel services-panel">
+          <PanelHeader title="Connections" :count="githubAccounts.length + 1" />
+          <div class="need-list">
+            <ConnectionRow
+              v-for="item in githubAccounts"
+              :key="item.connection.id"
+              :connection="item.connection"
+              :access="ownerAccess"
+              :repositories="item.repositories"
+              tools-use-source
+            />
+            <ConnectionRow :connection="accountWithoutApp" :access="noAppAccess" />
+          </div>
+        </section>
+      </GallerySample>
+      <GallerySample
+        title="GitHub tools, off and on"
+        note="Off is an offer, so it has its own component, GitHubToolsOffer."
+      >
+        <section class="panel services-panel">
+          <PanelHeader title="Connections" :count="2" />
+          <div class="need-list">
+            <GitHubToolsOffer can-turn-on />
+            <ConnectionRow :connection="githubTools" :access="ownerAccess" />
+          </div>
+        </section>
+      </GallerySample>
+      <GallerySample
+        title="Extra scopes"
+        note="Grey when the owner granted them at sign-in. Amber when a token refresh added them."
+      >
+        <section class="panel services-panel">
+          <PanelHeader title="Connections" :count="extraScopes.length" />
+          <div class="need-list">
+            <ConnectionRow
+              v-for="item in extraScopes"
+              :key="item.id"
+              :connection="item"
+              :access="ownerAccess"
+            />
+          </div>
+        </section>
+      </GallerySample>
+      <GallerySample
+        title="Asking first, and the answer"
+        note="The question opens under the row. A notice about the row takes the place of its last check."
+      >
+        <section class="panel services-panel">
+          <PanelHeader title="Connections" :count="5" />
+          <div class="need-list">
+            <ConnectionRow :connection="connected" :access="ownerAccess" confirming="disconnect" />
+            <ConnectionRow
+              :connection="healthyToken"
+              :access="ownerAccess"
+              :repositories="['ada/notes']"
+              confirming="disconnect"
+            />
+            <ConnectionRow :connection="services[3]!" :access="ownerAccess" confirming="delete" />
+            <ConnectionRow
+              :connection="connected"
+              :access="ownerAccess"
+              :notice="{ ok: true, text: 'Saved Sentry. 8 tools enabled.' }"
+            />
+            <ConnectionRow
+              :connection="connected"
+              :access="ownerAccess"
+              :notice="{ ok: false, text: 'Unable to disconnect.' }"
+            />
+          </div>
+        </section>
+      </GallerySample>
+      <GallerySample
+        title="Read only"
+        note="Without the right to manage connections there is no button and no menu."
+      >
+        <section class="panel services-panel">
+          <PanelHeader title="Connections" :count="2" />
+          <div class="need-list">
+            <ConnectionRow :connection="connected" :access="readOnlyAccess" :served="served" />
+            <ConnectionRow :connection="services[2]!" :access="readOnlyAccess" />
+          </div>
+        </section>
+      </GallerySample>
+    </section>
+
+    <section :id="sections[3].id" class="gallery-section">
       <h2>EmptyState</h2>
       <GallerySample
         title="Inside a panel, with a next step"
@@ -324,7 +377,7 @@ const allRuns = Object.values(runs)
       </GallerySample>
     </section>
 
-    <section :id="sections[3].id" class="gallery-section">
+    <section :id="sections[4].id" class="gallery-section">
       <h2>PanelHeader</h2>
       <GallerySample title="Title, count, line and actions">
         <section class="panel list-panel">
@@ -347,7 +400,7 @@ const allRuns = Object.values(runs)
       </GallerySample>
     </section>
 
-    <section :id="sections[4].id" class="gallery-section">
+    <section :id="sections[5].id" class="gallery-section">
       <h2>PageNotice</h2>
       <GallerySample title="Tones" note="Errors are announced at once. The rest are polite.">
         <PageNotice tone="error">Could not load runs. The server did not answer.</PageNotice>
@@ -387,7 +440,7 @@ const allRuns = Object.values(runs)
       </GallerySample>
     </section>
 
-    <section :id="sections[5].id" class="gallery-section">
+    <section :id="sections[6].id" class="gallery-section">
       <h2>RowMenu and destructive actions</h2>
       <GallerySample
         title="Menu"
@@ -408,7 +461,7 @@ const allRuns = Object.values(runs)
       </GallerySample>
     </section>
 
-    <section :id="sections[6].id" class="gallery-section">
+    <section :id="sections[7].id" class="gallery-section">
       <h2>Status</h2>
       <GallerySample title="StatusPill" note="A dot and a label. Colour never stands alone.">
         <div class="gallery-inline">
