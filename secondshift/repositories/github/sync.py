@@ -150,7 +150,11 @@ def save_attached_repository(
     branch: str,
     metadata: dict,
 ) -> Repository:
-    """The new or restored row."""
+    """The new or restored row, or the active one moved to another connection.
+
+    Moving changes only how GitHub is reached. The branch, jobs, approvals and
+    settings stay.
+    """
     repository, created = lock_or_create_github_repository(
         workspace,
         metadata["full_name"],
@@ -165,15 +169,19 @@ def save_attached_repository(
     )
     if created:
         return repository
+    active = repository.removed_at is None
     if (
-        repository.removed_at is None
-        or not repository.is_github
+        not repository.is_github
         or repository.external_id != str(repository_id)
+        or (active and repository.github_connection_id == connection.pk)
     ):
         raise GitHubRepositoryExistsError("This repository is already connected.")
+    repository.github_connection = connection
+    if active:
+        repository.save(update_fields=["github_connection", "updated_at"])
+        return repository
     repository.removed_at = None
     repository.enabled = True
-    repository.github_connection = connection
     repository.default_branch = branch or metadata["default_branch"]
     repository.save()
     return repository

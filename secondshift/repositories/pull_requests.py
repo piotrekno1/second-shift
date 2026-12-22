@@ -20,15 +20,18 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from secondshift.connections.github_app import github_app
-from secondshift.connections.models import Connection
 from secondshift.git import commands
 from secondshift.git.commands import GitError
 from secondshift.github import credentials, pulls
-from secondshift.github.authors import GitAuthor, app_author, token_author
+from secondshift.github.authors import GitAuthor
 from secondshift.github.errors import GitHubError
 from secondshift.github.git import authenticated_git
-from secondshift.repositories.github.access import GitHubAccess, github_access
+from secondshift.repositories.github.access import (
+    GitHubAccess,
+    github_access,
+    posting_account,
+    uses_token,
+)
 from secondshift.repositories.github.sync import fetch_github_commit
 from secondshift.repositories.mirrors import has_commit, locked_mirror
 from secondshift.repositories.models import Repository
@@ -75,11 +78,7 @@ class WriteAccess:
 def write_access(repository: Repository) -> WriteAccess:
     if not repository.is_github:
         raise PublishError("Only GitHub repositories can receive pull requests.")
-    with_token = (
-        repository.github_connection is not None
-        and repository.github_connection.auth_strategy
-        == Connection.AuthStrategy.API_KEY
-    )
+    with_token = uses_token(repository)
     try:
         # One token for the fetch, the push and the pull request.
         access = github_access(repository, credentials.WRITE)
@@ -92,8 +91,7 @@ def write_access(repository: Repository) -> WriteAccess:
             "requests write permission, then retry."
         ) from error
     try:
-        app = None if with_token else github_app()
-        author = app_author(app, access.token) if app else token_author(access.token)
+        author = posting_account(repository, access.token)
     except GitHubError as error:
         raise PublishError(
             "GitHub did not say which account publishes the changes."

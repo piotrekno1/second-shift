@@ -200,7 +200,7 @@ def sync_github_repository(repository: Repository) -> Repository:
 def add_github_repository(
     workspace: Workspace, connection: Connection, repository_id: int, branch: str
 ) -> Repository:
-    """Add a repository, or restore a removed one. The worker syncs it."""
+    """Add, restore or move a repository to this connection. The worker syncs it."""
     metadata = connection_access(connection, repository_id).metadata
     # The sync request commits with the repository, so it is never left
     # attached with nothing to sync it.

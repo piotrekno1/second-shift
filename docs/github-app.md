@@ -66,16 +66,16 @@ repositories stay connected.
 
 ### Replace the App
 
-Replacing the App disconnects every repository that uses it, in every workspace.
-Run history is kept.
+Every repository that uses the App, in every workspace, stops syncing until you
+move it to the new one.
 
 1. Delete the App on GitHub.
 2. Delete it in the Django admin at `/-/admin/` under **GitHub Apps**. The admin
    needs a staff account, which `python manage.py createsuperuser` makes.
 3. [Create a new one](#create-the-app) and install it.
-4. In each workspace, disconnect the old GitHub account under **Connections**.
-   This removes its repositories and their jobs.
-5. Connect GitHub in each workspace and add the repositories again.
+4. In each workspace, connect GitHub, then choose **Use the App** next to each
+   repository. Its jobs, approvals and settings stay.
+5. Disconnect the old GitHub account under **Connections**.
 
 An App you set up by hand cannot be moved into the database, and keeps working
 from its settings.
@@ -162,7 +162,8 @@ validation. It does not silently replace a working job definition.
 ## Receive pull request events
 
 This needs the GitHub App. Repositories connected with a personal access token
-cannot start jobs from pull request events.
+cannot start jobs from pull request events. You can
+[move them to the App](#use-a-personal-access-token).
 
 An App [created from the dashboard](#create-the-app) on a public HTTPS address
 is ready. Only step 3 is left. One created on `localhost` has no webhook, and a
@@ -249,7 +250,8 @@ for the repository. For this, the App needs **Pull requests: Read and write**.
 
 Commenting asks for a token limited to the run's repository and to pull requests,
 so it cannot change code or issues. SecondShift updates only comments GitHub says
-this App posted. The token is used after the run and never reaches the sandbox or
+the App posted. With a personal access token, the comments come from its owner,
+and only the owner's are updated. The token is used after the run and never reaches the sandbox or
 the model.
 
 ## Disconnect a repository
@@ -317,6 +319,10 @@ returned to the browser or put in a sandbox. Its expiry date shows on
 the connection and paste a new token for the same GitHub account. Regenerating
 the token on GitHub keeps its repositories and permissions. Its repositories in
 SecondShift keep working.
+
+To move to the App later, [connect it](#connect-and-run) and choose **Use the App**
+next to each repository. Its jobs, approvals and settings stay. Then disconnect
+the token on **Connections**.
 
 A token works differently from the App:
 

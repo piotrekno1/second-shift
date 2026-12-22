@@ -9,12 +9,15 @@ sandbox or the model.
 import logging
 
 from secondshift.connections.github import shows_attribution
-from secondshift.connections.github_app import github_app
 from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
-from secondshift.github.issues import app_comment, comment_on_issue, edit_comment
+from secondshift.github.issues import comment_on_issue, edit_comment, own_comment
 from secondshift.github.pulls import read_pull_request
-from secondshift.repositories.github.access import GitHubAccess, github_access
+from secondshift.repositories.github.access import (
+    GitHubAccess,
+    github_access,
+    posting_account,
+)
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.runs.artifacts import read_text
 from secondshift.runs.dao import (
@@ -33,7 +36,9 @@ logger = logging.getLogger(__name__)
 # Leaves room for the lines around the report in GitHub's comment limit.
 MAX_REPORT_BYTES = 60_000
 REPORT_CUT = "_The report was too long for a comment, so its end is missing._"
-WRITE_HINT = "Commenting needs the GitHub App's Pull requests write permission."
+WRITE_HINT = (
+    "Commenting needs Pull requests write permission on the GitHub App or token."
+)
 
 
 def record_pending_comment(run: Run) -> None:
@@ -98,14 +103,10 @@ def post_comment(
     The comment is looked up on GitHub each time. One whose reply was lost is
     found there too, so a retry never posts it twice.
     """
-    app = github_app()
-    if app is None:
-        raise GitHubError("Commenting needs the server's GitHub App.")
     token, full_name, number = access.token, access.full_name, pull_request.number
     body = comment_body(run, pull_request)
-    existing = app_comment(
-        token, full_name, number, int(app.app_id), comment_marker(run)
-    )
+    account = posting_account(run.repository, token)
+    existing = own_comment(token, full_name, number, account.name, comment_marker(run))
     if existing is not None:
         url = edit_comment(token, full_name, existing, body)
         return url, f"Updated the comment on #{number}."

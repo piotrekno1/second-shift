@@ -824,6 +824,58 @@ def test_a_repository_added_again_after_its_source_was_deleted_keeps_its_history
     assert grant.connection == webhook
 
 
+def test_a_repository_added_with_a_token_moves_to_the_app(
+    workspace: Any,
+    source_connection: Any,
+    owner_client: Any,
+    github_metadata: None,
+) -> None:
+    token = Connection.objects.create(
+        workspace=workspace,
+        provider=Connection.Provider.GITHUB,
+        kind=Connection.Kind.SOURCE,
+        auth_strategy=Connection.AuthStrategy.API_KEY,
+        external_account_id="token:ada",
+        display_name="GitHub · ada",
+    )
+    repository = make_repository(
+        workspace,
+        "owner/project",
+        github_connection=token,
+        external_id="7",
+        default_branch="release",
+        enabled=False,
+        allow_github_writes=True,
+    )
+    job = add_job(repository)
+
+    def add(repository_id: int) -> int:
+        payload = {
+            "connection_id": source_connection.pk,
+            "repository_id": repository_id,
+            "branch": "main",
+        }
+        return owner_client.post(
+            "/api/repositories/github", payload, content_type="application/json"
+        ).status_code
+
+    # Another repository that took over the name is not the same one.
+    assert add(8) == 409
+    assert add(7) == 200
+
+    repository.refresh_from_db()
+    assert repository.github_connection == source_connection
+    assert repository.sync_requested_at is not None
+    # Only the connection changed, so a paused repository stays paused.
+    assert repository.default_branch == "release"
+    assert repository.enabled is False
+    assert repository.allow_github_writes is True
+    job.refresh_from_db()
+    assert job.removed_at is None
+    # There is nothing left to move.
+    assert add(7) == 409
+
+
 def test_a_github_sync_leaves_a_repository_removed_during_it_alone(
     workspace: Any,
     source_connection: Any,
