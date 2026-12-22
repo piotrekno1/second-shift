@@ -20,7 +20,7 @@ also hold the notes for alphas, betas and release candidates.
 - Post a review on its pull request. A job with `comment_on_pull_request: true`
   keeps one comment and updates it after each push. A review of an older commit
   is not posted. An owner turns on **GitHub writes** for the repository,
-  and the GitHub App needs Pull requests write access. ([#656](https://github.com/piotrekno1/second-shift/issues/656))
+  and the GitHub App or token needs Pull requests write access. ([#656](https://github.com/piotrekno1/second-shift/issues/656))
 - **Run now** on a pull request job asks for a pull request number and reviews its
   latest commit. The review stays in SecondShift unless you choose to post it.
   `run_job` over MCP takes `pull_request` and `comment`. ([#691](https://github.com/piotrekno1/second-shift/issues/691))
@@ -63,6 +63,9 @@ Check these after you upgrade:
 
 ### Fixed
 
+- A repository added with a personal access token can move to the GitHub App.
+  Connect the App and choose **Use the App** next to the repository. Its jobs,
+  approvals and settings stay.
 - The dashboard opens the workspace you used last, also after you sign out
   or on another device. Before, it went back to the first workspace you
   joined.

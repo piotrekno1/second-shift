@@ -8,10 +8,12 @@ from django.utils import timezone
 
 from secondshift.connections.models import Connection
 from secondshift.connections.tests.factories import connect_model
+from secondshift.github.authors import GitAuthor
 from secondshift.github.errors import GitHubError
 from secondshift.github.tests.factories import configure_app
 from secondshift.github.webhooks import GitHubPullRequest
 from secondshift.jobs.models import Job
+from secondshift.repositories.github import access
 from secondshift.repositories.github.access import GitHubAccess
 from secondshift.repositories.models import Repository
 from secondshift.runs import comment_delivery, deliveries, services
@@ -52,6 +54,7 @@ class GitHub:
     def __init__(self) -> None:
         self.state = pull_request(FIRST_SHA)
         self.comments: dict[int, str] = {}
+        self.account = "secondshift-test[bot]"
         self.permissions: list[dict[str, str]] = []
         self.lose_reply = False
 
@@ -64,9 +67,9 @@ class GitHub:
         return self.state
 
     def find(
-        self, token: str, full_name: str, number: int, app_id: int, marker: str
+        self, token: str, full_name: str, number: int, login: str, marker: str
     ) -> int | None:
-        assert (number, app_id) == (7, 42)
+        assert (number, login) == (7, self.account)
         found = (key for key, body in self.comments.items() if body.startswith(marker))
         return next(found, None)
 
@@ -88,11 +91,15 @@ def url(key: int) -> str:
 
 @pytest.fixture
 def github(monkeypatch: pytest.MonkeyPatch, settings: Any) -> GitHub:
-    configure_app(settings, app_id="42")
+    configure_app(settings)
     fake = GitHub()
+    monkeypatch.setattr(
+        access, "app_author", lambda app, token: GitAuthor(f"{app.slug}[bot]", "")
+    )
+    monkeypatch.setattr(access, "token_author", lambda token: GitAuthor("ada", ""))
     monkeypatch.setattr(comment_delivery, "github_access", fake.access)
     monkeypatch.setattr(comment_delivery, "read_pull_request", fake.read)
-    monkeypatch.setattr(comment_delivery, "app_comment", fake.find)
+    monkeypatch.setattr(comment_delivery, "own_comment", fake.find)
     monkeypatch.setattr(comment_delivery, "comment_on_issue", fake.add)
     monkeypatch.setattr(comment_delivery, "edit_comment", fake.edit)
     return fake
@@ -169,6 +176,23 @@ def test_the_next_commits_review_updates_the_same_comment(
     assert FIRST_SHA not in body
     assert "All good now." in body
     assert delivery(run).message == "Updated the comment on #7."
+
+
+def test_a_token_updates_its_owners_comment_without_an_app(
+    job: Job, github: GitHub, settings: Any
+) -> None:
+    configure_app(settings, app_id="")
+    github.account = "ada"
+    first = finished_review(job)
+    github_source(first, Connection.AuthStrategy.API_KEY)
+    workflows.comment_step(first.pk)
+    github.state = pull_request(SECOND_SHA)
+    second = finished_review(job, SECOND_SHA)
+
+    workflows.comment_step(second.pk)
+
+    assert len(github.comments) == 1
+    assert delivery(second).message == "Updated the comment on #7."
 
 
 def test_a_lost_reply_does_not_post_twice(
@@ -280,6 +304,7 @@ def test_without_attribution_nothing_names_secondshift(
 ) -> None:
     run = finished_review(job)
     github_source(run, Connection.AuthStrategy.API_KEY)
+    github.account = "ada"
 
     workflows.comment_step(run.pk)
 

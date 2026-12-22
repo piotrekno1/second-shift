@@ -91,12 +91,11 @@ const appInstallUrl = computed(() =>
 const search = ref('')
 const options = computed(() =>
   githubSources.value
+    .map((item) => ({ ...item, added: addedRepository(item) }))
+    // One added another way, such as with a token, can move to the App.
     .filter(
-      (item) =>
-        !app.repositories.some(
-          (repository) =>
-            repository.source_type === 'github' && repository.full_name === item.full_name,
-        ),
+      ({ added, connection_id }) =>
+        !added || (isApp(connection_id) && added.github_connection_id !== connection_id),
     )
     .map((item) => ({
       ...item,
@@ -114,6 +113,22 @@ const visibleOptions = computed(() => {
 const branchRow = ref<string | null>(null)
 const branch = ref('')
 const importingRow = ref<string | null>(null)
+
+function addedRepository(item: GitHubSource) {
+  return app.repositories.find(
+    (repository) => repository.source_type === 'github' && repository.full_name === item.full_name,
+  )
+}
+
+function importLabel(item: { added?: unknown }): string {
+  return item.added ? 'Use the App' : 'Import'
+}
+
+function isApp(connectionId: number): boolean {
+  return githubSourceConnections.value.some(
+    (connection) => connection.id === connectionId && connection.auth === 'app',
+  )
+}
 
 /** With several GitHub connections, name the one each repository comes through. */
 function accountName(connectionId: number): string {
@@ -141,14 +156,15 @@ async function showAdded(repositoryId: number): Promise<void> {
   await router.push({ path: workspacePath(`/repositories/${repositoryId}`), query: { added: '1' } })
 }
 
-async function importSource(item: GitHubSource & { key: string }): Promise<void> {
+async function importSource(item: (typeof options.value)[number]): Promise<void> {
   const name = branchRow.value === item.key ? branch.value : item.default_branch
   importingRow.value = item.key
   const repository = await github.importRepository(item, name)
   importingRow.value = null
   if (!repository) return
   await repositoriesChanged(cache)
-  await showAdded(repository.id)
+  // A moved repository leaves the list, so the next one can be moved.
+  if (!item.added) await showAdded(repository.id)
 }
 
 async function tokenConnected(): Promise<void> {
@@ -305,9 +321,11 @@ function chooseDirectory(path: string): void {
               <span
                 >{{ item.account ? `${item.account} · ` : ''
                 }}{{
-                  branchRow === item.key
-                    ? 'Choose the branch SecondShift reads jobs from'
-                    : `Follows ${item.default_branch}, the default branch`
+                  item.added
+                    ? 'Already added. Its jobs and settings stay.'
+                    : branchRow === item.key
+                      ? 'Choose the branch SecondShift reads jobs from'
+                      : `Follows ${item.default_branch}, the default branch`
                 }}</span
               >
             </div>
@@ -324,7 +342,7 @@ function chooseDirectory(path: string): void {
               class="add-repository-branch"
             />
             <button
-              v-else
+              v-else-if="!item.added"
               type="button"
               class="link-button add-repository-other"
               :disabled="importing"
@@ -335,8 +353,8 @@ function chooseDirectory(path: string): void {
             </button>
             <Button
               class="add-repository-import"
-              :label="importingRow === item.key ? undefined : 'Import'"
-              :aria-label="importingRow === item.key ? 'Importing' : 'Import'"
+              :label="importingRow === item.key ? undefined : importLabel(item)"
+              :aria-label="importingRow === item.key ? 'Working' : importLabel(item)"
               size="small"
               :loading="importingRow === item.key"
               :disabled="

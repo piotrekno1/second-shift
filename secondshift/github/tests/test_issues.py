@@ -86,27 +86,32 @@ def test_labels_are_sent_when_given(monkeypatch: pytest.MonkeyPatch) -> None:
 MARKER = "<!-- review by job 5 -->"
 
 
-def app_reply(comment_id: int, app_id: int | None, body: str) -> dict[str, object]:
-    app = {"id": app_id} if app_id else None
-    return {"id": comment_id, "body": body, "performed_via_github_app": app}
+def comment_by(login: str | None, comment_id: int, body: str) -> dict[str, object]:
+    # GitHub names no user once the account is gone.
+    user = {"login": login} if login else None
+    return {"id": comment_id, "body": body, "user": user}
 
 
-def test_only_the_apps_own_comment_with_the_marker_is_found(
+def test_only_the_accounts_own_comment_with_the_marker_is_found(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     comments = [
-        # A person or another App can copy the marker.
-        app_reply(1, None, f"{MARKER}\nMine now"),
-        app_reply(2, 99, f"{MARKER}\nAnother App"),
-        app_reply(3, 42, "<!-- review by job 51 -->\nAnother job"),
+        # Anyone can copy the marker.
+        comment_by("ada", 1, f"{MARKER}\nMine now"),
+        comment_by(None, 2, f"{MARKER}\nGone"),
+        comment_by("acme[bot]", 3, "<!-- review by job 51 -->\nAnother job"),
         # A report can quote another job's marker.
-        app_reply(4, 42, f"<!-- review by job 6 -->\n{MARKER}"),
-        app_reply(5, 42, f"{MARKER}\nThe review"),
+        comment_by("acme[bot]", 4, f"<!-- review by job 6 -->\n{MARKER}"),
+        comment_by("acme[bot]", 5, f"{MARKER}\nThe review"),
     ]
     monkeypatch.setattr(issues, "paginated", Mock(return_value=comments))
 
-    assert issues.app_comment("token", "owner/project", 7, 42, MARKER) == 5
-    assert issues.app_comment("token", "owner/project", 7, 43, MARKER) is None
+    def found(login: str) -> int | None:
+        return issues.own_comment("token", "owner/project", 7, login, MARKER)
+
+    assert found("acme[bot]") == 5
+    assert found("ada") == 1
+    assert found("grace") is None
 
 
 def test_a_comment_is_edited_in_place(monkeypatch: pytest.MonkeyPatch) -> None:

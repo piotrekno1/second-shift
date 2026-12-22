@@ -148,13 +148,13 @@ def comment_url(response: httpx.Response) -> str:
     return url
 
 
-def app_comment(
-    token: str, full_name: str, number: int, app_id: int, marker: str
+def own_comment(
+    token: str, full_name: str, number: int, login: str, marker: str
 ) -> int | None:
-    """The ID of the App's own comment that starts with the marker, if any.
+    """The ID of this account's own comment that starts with the marker, if any.
 
-    Anyone can write the marker, so GitHub's word on which App posted the
-    comment decides.
+    Anyone can write the marker, so GitHub's word on who posted the comment
+    decides.
     """
     comments = paginated(
         f"{issue_url(full_name, number)}/comments",
@@ -165,10 +165,10 @@ def app_comment(
     for comment in comments:
         if not isinstance(comment, dict):
             continue
-        app = comment.get("performed_via_github_app")
+        author = comment.get("user")
         if (
-            isinstance(app, dict)
-            and app.get("id") == app_id
+            isinstance(author, dict)
+            and author.get("login") == login
             and str(comment.get("body") or "").startswith(marker)
             and isinstance(comment.get("id"), int)
         ):

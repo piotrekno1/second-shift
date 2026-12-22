@@ -578,7 +578,7 @@ what a product owner should decide. If there are none, say so in one sentence.
 ```
 
 The configuration only asks. A workspace owner turns on **GitHub writes**
-in the repository's settings, and the GitHub App needs
+in the repository's settings, and the GitHub App or token needs
 [write access to Pull requests](github-app.md#pull-request-comments).
 
 After a successful run, SecondShift posts the report with the commit it is about.
