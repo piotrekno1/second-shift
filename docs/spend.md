@@ -42,7 +42,7 @@ hoc runs add up to the forecast at the top.
 
 A schedule change that raises a job's cost also gets a warning on the job's
 page, for example "It now costs about $36 a month, up from $4.80". Pause the
-schedule there, or lower its spend limit, until the change is what you want.
+job there, or lower its spend limit, until the change is what you want.
 
 **Most expensive runs** opens **Runs** for the last 30 days, sorted by cost,
 where you can see whether the costly runs came close to their limits.
@@ -57,7 +57,7 @@ total that leaves some runs out is marked as partial.
 A job's page shows the most its next run can spend, next to its next and last
 run. That is the lower of the spend limit and the token limit at the model's
 highest token price, so the run cannot spend more, apart from the one request
-that crosses a limit. **Run now** and **Resume schedule** say the same when
+that crosses a limit. **Run now** and **Resume job** say the same when
 you hover over them.
 
 Once a job has finished runs, its page also shows what a run usually costs,
@@ -146,7 +146,7 @@ under **Recent requests**.
 
 ![A webhook trigger capped at 6 runs per hour, with a refused request listed under Recent requests](screenshots/control/webhook-runs-per-hour.png)
 
-Turn a trigger off, or rotate its secret, if the secret may have leaked.
+Rotate a webhook's secret if it may have leaked.
 Requests that arrive during a run wait in a queue of at most 20 for each job, and
 the cap still applies when they start. Schedules can't pile up: a tick is skipped while the job still has a run going.
 

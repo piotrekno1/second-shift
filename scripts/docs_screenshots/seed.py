@@ -291,7 +291,6 @@ def jobs(repo: Repository, owner: AbstractUser, conns: dict) -> dict[str, Job]:
         job=errors,
         kind="webhook",
         secret="s3cr3t-value",
-        enabled=True,
         max_runs_per_hour=6,
         secret_rotated_at=NOW - timedelta(days=3),
     )

@@ -73,8 +73,6 @@ jobs:
 """.strip()
     )
     job = sync_manifest(repository, path)[0]
-    job.enabled = True
-    job.save(update_fields=["enabled"])
     assert job.next_run_at is not None
 
     path.write_text(
@@ -90,7 +88,7 @@ jobs:
     job.refresh_from_db()
     assert job.cron == ""
     assert job.next_run_at is None
-    assert job.enabled is False
+    assert job.enabled is True
     assert desired_schedules() == []
 
 
@@ -151,7 +149,7 @@ jobs:
 """.strip()
     path.write_text(both)
     review = sync_manifest(repository, path)[0]
-    Job.objects.filter(pk=review.pk).update(enabled=True)
+    assert review.enabled is True
 
     path.write_text(both.split("  triage:")[0].replace("review:", "kept:"))
     sync_manifest(repository, path)
@@ -160,7 +158,7 @@ jobs:
 
     assert removed_at is not None
     assert review.enabled is False
-    assert desired_schedules() == []
+    assert review.pk not in [item["context"]["job_id"] for item in desired_schedules()]
     # A later sync keeps the time it was first missing.
     sync_manifest(repository, path)
     review.refresh_from_db()
@@ -170,7 +168,8 @@ jobs:
     sync_manifest(repository, path)
     review.refresh_from_db()
     assert review.removed_at is None
-    assert review.enabled is False
+    assert review.enabled is True
+    assert review.next_run_at is not None
 
 
 def test_sync_keeps_the_skill_text_for_people_to_read(db, tmp_path: Path) -> None:
@@ -280,7 +279,6 @@ def test_removed_bindings_are_deleted_and_removed_jobs_disabled(
     repository: Repository,
 ) -> None:
     review, digest = sync_text(repository, TWO_JOBS)
-    Job.objects.filter(pk=digest.pk).update(enabled=True)
 
     sync_text(repository, ONE_JOB_FEWER_TOOLS)
 

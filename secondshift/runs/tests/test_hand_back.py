@@ -20,7 +20,7 @@ from secondshift.github.issues import IssueState
 from secondshift.jobs.manifest import ApprovedIssuesManifest
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.repositories.github.access import GitHubAccess
-from secondshift.repositories.models import Repository
+from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.runs import deliveries, hand_back_delivery
 from secondshift.runs.constants import RETRY_HAND_BACK_WORKFLOW
 from secondshift.runs.execution import hand_back
@@ -89,7 +89,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> GitHub:
 def run(db: object) -> Run:
     """A finished run of a job that may hand issues back."""
     run = execution_run(db)
-    Repository.objects.filter(pk=run.repository.pk).update(allow_issues=True)
+    Repository.objects.filter(pk=run.repository.pk).update(allow_github_writes=True)
     run.status = Run.Status.SUCCEEDED
     run.finished_at = timezone.now()
     run.execution_plan["approved_issues"] = APPROVED
@@ -272,16 +272,14 @@ def test_a_run_that_hands_nothing_back_has_no_delivery(
     ).exists()
 
 
-def test_without_issues_allowed_nothing_is_touched(run: Run, github: GitHub) -> None:
-    Repository.objects.filter(pk=run.repository.pk).update(allow_issues=False)
+def test_without_writes_allowed_nothing_is_touched(run: Run, github: GitHub) -> None:
+    Repository.objects.filter(pk=run.repository.pk).update(allow_github_writes=False)
     handed_back(run)
 
     workflows.hand_back_step(Run.objects.get(pk=run.pk).pk)
 
     assert github.comments == []
-    assert delivery(run).message == (
-        "An owner has not allowed issues for this repository."
-    )
+    assert delivery(run).message == WRITES_NOT_ALLOWED
 
 
 class StoringGitHub:

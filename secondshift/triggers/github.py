@@ -11,13 +11,13 @@ from secondshift.github.webhooks import (
     InvalidWebhookSignature,
     parse_pull_request_webhook,
 )
-from secondshift.jobs.manifest import TriggerKind
+from secondshift.jobs.dao import pull_request_jobs
+from secondshift.jobs.models import Job
 from secondshift.runs.dao import run_for_review
 from secondshift.runs.inputs import PullRequestPayload
 from secondshift.runs.services import RunRefused
 from secondshift.triggers.dao import (
-    github_pull_request_trigger_is_enabled,
-    github_pull_request_triggers,
+    pull_request_trigger,
     waiting_request,
 )
 from secondshift.triggers.models import JobTrigger, TriggerEvent
@@ -53,6 +53,12 @@ def should_review(event: GitHubPullRequestEvent) -> bool:
         and pull_request.base_repository == event.repository_id
         and pull_request.head_repository == event.repository_id
         and own_bot not in {event.sender.casefold(), pull_request.author.casefold()}
+    )
+
+
+def jobs_for(event: GitHubPullRequestEvent) -> list[Job]:
+    return pull_request_jobs(
+        event.installation_id, event.repository_id, event.pull_request.branch
     )
 
 
@@ -99,18 +105,9 @@ def admission(trigger: JobTrigger, event: GitHubPullRequestEvent) -> Callable[[]
         # start_run repeats this after taking the job lock.
         if earlier := run_for_review(trigger.job, review_key(event)):
             raise RepeatedEvent(earlier)
-        if not github_pull_request_trigger_is_enabled(
-            trigger.pk,
-            event.installation_id,
-            event.repository_id,
-            event.pull_request.branch,
-        ):
-            raise RunRefused("This GitHub pull request trigger is no longer enabled.")
+        if trigger.job not in jobs_for(event):
+            raise RunRefused("The job no longer takes this pull request's events.")
         trigger.job.refresh_from_db()
-        if TriggerKind.GITHUB_PULL_REQUEST not in trigger.job.triggers:
-            raise RunRefused(
-                "The job no longer declares a GitHub pull request trigger."
-            )
         check_hourly_limit(trigger)
 
     return admit
@@ -143,7 +140,7 @@ def combined_response(
 def receive_github(
     headers: Mapping[str, str], body: bytes
 ) -> tuple[int, GitHubWebhookReceivedSchema]:
-    """Check one App delivery and start or queue each job whose trigger it matches."""
+    """Check one App delivery and start or queue each active job that asks for it."""
     try:
         event = parse_pull_request_webhook(
             headers, body, secret=settings.GITHUB_APP_WEBHOOK_SECRET
@@ -156,18 +153,12 @@ def receive_github(
         return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
 
     request = review_request(event)
-    triggers = github_pull_request_triggers(
-        event.installation_id, event.repository_id, event.pull_request.branch
-    )
+    triggers = [pull_request_trigger(job) for job in jobs_for(event)]
     if event.action in WITHDRAW_ACTIONS:
         for trigger in triggers:
             withdraw(trigger, request)
     if not should_review(event):
         return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
     return combined_response(
-        [
-            start(trigger, request, admission(trigger, event))
-            for trigger in triggers
-            if TriggerKind.GITHUB_PULL_REQUEST in trigger.job.triggers
-        ]
+        [start(trigger, request, admission(trigger, event)) for trigger in triggers]
     )

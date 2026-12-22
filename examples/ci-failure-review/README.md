@@ -30,7 +30,7 @@ rather than diagnosing failures from code.
 
 Weekdays at 08:00 UTC. Reviews the preceding seven days. Remove `schedule` for manual use only.
 
-**Begin with a manual run, check its findings and coverage, then enable a
+**Begin with a manual run, check its findings and coverage, then add its
 schedule if useful.**
 
 ## Use in another project
@@ -56,6 +56,7 @@ for connections, schedules, and optional webhook delivery.
 
 The canonical skill lives in this example. Root `.agents/skills/ci-failure-review`
 is a relative symlink for agent discovery. Root jobs reference canonical example
-paths directly. Copying a sample manifest does not enable a job or grant access.
+paths directly. A sample's schedule starts once its manifest is merged. Access
+still needs approval.
 
 This sample is not registered in the root manifest.

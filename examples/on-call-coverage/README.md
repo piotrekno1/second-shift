@@ -62,7 +62,7 @@ to personal event details.
    responder whose calendar is inaccessible. Verify the last case is reported
    as unknown rather than free.
 
-**Begin with a manual run, check its results and tool activity, then enable a
+**Begin with a manual run, check its results and tool activity, then add its
 schedule if useful.** The skill has not been trialed against live team data.
 
 To deliver the brief to Slack, add a webhook connection and a job `notify`

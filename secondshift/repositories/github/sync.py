@@ -163,6 +163,7 @@ def save_attached_repository(
             "external_id": str(repository_id),
             "clone_url": clone_url(metadata["full_name"]),
             "default_branch": branch or metadata["default_branch"],
+            "enabled": True,
         },
     )
     if created:
@@ -174,6 +175,7 @@ def save_attached_repository(
     ):
         raise GitHubRepositoryExistsError("This repository is already connected.")
     repository.removed_at = None
+    repository.enabled = True
     repository.github_connection = connection
     repository.default_branch = branch or metadata["default_branch"]
     repository.save()

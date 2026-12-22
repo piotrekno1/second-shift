@@ -9,7 +9,11 @@ from secondshift.triggers.schemas import (
     TriggerEventSchema,
     TriggerSchema,
 )
-from secondshift.triggers.services import TriggerChange, runs_per_hour
+from secondshift.triggers.services import (
+    TriggerChange,
+    github_trigger_problem,
+    runs_per_hour,
+)
 
 # How many received requests the job page shows for each trigger.
 EVENTS_SHOWN = 20
@@ -58,8 +62,7 @@ def serialize_trigger(
     return TriggerSchema(
         kind=kind,
         declared=kind in job.triggers,
-        set_up=trigger is not None,
-        enabled=bool(trigger and trigger.enabled),
+        problem=None if uses_job_secret else github_trigger_problem(job),
         url=trigger_url(webhook_trigger) if webhook_trigger else None,
         secret_rotated_at=webhook_trigger.secret_rotated_at
         if webhook_trigger

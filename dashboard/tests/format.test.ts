@@ -38,7 +38,6 @@ import {
   expiresSoon,
   needsReconnect,
   sourceAuthLabel,
-  jobStateLabel,
   withArticle,
 } from '../src/utils/format'
 
@@ -359,7 +358,7 @@ test('spendTrend and healthHeadline read naturally', () => {
     healthHeadline([], 1, 'Mon 26 Oct, 09:00 CET'),
     'All jobs passing. Next shift Mon 26 Oct, 09:00 CET.',
   )
-  assert.equal(healthHeadline([], 0, null), 'No job is enabled yet.')
+  assert.equal(healthHeadline([], 0, null), 'No active jobs yet.')
 })
 
 test('connectionUsageLine says what uses a connection and what it cost', () => {
@@ -400,10 +399,11 @@ test('binding names are shaped as people type', () => {
 
 test('a job without a schedule reads as manual only', () => {
   assert.equal(formatSchedule('', 'UTC'), 'Manual only')
-  assert.equal(jobState({ cron: '', enabled: false }), 'manual')
+  assert.equal(jobState({ cron: '', enabled: true }), 'manual')
   assert.equal(formatSchedule('', 'UTC', ['webhook']), 'On webhook')
-  assert.equal(jobState({ cron: '', enabled: false, triggers: ['webhook'] }), 'webhook')
-  assert.equal(statusLabel('webhook'), 'On webhook')
+  assert.equal(formatSchedule('', 'UTC', ['github_pull_request']), 'On pull requests')
+  assert.equal(jobState({ cron: '', enabled: true, triggers: ['webhook'] }), 'enabled')
+  assert.equal(jobState({ cron: '', enabled: false, triggers: ['webhook'] }), 'disabled')
   assert.equal(jobState({ cron: '0 9 * * 1', enabled: false }), 'disabled')
   assert.equal(jobState({ cron: '0 9 * * 1', enabled: true }), 'enabled')
   assert.equal(
@@ -489,10 +489,9 @@ test('a revoked or expired connection needs reconnecting, a new one does not', (
   assert.equal(needsReconnect(null), false)
 })
 
-test('jobStateLabel calls a switched-off schedule paused', () => {
-  assert.equal(jobStateLabel('disabled'), 'Paused')
-  assert.equal(jobStateLabel('enabled'), 'Enabled')
-  assert.equal(jobStateLabel('removed'), 'Removed from manifest')
+test('a job is active or paused', () => {
+  assert.equal(statusLabel('disabled'), 'Paused')
+  assert.equal(statusLabel('enabled'), 'Active')
 })
 
 test('withArticle picks a or an by sound', () => {

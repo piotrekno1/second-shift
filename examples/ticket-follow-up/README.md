@@ -31,7 +31,7 @@ when the team wants approved automatic updates under a defined workflow.
 5. Import or resync, approve access, and choose **Run now**. Check ticket
    associations and the usefulness of the proposed updates.
 
-**Begin with a manual run, check its results and tool activity, then enable a
+**Begin with a manual run, check its results and tool activity, then add its
 schedule if useful.** The sample proposes weekdays at 09:00 UTC and reviews
 the preceding seven days. Overlapping windows can repeat candidates until the
 tracker is updated. Remove `schedule` for manual use only.

@@ -13,7 +13,7 @@ from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
 from secondshift.github.issues import open_issue
 from secondshift.repositories.github.access import github_access
-from secondshift.repositories.models import Repository
+from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.runs.dao import (
     create_delivery,
     finish_delivery,
@@ -52,8 +52,8 @@ def skip_reason(run: Run, repository: Repository) -> str:
     """Why this run opens no issues, or an empty string if it should."""
     if not repository.is_github:
         return "Local repositories cannot receive issues."
-    if not repository.allow_issues:
-        return "An owner has not allowed issues for this repository."
+    if not repository.allow_github_writes:
+        return WRITES_NOT_ALLOWED
     if run.status != Run.Status.SUCCEEDED:
         return "The run did not succeed."
     if not has_proposed_issues(run):

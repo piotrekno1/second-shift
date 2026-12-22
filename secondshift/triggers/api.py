@@ -13,7 +13,6 @@ from secondshift.triggers.github import receive_github
 from secondshift.triggers.schemas import (
     GitHubWebhookReceivedSchema,
     TriggerChangeSchema,
-    TriggerEnabledSchema,
     TriggerLimitSchema,
     TriggerReceivedSchema,
     TriggerSchema,
@@ -28,7 +27,6 @@ from secondshift.triggers.services import (
     receive,
     rotate_secret,
     set_runs_per_hour,
-    set_trigger_enabled,
 )
 from secondshift.workspaces.access import Action, require
 
@@ -41,19 +39,6 @@ WEBHOOK_BODY_TOO_LARGE = "The request body is too large."
 @router.get("/jobs/{job_id}/triggers", response=list[TriggerSchema])
 def job_triggers(request: HttpRequest, job_id: int) -> list[TriggerSchema]:
     return serialize_job_triggers(job_for_request(request, job_id))
-
-
-@router.post("/jobs/{job_id}/triggers/{kind}/enabled", response=TriggerChangeSchema)
-def set_enabled(
-    request: HttpRequest, job_id: int, kind: TriggerKind, payload: TriggerEnabledSchema
-) -> TriggerChangeSchema:
-    job = job_for_request(request, job_id)
-    require(request, Action.MANAGE_TRIGGERS)
-    try:
-        change = set_trigger_enabled(job, kind, payload.enabled)
-    except TriggerError as error:
-        raise HttpError(409, str(error)) from error
-    return serialize_change(job, change)
 
 
 @router.post("/jobs/{job_id}/triggers/{kind}/rotate", response=TriggerChangeSchema)

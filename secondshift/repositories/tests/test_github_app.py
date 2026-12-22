@@ -309,7 +309,8 @@ def test_import_without_a_manifest_keeps_the_repository(
     assert repository.checked_sha
     assert "no committed .secondshift.yaml" in repository.last_sync_error
     assert not repository.jobs.exists()
-    assert repository.enabled is False
+    # Active, so its jobs start once a manifest is merged.
+    assert repository.enabled is True
 
 
 def test_autosync_picks_up_the_first_manifest_of_a_disabled_repository(

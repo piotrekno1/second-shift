@@ -4,7 +4,7 @@ import pytest
 from django.utils import timezone
 
 from secondshift.jobs import repository_sync
-from secondshift.jobs.dao import disable_repository_jobs
+from secondshift.jobs.dao import retire_missing_jobs
 from secondshift.jobs.repository_sync import (
     UNEXPECTED_SYNC_ERROR,
     attach_local_repository,
@@ -124,7 +124,7 @@ def test_a_removal_during_a_sync_stands(
         Repository.objects.filter(pk=repository.pk).update(
             enabled=False, removed_at=timezone.now()
         )
-        disable_repository_jobs(repository)
+        retire_missing_jobs(repository, [], timezone.now())
         return config
 
     monkeypatch.setattr(repository_sync, "read_committed_config", read_then_remove)

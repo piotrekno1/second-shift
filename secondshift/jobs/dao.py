@@ -4,9 +4,10 @@ from collections.abc import Collection, Iterable
 from datetime import datetime
 from typing import Any
 
-from django.db.models import Count, QuerySet
+from django.db.models import Count, F, QuerySet
 
 from secondshift.connections.models import Connection
+from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.repositories.models import Repository
 from secondshift.workspaces.models import Workspace
@@ -101,6 +102,30 @@ def schedulable_jobs() -> QuerySet[Job]:
     )
 
 
+def pull_request_jobs(
+    installation_id: int, repository_id: int, branch: str
+) -> list[Job]:
+    """The active jobs that ask for this repository's pull request events."""
+    jobs = Job.objects.filter(
+        enabled=True,
+        removed_at__isnull=True,
+        workspace_id=F("repository__workspace_id"),
+        repository__source_type=Repository.SourceType.GITHUB,
+        repository__removed_at__isnull=True,
+        repository__enabled=True,
+        repository__external_id=str(repository_id),
+        repository__default_branch=branch,
+        repository__github_connection__provider=Connection.Provider.GITHUB,
+        repository__github_connection__kind=Connection.Kind.SOURCE,
+        repository__github_connection__auth_strategy=Connection.AuthStrategy.MANAGED,
+        repository__github_connection__status=Connection.Status.CONNECTED,
+        repository__github_connection__external_account_id=str(installation_id),
+        repository__github_connection__workspace_id=F("repository__workspace_id"),
+    ).select_related("repository")
+    # SQLite cannot search a JSON list.
+    return [job for job in jobs if TriggerKind.GITHUB_PULL_REQUEST in job.triggers]
+
+
 def scheduled_job(job_id: int) -> Job | None:
     """Lock an eligible job for the current transaction and load its repository."""
     return (
@@ -124,18 +149,14 @@ def lock_job(job: Job) -> None:
 def retire_missing_jobs(
     repository: Repository, keys: Collection[str], now: datetime
 ) -> None:
-    """Disable and mark removed the repository's jobs the manifest no longer names."""
+    """Mark removed the repository's jobs that are not in keys, and stop them."""
     repository.jobs.exclude(key__in=keys).filter(removed_at__isnull=True).update(
-        enabled=False, removed_at=now
+        enabled=False, next_run_at=None, removed_at=now
     )
 
 
 def enabled_repository_jobs(repository: Repository) -> list[Job]:
     return list(repository.jobs.filter(enabled=True))
-
-
-def disable_repository_jobs(repository: Repository) -> None:
-    repository.jobs.update(enabled=False)
 
 
 def repository_jobs_with_grants(repository: Repository) -> QuerySet[Job]:

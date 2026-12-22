@@ -398,10 +398,7 @@ def first(link: str) -> None:
     api_key = f"e2e-key-{secrets.token_hex(12)}"
     webhook_id = connect_services(client, api_key)
     jobs = approve_jobs(client, webhook_id)
-    enabled = client.json(
-        "POST", f"/api/repositories/{repository['id']}/enabled", {"enabled": True}
-    )
-    check("repository enabled", enabled["enabled"], enabled["enabled"])
+    check("repository starts active", repository["enabled"], repository["enabled"])
 
     report = check_report(client, jobs["smoke-report"], "smoke-000000000000", head)
     failure = run_job(client, jobs["smoke-failure"])
@@ -574,9 +571,6 @@ def pat_only() -> None:
     )
     client.json("DELETE", f"/api/repositories/{repository['id']}")
     imported = import_repository(client, connection["id"])
-    client.json(
-        "POST", f"/api/repositories/{imported['id']}/enabled", {"enabled": True}
-    )
     marker, head = commit_and_sync(
         client,
         imported["id"],

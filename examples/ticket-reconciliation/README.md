@@ -38,7 +38,7 @@ The manifest intentionally omits provider-specific tracker operation names.
 It is a setup template until you declare them. Missing policy, insufficient
 evidence, or unavailable required operations prevents writes.
 
-**Begin with a manual run, check its results and tool activity, then enable a
+**Begin with a manual run, check its results and tool activity, then add its
 schedule if useful.** The sample proposes weekdays at 09:00 UTC with a seven-day
 lookback. Start with the read-only brief if you want to inspect candidates
 before granting writes. It is a separate workflow, not a per-ticket approval UI.

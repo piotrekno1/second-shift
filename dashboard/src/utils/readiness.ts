@@ -53,21 +53,6 @@ function approvalStep(waiting: Capability[]): string {
   return `${verb} ${names} first.`
 }
 
-/** Why a job cannot be switched on yet, or '' when nothing blocks it. */
-export function enableBlocker(
-  job: Pick<Job, 'enabled' | 'capabilities'> &
-    Partial<Pick<Job, 'removed_at' | 'environment_problem'>>,
-): string {
-  if (job.removed_at) return REMOVED_JOB
-  if (job.enabled) return ''
-  if (job.environment_problem) return job.environment_problem
-  const waiting = waitingCapabilities(job)
-  const step = approvalStep(waiting)
-  return (
-    step && `${step} Scheduled runs would fail without ${waiting.length === 1 ? 'it' : 'them'}.`
-  )
-}
-
 /** The server's words for an approved binding whose connection stopped working. */
 const CONNECTION_PROBLEMS: Record<Exclude<Connection['status'], 'connected'>, string> = {
   expired: 'uses a connection whose sign-in expired',
@@ -194,7 +179,6 @@ export interface SetupState {
   accessProblem: string
   execution: ExecutionStatus | null | undefined
   jobs: number
-  enabledJobs: number
   onboardingRun: OnboardingRun | null
   canAddGitHub: boolean
   canAddLocal: boolean
@@ -348,10 +332,7 @@ function jobStep(state: SetupState): SetupStep {
     return step
   }
   // The Jobs page shows what each job still waits for, so one line is enough here.
-  step.detail =
-    state.enabledJobs > 0
-      ? 'A job is scheduled. Open Jobs to check when it runs or run it now.'
-      : 'Run a job or a one-off task.'
+  step.detail = 'Run a job now, or open Jobs to see when each one starts.'
   step.actions.push(
     { label: 'Open jobs', to: { path: workspacePath('/jobs') }, icon: 'arrow-right' },
     EXPLORE_ACTION,

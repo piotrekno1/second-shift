@@ -21,6 +21,10 @@ the next run. A run keeps the plan it started with.
 
 ## Before you schedule a job
 
+A job with a schedule starts running once its configuration is merged and
+synced. Leave `schedule` out until the job is ready. **Pause job** on its page
+stops its schedule and triggers at any time.
+
 1. Connect services with the narrowest credential they offer.
 2. Allow only the tools jobs need on each connection.
 3. Turn on [Require approval for each job](services.md#require-approval-for-each-job)
@@ -31,8 +35,8 @@ the next run. A run keeps the plan it started with.
    measured cost against its [run limits](spend.md#run-limits), and adjust
    the limits as needed.
 6. Use the job's [recent-run estimate](spend.md#before-a-run-starts) to gauge
-   what it will cost at your planned frequency. Then turn on the schedule or
-   trigger. See [Spend](spend.md#see-what-you-spend) for the monthly forecast
+   what it will cost at your planned frequency. Then add the schedule or
+   trigger to `.secondshift.yaml`. See [Spend](spend.md#see-what-you-spend) for the monthly forecast
    and schedule-change warnings.
 
 ## Stop a run

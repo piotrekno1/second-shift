@@ -68,10 +68,13 @@ class Job(RunLimitOverrides):
     approved_issues = models.JSONField(null=True, blank=True)
     # The repository asks to post each review on the pull request it is about.
     comment_on_pull_request = models.BooleanField(default=False)
-    enabled = models.BooleanField(default=False)
+    # Off when someone paused the job, which stops its schedule and triggers.
+    # Run now still works.
+    enabled = models.BooleanField(default=True)
     next_run_at = models.DateTimeField(null=True, blank=True)
     # Set when a sync no longer finds the job in the manifest. The job and its
-    # runs stay for history, but it cannot run until the manifest names it again.
+    # runs stay for history, but it cannot run until the manifest names it again,
+    # which makes it active.
     removed_at = models.DateTimeField(null=True, blank=True)
     config_hash = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)

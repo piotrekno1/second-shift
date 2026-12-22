@@ -7,18 +7,15 @@ import { computed, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import StatusPill from './StatusPill.vue'
-import {
-  fetchJobTriggers,
-  rotateTriggerSecret,
-  setTriggerEnabled,
-  setTriggerRunsPerHour,
-} from '../queries/triggers'
+import { fetchJobTriggers, rotateTriggerSecret, setTriggerRunsPerHour } from '../queries/triggers'
 import type { JobTrigger, TriggerChange } from '../types'
 import { formatDate, formatRelative } from '../utils/format'
 import {
   authorizationHeader,
   eventOutcome,
+  needsSecret,
   parseRunsPerHour,
+  receivesRequests,
   TRIGGER_DISPLAY,
   triggerRules,
   triggerState,
@@ -107,18 +104,6 @@ async function saveCap(trigger: JobTrigger): Promise<void> {
   }
 }
 
-async function toggle(trigger: JobTrigger): Promise<void> {
-  busy.value = 'toggle'
-  error.value = null
-  try {
-    apply(await setTriggerEnabled(props.jobId, trigger.kind, !trigger.enabled))
-  } catch (failure) {
-    error.value = errorMessage(failure)
-  } finally {
-    busy.value = null
-  }
-}
-
 async function rotate(trigger: JobTrigger): Promise<void> {
   busy.value = 'rotate'
   error.value = null
@@ -146,7 +131,7 @@ defineExpose({ load })
     <div v-for="{ trigger, display, rules } in triggerRows" :key="trigger.kind" class="job-trigger">
       <PanelHeader :title="display.title" :description="triggerState(trigger)">
         <div v-if="canManage" class="job-trigger-actions">
-          <template v-if="display.usesJobSecret && trigger.set_up && trigger.declared">
+          <template v-if="display.usesJobSecret && trigger.declared">
             <span v-if="confirmingRotate" class="invite-confirm">
               <Button
                 label="Keep"
@@ -165,6 +150,13 @@ defineExpose({ load })
               />
             </span>
             <Button
+              v-else-if="needsSecret(trigger)"
+              label="Create secret"
+              size="small"
+              :loading="busy === 'rotate'"
+              @click="rotate(trigger)"
+            />
+            <Button
               v-else
               label="Rotate secret"
               severity="secondary"
@@ -173,15 +165,6 @@ defineExpose({ load })
               @click="confirmingRotate = true"
             />
           </template>
-          <Button
-            v-if="trigger.declared || trigger.enabled"
-            :label="trigger.enabled ? 'Turn off' : 'Turn on'"
-            :severity="trigger.enabled ? 'secondary' : undefined"
-            :outlined="trigger.enabled"
-            size="small"
-            :loading="busy === 'toggle'"
-            @click="toggle(trigger)"
-          />
         </div>
       </PanelHeader>
 
@@ -233,7 +216,11 @@ defineExpose({ load })
           Every request with the secret can start a run. Add a <code>webhook</code> block to the job
           to ignore some requests or repeats.
         </p>
-        <form v-if="trigger.set_up" class="job-trigger-cap" @submit.prevent="saveCap(trigger)">
+        <form
+          v-if="receivesRequests(trigger)"
+          class="job-trigger-cap"
+          @submit.prevent="saveCap(trigger)"
+        >
           <label :for="`runs-per-hour-${trigger.kind}`">Runs per hour</label>
           <div v-if="canManage" class="job-trigger-cap-input">
             <InputText
@@ -285,7 +272,7 @@ defineExpose({ load })
           </li>
         </ul>
       </div>
-      <p v-else-if="trigger.enabled" class="job-trigger-note">No requests yet.</p>
+      <p v-else-if="receivesRequests(trigger)" class="job-trigger-note">No requests yet.</p>
     </div>
     <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
   </section>

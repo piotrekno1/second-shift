@@ -615,13 +615,20 @@ def test_resync_and_soft_remove_local_repository(client, tmp_path: Path) -> None
     assert resynced.json()["revision"] != previous_revision
     assert resynced.json()["jobs"][0]["name"] == "Health review"
 
-    repository.jobs.update(enabled=True)
     removed = client.delete(f"/api/repositories/{repository.pk}")
     assert removed.status_code == 204
     repository.refresh_from_db()
     assert repository.removed_at is not None
     assert repository.jobs.filter(enabled=True).count() == 0
     assert client.get("/api/repositories").json() == []
+
+    # Adding it again makes its jobs active, as the first time.
+    added = client.post(
+        "/api/repositories/local", {"path": str(root)}, content_type="application/json"
+    )
+    assert added.json()["enabled"] is True
+    run_requested_syncs()
+    assert repository.jobs.get().enabled is True
 
 
 @pytest.mark.django_db

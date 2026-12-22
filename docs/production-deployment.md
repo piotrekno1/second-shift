@@ -274,12 +274,12 @@ As the workspace owner, open **Repositories → Connect GitHub** and either
 connect a fine-grained PAT or authorize the App and grant repository access. Select its branch and import
 it. The selected commit must include a valid `.secondshift.yaml` and referenced
 skills. Connect the required model provider and services, review capabilities,
-and start a manual run before enabling schedules. See the
+and start a manual run. Schedules in the manifest start once it syncs. See the
 [GitHub App guide](github-app.md#connect-and-run) for the complete flow.
 
 Confirm the run checks out the expected commit, finishes successfully, and its
 report and artifacts are readable. Push a change and verify **Resync** imports
-it. Enabled repositories with automatic sync are also polled by the worker
+it. Active repositories with automatic sync are also polled by the worker
 every five minutes.
 
 The worker keeps a Git mirror of each repository and a size-limited cache of

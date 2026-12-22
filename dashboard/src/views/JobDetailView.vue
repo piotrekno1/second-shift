@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TRIGGER_DISPLAY } from '../utils/triggers'
 import { workspacePath } from '../services/workspace'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
@@ -28,7 +29,7 @@ import { useAppStore } from '../stores/app'
 import type { JobDetail } from '../types'
 import { DocsPage } from '../utils/docs'
 import { Action } from '../utils/permissions'
-import { REMOVED_JOB, enableBlocker, runBlocker } from '../utils/readiness'
+import { REMOVED_JOB, runBlocker } from '../utils/readiness'
 import {
   ceilingSentence,
   ceilingText,
@@ -49,7 +50,6 @@ import {
   formatSchedule,
   formatScheduled,
   jobState,
-  jobStateLabel,
   kindLabel,
   utcTitle,
 } from '../utils/format'
@@ -129,6 +129,9 @@ const accessSummary = computed(() => {
   if (optionalCapabilities.value.length) parts.push(`${optionalCapabilities.value.length} optional`)
   return parts.join(' · ')
 })
+const triggerTitles = computed(() =>
+  (job.value?.triggers ?? []).map((kind) => TRIGGER_DISPLAY[kind].title).join(', '),
+)
 const lastRun = computed(() => job.value?.recent_runs[0] ?? null)
 const skillView = ref<'rendered' | 'raw'>('rendered')
 const skillExpanded = ref(false)
@@ -157,6 +160,15 @@ async function openFromLink(): Promise<void> {
   }
 }
 
+/** A manual job has nothing to pause, unless it was paused while it still had something. */
+function canPause(item: JobDetail): boolean {
+  return !item.removed_at && jobState(item) !== 'manual'
+}
+
+function asksToWrite(item: JobDetail): boolean {
+  return item.open_pull_request || Boolean(item.open_issues) || item.comment_on_pull_request
+}
+
 async function runNow(): Promise<void> {
   const started = await startRun(jobId).catch(() => null)
   // Starting a run from its job means "show me this run". While one is
@@ -180,15 +192,14 @@ useLiveRefresh(
       :parent="{ label: 'Jobs', to: workspacePath('/jobs') }"
     >
       <Button
-        v-if="job && job.cron && !job.removed_at && app.can(Action.EnableJobs)"
-        :label="job.enabled ? 'Pause schedule' : 'Resume schedule'"
+        v-if="job && canPause(job) && app.can(Action.EnableJobs)"
+        :label="job.enabled ? 'Pause job' : 'Resume job'"
         severity="secondary"
         outlined
-        :disabled="Boolean(enableBlocker(job))"
         :title="
-          enableBlocker(job) ||
-          (job.enabled ? undefined : ceilingSentence(job.spend_ceiling, 'Each run')) ||
-          undefined
+          job.enabled
+            ? 'Stops its schedule and triggers. Run now still works.'
+            : ceilingSentence(job.spend_ceiling, 'Each run') || undefined
         "
         :loading="toggling"
         @click="setEnabled({ jobId, enabled: !job.enabled })"
@@ -236,35 +247,24 @@ useLiveRefresh(
       >
 
       <section class="panel job-status-strip" :class="{ disabled: !job.enabled }">
-        <StatusPill :status="jobState(job)" :label="jobStateLabel(jobState(job))" />
+        <StatusPill :status="jobState(job)" />
         <div v-if="job.removed_at" class="job-status-item">
           <span>Removed {{ formatRelative(job.removed_at) }}</span
           ><strong>{{ REMOVED_JOB }} Its runs stay in history.</strong>
         </div>
-        <div v-else-if="job.enabled" class="job-status-item">
+        <div v-else-if="!job.enabled" class="job-status-item">
+          <span>Starts</span><strong>Only with Run now</strong>
+        </div>
+        <div v-else-if="job.cron" class="job-status-item">
           <span>Next run</span>
           <strong :title="utcTitle(job.next_run_at)">{{
             formatScheduled(job.next_run_at, job.timezone)
           }}</strong>
           <small>{{ formatRelative(job.next_run_at) }}</small>
         </div>
-        <div v-else-if="!job.cron" class="job-status-item">
-          <span>No schedule</span
-          ><strong>{{
-            job.triggers.length
-              ? 'Runs when a webhook or Run now starts it'
-              : 'Runs only when you choose Run now'
-          }}</strong>
-        </div>
         <div v-else class="job-status-item">
-          <span>Schedule paused</span
-          ><strong>{{
-            !job.repository_enabled
-              ? 'Resume the repository before starting runs or resuming this schedule.'
-              : runBlocker(job, true, app.overview?.execution, app.connections)
-                ? 'Resume the schedule for automatic runs.'
-                : 'Run now still works. Resume the schedule for automatic runs.'
-          }}</strong>
+          <span>Starts</span
+          ><strong>{{ formatSchedule(job.cron, job.timezone, job.triggers) }}</strong>
         </div>
         <div v-if="estimate && !job.removed_at" class="job-status-item">
           <span>Recent runs</span>
@@ -325,7 +325,7 @@ useLiveRefresh(
               v-else
               icon="history"
               title="No runs yet"
-              text="Use Run now to try the job, or wait for its schedule."
+              text="Use Run now to try the job."
             />
           </section>
 
@@ -504,41 +504,23 @@ useLiveRefresh(
                 <span class="run-details-muted">· {{ job.timezone }}</span>
               </dd>
               <dd v-else>
-                {{
-                  job.triggers.length
-                    ? 'None. A webhook or Run now starts it.'
-                    : 'Manual only. Start it with Run now.'
-                }}
+                {{ job.triggers.length ? 'None' : 'Manual only. Start it with Run now.' }}
               </dd>
             </div>
             <div v-if="job.triggers.length">
               <dt>Triggers</dt>
-              <dd><a href="#triggers" class="detail-link">Webhook</a></dd>
+              <dd>
+                <a href="#triggers" class="detail-link">{{ triggerTitles }}</a>
+              </dd>
             </div>
             <div v-if="job.open_pull_request">
               <dt>Changes</dt>
-              <dd v-if="job.pull_requests_allowed">Opens a draft pull request</dd>
-              <dd v-else-if="!job.can_open_pull_requests">
-                Asks for a draft pull request, but local repositories cannot open one. Each run's
-                changes are kept as a download.
-              </dd>
-              <dd v-else>
-                Asks for a draft pull request. An owner must turn on
-                <RouterLink
-                  :to="{
-                    path: workspacePath(`/repositories/${job.repository_id}`),
-                    hash: '#draft-pull-requests',
-                  }"
-                  class="detail-link"
-                  >Draft pull requests</RouterLink
-                >
-                for the repository. GitHub needs Contents and Pull requests write access.
-              </dd>
+              <dd>Draft pull request</dd>
             </div>
             <div v-if="job.open_issues">
               <dt>Issues</dt>
-              <dd v-if="job.issues_allowed">
-                Opens up to {{ countLabel(job.open_issues.max, 'issue') }} per run<template
+              <dd>
+                Up to {{ job.open_issues.max }} per run<template
                   v-if="job.open_issues.labels.length"
                   >, labeled
                   <template v-for="(label, index) in job.open_issues.labels" :key="label"
@@ -547,42 +529,29 @@ useLiveRefresh(
                   ></template
                 >
               </dd>
-              <dd v-else-if="!job.can_open_pull_requests">
-                Asks to open issues, but local repositories cannot receive them. Proposed issues are
-                listed on each run.
-              </dd>
-              <dd v-else>
-                Asks to open issues. An owner must turn on
-                <RouterLink
-                  :to="{
-                    path: workspacePath(`/repositories/${job.repository_id}`),
-                    hash: '#issues',
-                  }"
-                  class="detail-link"
-                  >Issues</RouterLink
-                >
-                for the repository. GitHub needs Issues write access.
-              </dd>
             </div>
             <div v-if="job.comment_on_pull_request">
               <dt>Comments</dt>
-              <dd v-if="job.pull_request_comments_allowed">
-                Posts each review on its pull request
-              </dd>
-              <dd v-else-if="!job.can_open_pull_requests">
-                Asks to comment on pull requests, but local repositories have none.
-              </dd>
-              <dd v-else>
-                Asks to comment on pull requests. An owner must turn on
+              <dd>Each review, on its pull request</dd>
+            </div>
+            <!-- One line for everything above that would write to GitHub. -->
+            <div v-if="asksToWrite(job) && !job.github_writes_allowed">
+              <dt>GitHub writes</dt>
+              <dd v-if="job.on_github">
+                Off. An owner must turn on
                 <RouterLink
                   :to="{
                     path: workspacePath(`/repositories/${job.repository_id}`),
-                    hash: '#pull-request-comments',
+                    hash: '#github-writes',
                   }"
                   class="detail-link"
-                  >Pull request comments</RouterLink
+                  >GitHub writes</RouterLink
                 >
-                for the repository. The GitHub App needs Pull requests write access.
+                for the repository.
+              </dd>
+              <dd v-else>
+                Not available for local repositories. Each run keeps its changes and proposed issues
+                here.
               </dd>
             </div>
             <div>

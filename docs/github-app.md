@@ -67,17 +67,17 @@ with the usual `python manage.py migrate` before starting the updated services.
 3. Back in SecondShift, choose a repository and branch using the searchable
    selectors. Its default branch is selected automatically.
 4. Import it. The committed manifest and every referenced skill must be valid.
-   Review job capabilities, connect a model provider and any required services,
-   then enable the repository and its scheduled jobs.
-5. Start a manual run and verify its report, artifacts, and delivery before
-   relying on the schedule.
+   Its jobs start active, so schedules begin right away.
+5. Connect a model provider and any required services, and review job
+   capabilities. Start a manual run and verify its report, artifacts, and
+   delivery. **Pause job** stops a job you are not ready to run.
 
 Only installations returned by GitHub for the authorizing user are linked to the
 current workspace. A callback's installation ID is never treated as proof.
 Available repositories are listed from those installations. Repository import
 requires a workspace owner. Owners and admins can resync afterward.
 
-**Resync** asks the worker to fetch the selected branch again. Enabled repositories with automatic
+**Resync** asks the worker to fetch the selected branch again. Active repositories with automatic
 sync turned on are checked every 300 seconds by the worker. Set
 `SECONDSHIFT_REPOSITORY_SYNC_INTERVAL_SECONDS` to change this interval. Set it to `0` to
 disable polling. Changed capabilities continue through the existing approval
@@ -97,8 +97,8 @@ cannot start jobs from pull request events.
    secret and set the same value as
    `SECONDSHIFT_GITHUB_APP_WEBHOOK_SECRET` on the SecondShift web process.
    Restart the web process after changing the setting.
-3. Declare and enable a [GitHub pull request trigger](repository-configuration.md#github-pull-request-triggers)
-   for each job that should run.
+3. Declare a [GitHub pull request trigger](repository-configuration.md#github-pull-request-triggers)
+   on each job that should run. The job page says if something is missing.
 
 ## Check access
 
@@ -150,7 +150,7 @@ used for one push and one request. Syncs and checkouts stay read-only.
 ## Issues
 
 Jobs that set `open_issues` can open the issues their agent proposes, when an
-owner allows issues for the repository. For this, the App needs one more
+owner turns on **GitHub writes** for the repository. For this, the App needs one more
 repository permission:
 
 - **Issues: Read and write**, to search open issues and open new ones. Jobs
@@ -164,8 +164,8 @@ It is used after the run and never reaches the sandbox or the model.
 
 Jobs that set
 [`comment_on_pull_request`](repository-configuration.md#comment-on-the-pull-request)
-can post their review on the pull request, when an owner allows comments for the
-repository. For this, the App needs **Pull requests: Read and write**.
+can post their review on the pull request, when an owner turns on **GitHub writes**
+for the repository. For this, the App needs **Pull requests: Read and write**.
 
 Commenting asks for a token limited to the run's repository and to pull requests,
 so it cannot change code or issues. SecondShift updates only comments GitHub says

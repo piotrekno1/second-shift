@@ -158,13 +158,19 @@ export function describeCron(cron: string): string {
   return `${days.map((day) => SHORT_DAYS[day]).join(', ')} at ${time}`
 }
 
-/** A job without a schedule starts from a webhook when it has one, and otherwise only with Run now. */
+const TRIGGER_LABELS: Record<string, string> = {
+  webhook: 'On webhook',
+  github_pull_request: 'On pull requests',
+}
+
+/** A job without a schedule starts from its triggers, and otherwise only with Run now. */
 export function formatSchedule(
   cron: string,
   timezone: string,
   triggers: readonly string[] = [],
 ): string {
-  if (!cron) return triggers.length ? 'On webhook' : 'Manual only'
+  if (!cron)
+    return triggers.map((kind) => TRIGGER_LABELS[kind] ?? kind).join(' · ') || 'Manual only'
   return `${describeCron(cron)} · ${timezone}`
 }
 
@@ -173,21 +179,18 @@ export function jobState(job: {
   enabled: boolean
   removed_at?: string | null
   triggers?: readonly string[]
-}): 'enabled' | 'disabled' | 'manual' | 'webhook' | 'removed' {
+}): 'enabled' | 'disabled' | 'manual' | 'removed' {
   if (job.removed_at) return 'removed'
-  if (!job.cron) return job.triggers?.length ? 'webhook' : 'manual'
+  // Nothing starts it but Run now, so there is nothing to pause.
+  if (job.enabled && !job.cron && !job.triggers?.length) return 'manual'
   return job.enabled ? 'enabled' : 'disabled'
-}
-
-/** How a job's state reads in a pill. A paused job keeps its schedule and can still run by hand. */
-export function jobStateLabel(state: ReturnType<typeof jobState>): string {
-  return state === 'disabled' ? 'Paused' : statusLabel(state)
 }
 
 const STATUS_LABELS: Record<string, string> = {
   not_required: 'No access needed',
   manual: 'Manual only',
-  webhook: 'On webhook',
+  enabled: 'Active',
+  disabled: 'Paused',
   removed: 'Removed from manifest',
   // Same words the Connections page uses for a binding with no connection.
   unconfigured: 'Not connected',
@@ -556,7 +559,7 @@ export function healthHeadline(
 ): string {
   if (failingJobs.length === 1) return `${failingJobs[0]} is failing.`
   if (failingJobs.length > 1) return `${failingJobs.length} jobs are failing.`
-  if (enabledJobs === 0) return 'No job is enabled yet.'
+  if (enabledJobs === 0) return 'No active jobs yet.'
   return nextRun ? `All jobs passing. Next shift ${nextRun}.` : 'All jobs passing.'
 }
 

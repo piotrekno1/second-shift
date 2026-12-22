@@ -80,7 +80,7 @@ def failing_jobs(workspace: Workspace) -> list[FailingJob]:
                 failed_at=run.finished_at,
                 label=view.label,
                 reason=view.reason,
-                paused=bool(job.cron) and not job.enabled,
+                paused=not job.enabled,
             )
         )
     return failing

@@ -13,9 +13,9 @@ from secondshift.jobs.argument_rules import (
     validate_rules,
 )
 from secondshift.jobs.dao import (
-    disable_repository_jobs,
     find_grant,
     release_connection_grants,
+    retire_missing_jobs,
 )
 from secondshift.jobs.models import CapabilityRequest, JobGrant
 from secondshift.repositories.dao import (
@@ -121,9 +121,10 @@ def decide_grant(
 def delete_connection(connection: Connection) -> None:
     if connection.kind == Connection.Kind.SOURCE:
         # Its repositories are removed as if one by one. Their run history stays.
+        now = timezone.now()
         for repository in connection_repositories(connection):
-            disable_repository_jobs(repository)
-        release_connection_repositories(connection, timezone.now())
+            retire_missing_jobs(repository, [], now)
+        release_connection_repositories(connection, now)
     # Grants are review records: they return to pending instead of disappearing,
     # so the jobs show up again under "Needed by your jobs".
     release_connection_grants(connection)

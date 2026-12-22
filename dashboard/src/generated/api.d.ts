@@ -136,7 +136,10 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Set Job Enabled */
+    /**
+     * Set Job Enabled
+     * @description Pause or resume the job's schedule and triggers.
+     */
     post: operations['secondshift_jobs_api_set_job_enabled']
     delete?: never
     options?: never
@@ -403,23 +406,6 @@ export interface paths {
     get: operations['secondshift_triggers_api_job_triggers']
     put?: never
     post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/jobs/{job_id}/triggers/{kind}/enabled': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Set Enabled */
-    post: operations['secondshift_triggers_api_set_enabled']
     delete?: never
     options?: never
     head?: never
@@ -879,7 +865,7 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/api/repositories/{repository_id}/pull-requests': {
+  '/api/repositories/{repository_id}/github-writes': {
     parameters: {
       query?: never
       header?: never
@@ -889,50 +875,10 @@ export interface paths {
     get?: never
     put?: never
     /**
-     * Set Repository Pull Requests
-     * @description Let tasks open draft pull requests here, and choose whether CI runs.
+     * Set Repository Github Writes
+     * @description Let jobs write what they ask for to GitHub, and choose whether CI runs.
      */
-    post: operations['secondshift_repositories_api_set_repository_pull_requests']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/repositories/{repository_id}/issues': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Set Repository Issues
-     * @description Let jobs open the issues their agent proposes.
-     */
-    post: operations['secondshift_repositories_api_set_repository_issues']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/repositories/{repository_id}/pull-request-comments': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Set Repository Pull Request Comments
-     * @description Let jobs post their review on the pull request it is about.
-     */
-    post: operations['secondshift_repositories_api_set_repository_pull_request_comments']
+    post: operations['secondshift_repositories_api_set_repository_github_writes']
     delete?: never
     options?: never
     head?: never
@@ -2135,17 +2081,13 @@ export interface components {
       setup: string[]
       /** Open Pull Request */
       open_pull_request: boolean
-      /** Can Open Pull Requests */
-      can_open_pull_requests: boolean
-      /** Pull Requests Allowed */
-      pull_requests_allowed: boolean
       open_issues: components['schemas']['OpenIssuesSchema'] | null
-      /** Issues Allowed */
-      issues_allowed: boolean
       /** Comment On Pull Request */
       comment_on_pull_request: boolean
-      /** Pull Request Comments Allowed */
-      pull_request_comments_allowed: boolean
+      /** On Github */
+      on_github: boolean
+      /** Github Writes Allowed */
+      github_writes_allowed: boolean
       /** Repository Revision */
       repository_revision: string
       /** Skill Revision */
@@ -2973,10 +2915,8 @@ export interface components {
       kind: components['schemas']['TriggerKind']
       /** Declared */
       declared: boolean
-      /** Set Up */
-      set_up: boolean
-      /** Enabled */
-      enabled: boolean
+      /** Problem */
+      problem: string | null
       /** Url */
       url: string | null
       /** Secret Rotated At */
@@ -3005,11 +2945,6 @@ export interface components {
       trigger: components['schemas']['TriggerSchema']
       /** Secret */
       secret: string | null
-    }
-    /** TriggerEnabledSchema */
-    TriggerEnabledSchema: {
-      /** Enabled */
-      enabled: boolean
     }
     /** TriggerLimitSchema */
     TriggerLimitSchema: {
@@ -3430,16 +3365,10 @@ export interface components {
       auto_sync: boolean
       /** Server Syncs */
       server_syncs: boolean
-      /** Can Open Pull Requests */
-      can_open_pull_requests: boolean
-      /** Allow Pull Requests */
-      allow_pull_requests: boolean
+      /** Allow Github Writes */
+      allow_github_writes: boolean
       /** Pull Request Ci */
       pull_request_ci: boolean
-      /** Allow Issues */
-      allow_issues: boolean
-      /** Allow Pull Request Comments */
-      allow_pull_request_comments: boolean
       validation: components['schemas']['RepositoryValidationSchema']
       /** Jobs */
       jobs: components['schemas']['RepositoryJobSchema'][]
@@ -3485,22 +3414,12 @@ export interface components {
       /** Enabled */
       enabled: boolean
     }
-    /** RepositoryPullRequestsSchema */
-    RepositoryPullRequestsSchema: {
+    /** RepositoryGitHubWritesSchema */
+    RepositoryGitHubWritesSchema: {
       /** Allow */
       allow: boolean
       /** Run Ci */
       run_ci?: boolean
-    }
-    /** RepositoryIssuesSchema */
-    RepositoryIssuesSchema: {
-      /** Allow */
-      allow: boolean
-    }
-    /** RepositoryPullRequestCommentsSchema */
-    RepositoryPullRequestCommentsSchema: {
-      /** Allow */
-      allow: boolean
     }
     /** GitHubTokenConnectSchema */
     GitHubTokenConnectSchema: {
@@ -4419,34 +4338,6 @@ export interface operations {
       }
     }
   }
-  secondshift_triggers_api_set_enabled: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        job_id: number
-        /** @description Events a repository may ask to start a job. Never a URL or a secret. */
-        kind: 'webhook' | 'github_pull_request'
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['TriggerEnabledSchema']
-      }
-    }
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['TriggerChangeSchema']
-        }
-      }
-    }
-  }
   secondshift_triggers_api_rotate: {
     parameters: {
       query?: never
@@ -5088,7 +4979,7 @@ export interface operations {
       }
     }
   }
-  secondshift_repositories_api_set_repository_pull_requests: {
+  secondshift_repositories_api_set_repository_github_writes: {
     parameters: {
       query?: never
       header?: never
@@ -5099,59 +4990,7 @@ export interface operations {
     }
     requestBody: {
       content: {
-        'application/json': components['schemas']['RepositoryPullRequestsSchema']
-      }
-    }
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['RepositoryDetailSchema']
-        }
-      }
-    }
-  }
-  secondshift_repositories_api_set_repository_issues: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        repository_id: number
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['RepositoryIssuesSchema']
-      }
-    }
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['RepositoryDetailSchema']
-        }
-      }
-    }
-  }
-  secondshift_repositories_api_set_repository_pull_request_comments: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        repository_id: number
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['RepositoryPullRequestCommentsSchema']
+        'application/json': components['schemas']['RepositoryGitHubWritesSchema']
       }
     }
     responses: {

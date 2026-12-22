@@ -1,7 +1,8 @@
-"""Turn job triggers on and off, and start runs from the requests they receive.
+"""Set up job triggers, and start runs from the requests they receive.
 
-The repository names the trigger. Turning on a webhook trigger creates its URL
-and secret. GitHub pull request triggers share the GitHub App's webhook.
+The repository names the trigger, and pausing the job stops it. A webhook also
+needs a URL and secret, created on the job page. GitHub pull requests use the
+GitHub App's webhook.
 """
 
 import logging
@@ -35,11 +36,11 @@ from secondshift.runs.stopping import cancel_run
 from secondshift.triggers.dao import (
     add_event,
     add_waiting_request,
-    create_trigger,
     has_recent_event,
     job_trigger,
+    pull_request_trigger,
+    save_webhook_secret,
     settle_waiting_request,
-    trigger_waiting_requests,
     waiting_request,
     waiting_request_count,
     waiting_subjects,
@@ -63,7 +64,7 @@ SECRET_PREFIX = "sst_"
 
 ENQUEUE_RETRY_SECONDS = 60
 
-TRIGGER_OFF = "This trigger is turned off."
+JOB_PAUSED = "This job is paused."
 
 
 class TriggerError(Exception):
@@ -128,57 +129,35 @@ def github_trigger_problem(job: Job) -> str | None:
     return None
 
 
-def set_trigger_enabled(job: Job, kind: TriggerKind, enabled: bool) -> TriggerChange:
-    """Turn a trigger on or off.
-
-    The first time on creates it, with a URL and secret for a webhook trigger.
-    """
-    trigger = job_trigger(job, kind)
-    if enabled and kind not in job.triggers:
+def require_named(job: Job, kind: TriggerKind) -> None:
+    if kind not in job.triggers:
         raise TriggerError(
             f"The job's configuration does not name a {kind} trigger. "
             f"Add triggers: [{kind}] to the job in .secondshift.yaml."
         )
-    if (
-        enabled
-        and kind == TriggerKind.GITHUB_PULL_REQUEST
-        and (problem := github_trigger_problem(job))
-    ):
-        raise TriggerError(problem)
-    if trigger is None:
-        if not enabled:
-            raise TriggerError("This trigger is not set up.")
-        secret = new_secret() if kind == TriggerKind.WEBHOOK else None
-        trigger = create_trigger(job, kind, secret or "", timezone.now())
-        return TriggerChange(trigger, secret)
-    with transaction.atomic():
-        trigger.enabled = enabled
-        trigger.save(update_fields=["enabled", "updated_at"])
-        if not enabled:
-            for event in trigger_waiting_requests(trigger):
-                settle(event, TriggerEvent.Outcome.REFUSED, TRIGGER_OFF)
-    return TriggerChange(trigger)
 
 
 def rotate_secret(job: Job, kind: TriggerKind) -> TriggerChange:
-    """Replace the secret. Requests signed with the old one are refused."""
+    """Give the webhook trigger a new secret, and a URL the first time.
+
+    Requests signed with the old secret are refused.
+    """
     if kind != TriggerKind.WEBHOOK:
         raise TriggerError("The GitHub App webhook secret is managed by the server.")
-    trigger = job_trigger(job, kind)
-    if trigger is None:
-        raise TriggerError("This trigger is not set up.")
+    require_named(job, kind)
     secret = new_secret()
-    trigger.secret = secret
-    trigger.secret_rotated_at = timezone.now()
-    trigger.save(update_fields=["secret", "secret_rotated_at", "updated_at"])
-    return TriggerChange(trigger, secret)
+    return TriggerChange(save_webhook_secret(job, secret), secret)
 
 
 def set_runs_per_hour(job: Job, kind: TriggerKind, value: int | None) -> JobTrigger:
     """Set the trigger's hourly cap. None goes back to the server default."""
-    trigger = job_trigger(job, kind)
-    if trigger is None:
-        raise TriggerError("This trigger is not set up.")
+    require_named(job, kind)
+    if kind == TriggerKind.GITHUB_PULL_REQUEST:
+        trigger = pull_request_trigger(job)
+    elif (existing := job_trigger(job, kind)) is None:
+        raise TriggerError("Create the webhook's secret first.")
+    else:
+        trigger = existing
     ceiling = settings.TRIGGER_MAX_RUNS_PER_HOUR_CEILING
     if value is not None and value > ceiling:
         raise TriggerError(f"This server allows at most {ceiling} runs per hour.")
@@ -251,12 +230,12 @@ def refused_reason(error: RunRefused) -> str:
 def trigger_problem(trigger: JobTrigger) -> str | None:
     """Why the trigger itself cannot start a run, whatever the request says."""
     job = trigger.job
-    if not trigger.enabled:
-        return TRIGGER_OFF
     if job.repository.removed_at is not None:
         return "The job's repository was removed."
     if job.removed_at is not None:
         return JOB_REMOVED
+    if not job.enabled:
+        return JOB_PAUSED
     if trigger.kind not in job.triggers:
         return f"The job's configuration no longer names a {trigger.kind} trigger."
     if trigger.kind == TriggerKind.GITHUB_PULL_REQUEST:

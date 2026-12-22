@@ -5,8 +5,8 @@ from secondshift.triggers.models import JobTrigger, TriggerEvent
 
 @admin.register(JobTrigger)
 class JobTriggerAdmin(admin.ModelAdmin):
-    list_display = ("job", "kind", "enabled", "secret_rotated_at")
-    list_filter = ("kind", "enabled")
+    list_display = ("job", "kind", "secret_rotated_at")
+    list_filter = ("kind",)
     # The secret is never shown. Rotate it from the dashboard.
     exclude = ("secret",)
     readonly_fields = ("job", "kind", "public_id", "secret_rotated_at")

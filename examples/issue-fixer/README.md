@@ -16,7 +16,7 @@ through the built-in GitHub connection. Each job reads only its own repository.
 
 - The GitHub App or token needs read access to Issues and Pull requests for the
   tools, and write access to Contents and Pull requests for drafts.
-- An owner allows pull requests in the repository's settings. Until then, runs
+- An owner turns on **GitHub writes** in the repository's settings. Until then, runs
   still write their report, and the run says why no draft opened.
 - Approve the job's request for `list_issues`, `issue_read` and
   `search_pull_requests`.

@@ -537,7 +537,7 @@ def github_repository(
         "secondshift.runs.submissions.skill_commit", lambda *args: pinned
     )
     Repository.objects.filter(pk=repository.pk).update(
-        source_type=Repository.SourceType.GITHUB, allow_pull_requests=True
+        source_type=Repository.SourceType.GITHUB, allow_github_writes=True
     )
     repository.refresh_from_db()
     return repository
@@ -589,7 +589,7 @@ def test_other_tasks_keep_changes_but_never_mention_pull_requests(
 
 @pytest.mark.parametrize(
     "change",
-    [{"allow_pull_requests": False}, {"source_type": Repository.SourceType.LOCAL}],
+    [{"allow_github_writes": False}, {"source_type": Repository.SourceType.LOCAL}],
 )
 def test_pull_requests_need_a_github_repository_that_allows_them(
     github_repository: Repository, owner: User, change: dict[str, object]
@@ -597,7 +597,7 @@ def test_pull_requests_need_a_github_repository_that_allows_them(
     Repository.objects.filter(pk=github_repository.pk).update(**change)
     github_repository.refresh_from_db()
 
-    with pytest.raises(RunRefused, match="does not allow"):
+    with pytest.raises(RunRefused, match="not let jobs write to GitHub"):
         start(github_repository, owner, pull_request=True)
 
     assert not Task.objects.exists() and not Run.objects.exists()

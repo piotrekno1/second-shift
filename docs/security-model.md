@@ -348,8 +348,8 @@ requests and issues use short-lived tokens.
 
 - **A webhook trigger starts runs for whoever holds its secret.** Each run uses
   tokens and the job's approved tools. Each trigger starts at most its hourly
-  cap of runs, 10 by default. Turn a trigger off or rotate its secret
-  if it may have leaked. A request signed without a timestamp header can be
+  cap of runs, 10 by default. Rotate the secret if it may have leaked.
+  Pausing the job refuses every request. A request signed without a timestamp header can be
   sent again later, so set the timestamp header when signing.
 - **A pull request under review is untrusted text.** Its title, description and
   code can try to steer the agent, such as asking it to report no problems. The

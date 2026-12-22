@@ -175,18 +175,13 @@ class JobDetailSchema(JobSchema):
     setup: list[str]
     # The configuration asks for a draft pull request with each run's changes.
     open_pull_request: bool
-    # A GitHub repository, so drafts could open. Local repositories cannot.
-    can_open_pull_requests: bool
-    # An owner allows pull requests for the repository, so drafts open.
-    pull_requests_allowed: bool
     # The configuration asks to open the issues each run proposes. None if not.
     open_issues: OpenIssuesSchema | None
-    # An owner allows issues for the repository, so they open.
-    issues_allowed: bool
     # The configuration asks to post each review on its pull request.
     comment_on_pull_request: bool
-    # An owner allows comments for the repository, so they are posted.
-    pull_request_comments_allowed: bool
+    # The repository is on GitHub, and an owner lets its jobs write there.
+    on_github: bool
+    github_writes_allowed: bool
     repository_revision: str
     # The commit the skill is read from: the repository's, or the pinned
     # commit of the repository in skill_repository.

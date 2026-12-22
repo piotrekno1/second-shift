@@ -6,6 +6,7 @@ import {
   authorizationHeader,
   eventOutcome,
   parseRunsPerHour,
+  receivesRequests,
   startedByLabel,
   triggerRules,
   triggerState,
@@ -15,8 +16,7 @@ function trigger(fields: Partial<JobTrigger>): JobTrigger {
   return {
     kind: 'webhook',
     declared: true,
-    set_up: true,
-    enabled: true,
+    problem: null,
     url: 'https://x/api/triggers/a',
     secret_rotated_at: null,
     events: [],
@@ -40,13 +40,21 @@ test('names what started a run', () => {
 })
 
 test('describes each trigger state', () => {
-  assert.match(triggerState(trigger({})), /^On\./)
-  assert.match(triggerState(trigger({ enabled: false })), /turn it back on/)
-  assert.match(triggerState(trigger({ set_up: false, enabled: false })), /get a URL/)
+  assert.match(triggerState(trigger({})), /starts a run/)
+  assert.match(triggerState(trigger({ url: null })), /Create a secret/)
   assert.match(triggerState(trigger({ declared: false })), /Removed/)
-  const github = trigger({ kind: 'github_pull_request' })
-  assert.equal(triggerState(github), 'On. Uses the GitHub App webhook.')
-  assert.equal(triggerState({ ...github, set_up: false, enabled: false }), 'Off.')
+  const github = trigger({ kind: 'github_pull_request', url: null })
+  assert.match(triggerState(github), /GitHub App/)
+  assert.equal(triggerState({ ...github, problem: 'Needs the App.' }), 'Needs the App.')
+})
+
+test('a trigger receives requests once nothing is missing', () => {
+  assert.equal(receivesRequests(trigger({})), true)
+  assert.equal(receivesRequests(trigger({ url: null })), false)
+  assert.equal(receivesRequests(trigger({ declared: false })), false)
+  const github = trigger({ kind: 'github_pull_request', url: null })
+  assert.equal(receivesRequests(github), true)
+  assert.equal(receivesRequests({ ...github, problem: 'Needs the App.' }), false)
 })
 
 test('builds the Authorization header', () => {

@@ -50,8 +50,8 @@ its **Input** tab.
    model. Connect Grafana, Sentry and the alerts channel as described above.
    Endpoints and credentials belong in SecondShift, never in the manifest or
    skill.
-3. Import or resync the repository and approve the requested access. Turn on
-   the webhook trigger on the job page and add its URL and secret to your
+3. Import or resync the repository and approve the requested access. Create
+   the webhook's secret on the job page, and add its URL and secret to your
    alerting tool.
 4. Send a test alert. Read the run's report and timeline before relying on it.
 

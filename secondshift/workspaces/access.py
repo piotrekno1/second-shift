@@ -61,19 +61,17 @@ class Action(StrEnum):
     DELETE_CONNECTIONS = "delete connections"
     TEST_CONNECTIONS = "test connections"
     REVIEW_CAPABILITIES = "review capabilities"
-    ALLOW_PULL_REQUESTS = "let tasks open pull requests"
-    ALLOW_ISSUES = "let jobs open issues"
-    ALLOW_PULL_REQUEST_COMMENTS = "let jobs comment on pull requests"
+    ALLOW_GITHUB_WRITES = "let jobs write to GitHub"
     INVITE_PEOPLE = "invite people"
     MANAGE_MEMBERS = "change roles or remove people"
     # Admins: running the work that owners approved.
     RESYNC_REPOSITORIES = "resync repositories"
     CHANGE_REPOSITORY_STATE = "change repository state"
     REMOVE_REPOSITORIES = "remove repositories"
-    ENABLE_JOBS = "enable jobs"
+    ENABLE_JOBS = "pause or resume jobs"
     RUN_JOBS = "run jobs"
     CHANGE_RUN_LIMITS = "change run limits"
-    MANAGE_TRIGGERS = "turn job triggers on or off"
+    MANAGE_TRIGGERS = "manage job triggers"
 
 
 ADMIN_ACTIONS = {

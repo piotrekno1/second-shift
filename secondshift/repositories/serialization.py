@@ -108,11 +108,8 @@ def serialize_repository_detail(
         config_path=repository.config_path,
         auto_sync=repository.auto_sync,
         server_syncs=server_syncs(),
-        can_open_pull_requests=repository.is_github,
-        allow_pull_requests=repository.allow_pull_requests,
+        allow_github_writes=repository.allow_github_writes,
         pull_request_ci=repository.pull_request_ci,
-        allow_issues=repository.allow_issues,
-        allow_pull_request_comments=repository.allow_pull_request_comments,
         validation=validate_repository(repository),
         jobs=[
             RepositoryJobSchema(

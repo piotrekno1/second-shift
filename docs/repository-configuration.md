@@ -48,12 +48,12 @@ This page is the reference for every field.
 | `jobs.<key>.environment` | No | The name of a sandbox environment the server defines, such as `node`. Never an image. Defaults to the server's default image. See [environments](#environments). |
 | `jobs.<key>.setup` | No | Up to 10 shell commands that install dependencies before the agent starts, such as `npm ci --ignore-scripts`. They reach package registries only. The server must allow setup. See [setup commands](#setup-commands). |
 | `jobs.<key>.notify` | No | Webhook notification bindings requested by this job. |
-| `jobs.<key>.triggers` | No | Events that can start the job. Supports `webhook` and `github_pull_request`. An owner or admin turns each trigger on. See [webhook triggers](#webhook-triggers) and [GitHub pull request triggers](#github-pull-request-triggers). |
+| `jobs.<key>.triggers` | No | Events that can start the job. Supports `webhook` and `github_pull_request`. They work once merged. A webhook also needs a secret, created on the job page. See [webhook triggers](#webhook-triggers) and [GitHub pull request triggers](#github-pull-request-triggers). |
 | `jobs.<key>.webhook` | No | Which webhook requests start a run: `skip_when`, `repeat_key` and `repeat_window`. Needs `triggers: [webhook]`. See [ignore requests and repeats](#ignore-requests-and-repeats). |
-| `jobs.<key>.open_pull_request` | No | Set to `true` to open a draft pull request with each run's changes. An owner must allow pull requests for the repository. See [draft pull requests](#draft-pull-requests). |
-| `jobs.<key>.open_issues` | No | Set to `true`, or to `labels` and `max`, to let the agent propose GitHub issues. They open after each successful run. An owner must allow issues for the repository. See [GitHub issues](#github-issues). |
-| `jobs.<key>.approved_issues` | No | The `label` that approves an issue for the job, and the `hand_back` label an issue gets when the agent hands it back to a person. An owner must allow issues for the repository. See [Approved issues](#approved-issues). |
-| `jobs.<key>.comment_on_pull_request` | No | Set to `true` to post each review as a comment on its pull request. Needs `triggers: [github_pull_request]`. An owner must allow comments for the repository. See [comment on the pull request](#comment-on-the-pull-request). |
+| `jobs.<key>.open_pull_request` | No | Set to `true` to open a draft pull request with each run's changes. An owner must turn on **GitHub writes** for the repository. See [draft pull requests](#draft-pull-requests). |
+| `jobs.<key>.open_issues` | No | Set to `true`, or to `labels` and `max`, to let the agent propose GitHub issues. They open after each successful run. An owner must turn on **GitHub writes** for the repository. See [GitHub issues](#github-issues). |
+| `jobs.<key>.approved_issues` | No | The `label` that approves an issue for the job, and the `hand_back` label an issue gets when the agent hands it back to a person. An owner must turn on **GitHub writes** for the repository. See [Approved issues](#approved-issues). |
+| `jobs.<key>.comment_on_pull_request` | No | Set to `true` to post each review as a comment on its pull request. Needs `triggers: [github_pull_request]`. An owner must turn on **GitHub writes** for the repository. See [comment on the pull request](#comment-on-the-pull-request). |
 | `jobs.<key>.requires` | No | MCP tools and HTTP API operations the job needs. See below. |
 
 Skill paths must stay inside the repository. Unknown fields are rejected.
@@ -268,7 +268,7 @@ When the GitHub connection hides [attribution](github-app.md#attribution), the
 branch is named after the job instead.
 A run that fails or changes nothing opens no pull request.
 
-The configuration only asks. A workspace owner allows pull requests in the
+The configuration only asks. A workspace owner turns on **GitHub writes** in the
 repository's settings, and the GitHub App needs write access. Until then, runs
 still produce their report, and each skipped draft says why. CI waits for a
 review unless the owner lets it run at once. [Tasks](tasks.md#draft-pull-requests)
@@ -307,7 +307,7 @@ to skip a finding that already has an issue. The job needs no GitHub tool in
 run, SecondShift opens each proposed issue in the job's repository, with a
 footer naming the run. The run page and the webhook message link each issue.
 
-The configuration only asks. A workspace owner allows issues in the
+The configuration only asks. A workspace owner turns on **GitHub writes** in the
 repository's settings, and the GitHub App or token needs write access to
 Issues. Until then, runs still produce their report, and the run says why no
 issues opened. A failed attempt can be retried from the run page. It opens only
@@ -347,8 +347,8 @@ naming the run when the connection shows attribution. The run page links the
 comment. A run that hands an issue back and changes nothing lists no draft
 pull request.
 
-It needs the same access as opening issues: an owner allows issues for the
-repository, and the GitHub App or token has write access to Issues. A failed
+It needs the same access as opening issues: an owner turns on **GitHub writes**
+for the repository, and the GitHub App or token has write access to Issues. A failed
 attempt can be retried from the run page. It doesn't post the comment twice.
 
 ## Webhook triggers
@@ -364,8 +364,8 @@ jobs:
     triggers: [webhook]
 ```
 
-An owner or admin turns the trigger on from the job page. This creates its URL
-and secret. Copy the secret then. It is not shown again. Neither the URL nor the
+An owner or admin chooses **Create secret** on the job page, which also gives the
+trigger its URL. Copy the secret then. It is not shown again. Neither the URL nor the
 secret goes in the repository.
 
 Each request must carry the secret in one of two ways:
@@ -463,8 +463,8 @@ finds it full gets 409.
   draft drops its waiting review.
 
 The trigger, its hourly cap and the job are checked again before the run
-starts. At the cap, the request keeps waiting. If the trigger was turned off or
-the job is not ready, it is refused. The job page shows waiting, replaced and
+starts. At the cap, the request keeps waiting. If the job was paused or
+is not ready, it is refused. The job page shows waiting, replaced and
 refused requests. Scheduled runs do not queue: a tick is skipped while the job
 has a run going.
 
@@ -508,8 +508,8 @@ jobs:
 
 The repository must be connected through the GitHub App. A personal access token
 does not work. Follow the [GitHub App webhook setup](github-app.md#receive-pull-request-events),
-then turn on **GitHub pull requests** on the job page. A signed event can
-start a run when a same-repository pull request targeting the followed
+once for the server. The job needs no other setup, and its page says if
+something is missing. A signed event can start a run when a same-repository pull request targeting the followed
 branch is opened, reopened, marked ready, or updated with new commits.
 Drafts, forks, and the App's own activity are ignored.
 
@@ -570,7 +570,7 @@ or wording that users will notice. For each one, name the file and line, and say
 what a product owner should decide. If there are none, say so in one sentence.
 ```
 
-The configuration only asks. A workspace owner turns on **Pull request comments**
+The configuration only asks. A workspace owner turns on **GitHub writes**
 in the repository's settings, and the GitHub App needs
 [write access to Pull requests](github-app.md#pull-request-comments).
 
@@ -617,7 +617,7 @@ jobs:
 2. Send a test message to verify delivery.
 3. Sync the committed manifest. Approve the job's notification access if the
    connection requires approval.
-4. Start a run with **Run now**. Enable the job when you want it to run on schedule.
+4. Start a run with **Run now** to check the delivery before the next scheduled one.
 
 The server posts the run status, report summary, and a link to the run in
 SecondShift after the run finishes. Failed runs are sent too, with the reason
