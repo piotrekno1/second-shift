@@ -51,6 +51,7 @@ from secondshift.runs.execution.workspace_tools import (
 from secondshift.runs.history import previous_reports
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration import durable
+from secondshift.runs.pull_request import pull_request_note
 from secondshift.runs.reporting.failures import root_error
 from secondshift.runs.runners import runner_client_for
 from secondshift.workspaces.limits import RunLimit
@@ -194,7 +195,9 @@ def run_prompt(run: Run) -> str:
     )
     if submission_input := run.inputs.submission_input:
         prompt = f"{prompt}\n\nInput from the person submitting this task:\n{submission_input}"
-    if payload := run_payload(run):
+    if pull_request := run.inputs.pull_request:
+        prompt = f"{prompt}\n\n{pull_request_note(pull_request)}"
+    elif payload := run_payload(run):
         prompt = f"{prompt}\n\n{payload_note(payload)}"
     plan = run.plan
     if missing := missing_bindings(plan):

@@ -47,11 +47,33 @@ class HistoryFiles(Record):
     left_out: int = 0
 
 
+class PullRequestPayload(Record):
+    """The pull request that started a run, as its trigger payload holds it."""
+
+    number: int
+    # The author's own text.
+    title: str = ""
+    description: str = ""
+    base_sha: str
+    head_sha: str
+
+
+class PullRequestFiles(Record):
+    """The pull request's changes the sandbox got."""
+
+    number: int
+    head_sha: str
+    changed: int
+    # How many changed files the size limits left out.
+    left_out: int = 0
+
+
 class RunInput(Record):
     # The earlier runs whose reports the agent reads, newest first.
     history_run_ids: tuple[int, ...] = ()
     history_files: HistoryFiles | None = None
     payload: Payload | None = None
+    pull_request: PullRequestFiles | None = None
     # The sender's key, so a repeated delivery finds this run.
     repeat_key: str | None = None
     # The other fields of the RunRequest. None when no trigger started the run.

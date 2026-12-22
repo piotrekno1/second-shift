@@ -47,6 +47,7 @@ from secondshift.runner_protocol.collection import OUTPUTS_DIR
 from secondshift.runner_protocol.sandbox import (
     SANDBOX_HISTORY_DIR,
     SANDBOX_OUTPUTS_DIR,
+    SANDBOX_PULL_REQUEST_DIR,
     SANDBOX_SKILL_DIR,
 )
 from secondshift.runner_protocol.sessions import (
@@ -64,9 +65,11 @@ TRUNCATION_MARKER = b"\n[... command output truncated by SecondShift ...]\n"
 HISTORY_DIR = "history"
 # Beside the workspace: a skill from another repository.
 SKILL_DIR = "skill"
+# Beside the workspace: the changes of the pull request the run reviews.
+PULL_REQUEST_DIR = "pull_request"
 WORKSPACE_DIR = "workspace"
 # The session folders the command sandbox mounts, and so all that reaches its host.
-MOUNTED_DIRS = (WORKSPACE_DIR, OUTPUTS_DIR, HISTORY_DIR, SKILL_DIR)
+MOUNTED_DIRS = (WORKSPACE_DIR, OUTPUTS_DIR, HISTORY_DIR, SKILL_DIR, PULL_REQUEST_DIR)
 # A command past its limit gets this long to stop after timeout's TERM
 # before timeout sends KILL.
 COMMAND_KILL_AFTER_SECONDS = 5
@@ -160,6 +163,7 @@ class DockerRunnerService:
                         collect_changes=spec.collect_changes,
                         history_sha256=spec.history_sha256,
                         skill_sha256=spec.skill_sha256,
+                        pull_request_sha256=spec.pull_request_sha256,
                         setup=list(spec.setup),
                         container_name=container_name,
                         workspace_path=str(workspace),
@@ -186,6 +190,7 @@ class DockerRunnerService:
         (session_root / OUTPUTS_DIR).mkdir(mode=0o700)
         (session_root / HISTORY_DIR).mkdir(mode=0o700)
         (session_root / SKILL_DIR).mkdir(mode=0o700)
+        (session_root / PULL_REQUEST_DIR).mkdir(mode=0o700)
         host: SandboxHost | None = None
         try:
             host = self.hosts.open(spec)
@@ -223,8 +228,8 @@ class DockerRunnerService:
         container_name: str,
         workspace: Path,
     ) -> None:
-        """Unpack the commit, any earlier files and any skill from another
-        repository, record the commit, and start the container."""
+        """Unpack the commit and the folders beside it, record the commit, and
+        start the container."""
         unpack_source(spec.source_sha256, workspace)
         history = workspace.parent / HISTORY_DIR
         if spec.history_sha256:
@@ -232,6 +237,9 @@ class DockerRunnerService:
         skill = workspace.parent / SKILL_DIR
         if spec.skill_sha256:
             unpack_source(spec.skill_sha256, skill)
+        pull_request = workspace.parent / PULL_REQUEST_DIR
+        if spec.pull_request_sha256:
+            unpack_source(spec.pull_request_sha256, pull_request)
         if spec.collect_changes:
             record_baseline(workspace.parent, workspace)
         record_workspace_commit(workspace, spec.repository, spec.commit_sha)
@@ -239,6 +247,7 @@ class DockerRunnerService:
         self.prepare_workspace_permissions(workspace.parent / OUTPUTS_DIR)
         self.prepare_workspace_permissions(history)
         self.prepare_workspace_permissions(skill)
+        self.prepare_workspace_permissions(pull_request)
         # A host with its own Docker, such as a VM, has not pulled it yet.
         self.pull_image(host, image)
         if self.hosts.proxies_per_session and not spec.agent.uses_model_api:
@@ -450,6 +459,7 @@ class DockerRunnerService:
             session.collect_changes,
             session.history_sha256,
             session.skill_sha256,
+            session.pull_request_sha256,
             tuple(session.setup),
         )
         requested = (
@@ -461,6 +471,7 @@ class DockerRunnerService:
             spec.collect_changes,
             spec.history_sha256,
             spec.skill_sha256,
+            spec.pull_request_sha256,
             spec.setup,
         )
         if recorded != requested:
@@ -491,6 +502,9 @@ class DockerRunnerService:
             # and it is never part of the repository's changes.
             f"--mount=type=bind,src={host.path(root / SKILL_DIR)},"
             f"dst={SANDBOX_SKILL_DIR},readonly",
+            # The pull request the run reviews. The sandbox can only read it.
+            f"--mount=type=bind,src={host.path(root / PULL_REQUEST_DIR)},"
+            f"dst={SANDBOX_PULL_REQUEST_DIR},readonly",
             "--workdir=/workspace",
             "--env=HOME=/tmp",
             # Skills that run Python must not leave bytecode in the repository.

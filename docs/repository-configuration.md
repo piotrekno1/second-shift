@@ -513,11 +513,27 @@ branch is opened, reopened, marked ready, or updated with new commits.
 Drafts, forks, and the App's own activity are ignored.
 
 The run uses the synced job, skill, and approvals from the followed
-branch. The `trigger_payload` tool gives the skill untrusted event data
-with `number`, `base_sha`, and `head_sha`. The trigger provides revision
-metadata only. It does not fetch a diff or post a review comment.
-The hourly cap applies, and each job runs one at a time. An event that
-arrives while the job is busy [waits](#requests-that-arrive-during-a-run).
+branch. It does not post a review comment.
+
+The changes are read-only files in the sandbox, and the prompt says where:
+
+| Path | Contents |
+| --- | --- |
+| `/pull_request/details.json` | The number, title and description, the commits compared, and the list of changed files. A description past 10,000 characters is cut. |
+| `/pull_request/diff.patch` | The diff from the commit the pull request branched off from. |
+| `/pull_request/files/` | The new version of each changed file, under its path in the repository. |
+
+The author of the pull request writes all of this, so treat it as untrusted data.
+The workspace stays at the followed branch without the changes. A skill can
+read a pull request, but tests it runs in the workspace test the followed branch.
+
+A file larger than 1 MiB is left out. So are files past 20 MiB in total.
+`details.json` marks them `too_large`, and the agent is told to name them in
+its report. The run fails, and says why, when a pull request changes more than
+3,000 files or its commits are no longer on GitHub.
+
+The hourly cap applies. An event that arrives while the job is busy
+[waits](#requests-that-arrive-during-a-run).
 A new commit stops the review of the commit before it, and takes its place.
 A stopped review still counts toward the hourly cap. If the skill changes
 something in a connected service during the run, a stop can leave that half done.

@@ -17,6 +17,7 @@ from secondshift.jobs.tool_policy import LOCAL_TOOLS
 from secondshift.runner_protocol.sandbox import (
     SANDBOX_HISTORY_DIR,
     SANDBOX_OUTPUTS_DIR,
+    SANDBOX_PULL_REQUEST_DIR,
     SANDBOX_SKILL_DIR,
     SANDBOX_WORKSPACE_DIR,
 )
@@ -295,9 +296,9 @@ def argument_path(value: str) -> str:
         raise ModelRetry(str(error)) from None
 
 
-# Read-only folders beside the repository: earlier runs' saved files, and a
-# skill from another repository.
-READABLE_FOLDERS = (SANDBOX_HISTORY_DIR, SANDBOX_SKILL_DIR)
+# Read-only folders beside the repository: earlier runs' saved files, a skill
+# from another repository, and the pull request the run reviews.
+READABLE_FOLDERS = (SANDBOX_HISTORY_DIR, SANDBOX_SKILL_DIR, SANDBOX_PULL_REQUEST_DIR)
 
 
 def sandbox_path(value: str) -> str:
@@ -311,8 +312,7 @@ def sandbox_path(value: str) -> str:
         return path.as_posix()
     if path.is_absolute():
         raise ValueError(
-            "Paths must stay inside the repository, "
-            f"{SANDBOX_HISTORY_DIR} or {SANDBOX_SKILL_DIR}."
+            f"Paths must stay inside the repository or {', '.join(READABLE_FOLDERS)}."
         )
     return workspace_path(value)
 
@@ -373,7 +373,7 @@ def list_files(
     ctx: RunContext[WorkspaceToolDeps], path: PathArgument = "."
 ) -> dict[str, Any]:
     """List files recursively beneath a relative repository path, or under
-    /history, where earlier runs' saved files are, or /skill."""
+    /history, where earlier runs' saved files are, /skill or /pull_request."""
     return ctx.deps.execute(
         ctx.tool_call_id,
         ["find", readable_path(path), "-type", "f", "-print"],
@@ -387,8 +387,8 @@ def read_file(
     start_line: LineArgument | None = None,
     end_line: LineArgument | None = None,
 ) -> dict[str, Any]:
-    """Read a text file at a relative repository path, or under /history or
-    /skill. Give start_line and end_line to read only those lines of a long
+    """Read a text file at a relative repository path, or under /history,
+    /skill or /pull_request. Give start_line and end_line to read only those lines of a long
     file."""
     if start_line is None and end_line is None:
         return ctx.deps.execute(
@@ -413,7 +413,7 @@ def search_text(
     path: PathArgument = ".",
 ) -> dict[str, Any]:
     """Search text recursively using a fixed-string query, beneath a relative
-    repository path or under /history or /skill."""
+    repository path or under /history, /skill or /pull_request."""
     if "\0" in query:
         raise ModelRetry("Search text cannot contain NUL bytes.")
     return ctx.deps.execute(
@@ -431,7 +431,8 @@ def run_command(
 ) -> dict[str, Any]:
     """Run an argv command in the offline sandbox without invoking a shell.
 
-    cwd is a repository path, or a folder under /skill, /history or /outputs.
+    cwd is a repository path, or a folder under /skill, /history,
+    /pull_request or /outputs.
     """
     return ctx.deps.execute(
         ctx.tool_call_id,
@@ -451,7 +452,7 @@ def run_shell(
 ) -> dict[str, Any]:
     """Run a bash command line in the offline sandbox, with pipes, redirects,
     && and globs. Each call starts a new shell in cwd: a repository path, or a
-    folder under /skill, /history or /outputs."""
+    folder under /skill, /history, /pull_request or /outputs."""
     return ctx.deps.execute(
         ctx.tool_call_id,
         ["bash", "-c", command],

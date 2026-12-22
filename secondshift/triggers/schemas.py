@@ -1,9 +1,8 @@
 from datetime import datetime
 
 from ninja import Schema
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-from secondshift.github.webhooks import GitHubCommit, GitHubId
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.triggers.models import TriggerEvent
 
@@ -63,11 +62,3 @@ class TriggerReceivedSchema(Schema):
 class GitHubWebhookReceivedSchema(Schema):
     detail: str
     run_ids: list[int] = Field(default_factory=list)
-
-
-class GitHubReviewPayload(BaseModel):
-    """Revision metadata made available to the job."""
-
-    number: GitHubId
-    base_sha: GitHubCommit
-    head_sha: GitHubCommit

@@ -63,6 +63,7 @@ from secondshift.runs.orchestration.reconciliation import (
     mark_run_terminal,
 )
 from secondshift.runs.publishing import publish_run
+from secondshift.runs.pull_request import pack_pull_request, packed_message
 from secondshift.runs.reporting.collection import collection_summary
 from secondshift.runs.reporting.failures import (
     StageFailure,
@@ -197,13 +198,25 @@ def start_runner_session_step(run_id: int) -> str:
     assign_runner(run.pk)
     with runner_client_for(run.pk) as client:
         client.upload_source(snapshot.sha256, snapshot.path)
-        with tempfile.TemporaryDirectory(prefix="secondshift-history-") as folder:
+        with tempfile.TemporaryDirectory(prefix="secondshift-inputs-") as folder:
             archive = Path(folder) / "history.tar.gz"
             history = pack_earlier_files(run, archive)
             if history is not None:
                 client.upload_source(history.sha256, archive)
-                inputs = run.inputs.model_copy(update={"history_files": history.files})
-                update_run(run.pk, input_snapshot=inputs.stored())
+            archive = Path(folder) / "pull_request.tar.gz"
+            pull_request = pack_pull_request(run, archive)
+            if pull_request is not None:
+                client.upload_source(pull_request.sha256, archive)
+        if history is not None or pull_request is not None:
+            inputs = run.inputs.model_copy(
+                update={
+                    "history_files": history.files if history else None,
+                    "pull_request": pull_request.files if pull_request else None,
+                }
+            )
+            update_run(run.pk, input_snapshot=inputs.stored())
+        if pull_request is not None:
+            add_event(run.pk, packed_message(pull_request.files))
         skill_sha256 = ""
         if source := plan.job.skill_source:
             skill = skill_snapshot(
@@ -225,6 +238,7 @@ def start_runner_session_step(run_id: int) -> str:
                 collect_changes=plan.runner.collect_changes,
                 history_sha256=history.sha256 if history is not None else "",
                 skill_sha256=skill_sha256,
+                pull_request_sha256=pull_request.sha256 if pull_request else "",
                 setup=plan.runner.setup,
                 time_limit_seconds=run_timeout_seconds(run),
                 agent=plan.execution.backend,

@@ -26,7 +26,9 @@ is removed, SecondShift saves the report, files in `/outputs` and a patch of
 the changes. Pull requests, issues and notifications are built from these.
 
 A job with [history](repository-configuration.md#run-history) also gives each
-run the reports and saved files of earlier runs.
+run the reports and saved files of earlier runs. A run started by a
+[pull request](repository-configuration.md#github-pull-request-triggers) gets
+its diff and changed files, read-only and beside the workspace.
 
 ## Who decides what
 

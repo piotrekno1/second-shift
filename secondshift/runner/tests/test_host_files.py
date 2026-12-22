@@ -54,7 +54,7 @@ def test_a_session_sends_only_its_mounted_folders_to_the_host(
     service, workspace = started(host)
 
     copied = [name for step, name in host.steps if step == "put"]
-    assert copied == ["workspace", "outputs", "history", "skill"]
+    assert copied == ["workspace", "outputs", "history", "skill", "pull_request"]
     # The baseline the changes are compared with exists, but stays here.
     assert (workspace.parent / "baseline.git").is_dir()
     # Every folder is copied before the sandbox is created from it.
@@ -62,7 +62,7 @@ def test_a_session_sends_only_its_mounted_folders_to_the_host(
     create = service.create_command(host, "image", "box", workspace)
     mounts = [part for part in create if part.startswith("--mount")]
     assert all(",src=/host/" in mount for mount in mounts)
-    assert len(mounts) == 4
+    assert len(mounts) == 5
 
 
 @pytest.mark.django_db

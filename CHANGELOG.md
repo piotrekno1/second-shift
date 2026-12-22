@@ -9,9 +9,10 @@ also hold the notes for alphas, betas and release candidates.
 
 ### New
 
-- Start jobs from GitHub App pull request events and read the pull request
-  number and revision SHAs in the run. Configure the App webhook and
-  enable the trigger on the job. ([#675](https://github.com/piotrekno1/second-shift/pull/675), [#656](https://github.com/piotrekno1/second-shift/issues/656))
+- Start jobs from GitHub App pull request events. The run gets the pull
+  request's title, description, diff and changed files. Configure the App
+  webhook and enable the trigger on the job. Upgrade the runner together with
+  the control plane. ([#675](https://github.com/piotrekno1/second-shift/pull/675), [#656](https://github.com/piotrekno1/second-shift/issues/656))
 - A trigger request that arrives while its job is running now waits and starts
   when the job is free, instead of being refused. Each pull request waits with
   its latest commit, and a push stops the review of the commit before it. Set

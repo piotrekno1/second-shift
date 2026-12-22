@@ -23,6 +23,7 @@ class SessionInput(StrictSchema):
     collect_changes: bool = False
     history_sha256: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
     skill_sha256: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
+    pull_request_sha256: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
     setup: list[str] = Field(default_factory=list, max_length=MAX_SETUP_COMMANDS)
     time_limit_seconds: int = Field(
         default=DEFAULT_RUN_SECONDS, ge=1, le=MAX_RUN_SECONDS
