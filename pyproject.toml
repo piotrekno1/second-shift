@@ -79,6 +79,9 @@ default-groups = ["dev", "build"]
 exclude-newer = "7 days"
 no-build = true
 no-build-isolation-package = ["secondshift"]
+# e2b still caps wcmatch below 13, which fixes GHSA-5fhc-4v76-7q52. Remove this
+# once e2b allows 13 or drops wcmatch.
+override-dependencies = ["wcmatch>=13"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "secondshift.config.settings.test"
