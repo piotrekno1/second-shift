@@ -24,6 +24,7 @@ from secondshift.runs.execution.external_tools import external_tools
 from secondshift.runs.execution.hand_back import hand_back_tool
 from secondshift.runs.execution.issues import issue_limit, issue_tool, search_tool
 from secondshift.runs.execution.payload import payload_tool
+from secondshift.runs.execution.review import review_tool, submits_review
 from secondshift.runs.execution.workspace_tools import (
     MODEL_TOOL_NAMES,
     WorkspaceToolDeps,
@@ -78,6 +79,8 @@ def broker_tools(run: Run) -> dict[str, Tool[WorkspaceToolDeps]]:
         tools.extend((issue_tool(), search_tool()))
     if run.plan.approved_issues:
         tools.append(hand_back_tool())
+    if submits_review(run):
+        tools.append(review_tool())
     tools.append(access_tool())
     return {tool.name: tool for tool in (*tools, *external_tools(run))}
 
@@ -125,6 +128,7 @@ def tool_result(
         payload=run_payload(run),
         issue_limit=issue_limit(run.plan),
         hand_back=run.plan.approved_issues is not None,
+        review=submits_review(run),
     )
     context = RunContext(deps=deps, model=None, usage=RunUsage(), tool_call_id=call_id)
     try:

@@ -19,6 +19,7 @@ from secondshift.repositories.models import Repository
 from secondshift.runs import comment_delivery, deliveries, services
 from secondshift.runs.artifacts import store_run_text
 from secondshift.runs.constants import RETRY_COMMENT_WORKFLOW, RunStart
+from secondshift.runs.dao import save_submitted_review
 from secondshift.runs.inputs import PullRequestPayload, RunRequest
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.orchestration import workflows
@@ -122,15 +123,16 @@ def job(db: object, artifact_root: Path, monkeypatch: pytest.MonkeyPatch) -> Job
     return job
 
 
-def finished_review(job: Job, head_sha: str = FIRST_SHA, report: str = REPORT) -> Run:
+def finished_review(job: Job, head_sha: str = FIRST_SHA, review: str = REPORT) -> Run:
     """A successful review of pull request 7, not delivered yet."""
     payload = PullRequestPayload(number=7, base_sha="a" * 40, head_sha=head_sha)
     request = RunRequest(payload.model_dump_json().encode(), subject="pull/7")
     run = start_run(job, RunStart.GITHUB_PULL_REQUEST, request)
     assert delivery(run).status == RunDelivery.Status.PENDING
+    save_submitted_review(run.pk, review)
     run.status = Run.Status.SUCCEEDED
     run.finished_at = timezone.now()
-    run.output_path = store_run_text(run, report).path
+    run.output_path = store_run_text(run, "Let me write the review.").path
     run.save()
     return run
 
@@ -147,13 +149,14 @@ def test_a_review_is_posted_with_the_commit_it_is_about(
     workflows.comment_step(run.pk)
 
     [body] = github.comments.values()
-    # The hidden marker stays on a line of its own, so the next one is Markdown.
-    marker, first, *_ = body.splitlines()
-    assert marker == f"<!-- review by job {job.pk} -->"
-    assert first == f"**Product review** reviewed {FIRST_SHA}."
+    # A blank line follows the hidden marker, so the review is Markdown.
+    assert body.startswith(f"<!-- review by job {job.pk} -->\n\n")
+    assert body.endswith(
+        f"\n\n<sub>Product review · {FIRST_SHA} · SecondShift run {run.pk}</sub>"
+    )
     # A sandbox path leads nowhere on GitHub.
     assert "Rename it in `src/a.py:3`." in body
-    assert f"run {run.pk}" in body
+    assert "Let me write" not in body
     # Only pull requests, never code or issues.
     assert github.permissions == [{"pull_requests": "write"}]
     done = delivery(run)
@@ -288,15 +291,16 @@ def test_missing_write_access_says_what_to_fix(
     assert "Pull requests write permission" in delivery(run).message
 
 
-def test_a_long_report_is_cut_and_says_so(job: Job, github: GitHub) -> None:
-    run = finished_review(job, report="x" * 70_000)
+def test_only_a_submitted_review_is_posted(job: Job, github: GitHub) -> None:
+    run = finished_review(job, review="")
 
     workflows.comment_step(run.pk)
 
-    [body] = github.comments.values()
-    assert len(body) < 65_000
-    assert comment_delivery.REPORT_CUT in body
-    assert f"run {run.pk}" in body
+    assert github.comments == {}
+    assert (delivery(run).status, delivery(run).message) == (
+        "skipped",
+        "The agent submitted no review.",
+    )
 
 
 def test_without_attribution_nothing_names_secondshift(

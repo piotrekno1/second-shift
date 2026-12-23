@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 from secondshift.github.webhooks import GitHubPullRequest
-from secondshift.jobs.execution_plan import ExecutionPlan
 from secondshift.repositories.changes import (
     ChangedFile,
     Changes,
@@ -30,10 +29,6 @@ from secondshift.runs.models import Run
 DETAILS_NAME = "details.json"
 DIFF_NAME = "diff.patch"
 FILES_DIR = "files"
-COMMENT_NOTE = (
-    "SecondShift posts your report as a comment on the pull request, so write it "
-    "for the author."
-)
 
 
 # Keeps the whole payload under TRIGGER_PAYLOAD_MAX_BYTES, even when every
@@ -168,7 +163,7 @@ def shown_path(path: str) -> str:
     return path.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
 
 
-def pull_request_note(packed: PullRequestFiles, plan: ExecutionPlan) -> str:
+def pull_request_note(packed: PullRequestFiles) -> str:
     """The prompt lines that tell the agent what it reviews.
 
     The author chooses the title, the description and the file names, so none
@@ -188,8 +183,6 @@ there only to learn about the target branch."""
             f'{DETAILS_NAME} marks them with "too_large". Name them in the report '
             "as not reviewed."
         )
-    if plan.comment_on_pull_request:
-        note += f"\n{COMMENT_NOTE}"
     return note
 
 

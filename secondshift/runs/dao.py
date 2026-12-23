@@ -715,6 +715,18 @@ def run_delivery(run: Run, kind: str, delivered: bool = False) -> RunDelivery | 
     return deliveries.first()
 
 
+def save_submitted_review(run_id: int, review: str) -> None:
+    RunDelivery.objects.filter(run_id=run_id, kind=RunDelivery.Kind.COMMENT).update(
+        body=review
+    )
+
+
+def submitted_review(run: Run) -> str:
+    """The review the agent submitted, or an empty string."""
+    delivery = run_delivery(run, RunDelivery.Kind.COMMENT)
+    return delivery.body if delivery else ""
+
+
 def lock_delivery(run: Run, delivery_id: int) -> RunDelivery:
     """Lock the run's delivery row. Raises when missing."""
     return RunDelivery.objects.select_for_update().get(pk=delivery_id, run=run)

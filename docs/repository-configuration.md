@@ -581,7 +581,10 @@ The configuration only asks. A workspace owner turns on **GitHub writes**
 in the repository's settings, and the GitHub App or token needs
 [write access to Pull requests](github-app.md#pull-request-comments).
 
-After a successful run, SecondShift posts the report with the commit it is about.
+The agent gets a `submit_review` tool. After a successful run, SecondShift posts
+what the agent submitted, with a small line below it that names the job, the commit
+and the run. The prompt asks for short findings, with older problems listed separately.
+The review is also the run's report.
 Each job keeps one comment per pull request. The review of the next commit
 replaces the text of that comment, so the page does not fill up. GitHub notifies
 people about a new comment but not about an update.
@@ -590,13 +593,13 @@ Nothing is posted when:
 
 - the pull request got newer commits during the run, or is no longer open
 - the run failed or was stopped. An earlier comment stays, with its own commit
+- the agent submitted no review
 - the job ran on a schedule or from a webhook
 - someone used **Run now** without choosing to post the review
 
 The run page says what happened and links the comment. If posting failed, choose
-**Retry** there. It sends the stored report again without running the agent, and
-does not post twice. A report past about 60,000 characters is cut, and the comment
-says so.
+**Retry** there. It sends the stored review again without running the agent, and
+does not post twice.
 
 Everyone who can read the pull request can read the comment. On a public
 repository that is everyone, so give the job no tools whose results should stay

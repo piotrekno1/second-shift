@@ -42,6 +42,7 @@ from secondshift.runs.execution.issues import (
 )
 from secondshift.runs.execution.payload import payload_note, payload_tool
 from secondshift.runs.execution.result import AgentResult
+from secondshift.runs.execution.review import REVIEW_NOTE, review_tool, submits_review
 from secondshift.runs.execution.subagents import subagent_tool, subagents_note
 from secondshift.runs.execution.workspace_tools import (
     WorkspaceToolDeps,
@@ -84,6 +85,7 @@ WORKSPACE_AGENT = build_agent(
         issue_tool(),
         search_tool(),
         hand_back_tool(),
+        review_tool(),
         subagent_tool(),
         access_tool(),
     ),
@@ -196,27 +198,26 @@ def run_prompt(run: Run) -> str:
     if submission_input := run.inputs.submission_input:
         prompt = f"{prompt}\n\nInput from the person submitting this task:\n{submission_input}"
     if pull_request := run.inputs.pull_request:
-        prompt = f"{prompt}\n\n{pull_request_note(pull_request, run.plan)}"
+        prompt = f"{prompt}\n\n{pull_request_note(pull_request)}"
     elif payload := run_payload(run):
         prompt = f"{prompt}\n\n{payload_note(payload)}"
     plan = run.plan
-    if missing := missing_bindings(plan):
-        prompt = f"{prompt}\n\n{missing}"
-    if plan.pull_request:
-        prompt = f"{prompt}\n\n{PULL_REQUEST_NOTE}"
-    if limit := issue_limit(plan):
-        prompt = f"{prompt}\n\n{issues_note(limit)}"
-    if note := approved_issues_note(plan):
-        prompt = f"{prompt}\n\n{note}"
-    if "workspace.write_file" in plan.agent.tools:
-        prompt = f"{prompt}\n\n{WRITE_NOTE}"
-    prompt = f"{prompt}\n\n{ACCESS_NOTE}"
+    issues = issue_limit(plan)
+    subagents = subagent_limit(plan)
     backend = plan.execution.backend
-    prompt = f"{prompt}\n\n{limits_note(plan, backend, run.started_at)}"
-    if subagents := subagent_limit(plan):
-        prompt = f"{prompt}\n\n{subagents_note(subagents, backend)}"
-    history = previous_reports(run)
-    return f"{prompt}\n\n{history}" if history else prompt
+    notes = (
+        missing_bindings(plan),
+        PULL_REQUEST_NOTE if plan.pull_request else "",
+        issues_note(issues) if issues else "",
+        approved_issues_note(plan),
+        REVIEW_NOTE if submits_review(run) else "",
+        WRITE_NOTE if "workspace.write_file" in plan.agent.tools else "",
+        ACCESS_NOTE,
+        limits_note(plan, backend, run.started_at),
+        subagents_note(subagents, backend) if subagents else "",
+        previous_reports(run),
+    )
+    return "\n\n".join((prompt, *filter(None, notes)))
 
 
 def render_run_input(run: Run, skill: CommandResult | None) -> str:
@@ -346,6 +347,7 @@ def execute_agent_run(run: Run, session_id: str) -> AgentResult:
         payload=run_payload(run),
         issue_limit=issue_limit(plan),
         hand_back=plan.approved_issues is not None,
+        review=submits_review(run),
         subagent_limit=subagent_limit(plan),
     )
     capture_run_input_step(run.pk, session_id)
