@@ -300,6 +300,8 @@ class RunDelivery(models.Model):
     )
     # The connection's name when the delivery was made, kept if it is deleted.
     target = models.CharField(max_length=200)
+    # What to post, for a review the agent submitted.
+    body = models.TextField(blank=True)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.PENDING
     )

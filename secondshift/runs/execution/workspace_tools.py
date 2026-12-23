@@ -99,6 +99,8 @@ class WorkspaceToolDeps:
     issue_limit: int = 0
     # Whether the agent may hand an issue back. False hides the tool.
     hand_back: bool = False
+    # Whether the agent submits a review to post. False hides the tool.
+    review: bool = False
     # How many sub-agents the run may start. Zero hides the tool.
     subagent_limit: int = 0
 

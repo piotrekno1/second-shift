@@ -1,8 +1,8 @@
 """Post a finished review as one comment on its pull request.
 
 Each job keeps one comment per pull request and updates it with every review.
-This reads only what the run stored, so a retry needs no agent or sandbox. The
-token is limited to this repository's pull requests. It never reaches the
+This posts only what the agent submitted, so a retry needs no agent or sandbox.
+The token is limited to this repository's pull requests. It never reaches the
 sandbox or the model.
 """
 
@@ -19,7 +19,6 @@ from secondshift.repositories.github.access import (
     posting_account,
 )
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
-from secondshift.runs.artifacts import read_text
 from secondshift.runs.dao import (
     create_delivery,
     finish_delivery,
@@ -33,9 +32,6 @@ from secondshift.runs.pull_request import reviewed_pull_request
 
 logger = logging.getLogger(__name__)
 
-# Leaves room for the lines around the report in GitHub's comment limit.
-MAX_REPORT_BYTES = 60_000
-REPORT_CUT = "_The report was too long for a comment, so its end is missing._"
 WRITE_HINT = (
     "Commenting needs Pull requests write permission on the GitHub App or token."
 )
@@ -51,7 +47,7 @@ def record_pending_comment(run: Run) -> None:
         )
 
 
-def skip_reason(run: Run, repository: Repository) -> str:
+def skip_reason(run: Run, repository: Repository, review: str) -> str:
     """Why this run posts no comment, or an empty string if it should."""
     if not repository.is_github:
         return "Local repositories have no pull requests."
@@ -59,8 +55,8 @@ def skip_reason(run: Run, repository: Repository) -> str:
         return WRITES_NOT_ALLOWED
     if run.status != Run.Status.SUCCEEDED:
         return "The run did not succeed."
-    if not run.has_output:
-        return "The run has no report."
+    if not review:
+        return "The agent submitted no review."
     return ""
 
 
@@ -69,20 +65,15 @@ def comment_marker(run: Run) -> str:
     return f"<!-- review by job {run.job_id} -->"
 
 
-def comment_body(run: Run, pull_request: PullRequestPayload) -> str:
-    """The report between the commit it is about and the run it came from."""
-    report, cut = read_text(run.output_path, MAX_REPORT_BYTES)
-    parts = [
-        # GitHub shortens the commit and links it.
-        f"{comment_marker(run)}\n**{run.display_name}** reviewed "
-        f"{pull_request.head_sha}.",
-        repository_paths(report).strip(),
-    ]
-    if cut:
-        parts.append(REPORT_CUT)
+def comment_body(run: Run, pull_request: PullRequestPayload, review: str) -> str:
+    """The review, then one small line with the commit it is about and the run."""
+    # GitHub shortens the commit and links it.
+    footer = f"{run.display_name} · {pull_request.head_sha}"
     if shows_attribution(run.repository.github_connection):
-        parts.append(f"---\n\nPosted by SecondShift from {run_reference(run)}.")
-    return "\n\n".join(parts)
+        footer += f" · SecondShift {run_reference(run)}"
+    return "\n\n".join(
+        (comment_marker(run), repository_paths(review), f"<sub>{footer}</sub>")
+    )
 
 
 def outdated(access: GitHubAccess, pull_request: PullRequestPayload) -> str:
@@ -96,7 +87,7 @@ def outdated(access: GitHubAccess, pull_request: PullRequestPayload) -> str:
 
 
 def post_comment(
-    access: GitHubAccess, run: Run, pull_request: PullRequestPayload
+    access: GitHubAccess, run: Run, pull_request: PullRequestPayload, review: str
 ) -> tuple[str, str]:
     """Update the job's comment, or add it. Returns its URL and what happened.
 
@@ -104,7 +95,7 @@ def post_comment(
     found there too, so a retry never posts it twice.
     """
     token, full_name, number = access.token, access.full_name, pull_request.number
-    body = comment_body(run, pull_request)
+    body = comment_body(run, pull_request, review)
     account = posting_account(run.repository, token)
     existing = own_comment(token, full_name, number, account.name, comment_marker(run))
     if existing is not None:
@@ -128,7 +119,7 @@ def comment_on_run_pull_request(run_id: int) -> None:
         or delivery.status == RunDelivery.Status.DELIVERED
     ):
         return
-    if reason := skip_reason(run, run.repository):
+    if reason := skip_reason(run, run.repository, delivery.body):
         finish_delivery(delivery, RunDelivery.Status.SKIPPED, reason)
         return
     delivery.attempts += 1
@@ -141,7 +132,9 @@ def comment_on_run_pull_request(run_id: int) -> None:
         if reason := outdated(access, pull_request):
             finish_delivery(delivery, RunDelivery.Status.SKIPPED, reason)
             return
-        delivery.external_url, message = post_comment(access, run, pull_request)
+        delivery.external_url, message = post_comment(
+            access, run, pull_request, delivery.body
+        )
     except GitHubError as error:
         # These messages never contain the token.
         finish_delivery(delivery, RunDelivery.Status.FAILED, str(error))
