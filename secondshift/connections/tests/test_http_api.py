@@ -345,7 +345,9 @@ def test_operation_choice_and_recheck_keep_the_base_url(
     connection.refresh_from_db()
     assert connection.endpoint_url == BASE
     assert connection.available_tools == ["listCharges"]
-    assert "different server" in message and "api.example.com" in message
+    assert message.endswith(
+        "The spec now lists a different server. Requests still go to api.example.com."
+    )
     assert connection.last_check is not None
     assert (connection.last_check["ok"], connection.last_check["message"]) == (
         True,
