@@ -109,7 +109,10 @@ def test_a_backlog_in_one_repository_does_not_hold_back_another(
         default_branch="main",
         enabled=True,
     )
-    earlier = timezone.now() - timedelta(hours=1)
+    # Hold the clock still: if it stepped back here, the tasks would be out of order.
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    earlier = now - timedelta(hours=1)
     backlog = [
         start(repository, owner, idempotency_key=f"backlog-{n}", not_before=earlier)
         for n in range(3)
