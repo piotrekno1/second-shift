@@ -2988,6 +2988,8 @@ export interface components {
       declared: boolean
       /** Problem */
       problem: string | null
+      /** Checked Every Seconds */
+      checked_every_seconds: number | null
       /** Url */
       url: string | null
       /** Secret Rotated At */

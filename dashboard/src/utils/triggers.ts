@@ -37,6 +37,10 @@ export function triggerState(trigger: JobTrigger): string {
   if (!trigger.declared) return 'Removed from the configuration. Requests are refused.'
   if (trigger.problem) return trigger.problem
   if (needsSecret(trigger)) return 'Create a secret to get its URL.'
+  if (trigger.checked_every_seconds) {
+    const minutes = Math.max(1, Math.round(trigger.checked_every_seconds / 60))
+    return `Checks GitHub for new commits every ${minutes === 1 ? 'minute' : `${minutes} minutes`}.`
+  }
   return TRIGGER_DISPLAY[trigger.kind].description
 }
 

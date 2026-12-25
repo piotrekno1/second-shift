@@ -57,3 +57,12 @@ def test_listings_follow_pages_until_a_short_one(
     items = rest.paginated(f"{GITHUB_API_URL}/things", "token", None, "Too many.")
     assert len(items) == 101
     assert seen[1].url.params["page"] == "2"
+
+
+def test_a_rate_limit_is_not_reported_as_missing_access(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    message = "API rate limit exceeded for user ID 1."
+    serve(monkeypatch, lambda request: httpx.Response(403, json={"message": message}))
+    with pytest.raises(GitHubError, match="rate limit was reached"):
+        rest.request_json("GET", f"{GITHUB_API_URL}/user", "token")

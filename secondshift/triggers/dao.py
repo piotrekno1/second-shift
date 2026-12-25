@@ -34,7 +34,7 @@ def pull_request_trigger(job: Job) -> JobTrigger:
     trigger, _ = JobTrigger.objects.get_or_create(
         job=job,
         kind=TriggerKind.GITHUB_PULL_REQUEST,
-        # The GitHub App's webhook secret covers it.
+        # The GitHub App's webhook secret covers it, and looking needs none.
         defaults={"secret": "", "secret_rotated_at": timezone.now()},
     )
     return trigger
@@ -48,6 +48,25 @@ def save_webhook_secret(job: Job, secret: str) -> JobTrigger:
         defaults={"secret": secret, "secret_rotated_at": timezone.now()},
     )
     return trigger
+
+
+def save_seen_commits(trigger: JobTrigger, commits: dict[str, str]) -> None:
+    trigger.seen_commits = commits
+    trigger.save(update_fields=["seen_commits"])
+
+
+def forget_seen_commits(except_for: list[JobTrigger]) -> None:
+    """Make the other triggers' next look a first one again."""
+    JobTrigger.objects.filter(seen_commits__isnull=False).exclude(
+        pk__in=[trigger.pk for trigger in except_for]
+    ).update(seen_commits=None)
+
+
+def save_check_error(triggers: list[JobTrigger], error: str) -> None:
+    """Why the last look for pull requests failed. Empty after one that worked."""
+    JobTrigger.objects.filter(pk__in=[trigger.pk for trigger in triggers]).exclude(
+        check_error=error[:500]
+    ).update(check_error=error[:500])
 
 
 def add_event(

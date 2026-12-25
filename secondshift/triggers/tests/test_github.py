@@ -453,13 +453,8 @@ def test_reopening_reviews_a_commit_again_only_if_its_run_failed(
 @pytest.mark.parametrize(
     ("connection_fields", "webhook_secret", "reason"),
     [
-        (
-            {"auth_strategy": Connection.AuthStrategy.API_KEY},
-            WEBHOOK_SECRET,
-            "personal access token",
-        ),
         ({"status": Connection.Status.REVOKED}, WEBHOOK_SECRET, "disconnected"),
-        ({}, "", "Add its webhook secret."),
+        ({}, "", "automatic sync is off"),
     ],
 )
 def test_github_trigger_says_why_events_cannot_reach_it(
@@ -472,6 +467,7 @@ def test_github_trigger_says_why_events_cannot_reach_it(
     reason: str,
 ) -> None:
     settings.GITHUB_APP_WEBHOOK_SECRET = webhook_secret
+    settings.REPOSITORY_SYNC_INTERVAL_SECONDS = 0
     Connection.objects.filter(pk=review_job.repository.github_connection_id).update(
         **connection_fields
     )
@@ -480,15 +476,16 @@ def test_github_trigger_says_why_events_cannot_reach_it(
     assert reason in trigger["problem"]
 
 
-def test_an_app_created_without_a_webhook_is_replaced(
+def test_an_app_created_without_a_webhook_is_polled(
     client: Client, owner: AbstractUser, review_job: Job, settings: LazySettings
 ) -> None:
+    settings.REPOSITORY_SYNC_INTERVAL_SECONDS = 300
     configure_app(settings, app_id="", webhook_secret=WEBHOOK_SECRET)
     GitHubApp.objects.create(pk=GitHubApp.ONLY_ID, app_id="1", slug="local")
     client.force_login(owner)
     [trigger] = client.get(f"/api/jobs/{review_job.pk}/triggers").json()
     # The environment's secret does not reach an App created in the dashboard.
-    assert "Replace the App." in trigger["problem"]
+    assert (trigger["problem"], trigger["checked_every_seconds"]) == (None, 300)
 
 
 def test_a_pull_request_job_needs_no_setup(

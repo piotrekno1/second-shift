@@ -18,6 +18,7 @@ function trigger(fields: Partial<JobTrigger>): JobTrigger {
     kind: 'webhook',
     declared: true,
     problem: null,
+    checked_every_seconds: null,
     url: 'https://x/api/triggers/a',
     secret_rotated_at: null,
     events: [],
@@ -46,6 +47,10 @@ test('describes each trigger state', () => {
   assert.match(triggerState(trigger({ declared: false })), /Removed/)
   const github = trigger({ kind: 'github_pull_request', url: null })
   assert.match(triggerState(github), /GitHub App/)
+  assert.equal(
+    triggerState({ ...github, checked_every_seconds: 300 }),
+    'Checks GitHub for new commits every 5 minutes.',
+  )
   assert.equal(triggerState({ ...github, problem: 'Needs the App.' }), 'Needs the App.')
 })
 

@@ -17,7 +17,7 @@ class JobTrigger(models.Model):
 
     The repository names the kind, and pausing the job stops it. A webhook has
     a row once someone creates its URL and secret. GitHub pull requests get one
-    with the first event, since they share the GitHub App's webhook.
+    with the first event or look, since they need no secret of their own.
     """
 
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="job_triggers")
@@ -33,6 +33,11 @@ class JobTrigger(models.Model):
     # server default.
     max_runs_per_hour = models.PositiveIntegerField(null=True, blank=True)
     secret_rotated_at = models.DateTimeField()
+    # For pull requests the worker looks for itself: the last commit seen of each
+    # open one, by number. Null until the first look.
+    seen_commits = models.JSONField(null=True, blank=True)
+    # Why the last look failed, or empty.
+    check_error = models.CharField(max_length=500, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

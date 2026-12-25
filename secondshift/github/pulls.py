@@ -1,15 +1,29 @@
 """Open draft pull requests and read them through the REST API."""
 
+import logging
 from typing import Any
 
 from pydantic import ValidationError
 
-from secondshift.github.errors import GitHubError
-from secondshift.github.rest import GITHUB_API_URL, parsed, reason, send
+from secondshift.github.errors import GitHubError, GitHubRateLimited
+from secondshift.github.rest import (
+    GITHUB_API_URL,
+    MAX_PAGES,
+    PAGE_SIZE,
+    RATE_LIMITED,
+    parsed,
+    rate_limited,
+    reason,
+    send,
+)
 from secondshift.github.webhooks import GitHubPullRequest
+
+logger = logging.getLogger(__name__)
 
 # GitHub refuses a longer description.
 MAX_BODY_CHARS = 60_000
+
+READ_HINT = "The GitHub App or token needs read access to Pull requests."
 
 
 def open_draft(
@@ -49,6 +63,41 @@ def read_pull_request(token: str, full_name: str, number: int) -> GitHubPullRequ
         return GitHubPullRequest.model_validate(parsed(response))
     except ValidationError:
         raise GitHubError("GitHub returned an invalid pull request.") from None
+
+
+def open_pull_requests(
+    token: str, full_name: str, branch: str
+) -> dict[int, GitHubPullRequest]:
+    """The open pull requests into the branch, by number."""
+    found: dict[int, GitHubPullRequest] = {}
+    for page in range(1, MAX_PAGES + 1):
+        response = send(
+            "GET",
+            f"{GITHUB_API_URL}/repos/{full_name}/pulls",
+            token,
+            params={
+                "state": "open",
+                "base": branch,
+                "per_page": PAGE_SIZE,
+                "page": page,
+            },
+        )
+        if rate_limited(response):
+            raise GitHubRateLimited(RATE_LIMITED)
+        if response.status_code in {403, 404}:
+            raise GitHubError(READ_HINT)
+        listed = parsed(response)
+        if response.status_code != 200 or not isinstance(listed, list):
+            raise GitHubError(reason(response))
+        for item in listed:
+            try:
+                found[item["number"]] = GitHubPullRequest.model_validate(item)
+            except (KeyError, TypeError, ValidationError):
+                # One odd entry must not hide the others.
+                logger.warning("skipped an unreadable pull request of %s", full_name)
+        if len(listed) < PAGE_SIZE:
+            break
+    return found
 
 
 def checked(payload: object) -> dict[str, Any]:

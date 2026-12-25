@@ -181,7 +181,7 @@ repositories this workspace should access. The token needs:
 
 - **Contents: Read-only** for import, checkout and automatic sync.
 - **Pull requests**, **Issues**, **Actions** and **Commit statuses: Read-only** for
-  GitHub tools.
+  GitHub tools. **Pull requests** also covers jobs that review pull requests.
 - **Contents** and **Pull requests: Read and write** for draft pull requests.
   Do not grant **Workflows**.
 

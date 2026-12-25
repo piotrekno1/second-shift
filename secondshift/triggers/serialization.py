@@ -12,6 +12,7 @@ from secondshift.triggers.schemas import (
 from secondshift.triggers.services import (
     TriggerChange,
     github_trigger_problem,
+    polls_github,
     runs_per_hour,
 )
 
@@ -52,6 +53,24 @@ def grouped_events(trigger: JobTrigger) -> list[TriggerEventSchema]:
     return groups
 
 
+def pull_request_problem(job: Job, trigger: JobTrigger | None) -> str | None:
+    """What stops pull requests now, or what the worker's last look ran into."""
+    if problem := github_trigger_problem(job):
+        return problem
+    # An error from before events arrived by webhook no longer matters.
+    if trigger and check_interval(job) is not None:
+        return trigger.check_error or None
+    return None
+
+
+def check_interval(job: Job) -> int | None:
+    """How often the worker looks for pull requests. None when events arrive."""
+    connection = job.repository.github_connection
+    if connection is None or not polls_github(connection):
+        return None
+    return settings.REPOSITORY_SYNC_INTERVAL_SECONDS
+
+
 def serialize_trigger(
     job: Job, kind: TriggerKind, trigger: JobTrigger | None
 ) -> TriggerSchema:
@@ -62,7 +81,8 @@ def serialize_trigger(
     return TriggerSchema(
         kind=kind,
         declared=kind in job.triggers,
-        problem=None if uses_job_secret else github_trigger_problem(job),
+        problem=None if uses_job_secret else pull_request_problem(job, trigger),
+        checked_every_seconds=None if uses_job_secret else check_interval(job),
         url=trigger_url(webhook_trigger) if webhook_trigger else None,
         secret_rotated_at=webhook_trigger.secret_rotated_at
         if webhook_trigger
