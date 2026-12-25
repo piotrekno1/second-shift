@@ -238,7 +238,13 @@ def connect_github(client: Client) -> int:
     )
     check(
         "callback links the installation",
-        status == 302 and headers.get("Location") == "/repositories/new?source=github",
+        # Releases up to 0.2.0 have no workspace in the address.
+        status == 302
+        and headers.get("Location")
+        in {
+            "/repositories/new?source=github",
+            "/w/e2e-team/repositories/new?source=github",
+        },
         f"{status} {headers.get('Location')}",
     )
     available = client.json("GET", "/api/repositories/github/available")
