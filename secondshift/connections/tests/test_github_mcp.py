@@ -23,8 +23,8 @@ from secondshift.connections.mcp.github import (
     scoped_github_arguments,
 )
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import BoundedStream, OutboundResponseError
 from secondshift.jobs.manifest import load_manifest
+from secondshift.outbound.client import BoundedStream, OutboundResponseError
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.tests.factories import make_user
 
@@ -116,7 +116,7 @@ def mcp_http(monkeypatch) -> list[dict[str, Any]]:
         )
 
     monkeypatch.setattr(
-        "secondshift.connections.outbound.BoundedTransport",
+        "secondshift.outbound.client.BoundedTransport",
         lambda: httpx.MockTransport(handle),
     )
     return calls
@@ -300,7 +300,7 @@ def test_remote_schema_references_are_rejected() -> None:
 
 
 def test_response_limit(monkeypatch) -> None:
-    monkeypatch.setattr("secondshift.connections.outbound.RESPONSE_MAX_BYTES", 5)
+    monkeypatch.setattr("secondshift.outbound.client.RESPONSE_MAX_BYTES", 5)
 
     async def read() -> None:
         stream = BoundedStream(httpx.ByteStream(b"too much"))
@@ -318,7 +318,7 @@ def test_failures_do_not_expose_token_or_remote_error(
         return httpx.Response(401, text="github_pat_test_token secret remote detail")
 
     monkeypatch.setattr(
-        "secondshift.connections.outbound.BoundedTransport",
+        "secondshift.outbound.client.BoundedTransport",
         lambda: httpx.MockTransport(handle),
     )
     with pytest.raises(MCPError) as caught:
@@ -332,7 +332,7 @@ def test_a_slow_server_says_it_took_too_long(monkeypatch, github_connection) -> 
         raise httpx.ReadTimeout("timed out", request=request)
 
     monkeypatch.setattr(
-        "secondshift.connections.outbound.BoundedTransport",
+        "secondshift.outbound.client.BoundedTransport",
         lambda: httpx.MockTransport(slow),
     )
     with pytest.raises(MCPRequestError, match="took too long"):
@@ -664,7 +664,7 @@ def test_tool_refusal_reaches_the_agent_without_remote_text(
         "403 Resource not accessible by personal access token github_pat_test_token"
     )
     monkeypatch.setattr(
-        "secondshift.connections.outbound.BoundedTransport",
+        "secondshift.outbound.client.BoundedTransport",
         lambda: tool_error_transport(remote),
     )
     with pytest.raises(MCPRequestError) as caught:
@@ -678,7 +678,7 @@ def test_other_tool_failures_keep_the_general_message(
     monkeypatch, github_connection
 ) -> None:
     monkeypatch.setattr(
-        "secondshift.connections.outbound.BoundedTransport",
+        "secondshift.outbound.client.BoundedTransport",
         lambda: tool_error_transport("something broke at api.github.com"),
     )
     with pytest.raises(MCPRequestError, match="GitHub could not complete") as caught:

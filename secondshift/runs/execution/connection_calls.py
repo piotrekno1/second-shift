@@ -2,7 +2,8 @@
 
 from django.utils import timezone
 
-from secondshift.connections.errors import ExternalRequestError, FailureKind
+from secondshift.connections.errors import ExternalRequestError
+from secondshift.outbound.failures import FailureKind
 from secondshift.runs.dao import save_connection_call
 
 

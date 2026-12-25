@@ -18,13 +18,13 @@ from secondshift.connections.http_api.client import (
 )
 from secondshift.connections.http_api.spec import APIError, Spec, load_spec
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import (
+from secondshift.connections.services import ConnectionConflict
+from secondshift.connections.tools import UnknownTools, store_tools
+from secondshift.outbound.client import (
     OutboundUrlError,
     host_label,
     validate_outbound_url,
 )
-from secondshift.connections.services import ConnectionConflict
-from secondshift.connections.tools import UnknownTools, store_tools
 from secondshift.workspaces.models import Workspace
 
 TOKEN_PATTERN = r"\S{1,2000}"

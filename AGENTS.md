@@ -25,6 +25,8 @@ ephemeral sandbox, and delivers results to connected services.
 - Server code runs Git through `secondshift.git.commands`. Shared Docker
   questions live in `secondshift.docker.commands`. Neither imports anything
   else from SecondShift.
+- Calls to a service a person configured go through `secondshift.outbound`,
+  which also imports nothing else from SecondShift.
 - Each app keeps every query on its models in `dao.py`, named for what it
   does. Other modules, in the same app or another, call those helpers. They
   never use a model manager or query through a reverse relation. Reading a

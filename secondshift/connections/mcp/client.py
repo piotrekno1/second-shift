@@ -23,7 +23,7 @@ from mcp.shared.exceptions import McpError
 from secondshift.connections.checks import note_check, record_check
 from secondshift.connections.credential_store import Secret, has_secret, read_secret
 from secondshift.connections.dao import binding_taken, connected_mcp_connections
-from secondshift.connections.errors import FAILURE_TEXT, FailureKind
+from secondshift.connections.errors import FAILURE_TEXT
 from secondshift.connections.mcp.base import (
     SOURCE_AUTH,
     CustomMCPToolError,
@@ -38,14 +38,10 @@ from secondshift.connections.mcp.oauth import fresh_connection
 from secondshift.connections.mcp.providers import MCP_PROVIDERS, mcp_provider
 from secondshift.connections.mcp.schemas import validate_tool_schema
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import (
-    RESPONSE_MAX_BYTES,
-    failure_kind,
-    host_label,
-    outbound_client,
-)
 from secondshift.connections.services import ConnectionConflict
 from secondshift.connections.tools import UnknownTools, store_tools
+from secondshift.outbound.client import RESPONSE_MAX_BYTES, host_label, outbound_client
+from secondshift.outbound.failures import FailureKind, failure_kind
 from secondshift.workspaces.models import Workspace
 
 logger = logging.getLogger(__name__)

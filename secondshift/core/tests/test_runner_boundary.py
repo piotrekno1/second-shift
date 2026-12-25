@@ -5,7 +5,8 @@ imports the runner. They meet through runner_protocol, which imports neither.
 The agent image is a third part. Its files use only the standard library,
 because the image has nothing else installed. The git package is a library
 that every part may use, and so is the docker package. They import no other
-part.
+part. Neither does the outbound package, the control plane's HTTP client for
+services people configure.
 """
 
 import ast
@@ -33,6 +34,7 @@ ALLOWED = {
     "agent": ("secondshift.agent", "secondshift.docker"),
     "git": ("secondshift.git",),
     "docker": ("secondshift.docker",),
+    "outbound": ("secondshift.outbound",),
 }
 # config starts every process, so it imports each one's entry point.
 NOT_CONTROL_PLANE = {*ALLOWED, "config"}

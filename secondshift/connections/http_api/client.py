@@ -18,11 +18,8 @@ from secondshift.connections.http_api.spec import (
     APIRequestError,
 )
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import (
-    RESPONSE_MAX_BYTES,
-    failure_kind,
-    outbound_client,
-)
+from secondshift.outbound.client import RESPONSE_MAX_BYTES, outbound_client
+from secondshift.outbound.failures import failure_kind
 
 BEARER = "bearer"
 HEADER = "header"

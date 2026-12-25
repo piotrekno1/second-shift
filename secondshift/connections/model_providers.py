@@ -13,7 +13,7 @@ from django.db import transaction
 from secondshift.connections.checks import forget_check, record_check
 from secondshift.connections.credential_store import Secret, read_secret
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import (
+from secondshift.outbound.client import (
     OutboundUrlError,
     host_label,
     outbound_sync_client,

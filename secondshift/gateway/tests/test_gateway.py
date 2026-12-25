@@ -15,7 +15,6 @@ from django.utils import timezone
 
 from secondshift.connections.execution import choose_execution
 from secondshift.connections.models import Connection
-from secondshift.connections.tests.test_outbound import refuse_private_answers
 from secondshift.gateway.metering import (
     MAX_SSE_LINE_BYTES,
     StreamMeter,
@@ -33,6 +32,7 @@ from secondshift.gateway.tokens import GatewayUnavailable, authenticate
 from secondshift.gateway.views import model_gateway
 from secondshift.jobs.tests.factories import make_job
 from secondshift.jobs.tests.plans import MODEL, stored_plan
+from secondshift.outbound.tests.test_client import refuse_private_answers
 from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import create_task

@@ -93,7 +93,7 @@ class StatefulServer:
 def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[StatefulServer]:
     fake = StatefulServer()
     monkeypatch.setattr(
-        "secondshift.connections.outbound.BoundedTransport",
+        "secondshift.outbound.client.BoundedTransport",
         lambda: httpx.MockTransport(fake.handle),
     )
     yield fake

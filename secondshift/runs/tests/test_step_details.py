@@ -9,7 +9,7 @@ from django.contrib.auth.models import User
 from pydantic_ai import RunContext, RunUsage
 from pydantic_ai.models.test import TestModel
 
-from secondshift.connections.errors import FailureKind
+from secondshift.outbound.failures import FailureKind
 from secondshift.runner_protocol.sessions import CommandResult
 from secondshift.runs.constants import EVENT_FAILURE_KIND, EVENT_REMOTE_REASON
 from secondshift.runs.execution import workspace_tools

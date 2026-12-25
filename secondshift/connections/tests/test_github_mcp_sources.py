@@ -68,7 +68,7 @@ def mcp_tokens(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         )
 
     monkeypatch.setattr(
-        "secondshift.connections.outbound.BoundedTransport",
+        "secondshift.outbound.client.BoundedTransport",
         lambda: httpx.MockTransport(handle),
     )
     return tokens
