@@ -143,7 +143,8 @@ def apply_hand_back(
     touch: only an open issue a maintainer approved for this job. Once the
     comment is posted, a retry finishes the labels whatever they are now.
     Removing the approval comes last. If an earlier write fails, the approval
-    is still there, so a retry can't remove one a maintainer added again.
+    is still there, so a retry doesn't remove one a maintainer added again.
+    It still can if GitHub removed the label but its reply was lost.
     GitHub can store the comment and its reply still be lost. Before posting,
     look for that comment on the issue, so a retry doesn't post it twice.
     """

@@ -48,8 +48,9 @@ The fixer takes only fixes that are quick to review. It hands an issue back,
 with no pull request, when the fix needs a migration, changes more than about
 80 lines or 3 files, changes concurrency or crash handling, or needs a design
 choice. SecondShift then comments on the issue with what the fixer found and a
-suggested plan, removes `fix-approved` and adds `needs-design`. Pick those up
-in a session with a person.
+suggested plan, adds `needs-design` and removes `fix-approved`. Pick those up
+in a session with a person. If adding the label fails, the issue stays approved
+and the next run may take it again. Retry the hand-back from the run page.
 
 Each draft opens with its risk, whether the checks passed, and where to look
 in the diff.

@@ -101,8 +101,8 @@ Check these after you upgrade:
 - A browser tab opened on Explore, Try or Account keeps its workspace when you
   switch workspace in another tab.
   ([#723](https://github.com/piotrekno1/second-shift/pull/723))
-- Retrying a failed issue hand-back no longer removes an approval label that
-  someone added again.
+- When an issue hand-back fails to add its label, the approval label now stays.
+  Before, a retry could remove an approval someone had added again.
   ([#723](https://github.com/piotrekno1/second-shift/pull/723))
 
 ## 0.2.0
