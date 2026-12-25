@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
+from math import ceil
 
 from django.conf import settings
 from django.db import transaction
@@ -26,7 +27,7 @@ from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import (
     active_run_about,
     active_subjects,
-    oldest_started_run,
+    recent_started_run,
     run_for_repeat_key,
     started_run_count,
 )
@@ -271,26 +272,23 @@ def run_source(trigger: JobTrigger) -> RunStart:
     return RunStart.WEBHOOK
 
 
-def _minutes_until_free(oldest: Run) -> int:
-    """How long until the oldest run in the last hour stops counting."""
-    return (timezone.now() - oldest.created_at).seconds // 60
+def minutes_until_free(run: Run) -> int:
+    """How long until this run is an hour old and stops counting."""
+    remaining = run.created_at + timedelta(hours=1) - timezone.now()
+    return max(1, ceil(remaining.total_seconds() / 60))
 
 
 def check_hourly_limit(trigger: JobTrigger) -> None:
     limit = runs_per_hour(trigger)
-    started = started_run_count(
-        trigger.job,
-        run_source(trigger),
-        timezone.now() - timedelta(hours=1),
-    )
-    if started >= limit:
+    source = run_source(trigger)
+    since = timezone.now() - timedelta(hours=1)
+    if started_run_count(trigger.job, source, since) >= limit:
         runs = "run" if limit == 1 else "runs"
         message = f"This trigger already started {limit} {runs} in the last hour."
-        oldest = oldest_started_run(
-            trigger.job, run_source(trigger), timezone.now() - timedelta(hours=1)
-        )
-        if oldest is not None:
-            message += f" Try again in {_minutes_until_free(oldest)} minutes."
+        # The limit may have been lowered, so older runs may not matter.
+        blocking = recent_started_run(trigger.job, source, since, position=limit)
+        if blocking is not None:
+            message += f" Try again in {minutes_until_free(blocking)} min."
         raise HourlyLimitReached(message)
 
 
