@@ -43,7 +43,7 @@ also hold the notes for alphas, betas and release candidates.
 
 - Set a monthly limit on **Spend**. When this month's spend reaches it, runs on an
   API key stop starting until someone raises it or the month ends. Runs on a
-  subscription don't count. ([#83](https://github.com/piotrekno1/second-shift/issues/83))
+  subscription don't count. ([#726](https://github.com/piotrekno1/second-shift/pull/726), [#83](https://github.com/piotrekno1/second-shift/issues/83))
 
 ### Changed
 

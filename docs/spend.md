@@ -171,6 +171,10 @@ it:
   login has [its own limit](agent-subscriptions.md#limits) on runs per day.
 - Models without a known price. Their runs do stop once other spend reaches the
   limit.
+- Runs the server has deleted. Servers keep runs for 90 days by default. One
+  that keeps them for less than a month
+  ([`SECONDSHIFT_RUN_RETENTION_DAYS`](server-configuration.md)) forgets
+  spend from earlier in the month, so the limit lets through more.
 
 ## Webhook triggers
 
