@@ -18,6 +18,7 @@ import base64
 import json
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import IO
 
@@ -27,8 +28,11 @@ MAX_CALL_BYTES = 1024 * 1024
 MAX_MODEL_CALL_BYTES = 32 * 1024 * 1024
 # Tool and model calls together. The runner limits each kind.
 MAX_WAITING_CALLS = 32
-# The runner answers sooner, even when the worker doesn't.
-ANSWER_WAIT_SECONDS = 30 * 60
+ANSWER_WAIT_SECONDS = 600
+# For a model call: longer than the runner waits, and shorter than the CLIs do.
+MODEL_ANSWER_WAIT_SECONDS = 29 * 60 + 30
+# The provider may have been paid already, so the CLI must not ask again.
+NO_RETRY = {"x-should-retry": "false"}
 # Where model calls go. Any other path gets the smaller limit.
 MODEL_PATHS = ("/gateway/anthropic/", "/gateway/openai/")
 CHUNK_LINE_LIMIT = 1024
@@ -78,13 +82,12 @@ class Inbox:
             self.output.flush()
         return call_id
 
-    def wait(self, call_id: int) -> Answer:
-        """The runner's answer to a call that was sent."""
+    def wait(self, call_id: int, seconds: float) -> Answer | None:
+        """The runner's answer to a call that was sent. None when none came."""
         event, answer = self.waiting[call_id]
         try:
-            if not event.wait(ANSWER_WAIT_SECONDS) or not answer:
-                return 504, b"", {}
-            return answer[0]
+            event.wait(seconds)
+            return answer[0] if answer else None
         finally:
             with self.lock:
                 self.waiting.pop(call_id, None)
@@ -154,6 +157,9 @@ def handler_for(inbox: Inbox) -> type[BaseHTTPRequestHandler]:
         protocol_version = "HTTP/1.1"
 
         def do_POST(self) -> None:
+            arrived = time.monotonic()
+            model_call = self.path.startswith(MODEL_PATHS)
+            limit = MODEL_ANSWER_WAIT_SECONDS if model_call else ANSWER_WAIT_SECONDS
             try:
                 call_id = self.send_call()
             except Refused as refused:
@@ -163,8 +169,10 @@ def handler_for(inbox: Inbox) -> type[BaseHTTPRequestHandler]:
             except ValueError:
                 self.reply(400, b"", close=True)
                 return
-            status, answer, extra = inbox.wait(call_id)
-            self.reply(status, answer, headers=extra)
+            answer = inbox.wait(call_id, limit - (time.monotonic() - arrived))
+            lost = (504, b"", NO_RETRY if model_call else {})
+            status, body, headers = answer or lost
+            self.reply(status, body, headers=headers)
 
         def send_call(self) -> int:
             token = self.headers.get("Authorization", "").removeprefix("Bearer ")

@@ -100,6 +100,16 @@ def test_the_runner_says_when_it_can_run_agents(settings) -> None:
     )
 
     assert answer.json()["agents"] is True
+    assert answer.json()["agent_api_keys"] is True
+
+    # Model calls have no address when the broker's has a path of its own.
+    settings.AGENT_BROKER_URL = "http://172.30.0.2:8001/mcp"
+    answer = Client().get(
+        "/v1/environments",
+        HTTP_AUTHORIZATION=f"Bearer {settings.RUNNER_SERVICE_TOKEN}",
+    )
+    assert answer.json()["agents"] is True
+    assert answer.json()["agent_api_keys"] is False
 
 
 @pytest.mark.django_db

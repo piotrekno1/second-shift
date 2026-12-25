@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from secondshift.agent.image import inbox
+from secondshift.agent.image.claude import command as claude
 from secondshift.agent.image.inbox import Inbox, handler_for
 from secondshift.runner import relay as runner_relay
 from secondshift.runner_protocol import relay
@@ -76,7 +77,12 @@ def test_limits_match_the_relay() -> None:
         assert f"/{relay.MODEL_PREFIX}{path}".startswith(inbox.MODEL_PATHS)
     # The runner limits each kind, and answers before the inbox gives up.
     assert inbox.MAX_WAITING_CALLS == 2 * runner_relay.MAX_UNANSWERED_CALLS
-    assert inbox.ANSWER_WAIT_SECONDS > runner_relay.MODEL_ANSWER_WAIT_SECONDS
+    cli_seconds = int(claude.MODEL_WAIT_MS) / 1000
+    assert (
+        runner_relay.MODEL_ANSWER_WAIT_SECONDS
+        < inbox.MODEL_ANSWER_WAIT_SECONDS
+        < cli_seconds
+    )
 
 
 def test_a_call_goes_out_with_its_token_and_its_answer_comes_back(
@@ -179,3 +185,21 @@ def test_a_waiting_call_does_not_stay_in_memory(
         tracemalloc.stop()
     assert held < size / 2
     assert len(box.waiting) == 1
+
+
+@pytest.mark.parametrize(
+    ("path", "retry"),
+    [("/gateway/anthropic/v1/messages", "false"), ("/gateway/agent/mcp", None)],
+)
+def test_a_model_call_whose_answer_was_lost_is_not_repeated(
+    served: tuple[Inbox, Lines, int],
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    retry: str | None,
+) -> None:
+    monkeypatch.setattr(inbox, "MODEL_ANSWER_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(inbox, "ANSWER_WAIT_SECONDS", 0.05)
+
+    response = post(served[2], b"{}", path=path)
+
+    assert (response.status, response.headers["x-should-retry"]) == (504, retry)

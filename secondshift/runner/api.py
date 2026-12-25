@@ -9,7 +9,7 @@ from ninja import NinjaAPI, Status
 from ninja.security import HttpBearer
 
 from secondshift.runner.agent_credentials import provisioning_public_key
-from secondshift.runner.agent_images import agents_configured
+from secondshift.runner.agent_images import agents_configured, api_keys_supported
 from secondshift.runner.agents import (
     check_agent,
     execute_agent,
@@ -89,13 +89,13 @@ def environments(request: HttpRequest) -> dict[str, dict[str, str] | str | bool]
     and how it isolates sandboxes.
     """
     offered = settings.RUNNER_ENVIRONMENTS
-    agents = agents_configured(get_hosts())
+    hosts = get_hosts()
     return {
         "environments": offered.images,
         "default": offered.default,
-        "agents": agents,
+        "agents": agents_configured(hosts),
         # Older runners leave this out, and refuse such a run.
-        "agent_api_keys": agents,
+        "agent_api_keys": api_keys_supported(hosts),
         "sandbox": sandbox_isolation(),
     }
 

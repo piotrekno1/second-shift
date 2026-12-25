@@ -624,3 +624,8 @@ def test_a_run_on_an_api_key_mounts_no_login(
     assert configuration["model_url"] == "http://172.30.0.3:8001/gateway/anthropic"
     assert configuration["model_token"] == "ssrt_model"
     assert not settings.AGENT_AUTH_ROOT.exists()
+
+    # With a broker path of its own, there is no address for model calls.
+    settings.AGENT_BROKER_URL = "http://172.30.0.3:8001/mcp"
+    with pytest.raises(RunnerProtocolError, match="must end in /gateway/agent/mcp"):
+        agents.execute_agent("run-1", request)

@@ -26,6 +26,7 @@ from secondshift.runner.agent_images import (
     AGENT_IMAGES,
     WRAPPER_MOUNT,
     agents_configured,
+    api_keys_supported,
     wrapper_folder,
 )
 from secondshift.runner.backends import SandboxHost, SandboxHosts, get_host, get_hosts
@@ -175,6 +176,11 @@ def execute_agent(session_id: str, request: AgentInput) -> AgentOutput:
     if not is_session_active(session_id):
         raise RunnerProtocolError("Unknown or inactive runner session.")
     hosts = get_hosts()
+    if request.model_token.get_secret_value() and not api_keys_supported(hosts):
+        raise RunnerProtocolError(
+            "This runner's agents can't use an API key. Its agent broker URL "
+            f"must end in /{AGENT_BROKER_PATH}."
+        )
     if hosts.proxies_per_session:
         return execute_on_session_host(hosts, session_id, request, image)
     # Before the reservation, so a missing proxy leaves the run retryable.

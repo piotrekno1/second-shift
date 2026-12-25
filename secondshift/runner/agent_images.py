@@ -14,7 +14,7 @@ from django.conf import settings
 
 from secondshift.agent.image import outcomes
 from secondshift.runner.backends import SandboxHosts
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AGENT_BROKER_PATH, AgentBackend
 
 # Docker's images, by their multi-arch index digest. To update one, run
 # `docker buildx imagetools inspect sbx/claude-image` and copy its digest,
@@ -39,6 +39,18 @@ WRAPPER_MOUNT = "/opt/secondshift"
 def agents_configured(hosts: SandboxHosts) -> bool:
     """Whether this runner can run Claude Code and Codex."""
     return hosts.proxies_per_session or bool(settings.AGENT_BROKER_URL)
+
+
+def api_keys_supported(hosts: SandboxHosts) -> bool:
+    """Whether the agents can run on an API key too.
+
+    Their model calls go to the gateway's address, or the relay's in its
+    place. On Docker it comes from the broker URL, so that must have the
+    gateway's own path.
+    """
+    return hosts.proxies_per_session or settings.AGENT_BROKER_URL.endswith(
+        f"/{AGENT_BROKER_PATH}"
+    )
 
 
 def wrapper_files() -> list[Path]:
