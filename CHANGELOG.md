@@ -79,6 +79,10 @@ Check these after you upgrade:
   were counted only once the run finished, so a run could go well past it.
   Upgrade the runner to get this.
   ([#724](https://github.com/piotrekno1/second-shift/pull/724))
+- A Codex run that finishes over its token limit now keeps its report and
+  succeeds. Codex reports usage only at the end, so failing it saved nothing.
+  Upgrade the runner to get this.
+  ([#724](https://github.com/piotrekno1/second-shift/pull/724))
 - With several runners, a Claude Code or Codex run no longer goes to one that
   can't run it. ([#724](https://github.com/piotrekno1/second-shift/pull/724))
 - A Claude Code run whose agent cannot reach its tools now fails and says so.

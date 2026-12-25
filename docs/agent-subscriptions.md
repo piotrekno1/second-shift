@@ -276,7 +276,8 @@ refused before they started don't count. There is no limit by default.
   stopped. Codex runs cannot start sub-agents yet.
 - Token budgets are checked when the CLI reports usage. Claude Code reports
   usage after each model reply, so a run stops soon after it passes the budget.
-  Codex reports usage only when it finishes. Use the model API when you need a
+  Codex reports usage only when it finishes, so a run over the budget still
+  succeeds and keeps its report. Use the model API when you need a
   strict token cap. Cached input counts as a tenth toward the budget, as it
   does for model API runs.
 - Runs show CLI-reported token usage when available, including cached input.

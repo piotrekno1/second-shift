@@ -145,16 +145,14 @@ def read_events(
                 )
         if outcome.reason:
             return
+        # A finished report is already paid for, so it is kept over any limit.
+        if outcome.finished:
+            continue
         if usage_budget(outcome.usage) >= int(config["token_budget"]):
             outcome.reason = AgentOutcome.TOKEN_BUDGET_EXHAUSTED
             return
-        # A finished report is already paid for, so it is kept.
         spend = config.get("spend_limit")
-        if (
-            spend
-            and not outcome.finished
-            and usage_cost(outcome.usage, spend) >= spend["max_usd"]
-        ):
+        if spend and usage_cost(outcome.usage, spend) >= spend["max_usd"]:
             outcome.reason = AgentOutcome.SPEND_LIMIT_REACHED
             return
 

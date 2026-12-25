@@ -129,7 +129,8 @@ are taken away and it writes the report with what it has. That run succeeds,
 and its timeline notes that the budget ran out. A run that still goes past a
 limit, or reaches its token or spend limit, fails as **Budget used up**. A run past
 its time limit fails as **Timed out**. Both keep what the agent wrote so far as
-a partial report.
+a partial report. A Claude Code or Codex run that has already finished its report
+when it turns out to be over its token or spend limit succeeds and keeps it.
 
 The runs list shows each run's usage against its limits, and the cost of runs
 on an API key.
