@@ -23,6 +23,7 @@ from secondshift.agent.image.outcomes import (
 )
 from secondshift.connections.agents import AgentConnectionError, check_agent_connection
 from secondshift.connections.credential_store import Secret, read_secret
+from secondshift.connections.dao import get_connection
 from secondshift.connections.model_providers import key_rejected
 from secondshift.connections.models import AgentConnection, Connection
 from secondshift.gateway.dao import record_agent_usage
@@ -190,6 +191,12 @@ class KeyAccess:
         )
 
 
+def key_access(run: Run, connection: Connection) -> KeyAccess:
+    model = run.plan.model.default_model if run.plan.model else ""
+    cap = run.plan.agent.limits.max_spend_cents or 0
+    return KeyAccess(connection, model, agent_spend_limit(connection, model, cap))
+
+
 def run_access(run: Run) -> LoginAccess | KeyAccess:
     """What the run's CLI signs in with. Raises AgentAccessError once it is gone."""
     plan = run.plan
@@ -202,14 +209,17 @@ def run_access(run: Run) -> LoginAccess | KeyAccess:
             f"{connection.display_name} no longer runs "
             f"{plan.execution.backend.product}. Start a new run."
         )
-    model = plan.model.default_model
-    cap = plan.agent.limits.max_spend_cents or 0
-    return KeyAccess(connection, model, agent_spend_limit(connection, model, cap))
+    return key_access(run, connection)
 
 
 def record_interrupted_spend(run: Run) -> None:
-    with contextlib.suppress(AgentAccessError):
-        run_access(run).record_spend(run)
+    """Count what a stopped run used, even if its key was disconnected since."""
+    plan = run.plan
+    if plan.execution.uses_login or plan.model is None:
+        return
+    with contextlib.suppress(Connection.DoesNotExist):
+        connection = get_connection(plan.model.connection_id)
+        key_access(run, connection).record_spend(run)
 
 
 def outcome_failure(run: Run, outcome: str) -> StageFailure:

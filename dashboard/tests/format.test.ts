@@ -450,6 +450,9 @@ test('runStats shows cost against the spend limit, and an unpriced run by name',
     runStats(run).find((stat) => stat.key === 'cost')
   assert.equal(cost(base)?.text, '$0.42 / $2.00')
   assert.equal(cost(base)?.title, '$0.42 of the $2.00 spend limit')
+  // Codex reports its cost too late for the limit to stop it.
+  const codex = cost({ ...base, agent_backend: 'codex', model_cost_usd: 1.9 })
+  assert.deepEqual([codex?.text, codex?.warn], ['$1.90', false])
   assert.equal(cost(base)?.warn, false)
   assert.equal(cost({ ...base, model_cost_usd: 1.7 })?.warn, true)
   assert.equal(cost({ ...base, max_spend_cents: null })?.text, '$0.42')

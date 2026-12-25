@@ -148,6 +148,21 @@ def test_spend_reported_before_the_runner_vanished_still_counts(
     assert ModelUsage.objects.get(run=key_run).output_tokens == 2_000
 
 
+def test_an_interrupted_run_counts_its_spend_after_the_key_is_disconnected(
+    key_run: Run,
+) -> None:
+    record_progress(key_run, {"usage": USAGE, "turns": 2, "models": [MODEL]})
+    AgentLease.objects.create(run=key_run, session_id="run-1", token_hash="a" * 64)
+    Connection.objects.filter(pk=key_run.plan.model.connection_id).update(
+        status=Connection.Status.REVOKED, agent=""
+    )
+    with pytest.raises(RuntimeError, match="interrupted"):
+        execute_cli_step(key_run.pk, "run-1", "Read the skill")
+    usage = ModelUsage.objects.get(run=key_run)
+    assert usage.output_tokens == 2_000
+    assert usage.cost_usd
+
+
 def test_a_model_without_a_known_price_runs_without_a_spend_limit(
     key_run: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
