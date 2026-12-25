@@ -172,8 +172,9 @@ def read_result(event: dict[str, Any], outcome: Outcome) -> None:
     elif event.get("is_error", True):
         outcome.error = str(event.get("result") or event.get("errors") or "")
     elif outcome.broker_tools:
-        # It never listed its tools, so nothing shows that it had them.
-        outcome.reason = AgentOutcome.TOOLS_UNAVAILABLE
+        # It never listed its tools, so nothing shows whether it had them, or
+        # what it did.
+        outcome.reason = AgentOutcome.INVALID_AGENT_OUTPUT
     else:
         outcome.report = str(event.get("result", ""))[:MAX_REPORT_CHARS]
         outcome.finished = bool(outcome.report.strip())

@@ -250,7 +250,8 @@ def ensure_local_proxy(
             )
             host.output("network", "connect", EGRESS_NETWORK, name)
             host.output("start", name)
-            wait_until_listening(host, name)
+        # A running one too: the runner may have died before it checked.
+        wait_until_listening(host, name)
         return container_address(host, name, network)
     except DockerError as error:
         raise RunnerProtocolError(
@@ -263,7 +264,7 @@ def ensure_local_proxy(
 
 
 def wait_until_listening(host: SandboxHost, name: str) -> None:
-    """Return once a new proxy accepts connections, or remove it and fail.
+    """Return once the proxy accepts connections, or remove it and fail.
 
     `docker start` returns before the program inside listens. An agent that
     connects in between is refused, and starts without its tools.
