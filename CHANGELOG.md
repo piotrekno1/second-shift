@@ -30,7 +30,7 @@ also hold the notes for alphas, betas and release candidates.
   and the GitHub App or token needs Pull requests write access. ([#656](https://github.com/piotrekno1/second-shift/issues/656))
 - Copy a ready-made pull request review skill from the examples. It looks for bugs
   and broken project rules.
-  ([#725](https://github.com/piotrekno1/second-shift/issues/725))
+  ([#728](https://github.com/piotrekno1/second-shift/pull/728), [#725](https://github.com/piotrekno1/second-shift/issues/725))
 - **Run now** on a pull request job asks for a pull request number and reviews its
   latest commit. The review stays in SecondShift unless you choose to post it.
   `run_job` over MCP takes `pull_request` and `comment`. ([#691](https://github.com/piotrekno1/second-shift/issues/691))

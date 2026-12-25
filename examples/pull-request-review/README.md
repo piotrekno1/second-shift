@@ -21,25 +21,28 @@ added a monthly spend limit:
 
 ## Before you start
 
-- The repository is connected through the GitHub App. With a personal access
-  token, or on a server GitHub can't reach such as `localhost`, reviews don't
-  start by themselves, but **Run now** works.
-- The App has a webhook. One
-  [created from the dashboard](../../docs/github-app.md#create-the-app) on a
-  public HTTPS address does.
+- The repository is connected to GitHub. How soon a review starts depends on the
+  connection. See
+  [receive pull request events](../../docs/github-app.md#receive-pull-request-events).
+- To post comments, the GitHub App or token has **Pull requests: Read and
+  write**. See
+  [pull request comments](../../docs/github-app.md#pull-request-comments).
 
 ## Try it
 
 1. Copy this example's `.agents/skills/pull-request-review` directory into your
    repository's `.agents/skills`.
-2. Merge the sample `.secondshift.yaml` into your root manifest. Commit both to
-   the branch SecondShift follows, usually `main`.
+2. Merge the sample `.secondshift.yaml` into your root manifest. If **GitHub
+   writes** is already on for the repository, leave out
+   `comment_on_pull_request` for now, or reviews are posted right away. Commit
+   both to the branch SecondShift follows, usually `main`.
 3. Connect a model provider or an agent subscription, and import or resync the
    repository in SecondShift.
 4. Open the job, choose **Run now** and enter the number of an open pull
    request. Read the review before anything is posted.
 5. When you like the result, an owner turns on **GitHub writes** in the
-   repository's settings. From then on, reviews are posted as comments.
+   repository's settings, or you add `comment_on_pull_request` back. From then
+   on, reviews are posted as comments.
 
 The job starts active. Once it is synced, new pull requests and pushes start a
 review, also before **GitHub writes** is on. Those reviews stay in SecondShift.
