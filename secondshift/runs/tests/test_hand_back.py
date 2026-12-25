@@ -246,13 +246,15 @@ def test_a_retry_does_not_comment_twice(
     assert failed.status == RunDelivery.Status.FAILED
     assert failed.message == "GitHub did not add the labels: Forbidden"
     assert deliveries.retryable(failed)
+    # The approval goes last, so a retry can't remove one added again since.
+    assert github.removed == []
 
     deliveries.retry_delivery(run, failed.pk)
     options, *args = queue.enqueue.call_args.args
     assert options["workflow_name"] == RETRY_HAND_BACK_WORKFLOW
     assert args == [run.pk]
-    # The comment removed nothing yet the first time, so the label is still
-    # there. A retry must still act once the comment is posted.
+    # Someone swapped the labels by hand. A retry must still act once the
+    # comment is posted.
     github.state = IssueState(True, ("needs-design",), pull_request=False)
     github.refuse_labels = False
     workflows.hand_back_step(run.pk)

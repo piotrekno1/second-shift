@@ -142,6 +142,8 @@ def apply_hand_back(
     The agent names the issue, so its labels decide what SecondShift may
     touch: only an open issue a maintainer approved for this job. Once the
     comment is posted, a retry finishes the labels whatever they are now.
+    Removing the approval comes last. If an earlier write fails, the approval
+    is still there, so a retry can't remove one a maintainer added again.
     GitHub can store the comment and its reply still be lost. Before posting,
     look for that comment on the issue, so a retry doesn't post it twice.
     """
@@ -160,7 +162,7 @@ def apply_hand_back(
             token, full_name, number, comment, hand_back.created_at
         ) or comment_on_issue(token, full_name, number, comment)
         hand_back.save(update_fields=["comment_url"])
-    remove_issue_label(token, full_name, number, approved.label)
     if approved.hand_back:
         add_issue_labels(token, full_name, number, [approved.hand_back])
+    remove_issue_label(token, full_name, number, approved.label)
     return True

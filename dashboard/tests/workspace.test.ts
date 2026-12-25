@@ -10,6 +10,9 @@ import {
   workspacePath,
   WORKSPACE_HEADER,
 } from '../src/services/workspace'
+import { useAppStore } from '../src/stores/app'
+import { requestPath } from './fetch'
+import { freshPinia } from './pinia'
 
 function inWorkspace(slug: string | null, check: () => Promise<void> | void): Promise<void> {
   setCurrentWorkspace(slug)
@@ -57,6 +60,27 @@ test('each request names the tab’s workspace', async () => {
       await api.GET('/api/settings')
     })
     assert.deepEqual(sent, [null, 'acme'])
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('a tab opened outside a workspace keeps the one it started in', async () => {
+  const originalFetch = globalThis.fetch
+  const sent = new Map<string, string | null>()
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    const path = requestPath(input)
+    sent.set(path, (input as Request).headers.get(WORKSPACE_HEADER))
+    const body = path === '/api/me' ? { workspace_slug: 'acme' } : []
+    return Response.json(body)
+  }
+  try {
+    await inWorkspace(null, async () => {
+      freshPinia()
+      await useAppStore().initialize()
+    })
+    assert.equal(sent.get('/api/me'), null)
+    assert.equal(sent.get('/api/jobs'), 'acme')
   } finally {
     globalThis.fetch = originalFetch
   }

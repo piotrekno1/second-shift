@@ -15,11 +15,12 @@ Open issues, their comments and labels, and pull requests with their reviews,
 through the built-in GitHub connection. Each job reads only its own repository.
 
 - The GitHub App or token needs read access to Issues and Pull requests for the
-  tools, and write access to Contents and Pull requests for drafts.
+  tools, and write access to Contents and Pull requests for drafts. Handing an
+  issue back needs write access to Issues too.
 - An owner turns on **GitHub writes** in the repository's settings. Until then, runs
   still write their report, and the run says why no draft opened.
-- Approve the job's request for `list_issues`, `issue_read` and
-  `search_pull_requests`.
+- Approve the job's request for `list_issues`, `issue_read`,
+  `search_pull_requests` and `pull_request_read`.
 - Add `setup` commands that install the project's dependencies, so the agent
   can run the tests. See [setup commands](../../docs/repository-configuration.md#setup-commands).
 
