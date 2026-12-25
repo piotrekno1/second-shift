@@ -11,10 +11,12 @@ from secondshift.fleet.registry import DEFAULT_POOL, ensure_configured_runner
 from secondshift.runner_protocol.environments import DEFAULT_ENVIRONMENT
 
 
-def offers(runner: Runner, environment: str) -> bool:
-    """Whether the runner offers this environment. Unknown counts as yes, so a
-    runner that has not answered yet is not left out; it refuses a session
-    for an environment it lacks."""
+def offers(runner: Runner, environment: str, agents: bool = False) -> bool:
+    """Whether the runner offers this environment, and Claude Code and Codex
+    when the run needs them. Unknown counts as yes, so a runner that has not
+    answered yet is not left out; it refuses what it lacks."""
+    if agents and runner.agents is False:
+        return False
     return (
         environment == DEFAULT_ENVIRONMENT
         or runner.environments is None
@@ -29,16 +31,19 @@ def free_sessions(runner: Runner, unfinished: int) -> float:
 
 
 def choose_runner(
-    runners: list[Runner], counts: dict[int, int], environment: str
+    runners: list[Runner],
+    counts: dict[int, int],
+    environment: str,
+    agents: bool = False,
 ) -> Runner | None:
-    """The runner with the most free sessions that offers the environment.
+    """The runner with the most free sessions that offers what the run needs.
 
     Ties go to the oldest runner. None when every such runner is full.
     """
     fitting = [
         runner
         for runner in runners
-        if offers(runner, environment)
+        if offers(runner, environment, agents)
         and free_sessions(runner, counts.get(runner.pk, 0)) > 0
     ]
     if not fitting:
@@ -52,7 +57,7 @@ def choose_runner(
     )
 
 
-def placement_problem(environment: str) -> str:
+def placement_problem(environment: str, agents: bool = False) -> str:
     """Why no runner could ever take this run, or nothing when one could.
 
     Waiting helps a runner that is full, draining or not answering, but not a
@@ -69,17 +74,25 @@ def placement_problem(environment: str) -> str:
         return "No runner is in the default pool."
     if not any(offers(runner, environment) for runner in pool):
         return f"No runner offers the {environment} environment."
+    if not any(offers(runner, environment, agents) for runner in pool):
+        return (
+            f"No runner with the {environment} environment can run Claude Code "
+            "or Codex."
+        )
     return ""
 
 
 def login_candidates(
-    active: list[Runner], credential_key: str | None, environment: str
+    active: list[Runner],
+    credential_key: str | None,
+    environment: str,
+    agents: bool = False,
 ) -> list[Runner]:
     """The runners a run may go to, given the subscription login it uses.
 
     A login's runs go to its home runner while that runner is active,
-    answering, and offers the environment. Otherwise the login moves, and the runner chosen
-    becomes its home. Codex may then need a reconnect, since the old home kept
+    answering, and offers what the run needs. Otherwise the login moves, and
+    the runner chosen becomes its home. Codex may then need a reconnect, since the old home kept
     the tokens it last refreshed.
     """
     if not credential_key:
@@ -88,6 +101,6 @@ def login_candidates(
     if home is None:
         return active
     homes = [runner for runner in active if runner.pk == home.runner_id]
-    if homes and offers(homes[0], environment):
+    if homes and offers(homes[0], environment, agents):
         return homes
     return active

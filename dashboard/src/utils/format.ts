@@ -414,7 +414,10 @@ export function runStats(run: RunStatSource, now = Date.now()): RunStat[] {
     stats.push({
       key: 'cost',
       text: 'No known price',
-      title: 'The model has no known price, so only the token limit applies',
+      title:
+        run.agent_backend === 'codex'
+          ? 'The model has no known price'
+          : 'The model has no known price, so only the token limit applies',
     })
   }
   if (run.model_requests || run.max_turns) {

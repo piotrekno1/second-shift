@@ -13,6 +13,8 @@ from django.utils import timezone
 from secondshift.connections.models import Connection
 from secondshift.connections.tests.factories import MODEL, connect_model
 from secondshift.connections.tests.fixtures import offer_agents
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import add_runner
 from secondshift.gateway.dao import RecordedRequest, RequestTokens, spend_per_model
 from secondshift.gateway.estimate import run_cost
 from secondshift.gateway.metering import Usage
@@ -31,6 +33,7 @@ from secondshift.runs.execution.agent_broker import AgentAccessError, lease_run
 from secondshift.runs.execution.agent_progress import record_progress
 from secondshift.runs.execution.cli_agent import execute_cli_step
 from secondshift.runs.models import AgentLease, Run, RunFailure
+from secondshift.runs.runners import assign_runner
 from secondshift.runs.schemas import RunSchema
 from secondshift.runs.serialization import serialize_run
 from secondshift.runs.tests.factories import make_run
@@ -322,3 +325,29 @@ def test_a_whole_run_is_repriced_at_the_rates_it_was_billed_at(key_run: Run) -> 
 
     assert cost(whole_run=True) == billed
     assert cost(whole_run=False) == as_one_request
+
+
+def test_a_key_run_goes_only_to_a_runner_with_the_agents(
+    key_run: Run, settings: Any
+) -> None:
+    settings.RUNNER_SERVICE_URL = "http://runner-a:8002"
+    settings.RUNNER_SERVICE_TOKEN = "t" * 32
+    offer_agents()
+    # No session limit, so it would win on room.
+    without = add_runner("plain", "https://plain:8002", "p" * 32)
+    Runner.objects.filter(pk=without.pk).update(agents=False)
+    default = Runner.objects.exclude(pk=without.pk).get()
+    Runner.objects.filter(pk=default.pk).update(max_sessions=5)
+
+    assert assign_runner(key_run.pk) == default
+
+
+def test_a_key_run_fails_at_once_when_no_runner_has_the_agents(
+    key_run: Run, settings: Any
+) -> None:
+    settings.RUNNER_SERVICE_URL = "http://runner-a:8002"
+    settings.RUNNER_SERVICE_TOKEN = "t" * 32
+    offer_agents()
+    Runner.objects.update(agents=False)
+    with pytest.raises(RuntimeError, match="can run Claude Code or Codex"):
+        assign_runner(key_run.pk)

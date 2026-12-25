@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 616" role="img" aria-labelledby="title desc">
   <title id="title">Where things run</title>
-  <desc id="desc">The control plane holds every secret and talks to GitHub, notification targets, MCP servers and APIs, and model providers. It uses one or more runners, and each run goes to one of them. A runner owns Docker on its host. It runs the command sandbox with no network, and for subscription runs an agent container on an internal network. The agent container reaches its provider with the login only through the egress proxy, which allows only provider hosts, and SecondShift tools through its runner, which relays them to the worker.</desc>
+  <desc id="desc">The control plane holds every secret and talks to GitHub, notification targets, MCP servers and APIs, and model providers. It uses one or more runners, and each run goes to one of them. A runner owns Docker on its host. It runs the command sandbox with no network, and for Claude Code and Codex runs an agent container on an internal network. The agent container reaches its provider with the login or API key only through the egress proxy, which allows only provider hosts, and SecondShift tools through its runner, which relays them to the worker.</desc>
   <style>
     .card { fill: #171717; stroke: #292929; }
     .zone { fill: #1b1b1b; stroke: #2e2e2e; }
@@ -81,8 +81,8 @@
   <rect class="band" x="52" y="452" width="528" height="112" rx="10"/>
   <text class="eyehi" x="68" y="478">SECRETS LIVE HERE</text>
   <text class="p" x="68" y="502">GitHub App key, model keys, MCP and API credentials and</text>
-  <text class="p" x="68" y="522">subscription logins, encrypted at rest. A login reaches only</text>
-  <text class="p" x="68" y="542">its own agent container. No secret reaches the sandbox.</text>
+  <text class="p" x="68" y="522">subscription logins, encrypted at rest. An agent's login or</text>
+  <text class="p" x="68" y="542">key reaches only its container. No secret reaches the sandbox.</text>
 
   <!-- Runners: one or more, each a host of its own -->
   <rect class="zone" x="664" y="260" width="280" height="340" rx="14"/>
@@ -92,8 +92,8 @@
 
   <rect class="hi" x="668" y="292" width="240" height="88" rx="10"/>
   <text class="t" x="684" y="319">Agent container</text>
-  <text class="p" x="684" y="341">Subscription runs only.</text>
-  <text class="p" x="684" y="360">Login files. Internal network.</text>
+  <text class="p" x="684" y="341">Claude Code and Codex runs.</text>
+  <text class="p" x="684" y="360">Login or key. Internal network.</text>
 
   <rect class="iso" x="668" y="400" width="240" height="164" rx="10"/>
   <text class="t" x="684" y="427">Command sandbox</text>
@@ -119,7 +119,7 @@
   <text class="mono" x="844" y="215" text-anchor="middle">provider hosts</text>
   <path class="flow" d="M860 290v-64" marker-end="url(#ah)"/>
   <path class="flow" d="M860 178v-16" marker-end="url(#ah)"/>
-  <text class="lblhi" x="852" y="238" text-anchor="end">login</text>
+  <text class="lblhi" x="852" y="238" text-anchor="end">login or key</text>
   <path class="wire" d="M602 324h64" marker-start="url(#a)" marker-end="url(#a)"/>
   <text class="lbl" x="634" y="316" text-anchor="middle">tools</text>
   <path class="wire" d="M582 420h84" marker-end="url(#a)"/>

@@ -2,7 +2,7 @@
 
 A run is pinned to one runner when its session starts, and every later call for
 the run goes there. Placement picks an active runner in the default pool that
-offers the run's environment and has room, preferring the one with the most
+offers what the run needs and has room, preferring the one with the most
 free sessions. Runners in other pools take no runs until pools are routed. The
 runners themselves are in `fleet.registry`.
 """
@@ -90,7 +90,10 @@ def remove_runner(name: str, force: bool = False) -> bool:
 
 
 def try_assign_runner(
-    run_id: int, environment: str, credential_key: str | None = None
+    run_id: int,
+    environment: str,
+    credential_key: str | None = None,
+    agents: bool = False,
 ) -> Runner | None:
     """Pin the run to a runner with room. None when every one is full.
 
@@ -109,9 +112,9 @@ def try_assign_runner(
         runners = fleet_dao.lock_runners_in(
             DEFAULT_POOL, Runner.State.ACTIVE, UNREACHABLE_SECONDS
         )
-        candidates = login_candidates(runners, credential_key, environment)
+        candidates = login_candidates(runners, credential_key, environment, agents)
         counts = dao.unfinished_run_counts([runner.pk for runner in candidates])
-        runner = choose_runner(candidates, counts, environment)
+        runner = choose_runner(candidates, counts, environment, agents)
         if runner is not None:
             dao.update_run(run_id, runner=runner)
             if credential_key:
@@ -132,11 +135,13 @@ def assign_runner(run_id: int, sleep: Callable[[float], None] = time.sleep) -> R
         return run.runner
     environment = run.plan.runner.environment
     credential_key = run.plan.execution.credential_key
+    # Claude Code and Codex run on the runner, and not every runner has them.
+    agents = not run.plan.execution.backend.runs_in_worker
     deadline = run_deadline(run)
     while True:
-        if problem := placement_problem(environment):
+        if problem := placement_problem(environment, agents):
             raise RuntimeError(problem)
-        if runner := try_assign_runner(run_id, environment, credential_key):
+        if runner := try_assign_runner(run_id, environment, credential_key, agents):
             return runner
         if timezone.now() >= deadline:
             raise RuntimeError("No runner had room before the run's time limit.")
@@ -175,7 +180,7 @@ def runner_for_login(credential_key: str) -> Runner | None:
             if home is not None and runner.pk == home.runner_id:
                 return runner
         counts = dao.unfinished_run_counts([runner.pk for runner in runners])
-        chosen = choose_runner(runners, counts, DEFAULT_ENVIRONMENT)
+        chosen = choose_runner(runners, counts, DEFAULT_ENVIRONMENT, agents=True)
         if chosen is not None:
             fleet_dao.set_login_home(credential_key, chosen)
         return chosen

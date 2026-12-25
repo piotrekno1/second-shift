@@ -58,7 +58,7 @@ A run can use three things. Nothing else is reachable from it.
    that run is active. The gateway forwards only a fixed list of provider paths
    and cuts the run off once it reaches its token or spend limit. Claude Code and Codex
    run in an agent container on the runner instead. It reaches the provider
-   with a person's login, through an egress proxy that allows only the
+   with a person's login or an API key, through an egress proxy that allows only the
    provider's hosts. See [Agent subscriptions](agent-subscriptions.md).
 3. **The tool broker.** Each MCP or API call is checked against the run's frozen
    execution plan, the job's grant, and the connection's allowed tools.
@@ -314,8 +314,8 @@ requests and issues use short-lived tokens.
   the package registries for the whole session, and one whose job runs Claude
   Code or Codex the provider hosts. Its sandbox stays offline, so only code
   that escapes it onto the VM could use that. E2B runs the VMs, so repository
-  files, their changes and the run's subscription login pass through its
-  machines while a run lasts.
+  files, their changes and the run's subscription login or API key pass through
+  its machines while a run lasts.
 
 - **Claude Code and Codex come from Docker's images.** The runner pins
   [`sbx/claude-image` and `sbx/codex-image`](agent-subscriptions.md#the-agent-images)
