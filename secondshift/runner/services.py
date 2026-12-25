@@ -250,7 +250,7 @@ class DockerRunnerService:
         self.prepare_workspace_permissions(pull_request)
         # A host with its own Docker, such as a VM, has not pulled it yet.
         self.pull_image(host, image)
-        if self.hosts.proxies_per_session and not spec.agent.uses_model_api:
+        if self.hosts.proxies_per_session and not spec.agent.runs_in_worker:
             # Its agent runs here too. Pulled now, so the run's time goes to it.
             self.pull_image(host, AGENT_IMAGES[spec.agent])
             self.pull_image(host, PROXY_IMAGE)

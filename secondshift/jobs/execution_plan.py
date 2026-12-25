@@ -59,6 +59,12 @@ class ExecutionChoice(Frozen):
     # The model the login's CLI runs. Empty means its default.
     model: str = ""
 
+    @property
+    def uses_login(self) -> bool:
+        """Runs spend a subscription login's allowance. Others are paid per use
+        with a model provider's key, through the gateway."""
+        return self.connection_id is not None
+
 
 class PlanLimits(Frozen):
     max_turns: int

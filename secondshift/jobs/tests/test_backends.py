@@ -5,7 +5,7 @@ def test_each_backend_states_what_its_runs_can_do() -> None:
     # Changing one of these changes planning, prompts and run pages together.
     assert {
         backend: (
-            backend.uses_model_api,
+            backend.runs_in_worker,
             backend.starts_subagents,
             backend.limits_model_calls,
         )

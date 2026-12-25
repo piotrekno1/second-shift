@@ -108,7 +108,7 @@ def test_a_login_check_has_no_tools_at_all(
 
 
 def test_the_image_and_the_runner_name_the_same_cli_backends() -> None:
-    cli_backends = {backend for backend in AgentBackend if not backend.uses_model_api}
+    cli_backends = {backend for backend in AgentBackend if not backend.runs_in_worker}
     accepted = set(get_args(AgentInput.model_fields["backend"].annotation))
 
     assert set(agent.BACKENDS) == set(outcomes.AUTH_FILES) == accepted == cli_backends

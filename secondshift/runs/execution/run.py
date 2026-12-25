@@ -325,7 +325,7 @@ def capture_run_input_step(run_id: int, session_id: str) -> None:
 def execute_agent_run(run: Run, session_id: str) -> AgentResult:
     """Run the durable model loop against one already-created sandbox session."""
     plan = run.plan
-    if not plan.execution.backend.uses_model_api:
+    if not plan.execution.backend.runs_in_worker:
         capture_run_input_step(run.pk, session_id)
         return AgentResult.model_validate(
             execute_cli_step(

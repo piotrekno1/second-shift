@@ -57,13 +57,13 @@ def session_domains(spec: RunnerSessionSpec) -> list[str]:
     """
     return [
         *(REGISTRY_HOSTS if spec.setup else ()),
-        *(() if spec.agent.uses_model_api else PROVIDER_DOMAINS),
+        *(() if spec.agent.runs_in_worker else PROVIDER_DOMAINS),
     ]
 
 
 def session_containers(spec: RunnerSessionSpec) -> int:
     """Containers with the sandbox's limits: Claude Code or Codex add one."""
-    return 1 if spec.agent.uses_model_api else MAX_SESSION_CONTAINERS
+    return 1 if spec.agent.runs_in_worker else MAX_SESSION_CONTAINERS
 
 
 def vm_memory_gib(sandbox_memory_bytes: int, containers: int) -> int:

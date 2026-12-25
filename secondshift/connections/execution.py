@@ -43,6 +43,11 @@ class ExecutionSelection:
     problem: str = ""
 
     @property
+    def uses_login(self) -> bool:
+        """Runs spend a subscription login's allowance, not a provider's key."""
+        return self.connection is not None
+
+    @property
     def ready(self) -> bool:
         return not self.problem and (
             self.connection is not None or self.model is not None
@@ -191,7 +196,7 @@ def execution_status(workspace: Workspace) -> dict[str, Any]:
         "needs_setup": nothing_chosen and not has_models_or_logins(workspace.pk),
         # The chosen model provider, so the page can open it ready to fix.
         "fix_connection_id": workspace.default_model_connection_id
-        if selected.problem and not nothing_chosen and selected.backend.uses_model_api
+        if selected.problem and not nothing_chosen and not selected.uses_login
         else None,
     }
 
