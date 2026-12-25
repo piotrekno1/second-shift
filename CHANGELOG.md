@@ -22,7 +22,7 @@ also hold the notes for alphas, betas and release candidates.
   the control plane. ([#675](https://github.com/piotrekno1/second-shift/pull/675), [#656](https://github.com/piotrekno1/second-shift/issues/656))
 - Pull request jobs also work without a webhook. With a personal access token, or an
   App on `localhost`, the worker checks GitHub for new commits every few minutes.
-  ([#677](https://github.com/piotrekno1/second-shift/issues/677))
+  ([#729](https://github.com/piotrekno1/second-shift/pull/729), [#677](https://github.com/piotrekno1/second-shift/issues/677))
 - Create the GitHub App from the dashboard. **Create GitHub App** fills in the
   addresses, permissions and webhook, and saves the credentials encrypted, with
   no environment variables and no restart. An App in the environment keeps

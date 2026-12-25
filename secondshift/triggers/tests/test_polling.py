@@ -239,6 +239,21 @@ def test_a_run_that_could_not_be_queued_is_tried_again(
     assert find_pull_requests() == 1
 
 
+def test_a_listing_that_is_cut_short_changes_nothing(
+    watched: Job, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    github.open(7, "1")
+    github.open(8, "2")
+    assert find_pull_requests() == 1
+    # Full pages up to the last one allowed, so there may be more.
+    monkeypatch.setattr("secondshift.github.pulls.PAGE_SIZE", 1)
+    monkeypatch.setattr("secondshift.github.pulls.MAX_PAGES", 1)
+    del github.pulls[8]
+    assert find_pull_requests() == 0
+    assert TriggerEvent.objects.filter(outcome="waiting").count() == 1
+    assert "too many" in JobTrigger.objects.get().check_error
+
+
 def expire(connection: Connection, github: FakeGitHub) -> None:
     connection.expires_at = timezone.now() - timedelta(minutes=1)
     connection.save()

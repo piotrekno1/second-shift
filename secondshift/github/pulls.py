@@ -96,8 +96,9 @@ def open_pull_requests(
                 # One odd entry must not hide the others.
                 logger.warning("skipped an unreadable pull request of %s", full_name)
         if len(listed) < PAGE_SIZE:
-            break
-    return found
+            return found
+    # A cut listing would make the missing ones look closed.
+    raise GitHubError("This repository has too many open pull requests to list.")
 
 
 def checked(payload: object) -> dict[str, Any]:

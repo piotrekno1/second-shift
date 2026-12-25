@@ -521,6 +521,7 @@ When SecondShift checks GitHub itself:
 
 - Pull requests that were already open at the first check, or while the job was
   paused, are not reviewed until their next push. Use **Run now** to review one.
+  A pause shorter than the time between two checks may go unnoticed.
 - Several pushes between two checks start one review, of the latest commit.
 - A token posts as its owner, so SecondShift can't recognise the pull requests it
   opened itself. It opens them as drafts, which are ignored until someone marks them
