@@ -71,6 +71,13 @@ jobs:
       - binding: engineering-reports
         required: true
 
+  # Reviews each pull request into main and keeps one comment on it.
+  pull-request-review:
+    name: Pull request review
+    skill: .agents/skills/pull-request-review/SKILL.md
+    triggers: [github_pull_request]
+    comment_on_pull_request: true
+
   # A linked skill, pinned to the commit we tested. It files what it finds as
   # issues. Add fix-approved to one to queue it for the issue fixer.
   code-review:

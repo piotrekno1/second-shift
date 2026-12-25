@@ -1,0 +1,21 @@
+---
+name: pull-request-review
+description: Reviews a pull request for bugs and broken AGENTS.md rules.
+---
+
+Find problems the author should fix before merging.
+
+1. Read the description, the diff and the changed files.
+2. Read `AGENTS.md`, and the code in the workspace that the change calls or is
+   called by. The workspace is `main` without the change.
+3. Look for:
+   - bugs: wrong results, crashes, lost data, races, and mistakes in access or
+     secrets
+   - rules in `AGENTS.md` that the change breaks
+   - docs, examples or changelog notes that the change makes wrong or leaves out
+4. Check each one against the code again. Drop it if you cannot say what goes
+   wrong and when.
+
+For each problem, give the file and line, what goes wrong, and how to fix it.
+Put the worst first, at most five. Leave out style, praise, and anything lint,
+types or tests already catch. If nothing is left, say so in one sentence.
