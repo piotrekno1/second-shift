@@ -1,8 +1,8 @@
 /**
  * The workspace this tab works in. Its pages live under /w/<slug>/, the router
  * sets the slug from the URL, and every request names it, so each tab keeps
- * its own workspace. Before the first workspace page there is none: requests
- * then work in the one the person used last.
+ * its own workspace. A tab opened on a page outside them, like /explore, starts
+ * in the one the person used last and keeps it.
  */
 
 /** The header that names the workspace on each request. The server reads it. */

@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { api, ApiError, AuthenticationRequired, data, errorMessage } from '../services/api'
+import { setCurrentWorkspace } from '../services/workspace'
 import { signInUrl } from '../utils/signIn'
 import { isFailing } from '../utils/connectionRow'
 import { awaitsApproval } from '../utils/format'
@@ -124,6 +125,9 @@ export const useAppStore = defineStore('app', () => {
   async function initialize(): Promise<void> {
     try {
       user.value = await data(api.GET('/api/me'))
+      // Explore, Try and Account name no workspace in their address. Keep this
+      // one, so switching in another tab doesn't move this tab.
+      setCurrentWorkspace(user.value.workspace_slug)
       authenticated.value = true
       await Promise.all([
         loadPendingInvite(),

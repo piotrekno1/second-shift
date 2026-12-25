@@ -15,11 +15,12 @@ Open issues, their comments and labels, and pull requests with their reviews,
 through the built-in GitHub connection. Each job reads only its own repository.
 
 - The GitHub App or token needs read access to Issues and Pull requests for the
-  tools, and write access to Contents and Pull requests for drafts.
+  tools, and write access to Contents and Pull requests for drafts. Handing an
+  issue back needs write access to Issues too.
 - An owner turns on **GitHub writes** in the repository's settings. Until then, runs
   still write their report, and the run says why no draft opened.
-- Approve the job's request for `list_issues`, `issue_read` and
-  `search_pull_requests`.
+- Approve the job's request for `list_issues`, `issue_read`,
+  `search_pull_requests` and `pull_request_read`.
 - Add `setup` commands that install the project's dependencies, so the agent
   can run the tests. See [setup commands](../../docs/repository-configuration.md#setup-commands).
 
@@ -47,8 +48,9 @@ The fixer takes only fixes that are quick to review. It hands an issue back,
 with no pull request, when the fix needs a migration, changes more than about
 80 lines or 3 files, changes concurrency or crash handling, or needs a design
 choice. SecondShift then comments on the issue with what the fixer found and a
-suggested plan, removes `fix-approved` and adds `needs-design`. Pick those up
-in a session with a person.
+suggested plan, adds `needs-design` and removes `fix-approved`. Pick those up
+in a session with a person. If adding the label fails, the issue stays approved
+and the next run may take it again. Retry the hand-back from the run page.
 
 Each draft opens with its risk, whether the checks passed, and where to look
 in the diff.

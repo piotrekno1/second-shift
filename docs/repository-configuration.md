@@ -340,8 +340,8 @@ skill doesn't need to name it.
 
 The agent also gets a `hand_back_issue` tool. It may hand back one issue per
 run, with a comment for the maintainers, when the issue needs a person. After
-a successful run, SecondShift posts the comment, removes `label` and adds
-`hand_back`. It does this only for an open issue that still has `label`, so
+a successful run, SecondShift posts the comment, adds `hand_back` and removes
+`label`. It does this only for an open issue that still has `label`, so
 the agent can't touch an issue nobody approved. The comment ends with a footer
 naming the run when the connection shows attribution. The run page links the
 comment. A run that hands an issue back and changes nothing lists no draft

@@ -98,6 +98,12 @@ Check these after you upgrade:
 - Connections no longer asks you to approve a job that needs another kind of
   connection under the same name. It shows the job as blocked and says what to
   change. ([#716](https://github.com/piotrekno1/second-shift/pull/716))
+- A browser tab opened on Explore, Try or Account keeps its workspace when you
+  switch workspace in another tab.
+  ([#723](https://github.com/piotrekno1/second-shift/pull/723))
+- When an issue hand-back fails to add its label, the approval label now stays.
+  Before, a retry could remove an approval someone had added again.
+  ([#723](https://github.com/piotrekno1/second-shift/pull/723))
 
 ## 0.2.0
 
