@@ -11,7 +11,6 @@ import hashlib
 import ipaddress
 import json
 import shutil
-import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
@@ -21,7 +20,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 
 from secondshift.agent.image import egress as proxy
-from secondshift.agent.image.egress import PROXY_PORT, STARTED_EVENT
+from secondshift.agent.image.egress import PROXY_PORT, START_SECONDS
 from secondshift.docker.commands import DockerError
 from secondshift.runner.backends import SandboxHost, get_host
 from secondshift.runner.containers import sandbox_flags
@@ -46,9 +45,8 @@ PROXY_IMAGE = (
 )
 PROXY_MOUNT = "/proxy"
 PROXY_FILE = Path(proxy.__file__)
-# How long a new proxy may take to listen, and how often the runner looks.
-PROXY_START_SECONDS = 15
-PROXY_POLL_SECONDS = 0.1
+# The wait inside the container, and time for Docker around it.
+PROXY_WAIT_SECONDS = START_SECONDS + 10
 
 
 @dataclass(frozen=True)
@@ -261,18 +259,21 @@ def ensure_local_proxy(
 
 
 def wait_until_listening(host: SandboxHost, name: str) -> None:
-    """Return once a new proxy accepts connections.
+    """Return once a new proxy accepts connections, or remove it and fail.
 
     `docker start` returns before the program inside listens. An agent that
     connects in between is refused, and starts without its tools.
     """
-    deadline = time.monotonic() + PROXY_START_SECONDS
-    while STARTED_EVENT not in host.run("logs", name).stdout:
-        if time.monotonic() >= deadline:
-            # Left running, the next run would use it without this check.
+    program = f"{PROXY_MOUNT}/{PROXY_FILE.name}"
+    try:
+        host.output(
+            "exec", name, "python3", program, "--wait", timeout=PROXY_WAIT_SECONDS
+        )
+    except DockerError:
+        # Left running, the next run would use it without this check.
+        with suppress(DockerError):
             host.run("rm", "--force", name)
-            raise RunnerProtocolError(f"The egress proxy {name} did not start.")
-        time.sleep(PROXY_POLL_SECONDS)
+        raise
 
 
 def container_address(host: SandboxHost, name: str, network: str) -> str:

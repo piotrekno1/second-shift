@@ -23,13 +23,15 @@ import ipaddress
 import json
 import socket
 import sys
+import time
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
 PROXY_PORT = 3128
-# Logged once the proxy listens. The runner waits for it.
-STARTED_EVENT = "egress_started"
+# How long a proxy may take to listen, and how often --wait looks.
+START_SECONDS = 15
+START_POLL_SECONDS = 0.05
 HTTPS_PORT = 443
 # What the subscription CLIs need: Claude Code's API, and Codex's ChatGPT
 # backend and its sign-in refresh. The runner turns off Claude Code's
@@ -296,21 +298,39 @@ async def serve(
     ) -> None:
         await handle_connect(reader, writer, hosts, idle_seconds)
 
-    servers = [await asyncio.start_server(handle, "0.0.0.0", port, limit=HEADER_LIMIT)]
+    servers = []
     for listen, host, target in forwards:
         servers.append(
             await asyncio.start_server(
                 forwarder(host, target, idle_seconds), "0.0.0.0", listen
             )
         )
+    # Last, so once this port answers, the forwards do too.
+    servers.append(
+        await asyncio.start_server(handle, "0.0.0.0", port, limit=HEADER_LIMIT)
+    )
     log(
-        STARTED_EVENT,
+        "egress_started",
         port=port,
         hosts=sorted(hosts),
         idle_seconds=idle_seconds,
         forwards=[f"{listen}:{host}:{target}" for listen, host, target in forwards],
     )
     await asyncio.gather(*(server.serve_forever() for server in servers))
+
+
+def wait_until_listening(port: int, seconds: float = START_SECONDS) -> bool:
+    """Whether the proxy in this container accepts a connection in time."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        except OSError:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(START_POLL_SECONDS)
+        else:
+            return True
 
 
 def allowed_hosts(names: Sequence[str]) -> frozenset[str]:
@@ -353,7 +373,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         f"{SETUP_IDLE_SECONDS} for package hosts and {IDLE_SECONDS} for the agents' "
         "providers.",
     )
+    parser.add_argument(
+        "--wait",
+        action="store_true",
+        help="Start nothing. Wait until the proxy running in this container "
+        "listens, and exit with 1 if it doesn't.",
+    )
     arguments = parser.parse_args(argv)
+    if arguments.wait:
+        sys.exit(0 if wait_until_listening(arguments.port) else 1)
     names = [
         *(REGISTRY_HOSTS if arguments.allow_registries else ()),
         *arguments.allow_host,

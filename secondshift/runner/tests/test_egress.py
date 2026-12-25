@@ -29,9 +29,7 @@ class FakeDocker:
         for prefix, (code, out) in self.answers.items():
             if " ".join(arguments).startswith(prefix):
                 return subprocess.CompletedProcess(arguments, code, out, "")
-        # A proxy listens as soon as it starts, unless the table says otherwise.
-        started = '{"event": "egress_started"}' if arguments[0] == "logs" else ""
-        return subprocess.CompletedProcess(arguments, 0, started, "")
+        return subprocess.CompletedProcess(arguments, 0, "", "")
 
     def commands(self) -> list[str]:
         return [" ".join(call[:2]) for call in self.calls]
@@ -128,18 +126,18 @@ def test_one_machine_creates_an_internal_network_and_starts_the_proxy(
     assert ("network", "connect", "bridge", PROXY) in fake.calls
     # No agent starts before the proxy listens.
     start = fake.calls.index(("start", PROXY))
-    assert fake.calls[start + 1] == ("logs", PROXY)
+    wait = ("exec", PROXY, "python3", "/proxy/egress.py", "--wait")
+    assert fake.calls[start + 1] == wait
 
 
 def test_a_proxy_that_never_listens_fails_and_is_removed(
-    local: Any, docker: Any, monkeypatch: pytest.MonkeyPatch
+    local: Any, docker: Any
 ) -> None:
-    monkeypatch.setattr(egress, "PROXY_START_SECONDS", 0)
     fake = docker(
         {
             "network inspect": (0, "true\n"),
             "container inspect --format {{.State": (1, ""),
-            "logs": (0, ""),
+            "exec": (1, ""),
         }
     )
     with pytest.raises(RunnerProtocolError, match="could not start the egress proxy"):

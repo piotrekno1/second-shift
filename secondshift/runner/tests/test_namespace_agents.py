@@ -15,7 +15,7 @@ from typing import Any, BinaryIO
 import pytest
 
 from secondshift.agent.image import inbox as program
-from secondshift.agent.image.egress import ALLOWED_HOSTS, REGISTRY_HOSTS, STARTED_EVENT
+from secondshift.agent.image.egress import ALLOWED_HOSTS, REGISTRY_HOSTS
 from secondshift.runner import agents, inbox
 from secondshift.runner.agent_credentials import provisioning_public_key
 from secondshift.runner.agent_images import AGENT_IMAGES, agents_configured
@@ -71,8 +71,6 @@ class AgentVm(RecordingHost):
             return completed(0, json.dumps({NETWORK: {"IPAddress": "172.31.0.2"}}))
         if arguments[:2] == ("container", "inspect"):
             return completed(1)
-        if arguments[0] == "logs":
-            return completed(0, STARTED_EVENT)
         return completed()
 
     def stream(

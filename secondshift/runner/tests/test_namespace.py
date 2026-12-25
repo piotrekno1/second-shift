@@ -405,8 +405,6 @@ class VmDocker(RecordingHost):
         self, *arguments: str, timeout: float = 0
     ) -> subprocess.CompletedProcess[str]:
         self.calls.append(arguments)
-        if arguments[0] == "logs":
-            return subprocess.CompletedProcess(arguments, 0, egress.STARTED_EVENT, "")
         missing = arguments[:2] in {("network", "inspect"), ("container", "inspect")}
         if arguments[-2:] == (
             "{{json .NetworkSettings.Networks}}",
