@@ -17,10 +17,9 @@ def local_agent_broker_url(gateway_url: str) -> str:
 
 
 class AgentBackend(StrEnum):
-    """Who runs the agent: SecondShift's own loop, or Claude Code or Codex.
+    """Who runs the agent: SecondShift's own loop, or Claude Code or Codex."""
 
-    It does not say who pays. Ask the plan's or selection's `uses_login`.
-    """
+    # It does not say who pays. A plan's and a selection's `uses_login` do.
 
     PYDANTIC = "pydantic"
     CLAUDE_CODE = "claude_code"
