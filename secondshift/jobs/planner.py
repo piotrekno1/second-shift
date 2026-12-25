@@ -13,11 +13,11 @@ from secondshift.connections.execution import (
 from secondshift.connections.external import EXTERNAL_KINDS
 from secondshift.connections.model_providers import provider_family
 from secondshift.connections.models import Connection
+from secondshift.fleet.environments import EnvironmentOffer, environment_offer
 from secondshift.jobs.argument_rules import ToolRules, broken_rules, kept_rules
 from secondshift.jobs.automatic_grants import approves_automatically
 from secondshift.jobs.capabilities import RequestedCapability, manifest_capabilities
 from secondshift.jobs.dao import job_requests_with_grants
-from secondshift.jobs.environments import EnvironmentOffer, environment_offer
 from secondshift.jobs.execution_plan import (
     AgentPlan,
     ApprovedIssuesPlan,

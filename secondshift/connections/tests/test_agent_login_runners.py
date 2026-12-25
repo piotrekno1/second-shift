@@ -14,15 +14,16 @@ from secondshift.connections.agents import (
     retry_credential_cleanups,
 )
 from secondshift.connections.models import AgentConnection, AgentCredentialCleanup
-from secondshift.runner.tests.fakes import agent_runner, closable_mock
-from secondshift.runner_protocol.sessions import RunnerProtocolError
-from secondshift.runs.dao import login_home, set_login_home
-from secondshift.runs.models import LoginHome, Runner
-from secondshift.runs.runners import (
+from secondshift.fleet.dao import login_home, set_login_home
+from secondshift.fleet.models import LoginHome, Runner
+from secondshift.fleet.registry import (
     add_runner,
     change_runner_state,
     sync_configured_runner,
 )
+from secondshift.runner.tests.fakes import agent_runner, closable_mock
+from secondshift.runner_protocol.sessions import RunnerProtocolError
+from secondshift.runs.runners import runner_for_login
 from secondshift.workspaces.models import Workspace
 
 pytestmark = pytest.mark.django_db
@@ -122,7 +123,7 @@ def test_a_check_runs_on_an_active_runner(
 
     monkeypatch.setattr(agent_logins, "runner_client", chosen)
 
-    check_agent_connection(login)
+    check_agent_connection(login, runner_for_login)
 
     assert used == ["runner-b"]
 
@@ -137,7 +138,7 @@ def test_a_check_waits_for_an_active_runner(
     change_runner_state("default", Runner.State.DOWN)
 
     with pytest.raises(AgentConnectionError, match="No runner can check"):
-        check_agent_connection(login)
+        check_agent_connection(login, runner_for_login)
 
 
 def test_a_check_goes_to_the_login_home_and_sets_it(
@@ -162,13 +163,13 @@ def test_a_check_goes_to_the_login_home_and_sets_it(
     monkeypatch.setattr(agent_logins, "runner_client", chosen)
 
     # default has no session limit, but the login's copy is on runner-b.
-    check_agent_connection(login)
+    check_agent_connection(login, runner_for_login)
     assert used == ["runner-b"]
 
     # A login with no home gets one from its first check.
     LoginHome.objects.all().delete()
     used.clear()
-    check_agent_connection(login)
+    check_agent_connection(login, runner_for_login)
     assert used == ["default"]
     home_now = login_home(str(login.credential_key))
     assert home_now is not None and home_now.runner.name == "default"

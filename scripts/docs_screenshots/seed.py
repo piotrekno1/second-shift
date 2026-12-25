@@ -20,12 +20,13 @@ from secondshift.connections.models import (
     AgentConnection,
     Connection,
 )
+from secondshift.fleet.models import Runner
 from secondshift.gateway.models import ModelUsage
 from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.jobs.tests.plans import stored_plan
 from secondshift.repositories.models import Repository
 from secondshift.runs.constants import RunStart
-from secondshift.runs.models import Run, RunEvent, Runner, Task
+from secondshift.runs.models import Run, RunEvent, Task
 from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import ApiToken, Workspace, WorkspaceMembership

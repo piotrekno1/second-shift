@@ -19,12 +19,13 @@ from secondshift.connections.execution import (
 )
 from secondshift.connections.models import AgentConnection, Connection
 from secondshift.connections.tests.fixtures import TOKEN
+from secondshift.fleet.models import Runner
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.serialization import serialize_workspace_jobs
 from secondshift.jobs.tests.factories import make_job
 from secondshift.runner_protocol.agents import AgentBackend
-from secondshift.runs.models import Run, Runner
+from secondshift.runs.models import Run
 from secondshift.workspaces.models import WorkspaceMembership
 from secondshift.workspaces.tests.factories import make_user
 

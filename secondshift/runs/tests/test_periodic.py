@@ -1,5 +1,6 @@
 import pytest
 
+from secondshift.fleet.registry import sync_configured_runner
 from secondshift.runs.management.commands.run_dbos_worker import (
     CREDENTIAL_CLEANUP_SECONDS,
     PRUNE_INTERVAL_SECONDS,
@@ -8,7 +9,6 @@ from secondshift.runs.management.commands.run_dbos_worker import (
     worker_tasks,
 )
 from secondshift.runs.orchestration.periodic import PeriodicTask
-from secondshift.runs.runners import sync_configured_runner
 
 
 class Clock:

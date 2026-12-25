@@ -6,6 +6,14 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
+from secondshift.fleet.dao import find_runner, login_home, set_login_home
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import (
+    UNREACHABLE_SECONDS,
+    add_runner,
+    change_runner_state,
+    sync_configured_runner,
+)
 from secondshift.runner_protocol.environments import RunnerEnvironments
 from secondshift.runner_protocol.sessions import (
     RunnerProtocolError,
@@ -14,8 +22,8 @@ from secondshift.runner_protocol.sessions import (
 )
 from secondshift.runner_protocol.tests.keys import public_key_pem
 from secondshift.runs import runner_health
-from secondshift.runs.dao import find_runner, login_home, run_events, set_login_home
-from secondshift.runs.models import Run, RunFailure, Runner, SessionCleanup
+from secondshift.runs.dao import run_events
+from secondshift.runs.models import Run, RunFailure, SessionCleanup
 from secondshift.runs.orchestration import workflows
 from secondshift.runs.reporting.failures import stage_failure
 from secondshift.runs.runner_health import (
@@ -23,13 +31,7 @@ from secondshift.runs.runner_health import (
     fail_runs_on_lost_runners,
     refresh_runners,
 )
-from secondshift.runs.runners import (
-    UNREACHABLE_SECONDS,
-    add_runner,
-    assign_runner,
-    change_runner_state,
-    sync_configured_runner,
-)
+from secondshift.runs.runners import assign_runner
 from secondshift.runs.serialization import serialize_run_detail
 from secondshift.runs.tests.test_workflows import execution_run
 

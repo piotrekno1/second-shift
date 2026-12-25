@@ -13,14 +13,14 @@ from django.conf import settings
 
 from secondshift.config.constants import AppEnv, ArtifactStorage, Environment
 from secondshift.config.formatting import duration_label
-from secondshift.jobs.environments import runner_environments
+from secondshift.fleet.dao import runner_sandboxes
+from secondshift.fleet.environments import runner_environments
 from secondshift.runner_protocol.environments import (
     DEFAULT_SANDBOX,
     RunnerEnvironments,
     SandboxIsolation,
     environment_variable,
 )
-from secondshift.runs.dao import runner_sandboxes
 
 ISOLATION_LABELS = {
     SandboxIsolation.GVISOR: "Docker with gVisor",

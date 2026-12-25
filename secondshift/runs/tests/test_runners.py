@@ -7,6 +7,17 @@ from django.db import connection
 from django.utils import timezone
 
 from secondshift.connections.models import AgentCredentialCleanup
+from secondshift.fleet import registry
+from secondshift.fleet.dao import all_runners, find_runner
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import (
+    DEFAULT_RUNNER,
+    RunnerRegistryError,
+    add_runner,
+    change_runner_state,
+    runner_client,
+    sync_configured_runner,
+)
 from secondshift.runner.tests.fakes import ClosableFake
 from secondshift.runner_protocol.credentials import key_fingerprint
 from secondshift.runner_protocol.sessions import (
@@ -16,20 +27,11 @@ from secondshift.runner_protocol.sessions import (
 )
 from secondshift.runner_protocol.tests.keys import public_key_pem
 from secondshift.runs import runners
-from secondshift.runs.dao import all_runners, find_runner, update_run
+from secondshift.runs.dao import update_run
 from secondshift.runs.execution.workspace_tools import execute_runner_command_step
-from secondshift.runs.models import Run, Runner
+from secondshift.runs.models import Run
 from secondshift.runs.orchestration.workflows import stop_runner_session_step
-from secondshift.runs.runners import (
-    DEFAULT_RUNNER,
-    RunnerRegistryError,
-    add_runner,
-    assign_runner,
-    change_runner_state,
-    remove_runner,
-    runner_client,
-    sync_configured_runner,
-)
+from secondshift.runs.runners import assign_runner, remove_runner
 from secondshift.runs.tests.test_workflows import execution_run
 
 TOKEN = "t" * 32
@@ -239,7 +241,7 @@ def run(db: None) -> Run:
 @pytest.fixture
 def recording(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
     RecordingClient.reached = []
-    monkeypatch.setattr(runners, "HttpRunnerClient", RecordingClient)
+    monkeypatch.setattr(registry, "HttpRunnerClient", RecordingClient)
     monkeypatch.setattr(
         runners, "get_runner_client", lambda: RecordingClient("configured", "")
     )
@@ -314,7 +316,7 @@ def test_the_configured_runner_is_registered_even_after_another(
     # An operator added a runner before the worker's first pass.
     add_runner("runner-b", "https://runner-b:8002", OTHER_TOKEN)
 
-    names = [runner.name for runner in runners.registered_runners()]
+    names = [runner.name for runner in registry.registered_runners()]
 
     assert names == [DEFAULT_RUNNER, "runner-b"]
 
@@ -405,8 +407,8 @@ def test_the_first_key_is_pinned_and_later_ones_are_not() -> None:
     runner = add_runner("runner-b", "https://runner-b:8002", TOKEN)
     first, second = public_key_pem(), public_key_pem()
 
-    assert runners.pin_first_key(runner, first) == first
-    assert runners.pin_first_key(runner, second) == first
+    assert registry.pin_first_key(runner, first) == first
+    assert registry.pin_first_key(runner, second) == first
     assert find_runner("runner-b").provisioning_key == first
 
 
@@ -439,9 +441,9 @@ def test_trust_key_pins_the_key_the_runner_answers_with_now(
 ) -> None:
     old, new = public_key_pem(), public_key_pem()
     runner = add_runner("runner-b", "https://runner-b:8002", TOKEN)
-    runners.pin_first_key(runner, old)
+    registry.pin_first_key(runner, old)
     KeyClient.key = new
-    monkeypatch.setattr(runners, "runner_client", KeyClient)
+    monkeypatch.setattr(registry, "runner_client", KeyClient)
 
     call_command("runners", "trust-key", "runner-b", "--yes")
 
@@ -454,7 +456,7 @@ def test_list_shows_each_runner_key(
 ) -> None:
     key = public_key_pem()
     runner = add_runner("runner-b", "https://runner-b:8002", OTHER_TOKEN)
-    runners.pin_first_key(runner, key)
+    registry.pin_first_key(runner, key)
 
     call_command("runners", "list")
 

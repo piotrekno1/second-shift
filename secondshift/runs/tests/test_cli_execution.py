@@ -7,7 +7,11 @@ from unittest.mock import Mock
 import pytest
 from django.contrib.auth.models import User
 
-from secondshift.connections.agents import AgentConnectionError, sign_in_refused
+from secondshift.connections.agents import (
+    AgentConnectionError,
+    RunnerForLogin,
+    sign_in_refused,
+)
 from secondshift.connections.models import AgentConnection
 from secondshift.connections.tests.fixtures import TOKEN
 from secondshift.jobs.models import Job
@@ -339,7 +343,9 @@ def test_a_run_that_looks_signed_out_is_confirmed_by_a_check(
         checks.side_effect = AgentConnectionError("busy")
     else:
 
-        def record(connection: AgentConnection) -> AgentConnection:
+        def record(
+            connection: AgentConnection, runner_for_login: RunnerForLogin
+        ) -> AgentConnection:
             connection.last_check = {
                 "ok": check != "reconnect_required",
                 "reason": check,

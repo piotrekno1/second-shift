@@ -3,11 +3,12 @@ from django.contrib.auth.models import User
 from django.utils import timezone
 
 from secondshift.connections.models import AgentConnection
+from secondshift.fleet.models import Runner
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.tests.factories import make_repository
 from secondshift.runner_protocol.environments import RunnerEnvironments
-from secondshift.runs.models import Run, Runner
+from secondshift.runs.models import Run
 from secondshift.runs.tests.factories import make_run
 from secondshift.workspaces.models import Workspace
 

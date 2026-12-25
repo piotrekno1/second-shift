@@ -1,4 +1,5 @@
 from secondshift.agent.image.outcomes import cache_reads, usage_budget
+from secondshift.fleet.dao import several_runners
 from secondshift.github.urls import blob_url
 from secondshift.runs.constants import (
     COMMAND_CALL,
@@ -14,7 +15,7 @@ from secondshift.runs.constants import (
     MISSING_COMMAND,
     RunPhase,
 )
-from secondshift.runs.dao import run_events, several_runners
+from secondshift.runs.dao import run_events
 from secondshift.runs.deliveries import retryable
 from secondshift.runs.models import Run, RunDelivery, RunEvent, RunFailure
 from secondshift.runs.outputs import RunOutputs

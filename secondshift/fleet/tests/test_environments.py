@@ -2,10 +2,10 @@
 
 import pytest
 
-from secondshift.jobs.environments import environment_offer, runner_environments
+from secondshift.fleet.environments import environment_offer, runner_environments
+from secondshift.fleet.models import Runner
 from secondshift.jobs.tests.fixtures import offer_environments
 from secondshift.runner.tests.fakes import sandboxes
-from secondshift.runs.models import Runner
 
 pytestmark = pytest.mark.django_db
 

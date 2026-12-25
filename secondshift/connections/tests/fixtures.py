@@ -4,8 +4,9 @@ from django.contrib.auth.models import User
 from secondshift.connections import agents
 from secondshift.connections.agents import save_agent_connection
 from secondshift.connections.models import AgentConnection
-from secondshift.runs.models import Runner
-from secondshift.runs.runners import DEFAULT_RUNNER, ensure_configured_runner
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import DEFAULT_RUNNER, ensure_configured_runner
+from secondshift.runs.runners import runner_for_login
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
 from secondshift.workspaces.tests.factories import make_user
@@ -17,7 +18,11 @@ IMAGE = "example/ss-agent@sha256:" + "a" * 64
 @pytest.fixture
 def inline_login_checks(monkeypatch: pytest.MonkeyPatch) -> None:
     """Login checks run right away, as the worker would run them."""
-    monkeypatch.setattr(agents, "enqueue_login_check", agents.run_login_check)
+    monkeypatch.setattr(
+        agents,
+        "enqueue_login_check",
+        lambda connection_id: agents.run_login_check(connection_id, runner_for_login),
+    )
 
 
 def offer_agents() -> None:

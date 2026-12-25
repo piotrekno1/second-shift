@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from secondshift.jobs.environments import EnvironmentOffer, environment_offer
+from secondshift.fleet.environments import EnvironmentOffer, environment_offer
 from secondshift.jobs.execution_plan import ExecutionPlan, PlanReason
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan, workspace_planning

@@ -6,9 +6,9 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 from django.utils import timezone
 
+from secondshift.fleet.models import Runner
 from secondshift.jobs.tests.fixtures import offer_environments
 from secondshift.runner.tests.fakes import sandboxes
-from secondshift.runs.models import Runner
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import WorkspaceMembership
 from secondshift.workspaces.server_settings import (

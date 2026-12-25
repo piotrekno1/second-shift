@@ -3,6 +3,7 @@
 import json
 import logging
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -23,18 +24,13 @@ from secondshift.connections.dao import (
     queue_cleanup,
 )
 from secondshift.connections.models import AgentConnection, AgentCredentialCleanup
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import agents_offered, registered_runners, runner_client
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runner_protocol.schemas import AgentCheckInput
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 from secondshift.runs.constants import CHECK_AGENT_LOGIN_WORKFLOW
-from secondshift.runs.models import Runner
 from secondshift.runs.orchestration.dbos_runtime import new_dbos_client
-from secondshift.runs.runners import (
-    agents_offered,
-    registered_runners,
-    runner_client,
-    runner_for_login,
-)
 from secondshift.workspaces.dao import is_owner
 from secondshift.workspaces.models import Workspace
 
@@ -43,6 +39,11 @@ logger = logging.getLogger(__name__)
 
 class AgentConnectionError(ValueError):
     pass
+
+
+# Finds the runner to check a login on, by its credential key. None when no
+# runner can take the check now. Runs own this choice, since it counts them.
+RunnerForLogin = Callable[[str], Runner | None]
 
 
 @dataclass(frozen=True)
@@ -274,18 +275,22 @@ def product_name(backend: str) -> str:
     return AgentBackend(backend).name.replace("_", " ").title()
 
 
-def check_agent_connection(connection: AgentConnection) -> AgentConnection:
+def check_agent_connection(
+    connection: AgentConnection, runner_for_login: RunnerForLogin
+) -> AgentConnection:
     """Send the login one fixed test message through the runner and keep the result.
 
     It uses a little of the plan's allowance. The runner returns only a reason,
     never the CLI's text, so nothing from the provider is stored.
     """
-    connection.last_check = login_check(connection)
+    connection.last_check = login_check(connection, runner_for_login)
     connection.save(update_fields=["last_check", "updated_at"])
     return connection
 
 
-def login_check(connection: AgentConnection) -> dict[str, object]:
+def login_check(
+    connection: AgentConnection, runner_for_login: RunnerForLogin
+) -> dict[str, object]:
     """The check's result, as last_check keeps it. Saves nothing."""
     if not connection.connected:
         raise AgentConnectionError("Reconnect this login before checking it.")
@@ -377,14 +382,14 @@ def enqueue_login_check(connection_id: int) -> None:
             logger.warning("Could not close the queue client for login checks")
 
 
-def run_login_check(connection_id: int) -> None:
+def run_login_check(connection_id: int, runner_for_login: RunnerForLogin) -> None:
     """The background check. A login replaced meanwhile keeps its new state."""
     connection = find_login(connection_id)
     if connection is None:
         return
     key = connection.credential_key
     try:
-        result = login_check(connection)
+        result = login_check(connection, runner_for_login)
     except AgentConnectionError as error:
         result = {
             "ok": False,

@@ -82,7 +82,7 @@ from secondshift.runs.reporting.notifications import (
     notification_targets,
     run_report_payload,
 )
-from secondshift.runs.runners import assign_runner, runner_client_for
+from secondshift.runs.runners import assign_runner, runner_client_for, runner_for_login
 from secondshift.runs.services import create_scheduled_run
 from secondshift.runs.stopping import require_unfinished, was_stopped
 from secondshift.runs.transitions import RunStopped, finish_run, mark_running
@@ -588,7 +588,7 @@ def notify(run_id: int) -> None:
 # No retries: each check uses a little of the plan's allowance.
 @durable.step(name="secondshift.check_agent_login")
 def check_agent_login_step(connection_id: int) -> None:
-    run_login_check(connection_id)
+    run_login_check(connection_id, runner_for_login)
 
 
 @durable.workflow(name=CHECK_AGENT_LOGIN_WORKFLOW)

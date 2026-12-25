@@ -15,9 +15,9 @@ from secondshift.connections.agents import (
 )
 from secondshift.connections.models import AgentConnection, AgentCredentialCleanup
 from secondshift.connections.tests.fixtures import TOKEN
+from secondshift.fleet.models import Runner
 from secondshift.runner.tests.fakes import closable_mock
 from secondshift.runner_protocol.sessions import RunnerProtocolError
-from secondshift.runs.models import Runner
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
 from secondshift.workspaces.tests.factories import make_user
