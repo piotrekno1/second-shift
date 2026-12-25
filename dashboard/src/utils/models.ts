@@ -48,12 +48,12 @@ export const VENDOR_AGENTS: Partial<Record<ModelProvider, AgentOption>> = {
   anthropic: {
     id: 'claude_code',
     label: AGENT_NAMES.claude_code,
-    help: 'Anthropic’s agent, billed to this key. Doesn’t resume after a crash.',
+    help: 'Holds the key while it runs. Use a separate one with a spend limit set at Anthropic.',
   },
   openai: {
     id: 'codex',
     label: AGENT_NAMES.codex,
-    help: 'OpenAI’s agent, billed to this key. Doesn’t resume after a crash. It reports usage only when it finishes, so token and spend limits can’t stop it early.',
+    help: 'Holds the key while it runs. Use a separate one with a spend limit set at OpenAI, because the run’s own can’t stop Codex early.',
   },
 }
 
@@ -65,7 +65,7 @@ export function keyAgents(provider: ModelProvider): AgentOption[] {
     {
       id: 'pydantic',
       label: AGENT_NAMES.pydantic,
-      help: 'Resumes after a crash. Writes a partial report if it runs out of budget.',
+      help: 'SecondShift’s own agent. It never sees the key.',
     },
     vendor,
   ]

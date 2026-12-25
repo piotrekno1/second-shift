@@ -196,16 +196,6 @@ async function submit(): Promise<void> {
             : 'Connect a model provider'
         }}
       </h3>
-      <p>
-        <template v-if="agent === 'pydantic'"
-          >The key stays on the server. Runs can use only the models you allow.</template
-        ><template v-else
-          >Runs hand the key to {{ AGENT_NAMES[agent] }} on the runner. Use a separate key, with a
-          spend limit set at the provider.</template
-        >
-        The provider sees the code a run reads.
-        <DocsLink :page="DocsPage.SecurityModel" section="remaining-risks">Security model</DocsLink>
-      </p>
     </div>
 
     <div
@@ -319,17 +309,15 @@ async function submit(): Promise<void> {
         :loading="loadingModels"
       />
       <small
-        v-if="!allowedModels.length || allowedModels.length > 100"
+        v-if="!allowedModels.length || allowedModels.length > 100 || agent !== 'pydantic'"
         :class="{ 'field-error': allowedModels.length > 100 }"
         >{{
           allowedModels.length > 100
             ? 'Choose up to 100 models.'
-            : 'Choose multiple models, or leave empty to allow any model.'
+            : agent === 'pydantic'
+              ? 'Leave empty to allow any model.'
+              : `Not enforced for ${AGENT_NAMES[agent]}.`
         }}</small
-      >
-      <small v-if="agent !== 'pydantic' && agentOptions.length"
-        >{{ VENDOR_AGENTS[provider]?.label }} isn’t held to this list. It only limits the default
-        model.</small
       >
     </div>
     <div class="model-field">
