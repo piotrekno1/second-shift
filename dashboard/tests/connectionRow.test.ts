@@ -23,6 +23,7 @@ import {
   healthyToken,
   mixedNeeds,
   noAppAccess,
+  otherKindNeeds,
   ownerAccess,
   readOnlyAccess,
   services,
@@ -160,7 +161,7 @@ test('what jobs ask for shows once the connection itself works', () => {
 })
 
 test('jobs are listed by what the owner decided', () => {
-  const { approved, waiting, denied } = connectionJobs(mixedNeeds)
+  const { approved, waiting, denied } = connectionJobs(customServer, mixedNeeds)
   assert.deepEqual(
     [approved, waiting, denied].map((jobs) => jobs.map((job) => job.job_name)),
     [['Triage new issues'], ['Weekly error report'], ['Release notes']],
@@ -168,6 +169,17 @@ test('jobs are listed by what the owner decided', () => {
   const twin = { ...approved[0]!, repository: 'acme/website' }
   assert.equal(jobLabel(twin, [approved[0]!, twin]), 'Triage new issues (acme/website)')
   assert.equal(jobLabel(twin, [twin]), 'Triage new issues')
+})
+
+test('a job that asks for another kind of connection is blocked, not waiting for approval', () => {
+  const { waiting, blocked } = connectionJobs(connected, [...mixedNeeds, ...otherKindNeeds])
+  assert.deepEqual(
+    [waiting, blocked].map((jobs) => jobs.map((job) => job.job_name)),
+    [['Weekly error report'], ['Triage new issues']],
+  )
+  assert.equal(rowStatus(connected, ownerAccess, otherKindNeeds).label, 'Needs attention')
+  // Editing cannot change a connection's kind or name.
+  assert.equal(fixLabel(connected, ownerAccess, otherKindNeeds), null)
 })
 
 test('problems sort first, and what nobody needs sorts last', () => {

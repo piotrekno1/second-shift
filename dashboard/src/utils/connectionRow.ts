@@ -147,11 +147,14 @@ export interface ConnectionJobs {
   approved: CapabilityNeedJob[]
   waiting: CapabilityNeedJob[]
   denied: CapabilityNeedJob[]
+  /** They ask for another kind of connection under the same name, so approving cannot help. */
+  blocked: CapabilityNeedJob[]
 }
 
-export function connectionJobs(needs: CapabilityNeed[]): ConnectionJobs {
-  const jobs = needs.flatMap((need) => need.jobs)
+export function connectionJobs(connection: Connection, needs: CapabilityNeed[]): ConnectionJobs {
+  const jobs = needs.filter((need) => need.kind === connection.kind).flatMap((need) => need.jobs)
   return {
+    blocked: needs.filter((need) => need.kind !== connection.kind).flatMap((need) => need.jobs),
     approved: jobs.filter((job) => job.grant_status === 'approved'),
     waiting: jobs.filter((job) => awaitsDecision(job)),
     denied: jobs.filter((job) => job.grant_status === 'denied'),
@@ -224,7 +227,8 @@ export function fixLabel(
   // The service may only have been away, so try again first. Edit is in the menu.
   if ((health === 'check_failed' || health === 'call_failed') && access.test)
     return isWebhook(connection) ? SEND_TEST : CHECK_AGAIN
-  return unmetNeed(connection, needs) ? 'Edit' : null
+  // A connection's kind and name cannot be edited.
+  return unmetNeed(connection, needs)?.kind === connection.kind ? 'Edit' : null
 }
 
 export function testLabel(connection: Connection, access: ConnectionAccess): string | null {

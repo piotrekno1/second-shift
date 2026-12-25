@@ -113,19 +113,26 @@ const askedTools = computed(() =>
 const askedWrites = computed(() => writingTools(props.connection, askedTools.value))
 /** Who uses it, one line for each decision. Without a connection, approval changes nothing. */
 const jobLines = computed(() => {
-  const jobs = connectionJobs(props.needs)
+  const jobs = connectionJobs(props.connection, props.needs)
   const stopped = props.connection.status !== 'connected'
   const lines: { label: string; tone?: string; jobs: CapabilityNeedJob[] }[] = stopped
-    ? [{ label: 'Blocked', tone: 'blocked', jobs: [...jobs.approved, ...jobs.waiting] }]
+    ? [
+        {
+          label: 'Blocked',
+          tone: 'blocked',
+          jobs: [...jobs.approved, ...jobs.waiting, ...jobs.blocked],
+        },
+      ]
     : [
         { label: 'Used by', jobs: jobs.approved },
         { label: 'Waiting for approval', tone: 'waiting', jobs: jobs.waiting },
+        { label: 'Blocked', tone: 'blocked', jobs: jobs.blocked },
       ]
   return [...lines, { label: 'Denied', jobs: jobs.denied }].filter((line) => line.jobs.length)
 })
 /** The request to decide on. A broken connection is fixed first. */
 const review = computed(() => (!fix.value && props.canReview ? awaiting.value : undefined))
-const waitingJobs = computed(() => connectionJobs(props.needs).waiting)
+const waitingJobs = computed(() => connectionJobs(props.connection, props.needs).waiting)
 const noApp = computed(() => appUnavailable(props.connection, props.access))
 const fix = computed(() => fixLabel(props.connection, props.access, props.needs))
 const impact = computed(() => sourceImpact(props.connection, props.repositories, props.access))
@@ -357,7 +364,16 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
       >
     </p>
     <p v-if="unmet && !failedCall && !failedCheck && !notice" class="need-notice warning">
-      <AppIcon name="alert-outline" /> {{ unmet.detail }}
+      <AppIcon name="alert-outline" />
+      <span
+        >{{ unmet.detail }}
+        <DocsLink
+          v-if="unmet.kind !== connection.kind"
+          :page="DocsPage.Connections"
+          section="same-name-different-kind"
+          >How to fix</DocsLink
+        ></span
+      >
     </p>
     <p
       v-if="failedCall && !notice"

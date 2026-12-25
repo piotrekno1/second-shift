@@ -142,7 +142,9 @@ def test_needs_flag_binding_used_by_other_kind(
     need = capability_needs(workspace)[0]
 
     assert need.status == "unavailable"
-    assert "not notification" in need.detail
+    assert need.detail == (
+        "Needs a notification webhook, but engineering-alerts is an MCP server."
+    )
 
 
 @pytest.mark.django_db

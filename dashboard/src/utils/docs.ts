@@ -7,6 +7,7 @@ export const DOCS_HOME_URL = `${DOCS_BASE_URL}/overview/`
 export const DocsPage = {
   Tasks: 'tasks',
   MCP: 'mcp',
+  Connections: 'connections',
   RepositoryConfiguration: 'repository-configuration',
   SecurityModel: 'security-model',
   GitHubAccess: 'github-app',

@@ -21,6 +21,13 @@ STATUS_ORDER: dict[str, int] = {
     "denied": 3,
     "ready": 4,
 }
+KIND_NAMES: dict[str, str] = {
+    Connection.Kind.SOURCE: "a repository source",
+    Connection.Kind.MCP: "an MCP server",
+    Connection.Kind.API: "an HTTP API",
+    Connection.Kind.NOTIFICATION: "a notification webhook",
+    Connection.Kind.MODEL: "a model provider",
+}
 
 
 @dataclass
@@ -66,8 +73,8 @@ def connection_problem(
     if connection.kind != kind:
         return (
             "unavailable",
-            f"The {connection.binding_key} connection is a "
-            f"{connection.get_kind_display()} connection, not {kind}.",
+            f"Needs {KIND_NAMES[kind]}, but {connection.binding_key} is "
+            f"{KIND_NAMES[connection.kind]}.",
         )
     if (status := connection.current_status) != Connection.Status.CONNECTED:
         return (

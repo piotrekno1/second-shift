@@ -88,6 +88,9 @@ Check these after you upgrade:
   counts. Find them under **Removed**. ([#707](https://github.com/piotrekno1/second-shift/pull/707), [#244](https://github.com/piotrekno1/second-shift/issues/244))
 - On installs that use SQLite, tool calls running at the same time no longer fail
   with "database is locked". ([#706](https://github.com/piotrekno1/second-shift/pull/706))
+- Connections no longer asks you to approve a job that needs another kind of
+  connection under the same name. It shows the job as blocked and says what to
+  change. ([#716](https://github.com/piotrekno1/second-shift/pull/716))
 
 ## 0.2.0
 
