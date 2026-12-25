@@ -35,7 +35,7 @@ export function ceilingText(ceiling: SpendCeiling): CeilingText {
   if (!ceiling.enforced)
     return {
       text: 'No firm limit',
-      detail: `${LATE_USAGE} Time and tool call limits do.${ceiling.max_usd == null ? '' : ` ${ceiling.model}: ${rates(ceiling)}.`}`,
+      detail: `${LATE_USAGE} Time and tool call limits do.${rates(ceiling) && ` ${ceiling.model}: ${rates(ceiling)}.`}`,
       source: ceiling.model,
     }
   if (ceiling.kind === 'unpriced' || ceiling.max_usd == null)
@@ -69,14 +69,16 @@ export function ceilingSentence(ceiling: SpendCeiling | null | undefined, subjec
 
 /** The Models page line under a provider, whose summary already names the model. */
 export function modelPriceLine(ceiling: SpendCeiling): string {
-  if (ceiling.kind === 'unpriced' || ceiling.max_usd == null)
+  if (ceiling.kind === 'unpriced')
     return ceiling.enforced
       ? 'No known price. Runs are limited by tokens only.'
       : 'No known price. Token and spend limits can’t stop a run early.'
   const prices = rates(ceiling)
   const priced = `${prices.charAt(0).toUpperCase()}${prices.slice(1)}.`
   if (!ceiling.enforced) return `${priced} Token and spend limits can’t stop a run early.`
-  return `${priced} A run can spend up to ${formatCost(ceiling.max_usd)}.`
+  return ceiling.max_usd == null
+    ? priced
+    : `${priced} A run can spend up to ${formatCost(ceiling.max_usd)}.`
 }
 
 /** Why a limit does not apply to a job's runs, or '' when it does. */

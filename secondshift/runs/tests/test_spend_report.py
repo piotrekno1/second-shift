@@ -369,3 +369,33 @@ def test_only_runs_on_a_login_count_as_subscription_runs(job: Job) -> None:
     report = spend_report(job.workspace, NOW)
 
     assert report.subscription_runs == 1
+
+
+def use_codex_key(job: Job) -> Connection:
+    offer_agents()
+    Connection.objects.filter(workspace=job.workspace, kind="model").delete()
+    connection = Connection.objects.create(
+        workspace=job.workspace,
+        provider=Connection.Provider.OPENAI,
+        kind=Connection.Kind.MODEL,
+        display_name="OpenAI",
+        status=Connection.Status.CONNECTED,
+        default_model="gpt-5.4",
+        agent=AgentBackend.CODEX,
+    )
+    choose_execution(job.workspace, model=connection)
+    return connection
+
+
+@pytest.mark.django_db
+def test_a_codex_key_never_promises_a_most_it_can_spend(job: Job) -> None:
+    use_codex_key(job)
+    report = spend_report(job.workspace, NOW)
+    forecast = only_job(report)
+    assert forecast.basis == ForecastBasis.UNCAPPED
+    assert forecast.monthly_usd is None
+    assert (report.at_limits_jobs, report.at_limits_usd) == (0, 0)
+
+    # Recent runs still give an estimate.
+    add_run(job, datetime(2026, 12, 9, 9, tzinfo=UTC), "0.50")
+    assert only_job(spend_report(job.workspace, NOW)).basis == ForecastBasis.RECENT

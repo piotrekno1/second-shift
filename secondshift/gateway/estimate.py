@@ -8,7 +8,7 @@ from statistics import median
 from secondshift.connections.models import Connection
 from secondshift.gateway.dao import RecordedRequest, recent_requests
 from secondshift.gateway.metering import Usage
-from secondshift.gateway.pricing import request_cost
+from secondshift.gateway.pricing import request_cost, whole_run_cost
 
 # How many of the job's newest runs the estimate reads.
 ESTIMATE_RUNS = 10
@@ -45,11 +45,11 @@ def run_cost(
     total = Decimal(0)
     for request in requests:
         same = request.connection_id == connection.pk and request.model == model
-        cost = (
-            request.cost_usd
-            if same and request.cost_usd is not None
-            else request_cost(connection, model, Usage(*request.tokens))
-        )
+        if same and request.cost_usd is not None:
+            cost: Decimal | None = request.cost_usd
+        else:
+            price = whole_run_cost if request.whole_run else request_cost
+            cost = price(connection, model, Usage(*request.tokens))
         if cost is None:
             return None
         total += cost

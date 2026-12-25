@@ -67,6 +67,12 @@ export function forecastText(job: JobForecast): ForecastText {
         detail: 'No priced runs yet, so the total leaves it out',
         warn: true,
       }
+    case 'uncapped':
+      return {
+        text: 'No estimate yet',
+        detail: `${runs} a month. Codex’s spend can’t be capped, so set a limit at the provider`,
+        warn: true,
+      }
     case 'unpriced':
       return { text: 'No known price', detail: `${runs} a month. Only the token limit applies` }
     case 'subscription':

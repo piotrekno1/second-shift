@@ -94,6 +94,7 @@ test('a job without priced runs shows its worst case and needs a look', () => {
   assert.match(limit.detail, /No priced runs yet/)
   assert.equal(forecastText({ ...job, basis: 'subscription' }).text, 'No extra cost')
   assert.equal(forecastText({ ...job, basis: 'unpriced' }).text, 'No known price')
+  assert.equal(forecastText({ ...job, basis: 'uncapped' }).text, 'No estimate yet')
   const idle = { ...job, basis: 'none' as const, spend_usd: 0 }
   assert.equal(forecastText(idle).text, 'No runs expected')
   assert.equal(forecastText(idle).detail, 'No schedule, and no other runs in 30 days')

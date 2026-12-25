@@ -521,7 +521,9 @@ def test_a_key_runs_only_its_vendors_agent(
     codex = create(client, provider="openai", agent="codex", default_model="gpt-5.4")
     assert codex.json()["agent"] == "codex"
     # Codex reports its usage too late for the limits to stop it.
-    assert codex.json()["run_ceiling"]["enforced"] is False
+    ceiling = codex.json()["run_ceiling"]
+    assert (ceiling["enforced"], ceiling["max_usd"]) == (False, None)
+    assert ceiling["output_usd_per_million"] > 0
     plain = create(client, provider="anthropic", default_model="claude-opus-5-5")
     assert plain.json()["agent"] == "pydantic"
     assert plain.json()["run_ceiling"]["enforced"] is True

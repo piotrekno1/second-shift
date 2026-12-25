@@ -28,6 +28,8 @@ class RecordedRequest(NamedTuple):
     model: str
     # What it cost when it ran. None with no known price.
     cost_usd: Decimal | None
+    # An agent's total for the run, not one request.
+    whole_run: bool
     tokens: RequestTokens
 
 
@@ -311,13 +313,24 @@ def recent_requests(
         "connection_id",
         "model",
         "cost_usd",
+        "whole_run",
         "input_tokens",
         "output_tokens",
         "cache_read_tokens",
         "cache_write_tokens",
     )
-    for job_id, run_id, connection_id, model, cost, *tokens in rows.order_by():
+    for (
+        job_id,
+        run_id,
+        connection_id,
+        model,
+        cost,
+        whole_run,
+        *tokens,
+    ) in rows.order_by():
         usage[job_id][run_id].append(
-            RecordedRequest(connection_id, model, cost, RequestTokens(*tokens))
+            RecordedRequest(
+                connection_id, model, cost, whole_run, RequestTokens(*tokens)
+            )
         )
     return usage

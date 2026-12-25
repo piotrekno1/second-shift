@@ -45,11 +45,14 @@ test('a priced model shows the most a run can spend and why', () => {
 })
 
 test('a Codex key shows prices but promises no limit', () => {
-  const codex: SpendCeiling = { ...priced, model: 'gpt-5.4', enforced: false }
+  const codex: SpendCeiling = { ...priced, model: 'gpt-5.4', max_usd: null, enforced: false }
   assert.equal(ceilingText(codex).text, 'No firm limit')
   assert.match(ceilingText(codex).detail, /can’t stop a run early.*gpt-5\.4: \$3\.00 input/)
   assert.match(ceilingSentence(codex), /only when it finishes/)
-  assert.doesNotMatch(modelPriceLine(codex), /up to/)
+  assert.equal(
+    modelPriceLine(codex),
+    '$3.00 input and $15.00 output per million tokens. Token and spend limits can’t stop a run early.',
+  )
   assert.match(modelPriceLine({ ...codex, kind: 'unpriced', max_usd: null }), /^No known price\./)
   assert.match(spendLimitNote(codex), /too late/)
 })

@@ -95,6 +95,7 @@ class SpendCeiling:
     kind: CeilingKind
     model: str
     token_budget: int
+    # None when no price is known, or no limit stops a run partway.
     max_usd: Decimal | None = None
     # Which limit stops the run first.
     limited_by: CeilingLimit | None = None
@@ -112,13 +113,18 @@ def spend_ceiling(
 
     No token costs more than its share of the budget at that rate: cached
     input counts a tenth and costs about a tenth. So the run cannot spend more
-    than this, apart from the request that crosses a limit.
+    than this, apart from the request that crosses a limit. An agent that
+    reports its usage too late can, so its ceiling has prices and no maximum.
     """
     enforced = connection.agent_backend.reports_usage_live
     rates = model_rates(connection, model) if model else None
     if rates is None:
         return SpendCeiling(
             CeilingKind.UNPRICED, model, token_budget, enforced=enforced
+        )
+    if not enforced:
+        return SpendCeiling(
+            CeilingKind.PRICED, model, token_budget, rates=rates, enforced=False
         )
     cap = Decimal(cap_cents) / 100
     dearest = max(rates.input_usd, rates.output_usd)
@@ -131,7 +137,6 @@ def spend_ceiling(
             tokens,
             CeilingLimit.TOKENS,
             rates,
-            enforced,
         )
     return SpendCeiling(
         CeilingKind.PRICED,
@@ -140,18 +145,14 @@ def spend_ceiling(
         cap,
         CeilingLimit.SPEND,
         rates,
-        enforced,
     )
 
 
-def agent_spend_limit(
-    connection: Connection, model: str, cap_cents: int
-) -> SpendLimit | None:
-    """The spend cap and the model's rates, for an agent the gateway doesn't
-    meter. None without a known price.
+def agent_rates(connection: Connection, model: str) -> dict[str, Decimal] | None:
+    """USD per million tokens of each kind, or None without a known price.
 
-    The rates are those below the long-context tiers, because the agent
-    reports a whole run's tokens, not each request's.
+    These are the rates below the long-context tiers, because an agent the
+    gateway doesn't meter reports a whole run's tokens, not each request's.
     """
     sample = RATE_SAMPLE_TOKENS
     # genai-prices counts cache reads and writes inside input_tokens.
@@ -163,10 +164,41 @@ def agent_spend_limit(
             input_tokens=sample, cache_write_tokens=sample
         ),
     }
-    rates: dict[str, float] = {}
+    rates: dict[str, Decimal] = {}
     for name, usage in prices.items():
         price = list_price(connection, model, usage)
         if price is None:
             return None
-        rates[name] = float(price * 1_000_000 / sample)
-    return SpendLimit(max_usd=cap_cents / 100, **rates)
+        rates[name] = price * 1_000_000 / sample
+    return rates
+
+
+def agent_spend_limit(
+    connection: Connection, model: str, cap_cents: int
+) -> SpendLimit | None:
+    """The spend cap and the model's rates, for the agent to stop itself at."""
+    rates = agent_rates(connection, model)
+    if rates is None:
+        return None
+    return SpendLimit(
+        max_usd=cap_cents / 100,
+        input=float(rates["input"]),
+        output=float(rates["output"]),
+        cache_read=float(rates["cache_read"]),
+        cache_write=float(rates["cache_write"]),
+    )
+
+
+def whole_run_cost(
+    connection: Connection, model: str, usage: "Usage"
+) -> Decimal | None:
+    """Price a run whose agent reported only its total, as it was billed."""
+    rates = agent_rates(connection, model)
+    if rates is None:
+        return None
+    return (
+        usage.input_tokens * rates["input"]
+        + usage.output_tokens * rates["output"]
+        + usage.cache_read_tokens * rates["cache_read"]
+        + usage.cache_write_tokens * rates["cache_write"]
+    ) / 1_000_000

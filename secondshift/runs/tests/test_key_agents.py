@@ -13,8 +13,11 @@ from django.utils import timezone
 from secondshift.connections.models import Connection
 from secondshift.connections.tests.factories import MODEL, connect_model
 from secondshift.connections.tests.fixtures import offer_agents
-from secondshift.gateway.dao import spend_per_model
+from secondshift.gateway.dao import RecordedRequest, RequestTokens, spend_per_model
+from secondshift.gateway.estimate import run_cost
+from secondshift.gateway.metering import Usage
 from secondshift.gateway.models import ModelUsage
+from secondshift.gateway.pricing import request_cost, whole_run_cost
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.tests.factories import make_job
@@ -280,3 +283,27 @@ def test_a_queued_run_never_gets_the_key_once_its_owner_chose_the_built_in_agent
     with pytest.raises(RuntimeError, match="no longer runs Claude Code"):
         execute_cli_step(key_run.pk, "run-1", "Read the skill")
     assert sent == []
+
+
+def test_a_whole_run_is_repriced_at_the_rates_it_was_billed_at(key_run: Run) -> None:
+    """Many short calls add up past a long-context tier that none of them reached."""
+    openai = connect_model(
+        key_run.job.workspace,
+        provider="openai",
+        allowed_models=[],
+        default_model="gpt-5.4",
+        metadata={"target": "api.openai.com"},
+    )
+    tokens = RequestTokens(3_000_000, 10_000, 0, 0)
+    usage = Usage(*tokens)
+    billed = whole_run_cost(openai, "gpt-5.4", usage)
+    as_one_request = request_cost(openai, "gpt-5.4", usage)
+    assert billed is not None and as_one_request is not None
+    assert billed < as_one_request
+
+    def cost(whole_run: bool) -> Decimal | None:
+        row = RecordedRequest(None, "another-model", None, whole_run, tokens)
+        return run_cost(openai, "gpt-5.4", [row])
+
+    assert cost(whole_run=True) == billed
+    assert cost(whole_run=False) == as_one_request

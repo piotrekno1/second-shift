@@ -74,6 +74,10 @@ estimate counts tokens instead. Jobs on a subscription login show none.
 **Models** shows each API key's model with its price per million input and
 output tokens, and the most a run can spend at the workspace's limits.
 
+Token and spend limits can't stop a Codex run early, so a Codex key shows prices
+but no maximum. Until a scheduled job has finished runs to go by, **Spend** says
+**No estimate yet**.
+
 A model without a known price shows **No known price**: only its token limit
 applies. A job on a subscription login shows **No extra cost** and the login's
 name, because its runs use the plan's allowance, not dollars. The token, time

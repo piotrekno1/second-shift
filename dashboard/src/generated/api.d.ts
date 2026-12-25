@@ -1577,7 +1577,7 @@ export interface components {
      * ForecastBasis
      * @enum {string}
      */
-    ForecastBasis: 'recent' | 'limit' | 'unpriced' | 'subscription' | 'none'
+    ForecastBasis: 'recent' | 'limit' | 'uncapped' | 'unpriced' | 'subscription' | 'none'
     /** JobForecastSchema */
     JobForecastSchema: {
       /** Job Id */
