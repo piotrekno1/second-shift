@@ -65,6 +65,8 @@ class AgentOutcome(StrEnum):
     SUBAGENT_REFUSED = "subagent_refused"
     AGENT_OUTPUT_LIMIT = "agent_output_limit"
     INVALID_AGENT_OUTPUT = "invalid_agent_output"
+    # The CLI started without the broker's tools.
+    TOOLS_UNAVAILABLE = "tools_unavailable"
     AGENT_FAILED = "agent_failed"
     # The agent's container ended without a result, for example because it ran
     # out of memory or was stopped. The wrapper itself always exits cleanly.
@@ -95,6 +97,9 @@ class Outcome:
     tool_calls: set[str] = field(default_factory=set)
     # The models that answered, the agent's own first.
     models: list[str] = field(default_factory=list)
+    # What the broker's tool names start with, for a run that needs them.
+    # Empty when there is no broker, or the CLI requires its tools itself.
+    broker_tools: str = ""
 
     def add_model(self, name: Any) -> None:
         if (

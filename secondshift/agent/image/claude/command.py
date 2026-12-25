@@ -19,7 +19,8 @@ HOOK = HERE / "subagent_hook.py"
 WORKER_PROMPT = (HERE / "worker_prompt.md").read_text()
 # The broker's name in Claude Code's MCP config, and the tools it serves.
 SERVER = "secondshift"
-BROKER_TOOLS = f"mcp__{SERVER}__*"
+BROKER_TOOL_PREFIX = f"mcp__{SERVER}__"
+BROKER_TOOLS = f"{BROKER_TOOL_PREFIX}*"
 
 
 def subagent_options(limit: int) -> list[str]:

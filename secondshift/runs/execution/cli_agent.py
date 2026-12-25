@@ -34,12 +34,14 @@ FAILURE_SUMMARIES = {
     AgentOutcome.RECONNECT_REQUIRED: "Agent sign-in expired. Reconnect the subscription on Models, then start a new run.",
     AgentOutcome.MODEL_UNAVAILABLE: "The subscription cannot use the model chosen for it. Choose another model on Models, then start a new run.",
     AgentOutcome.SUBAGENT_REFUSED: "The agent ran a sub-agent this run does not allow, so it was stopped.",
+    AgentOutcome.TOOLS_UNAVAILABLE: "The agent could not reach its tools, so it was stopped before it did any work. Start a new run.",
     AgentOutcome.AGENT_STOPPED: "The agent's sandbox stopped before it finished, for example because it ran out of memory or was stopped. Start a new run.",
 }
 FAILURE_KINDS = {
     AgentOutcome.QUOTA_EXHAUSTED: RunFailure.MODEL_PROVIDER,
     AgentOutcome.RECONNECT_REQUIRED: RunFailure.MODEL_PROVIDER,
     AgentOutcome.MODEL_UNAVAILABLE: RunFailure.MODEL_PROVIDER,
+    AgentOutcome.TOOLS_UNAVAILABLE: RunFailure.RUNNER,
     AgentOutcome.AGENT_STOPPED: RunFailure.SANDBOX,
 }
 DEFAULT_FAILURE = "The agent could not finish. Check its login and subscription usage before starting a new run."

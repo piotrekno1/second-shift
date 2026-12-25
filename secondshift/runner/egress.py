@@ -11,6 +11,7 @@ import hashlib
 import ipaddress
 import json
 import shutil
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
@@ -20,7 +21,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 
 from secondshift.agent.image import egress as proxy
-from secondshift.agent.image.egress import PROXY_PORT
+from secondshift.agent.image.egress import PROXY_PORT, STARTED_EVENT
 from secondshift.docker.commands import DockerError
 from secondshift.runner.backends import SandboxHost, get_host
 from secondshift.runner.containers import sandbox_flags
@@ -45,6 +46,9 @@ PROXY_IMAGE = (
 )
 PROXY_MOUNT = "/proxy"
 PROXY_FILE = Path(proxy.__file__)
+# How long a new proxy may take to listen, and how often the runner looks.
+PROXY_START_SECONDS = 15
+PROXY_POLL_SECONDS = 0.1
 
 
 @dataclass(frozen=True)
@@ -244,6 +248,7 @@ def ensure_local_proxy(
             )
             host.output("network", "connect", EGRESS_NETWORK, name)
             host.output("start", name)
+            wait_until_listening(host, name)
         return container_address(host, name, network)
     except DockerError as error:
         raise RunnerProtocolError(
@@ -253,6 +258,21 @@ def ensure_local_proxy(
         raise RunnerProtocolError(
             f"The runner could not start the egress proxy {name}."
         ) from error
+
+
+def wait_until_listening(host: SandboxHost, name: str) -> None:
+    """Return once a new proxy accepts connections.
+
+    `docker start` returns before the program inside listens. An agent that
+    connects in between is refused, and starts without its tools.
+    """
+    deadline = time.monotonic() + PROXY_START_SECONDS
+    while STARTED_EVENT not in host.run("logs", name).stdout:
+        if time.monotonic() >= deadline:
+            # Left running, the next run would use it without this check.
+            host.run("rm", "--force", name)
+            raise RunnerProtocolError(f"The egress proxy {name} did not start.")
+        time.sleep(PROXY_POLL_SECONDS)
 
 
 def container_address(host: SandboxHost, name: str, network: str) -> str:

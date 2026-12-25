@@ -68,6 +68,11 @@ Check these after you upgrade:
 
 ### Fixed
 
+- A Claude Code run whose agent cannot reach its tools now fails and says so.
+  Before, the agent carried on without them and the run could be marked as
+  succeeded. Upgrade the runner to get this.
+- The first agent run after `secondshift up` no longer starts before the agent
+  proxy is ready, which could leave the agent without its tools.
 - A repository added with a personal access token can move to the GitHub App.
   Connect the App and choose **Use the App** next to the repository. Its jobs,
   approvals and settings stay.

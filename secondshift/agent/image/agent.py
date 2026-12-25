@@ -153,6 +153,9 @@ def run(config: AgentConfig) -> dict[str, Any]:
     if subagents := int(config.get("subagents", 0)):
         outcome.max_replies = int(config["max_turns"])
         outcome.max_subagents = subagents
+    if config["backend"] == "claude_code" and config.get("broker_url"):
+        # Codex refuses to start without the broker by itself.
+        outcome.broker_tools = claude.BROKER_TOOL_PREFIX
     process = subprocess.Popen(
         argv,
         stdin=subprocess.PIPE,

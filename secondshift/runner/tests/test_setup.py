@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from secondshift.agent.image.egress import STARTED_EVENT
 from secondshift.runner import setup
 from secondshift.runner.backends import LocalHost
 from secondshift.runner.models import RunnerCommand, RunnerSession
@@ -245,6 +246,7 @@ def test_one_machine_starts_a_proxy_that_allows_only_registries(
             "network inspect": (1, ""),
             "container inspect --format {{.State": (1, ""),
             "container inspect --format {{json": (0, networks),
+            "logs": (0, STARTED_EVENT),
         }
     )
 

@@ -28,6 +28,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 PROXY_PORT = 3128
+# Logged once the proxy listens. The runner waits for it.
+STARTED_EVENT = "egress_started"
 HTTPS_PORT = 443
 # What the subscription CLIs need: Claude Code's API, and Codex's ChatGPT
 # backend and its sign-in refresh. The runner turns off Claude Code's
@@ -302,7 +304,7 @@ async def serve(
             )
         )
     log(
-        "egress_started",
+        STARTED_EVENT,
         port=port,
         hosts=sorted(hosts),
         idle_seconds=idle_seconds,

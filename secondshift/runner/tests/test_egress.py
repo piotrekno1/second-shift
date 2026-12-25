@@ -29,7 +29,9 @@ class FakeDocker:
         for prefix, (code, out) in self.answers.items():
             if " ".join(arguments).startswith(prefix):
                 return subprocess.CompletedProcess(arguments, code, out, "")
-        return subprocess.CompletedProcess(arguments, 0, "", "")
+        # A proxy listens as soon as it starts, unless the table says otherwise.
+        started = '{"event": "egress_started"}' if arguments[0] == "logs" else ""
+        return subprocess.CompletedProcess(arguments, 0, started, "")
 
     def commands(self) -> list[str]:
         return [" ".join(call[:2]) for call in self.calls]
@@ -124,7 +126,26 @@ def test_one_machine_creates_an_internal_network_and_starts_the_proxy(
     copied = local.RUNNER_WORK_ROOT / "proxy" / "egress.py"
     assert copied.read_bytes() == egress.PROXY_FILE.read_bytes()
     assert ("network", "connect", "bridge", PROXY) in fake.calls
-    assert ("start", PROXY) in fake.calls
+    # No agent starts before the proxy listens.
+    start = fake.calls.index(("start", PROXY))
+    assert fake.calls[start + 1] == ("logs", PROXY)
+
+
+def test_a_proxy_that_never_listens_fails_and_is_removed(
+    local: Any, docker: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(egress, "PROXY_START_SECONDS", 0)
+    fake = docker(
+        {
+            "network inspect": (0, "true\n"),
+            "container inspect --format {{.State": (1, ""),
+            "logs": (0, ""),
+        }
+    )
+    with pytest.raises(RunnerProtocolError, match="could not start the egress proxy"):
+        prepare_egress()
+    # The next run must not take it for one that works.
+    assert fake.calls[-1] == ("rm", "--force", PROXY)
 
 
 def test_a_running_proxy_with_the_same_settings_is_reused(
