@@ -22,7 +22,7 @@ SERVER = "secondshift"
 BROKER_TOOL_PREFIX = f"mcp__{SERVER}__"
 BROKER_TOOLS = f"{BROKER_TOOL_PREFIX}*"
 MODEL_TIERS = ("HAIKU", "SONNET", "OPUS")
-# A relayed reply arrives whole, after up to 28 silent minutes. Giving up
+# A relayed reply arrives whole, after up to 25 silent minutes. Giving up
 # sooner, as Claude Code does after 5, sends the request again while the first
 # is still being billed. This is the longest it can wait.
 MODEL_WAIT_MS = str(30 * 60 * 1000)

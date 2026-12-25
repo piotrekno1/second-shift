@@ -23,9 +23,10 @@ MAX_MODEL_ANSWER_BYTES = 16 * 1024 * 1024
 # How long the runner holds the worker's collection open while no call waits.
 COLLECT_WAIT_SECONDS = 5
 # How long the worker gives one model reply, start to end. Everything around it
-# waits longer, so this one ends first: the runner by a minute, then the
-# agent's proxy and the CLIs. Claude Code waits 30 minutes at most.
-MODEL_REPLY_SECONDS = 28 * 60
+# waits longer, so this one ends first: the runner by a minute, then a VM's
+# inbox, the agent's proxy and the CLIs. Claude Code waits 30 minutes at most.
+# The rest is for carrying a large call from a VM, which the runner can't time.
+MODEL_REPLY_SECONDS = 25 * 60
 # What a runner that doesn't relay answers, so the worker stops asking.
 RELAY_OFF = "This runner does not relay agent calls."
 

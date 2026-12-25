@@ -522,3 +522,13 @@ def test_an_agent_can_end_while_it_sends_calls(relay_on: str) -> None:
         sender.result()
     assert not AgentRelay.objects.exists()
     assert not AgentCall.objects.exists()
+
+
+def test_a_path_without_the_gateway_s_prefix_is_no_model_call(relay_on: str) -> None:
+    """A VM's inbox passes any path on. It takes only the full ones for model
+    calls, so the relay must too."""
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        for path in (MESSAGES, f"/gateway/{MESSAGES}", f"gateway/gateway/{MESSAGES}"):
+            answer = relay.accept_call(path, MODEL_TOKEN, CALL, {})
+            assert answer == RelayedAnswer(404, b"")
+    assert not AgentCall.objects.exists()

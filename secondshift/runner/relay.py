@@ -122,8 +122,8 @@ def accept_call(
     """
     model_path = ""
     if path != AGENT_BROKER_PATH:
-        model_path = path.removeprefix(MODEL_PREFIX)
-        if model_path not in MODEL_PATHS:
+        prefix, model_path = path[: len(MODEL_PREFIX)], path[len(MODEL_PREFIX) :]
+        if prefix != MODEL_PREFIX or model_path not in MODEL_PATHS:
             return RelayedAnswer(404, b"")
     if len(body) > call_limit(path):
         return RelayedAnswer(413, b"")

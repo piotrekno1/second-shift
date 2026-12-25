@@ -286,7 +286,7 @@ the model gateway with the worker's own copy of the token, so the gateway checks
 and meters it like any other. Only the paths in `runner_protocol.relay.MODEL_PATHS`
 pass. Four things differ from tool calls:
 
-- The reply goes back whole, once it is complete. The worker gives it 28 minutes.
+- The reply goes back whole, once it is complete. The worker gives it 25 minutes.
   The runner, the CLI and the egress proxy's forward wait a little longer, so
   none of them gives up on a reply that is already being paid for.
 - They run on an event loop of their own, so a long reply never holds up a tool
