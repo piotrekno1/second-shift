@@ -33,6 +33,7 @@ from secondshift.config.env_values import (
     refuse_problems,
 )
 from secondshift.config.logging import logging_config
+from secondshift.config.sqlite import SQLITE_OPTIONS
 from secondshift.runner_protocol.agents import local_agent_broker_url
 from secondshift.runner_protocol.environments import (
     EnvironmentConfigError,
@@ -81,6 +82,8 @@ DATABASES = {
         "CONN_HEALTH_CHECKS": True,
     }
 }
+if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
+    DATABASES["default"]["OPTIONS"] = SQLITE_OPTIONS
 
 # One person's machine: dev or local mode, not a server.
 SINGLE_HOST = os.environ.get(ENVIRONMENT_VAR) in {Environment.DEV, Environment.LOCAL}

@@ -307,20 +307,31 @@ def test_debug_is_independent_in_dev_and_refused_in_production(
     assert "SECONDSHIFT_DEBUG must be off" in production.stderr
 
 
-def test_sqlite_waits_for_writers_instead_of_failing(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("module", "database"),
+    [
+        ("secondshift.config.settings.dev", "SECONDSHIFT_DATABASE_URL"),
+        ("secondshift.config.settings.runner", "SECONDSHIFT_RUNNER_DATABASE_URL"),
+    ],
+)
+def test_sqlite_waits_for_writers_instead_of_failing(
+    tmp_path: Path, module: str, database: str
+) -> None:
     script = "print(s.DATABASES['default'].get('OPTIONS'))"
+    runner = {
+        "SECONDSHIFT_RUNNER_SERVICE_TOKEN": "t" * 32,
+        "SECONDSHIFT_SANDBOX_PYTHON": "python:3.13-slim",
+        "SECONDSHIFT_SANDBOX_DEFAULT": "python",
+    }
     sqlite = load_settings(
-        "secondshift.config.settings.dev",
-        tmp_path,
-        script=script,
-        SECONDSHIFT_ENV="dev",
+        module, tmp_path, script=script, SECONDSHIFT_ENV="dev", **runner
     )
     postgres = load_settings(
-        "secondshift.config.settings.dev",
+        module,
         tmp_path,
         script=script,
         SECONDSHIFT_ENV="dev",
-        SECONDSHIFT_DATABASE_URL="postgres://user:pass@db:5432/app",
+        **{**runner, database: "postgres://user:pass@db:5432/app"},
     )
 
     assert "journal_mode=WAL" in sqlite.stdout
