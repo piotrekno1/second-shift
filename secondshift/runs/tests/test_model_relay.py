@@ -140,7 +140,7 @@ def test_a_reply_is_kept_and_paid_for_once_however_long_the_runner_is_away(
     runner = Runner(failures=20)
 
     with model_calls(runner, "run-1", TOKEN) as calls:  # type: ignore[arg-type]
-        calls.submit(CALL)
+        calls.submit(CALL, 0)
         # The runner must not hand the call out again meanwhile.
         assert calls.held() == ["call-1"]
         assert runner.done.wait(5)
@@ -170,7 +170,7 @@ def test_replies_still_on_their_way_end_with_the_agent(
 
     with model_calls(runner, "run-1", TOKEN) as calls:  # type: ignore[arg-type]
         for number in ("a", "b"):
-            calls.submit(RelayedCall(number, b"{}", CALL.model_path))
+            calls.submit(RelayedCall(number, b"{}", CALL.model_path), 0)
         # Both are waiting at once.
         waiting.wait(5)
         assert sorted(calls.held()) == ["a", "b"]
@@ -276,3 +276,33 @@ def test_model_calls_end_before_a_tool_that_is_still_running(
     agent_relay.relay_thread(lambda: runner, "run-1", None, stop, TOKEN)  # type: ignore[arg-type,return-value]
 
     assert runner.answers == [("tool-1", RelayedAnswer(200, b""))]
+
+
+def test_a_call_that_cannot_be_sent_gets_one_final_error() -> None:
+    # HTTP headers are ASCII, and an agent may send anything.
+    call = replace(CALL, headers={"accept": "caf\u00e9\u4e2d"})
+    runner = Runner()
+
+    with model_calls(runner, "run-1", TOKEN) as calls:  # type: ignore[arg-type]
+        calls.submit(call, 0)
+        assert runner.done.wait(5)
+
+    final = {"x-should-retry": "false"}
+    assert runner.answers == [("call-1", RelayedAnswer(500, b"", final))]
+
+
+def test_time_spent_collecting_a_call_counts(monkeypatch: pytest.MonkeyPatch) -> None:
+    left: list[float] = []
+
+    async def reply(http: Any, token: str, call: RelayedCall) -> RelayedAnswer:
+        left.append(call.reply_seconds)
+        return RelayedAnswer(200, b"")
+
+    monkeypatch.setattr(model_relay, "gateway_answer", reply)
+    runner = Runner()
+
+    with model_calls(runner, "run-1", TOKEN) as calls:  # type: ignore[arg-type]
+        calls.submit(replace(CALL, reply_seconds=100), 40)
+        assert runner.done.wait(5)
+
+    assert left == [60]

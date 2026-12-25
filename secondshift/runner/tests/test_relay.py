@@ -467,3 +467,21 @@ def test_calls_that_arrive_together_stay_within_the_limit(relay_on: str) -> None
         accepted = list(pool.map(submit, range(64)))
 
     assert sum(accepted) == relay.MAX_UNANSWERED_CALLS
+
+
+def test_only_a_model_answer_may_be_larger_than_a_tool_s(
+    relay_on: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(relay, "MAX_ANSWER_BYTES", 10)
+    large = RelayedAnswer(200, b"x" * 11)
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        tool, model = (
+            submit_call(BROKER_TOKEN, CALL),
+            submit_call(MODEL_TOKEN, CALL, MESSAGES),
+        )
+        assert tool and model
+        collect_calls("run-1", wait=0)
+
+        with pytest.raises(ValueError, match="too large"):
+            answer_call("run-1", tool, large)
+        assert answer_call("run-1", model, large) is True

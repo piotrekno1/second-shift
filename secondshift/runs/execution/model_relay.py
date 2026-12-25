@@ -14,6 +14,7 @@ import logging
 from collections.abc import Iterator
 from concurrent.futures import Future
 from contextlib import contextmanager
+from dataclasses import replace
 
 import anyio
 import anyio.to_thread
@@ -33,7 +34,6 @@ from secondshift.runner_protocol.relay import (
     RelayedCall,
     only,
 )
-from secondshift.runner_protocol.sessions import RunnerProtocolError
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +107,9 @@ class ModelCalls:
         """The calls the runner should not hand out again."""
         return list(self.answering.copy())
 
-    def submit(self, call: RelayedCall) -> None:
+    def submit(self, call: RelayedCall, collected_in: float) -> None:
+        """Answer the call. Collecting it took this many seconds of its time."""
+        call = replace(call, reply_seconds=call.reply_seconds - collected_in)
         task = self.portal.start_task_soon(self.answer, call)
         self.answering[call.id] = task
         task.add_done_callback(lambda _: self.answering.pop(call.id, None))
@@ -118,9 +120,12 @@ class ModelCalls:
 
     async def answer(self, call: RelayedCall) -> None:
         try:
-            await self.send(call.id, await gateway_answer(self.http, self.token, call))
+            answer = await gateway_answer(self.http, self.token, call)
         except Exception:
-            logger.exception("answering model call %s failed", call.id)
+            # Without an answer, the runner would hand the call out again.
+            logger.exception("model call %s failed", call.id)
+            answer = RelayedAnswer(500, b"", NO_RETRY)
+        await self.send(call.id, answer)
 
     async def send(self, call_id: str, answer: RelayedAnswer) -> None:
         """Keep trying until the runner takes the answer, or the agent ends.
@@ -135,7 +140,7 @@ class ModelCalls:
                     self.client.answer_agent_call, self.session_id, call_id, answer
                 )
                 return
-            except RunnerProtocolError as error:
+            except Exception as error:
                 logger.warning("could not answer model call %s: %s", call_id, error)
                 await anyio.sleep(wait)
                 wait = min(wait * 2, SEND_RETRY_MAX_SECONDS)

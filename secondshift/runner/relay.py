@@ -21,6 +21,7 @@ from secondshift.runner import dao
 from secondshift.runner.backends import hosts_class
 from secondshift.runner_protocol.agents import AGENT_BROKER_PATH
 from secondshift.runner_protocol.relay import (
+    MAX_ANSWER_BYTES,
     MAX_CALL_BYTES,
     MAX_MODEL_CALL_BYTES,
     MODEL_ANSWER_HEADERS,
@@ -229,5 +230,7 @@ def reply_seconds(asked_at: datetime) -> float:
 
 
 def answer_call(session_id: str, call_id: UUID, answer: RelayedAnswer) -> bool:
+    if len(answer.body) > MAX_ANSWER_BYTES and not dao.is_model_call(call_id):
+        raise ValueError("The answer is too large.")
     headers = only(MODEL_ANSWER_HEADERS, answer.headers)
     return dao.set_call_answer(session_id, call_id, answer.status, answer.body, headers)

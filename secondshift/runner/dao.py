@@ -144,6 +144,10 @@ def add_call(
     )
 
 
+def is_model_call(call_id: UUID) -> bool:
+    return AgentCall.objects.filter(pk=call_id).exclude(model_path="").exists()
+
+
 def call_answered(call_id: UUID) -> bool | None:
     """Whether the call has its answer. None when it is gone.
 

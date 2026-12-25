@@ -10,6 +10,7 @@ into the control plane.
 import json
 import logging
 import threading
+import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
@@ -74,6 +75,7 @@ def relay_calls(
     with others. `models` answers the model calls of a run on an API key.
     """
     while not stop.is_set():
+        started = time.monotonic()
         try:
             calls = client.agent_calls(session_id, models.held() if models else None)
         except RunnerProtocolError as error:
@@ -90,7 +92,7 @@ def relay_calls(
         for call in calls:
             if call.model_path:
                 if models:
-                    models.submit(call)
+                    models.submit(call, time.monotonic() - started)
                 continue
             submit(lambda call=call: answer_call(client, session_id, lease, call))
 
