@@ -39,6 +39,7 @@ from secondshift.config.constants import (
 from secondshift.config.env_values import env_choice, env_int, env_secret
 from secondshift.config.first_run import write_generated_env
 from secondshift.config.logging import logging_config
+from secondshift.config.sqlite import SQLITE_OPTIONS
 from secondshift.config.static_storage import immutable_static_file
 from secondshift.runner_protocol.agents import local_agent_broker_url
 
@@ -208,14 +209,7 @@ if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
     # Dispatch holds an application write lock while DBOS writes through a
     # separate connection. SQLite needs separate files to avoid self-deadlock.
     DEFAULT_WORKFLOW_DATABASE_URL = f"sqlite:///{DATA_DIR / 'workflows.sqlite3'}"
-    # Web, gateway and worker share one file. WAL lets reads run during a
-    # write, IMMEDIATE transactions and a timeout make writers wait their turn
-    # instead of failing with "database is locked".
-    DATABASES["default"]["OPTIONS"] = {
-        "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
-        "transaction_mode": "IMMEDIATE",
-        "timeout": 20,
-    }
+    DATABASES["default"]["OPTIONS"] = SQLITE_OPTIONS
 elif SERVICE in ASGI_SERVICES:
     # Each request takes a connection from the pool and returns it when the
     # request ends, so ASGI services reuse connections without keeping them
