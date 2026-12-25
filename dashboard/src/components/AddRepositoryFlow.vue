@@ -242,8 +242,9 @@ function chooseDirectory(path: string): void {
           <div>
             <strong>GitHub App <span class="mcp-flag ok">Recommended</span></strong
             ><span
-              >Create one for this server. GitHub opens with everything filled in. Without an
-              organization, it belongs to your own account.
+              >Create one for this server. GitHub opens with everything filled in. It belongs to
+              your own account, or to the organization you enter, and can only be installed there
+              unless you make it public.
               <DocsLink :page="DocsPage.GitHubAccess" section="create-the-app"
                 >How it works</DocsLink
               ></span
