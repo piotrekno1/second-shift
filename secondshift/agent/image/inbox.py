@@ -29,7 +29,7 @@ MAX_MODEL_CALL_BYTES = 32 * 1024 * 1024
 MAX_WAITING_CALLS = 32
 # The runner answers sooner, even when the worker doesn't.
 ANSWER_WAIT_SECONDS = 30 * 60
-BROKER_PATH = "/gateway/agent/mcp"
+# Where model calls go. Any other path gets the smaller limit.
 MODEL_PATHS = ("/gateway/anthropic/", "/gateway/openai/")
 CHUNK_LINE_LIMIT = 1024
 

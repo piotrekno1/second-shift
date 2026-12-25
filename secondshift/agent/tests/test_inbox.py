@@ -64,7 +64,9 @@ def answer_when_asked(box: Inbox, output: Lines, status: int, body: bytes) -> No
 def test_limits_match_the_relay() -> None:
     assert inbox.MAX_CALL_BYTES == relay.MAX_CALL_BYTES
     assert inbox.MAX_MODEL_CALL_BYTES == relay.MAX_MODEL_CALL_BYTES
-    assert f"/{AGENT_BROKER_PATH}" == inbox.BROKER_PATH
+    assert not f"/{AGENT_BROKER_PATH}".startswith(inbox.MODEL_PATHS)
+    for path in relay.MODEL_PATHS:
+        assert f"/{relay.MODEL_PREFIX}{path}".startswith(inbox.MODEL_PATHS)
     # The runner limits each kind, and answers before the inbox gives up.
     assert inbox.MAX_WAITING_CALLS == 2 * runner_relay.MAX_UNANSWERED_CALLS
     assert inbox.ANSWER_WAIT_SECONDS > runner_relay.MODEL_ANSWER_WAIT_SECONDS
@@ -139,4 +141,4 @@ def test_too_many_waiting_calls_are_refused() -> None:
     box = Inbox(Lines())
     for number in range(inbox.MAX_WAITING_CALLS):
         box.waiting[number] = (threading.Event(), [])
-    assert box.ask(inbox.BROKER_PATH, "token", {}, b"{}") == (429, b"", {})
+    assert box.ask("/gateway/agent/mcp", "token", {}, b"{}") == (429, b"", {})

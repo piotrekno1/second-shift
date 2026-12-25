@@ -279,6 +279,24 @@ answer back.
 A runner without the relay answers the first collection with 404, and the
 thread ends. Nothing calls into the control plane.
 
+The relay can also carry model calls, for an agent that runs on an API key
+instead of a login. No job can choose that yet. The agent gets the run's gateway
+token, and the runner keeps only its hash. `runs.execution.model_relay` sends each call to
+the model gateway with the worker's own copy of the token, so the gateway checks
+and meters it like any other. Only the paths in `runner_protocol.relay.MODEL_PATHS`
+pass. Four things differ from tool calls:
+
+- The reply goes back whole, once it is complete. The worker gives it 28 minutes.
+  The runner, the CLI and the egress proxy's forward wait a little longer, so
+  none of them gives up on a reply that is already being paid for.
+- They run on an event loop of their own, so a long reply never holds up a tool
+  call. When the agent ends, the ones left are cancelled.
+- A call lost between the runner and the worker is handed out again. A tool call
+  never is, because the tool may have run.
+- A call may be 32 MiB, as at the gateway, and a reply 16 MiB.
+
+`/v1/environments` answers `agent_api_keys` when a runner supports this.
+
 The runs app has three internal packages:
 
 - `execution`: agent construction, workspace and external tools, budget and
