@@ -73,10 +73,8 @@ def connection_problem(
     if connection.kind != kind:
         return (
             "unavailable",
-            f"The manifest asks for {KIND_NAMES[kind]} named "
-            f"{connection.binding_key}, but {connection.display_name} already uses "
-            f"that name and is {KIND_NAMES[connection.kind]}. Use another name in "
-            "the manifest, or replace the connection.",
+            f"Needs {KIND_NAMES[kind]}, but {connection.binding_key} is "
+            f"{KIND_NAMES[connection.kind]}.",
         )
     if (status := connection.current_status) != Connection.Status.CONNECTED:
         return (

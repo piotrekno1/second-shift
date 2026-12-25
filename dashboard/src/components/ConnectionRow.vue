@@ -364,7 +364,16 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
       >
     </p>
     <p v-if="unmet && !failedCall && !failedCheck && !notice" class="need-notice warning">
-      <AppIcon name="alert-outline" /> {{ unmet.detail }}
+      <AppIcon name="alert-outline" />
+      <span
+        >{{ unmet.detail }}
+        <DocsLink
+          v-if="unmet.kind !== connection.kind"
+          :page="DocsPage.Connections"
+          section="same-name-different-kind"
+          >How to fix</DocsLink
+        ></span
+      >
     </p>
     <p
       v-if="failedCall && !notice"

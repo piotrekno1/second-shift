@@ -23,8 +23,7 @@ requires:
 ```
 
 A connection serves one binding. Connect each name once and every job that
-asks for it is covered. Jobs that share a name must ask for the same kind of
-connection: an HTTP API and an MCP server need different names. Bindings that jobs ask for but nothing serves yet are
+asks for it is covered. Bindings that jobs ask for but nothing serves yet are
 listed under **Not connected**, with what each job needs. The manifest side is in
 [MCP and API declarations](repository-configuration.md#mcp-and-api-declarations).
 
@@ -46,6 +45,17 @@ webhook delivery, or a run's call.
 
 Whether a job then needs an owner's approval is set on each connection. See
 [require approval for each job](services.md#require-approval-for-each-job).
+
+### Same name, different kind
+
+A name belongs to one connection, so it cannot be both an MCP server and an HTTP
+API. When a job needs an HTTP API called `github` but `github` is an MCP server,
+the job is blocked. Either:
+
+- Give the binding another name in `.secondshift.yaml`, such as `github-api`, and
+  add a connection with that name.
+- Disconnect and delete the existing connection, if no other job uses it, and
+  add the kind the job needs.
 
 ## What you can connect
 

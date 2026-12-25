@@ -152,8 +152,7 @@ export const otherKindNeeds: CapabilityNeed[] = [
     ...approvedNeeds[0]!,
     kind: 'api',
     status: 'unavailable',
-    detail:
-      'The manifest asks for an HTTP API named sentry, but Sentry already uses that name and is an MCP server. Use another name in the manifest, or replace the connection.',
+    detail: 'Needs an HTTP API, but sentry is an MCP server.',
     jobs: [{ ...approvedNeeds[0]!.jobs[0]!, grant_status: 'unconfigured' }],
   },
 ]
