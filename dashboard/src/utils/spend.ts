@@ -110,7 +110,9 @@ function highest(estimate: SpendEstimate, amount: string, limit: string | null):
 
 /** What the next run is likely to cost, from the job's recent runs. */
 export function estimateText(estimate: SpendEstimate, ceiling?: SpendCeiling | null): EstimateText {
-  const budget = ceiling?.token_budget
+  // Limits that can't stop a run early are no reason to warn about them.
+  const limits = ceiling?.enforced ? ceiling : null
+  const budget = limits?.token_budget
   if (estimate.typical_usd == null || estimate.highest_usd == null) {
     const limit =
       budget && estimate.highest_tokens >= budget ? `${formatTokens(budget)} token limit` : null
@@ -121,7 +123,7 @@ export function estimateText(estimate: SpendEstimate, ceiling?: SpendCeiling | n
       reachesLimit: Boolean(limit),
     }
   }
-  const most = ceiling?.max_usd
+  const most = limits?.max_usd
   const limit = most != null && estimate.highest_usd >= most ? `${formatCost(most)} limit` : null
   const stop = limit
     ? ` At today's prices the highest cost ${formatCost(estimate.highest_usd)}, so the limit would stop a run like it.`

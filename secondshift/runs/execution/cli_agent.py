@@ -188,6 +188,12 @@ def run_access(run: Run) -> LoginAccess | KeyAccess:
     if plan.execution.uses_login or plan.model is None:
         return LoginAccess(run_connection(run), plan.execution.model)
     connection = run_model_key(run)
+    if connection.agent_backend != plan.execution.backend:
+        # Its owner may have replaced the key, and was told it stays on the server.
+        raise AgentAccessError(
+            f"{connection.display_name} no longer runs "
+            f"{plan.execution.backend.product}. Start a new run."
+        )
     model = plan.model.default_model
     cap = plan.agent.limits.max_spend_cents or 0
     return KeyAccess(connection, model, agent_spend_limit(connection, model, cap))

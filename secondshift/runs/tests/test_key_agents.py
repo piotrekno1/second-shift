@@ -239,3 +239,13 @@ def test_the_plan_names_the_agent_and_needs_a_runner_for_it(
     plan = build_execution_plan(Job.objects.get(pk=key_run.job_id))
     assert not plan.ready
     assert "Claude Code is not set up on this server" in plan.execution.problem
+
+
+def test_a_queued_run_never_gets_the_key_once_its_owner_chose_the_built_in_agent(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent = answer(monkeypatch, {"report": "Done", "succeeded": True})
+    Connection.objects.filter(pk=key_run.plan.model.connection_id).update(agent="")
+    with pytest.raises(RuntimeError, match="no longer runs Claude Code"):
+        execute_cli_step(key_run.pk, "run-1", "Read the skill")
+    assert sent == []

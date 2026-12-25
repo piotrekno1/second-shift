@@ -128,3 +128,13 @@ test('one run gives no range, and an unpriced model counts tokens', () => {
   )
   assert.equal(estimateSentence(unpriced), '')
 })
+
+test('an estimate never warns about a limit that cannot stop the run', () => {
+  const codex: SpendCeiling = { ...priced, enforced: false }
+  const dear = estimateText({ ...estimate, highest_usd: 2.54 }, codex)
+  assert.equal(dear.reachesLimit, false)
+  assert.equal(dear.range, 'Highest $2.54 of 8 runs')
+  assert.doesNotMatch(dear.detail, /would stop/)
+  const tokens = { ...estimate, typical_usd: null, highest_usd: null, highest_tokens: 9_000_000 }
+  assert.equal(estimateText(tokens, codex).reachesLimit, false)
+})

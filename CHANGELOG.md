@@ -15,6 +15,7 @@ also hold the notes for alphas, betas and release candidates.
   run, so use a separate key with a spend limit set at the provider. Codex
   reports usage only when it finishes, so token and spend limits can't stop it
   early. Upgrade the runner together with the control plane.
+  ([#724](https://github.com/piotrekno1/second-shift/pull/724))
 - Start jobs from GitHub App pull request events. The run gets the pull
   request's title, description, diff and changed files. Configure the App
   webhook and name the trigger in the job. Upgrade the runner together with
