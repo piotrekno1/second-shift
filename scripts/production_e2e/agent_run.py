@@ -21,6 +21,7 @@ from secondshift.connections.execution import choose_execution
 from secondshift.jobs.models import Job
 from secondshift.runs.artifacts import read_text
 from secondshift.runs.constants import RunStart
+from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run
 from secondshift.runs.runners import agents_offered
 from secondshift.runs.services import start_run
@@ -52,7 +53,9 @@ def main() -> None:
     )
     try:
         choose_execution(workspace, login=login)
-        run = start_run(job, RunStart.WEBHOOK, b"production-agent-payload-probe")
+        run = start_run(
+            job, RunStart.WEBHOOK, RunRequest(b"production-agent-payload-probe")
+        )
         deadline = time.monotonic() + 120
         while time.monotonic() < deadline:
             run.refresh_from_db()

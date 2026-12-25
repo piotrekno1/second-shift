@@ -42,20 +42,11 @@ jobs:
             echo "tag=$tag"
             echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:${tag#v}"
           } >> "$GITHUB_OUTPUT"
-      # The release's own Compose file and guide, with this commit's test.
+      # The release's own Compose file, guide and test, so they match the image.
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           ref: ${{ steps.release.outputs.tag }}
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-          path: .harness
-      - name: Use this commit's test
-        run: |
-          rm -rf scripts/production_e2e
-          cp -R .harness/scripts/production_e2e scripts/
-          rm -rf .harness
       - name: Test the published image
         env:
           IMAGE: ${{ steps.release.outputs.image }}

@@ -271,6 +271,11 @@ def import_repository(client: Client, connection_id: int) -> dict:
         repository["full_name"] == "acme/e2e-fixture" and repository["job_count"] == 2,
         repository,
     )
+    # Releases up to 0.2.0 start a repository paused.
+    if not repository["enabled"]:
+        client.json(
+            "POST", f"/api/repositories/{repository['id']}/enabled", {"enabled": True}
+        )
     return repository
 
 
@@ -398,7 +403,6 @@ def first(link: str) -> None:
     api_key = f"e2e-key-{secrets.token_hex(12)}"
     webhook_id = connect_services(client, api_key)
     jobs = approve_jobs(client, webhook_id)
-    check("repository starts active", repository["enabled"], repository["enabled"])
 
     report = check_report(client, jobs["smoke-report"], "smoke-000000000000", head)
     failure = run_job(client, jobs["smoke-failure"])

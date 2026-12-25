@@ -21,8 +21,8 @@ It ends with the images it tested, their digests, and `Passed.`
 ## In CI
 
 `.github/workflows/production-smoke.yml` runs `--image` on a GitHub-hosted
-runner. It checks out the release's own Compose file and guide, with the test
-from the workflow's commit on top. It runs:
+runner. It checks out the release, so its own Compose file, guide and test match
+the image. A fix to the test reaches this workflow with the next release. It runs:
 
 - after `release.yml` publishes a release image,
 - weekly against the newest release,

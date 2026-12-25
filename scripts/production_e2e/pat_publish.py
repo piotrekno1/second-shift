@@ -15,7 +15,7 @@ django.setup()
 
 from django.utils import timezone
 
-from secondshift.github.app import configured
+from secondshift.connections.github_app import configured
 from secondshift.repositories.models import Repository
 from secondshift.repositories.pull_requests import (
     DraftPullRequest,
