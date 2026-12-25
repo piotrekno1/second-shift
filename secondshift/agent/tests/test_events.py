@@ -457,3 +457,67 @@ def test_a_codex_login_that_cannot_refresh_needs_a_reconnect(
 )
 def test_a_model_the_plan_cannot_use_is_not_blamed_on_the_sign_in(error: str) -> None:
     assert agent.failure_reason(error) == "model_unavailable"
+
+
+@pytest.mark.parametrize(
+    ("start", "reason"),
+    [
+        ({"tools": ["mcp__secondshift__run_command"]}, "completed"),
+        ({"tools": []}, "tools_unavailable"),
+        # Connected, but listing the tools failed.
+        (
+            {
+                "tools": ["Agent"],
+                "mcp_servers": [{"name": "secondshift", "status": "connected"}],
+            },
+            "tools_unavailable",
+        ),
+        ({}, "tools_unavailable"),
+    ],
+)
+@pytest.mark.parametrize("broker", [True, False])
+def test_claude_code_stops_when_it_starts_without_the_brokers_tools(
+    monkeypatch: pytest.MonkeyPatch, start: dict[str, Any], reason: str, broker: bool
+) -> None:
+    events = [
+        {"type": "system", "subtype": "init", **start},
+        {"type": "result", "result": "Done", "is_error": False},
+    ]
+    script = f"import json\nfor event in {events!r}:\n    print(json.dumps(event))\n"
+    monkeypatch.setitem(
+        agent.BACKENDS,
+        "claude_code",
+        (
+            sys.executable,
+            lambda config: ([sys.executable, "-c", script], {}),
+            claude_events.read,
+        ),
+    )
+    monkeypatch.setattr(agent, "progress_for", lambda config: None)
+    config: dict[str, Any] = {
+        "backend": "claude_code",
+        "prompt": "Audit",
+        "token_budget": 1000,
+    }
+    if broker:
+        config["broker_url"] = "http://broker"
+
+    finished = agent.run(config)
+
+    # A login check has no broker, and so no tools.
+    assert finished["reason"] == (reason if broker else "completed")
+    assert finished["report"] == ("Done" if finished["succeeded"] else "")
+
+
+def test_success_without_a_tool_list_is_not_trusted() -> None:
+    outcome = outcomes.Outcome(broker_tools="mcp__secondshift__")
+    claude_events.read({"type": "result", "result": "Done", "is_error": False}, outcome)
+    # Not tools_unavailable, which says it was stopped at the start.
+    assert agent.result(outcome, 0)["reason"] == "invalid_agent_output"
+
+    # A CLI that failed before it started keeps its own reason.
+    outcome = outcomes.Outcome(broker_tools="mcp__secondshift__")
+    claude_events.read(
+        {"type": "result", "result": "401 Unauthorized", "is_error": True}, outcome
+    )
+    assert agent.result(outcome, 1)["reason"] == "reconnect_required"

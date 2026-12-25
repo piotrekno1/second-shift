@@ -225,6 +225,8 @@ deadline, that the login is still connected, and that its owner is still a
 workspace owner. Each tool call must be in the run's frozen plan and counts
 against its tool call budget. A call the agent sends twice runs twice.
 
+An agent that starts without the broker's tools is stopped, and its run fails.
+
 An agent run is never restarted automatically after a worker or runner failure,
 because it may already have changed external services. Start a new run to retry.
 

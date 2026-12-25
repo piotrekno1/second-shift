@@ -124,7 +124,39 @@ def test_one_machine_creates_an_internal_network_and_starts_the_proxy(
     copied = local.RUNNER_WORK_ROOT / "proxy" / "egress.py"
     assert copied.read_bytes() == egress.PROXY_FILE.read_bytes()
     assert ("network", "connect", "bridge", PROXY) in fake.calls
-    assert ("start", PROXY) in fake.calls
+    # No agent starts before the proxy listens.
+    start = fake.calls.index(("start", PROXY))
+    wait = ("exec", PROXY, "python3", "/proxy/egress.py", "--wait")
+    assert fake.calls[start + 1] == wait
+
+
+@pytest.mark.parametrize(
+    ("running", "code", "removed"),
+    [
+        # Nothing listens: the next run must not take it for one that works.
+        (False, egress.NOT_LISTENING, True),
+        (True, egress.NOT_LISTENING, True),
+        # Docker failed. Other runs may be using a proxy that was running.
+        (False, 126, True),
+        (True, 126, False),
+    ],
+)
+def test_a_proxy_that_does_not_answer_fails_the_run(
+    local: Any, docker: Any, running: bool, code: int, removed: bool
+) -> None:
+    command = egress.local_proxy_command("host.docker.internal", 8001)
+    state = f"true {egress.config_hash(command)}\n"
+    fake = docker(
+        {
+            "network inspect": (0, "true\n"),
+            "container inspect --format {{.State": (0, state) if running else (1, ""),
+            "exec": (code, ""),
+        }
+    )
+    with pytest.raises(RunnerProtocolError, match="could not start the egress proxy"):
+        prepare_egress()
+    after = fake.calls[[call[0] for call in fake.calls].index("exec") + 1 :]
+    assert after == ([("rm", "--force", PROXY)] if removed else [])
 
 
 def test_a_running_proxy_with_the_same_settings_is_reused(
@@ -141,6 +173,7 @@ def test_a_running_proxy_with_the_same_settings_is_reused(
     )
     prepare_egress()
     assert "create" not in [call[0] for call in fake.calls]
+    assert ("exec", PROXY, "python3", "/proxy/egress.py", "--wait") in fake.calls
 
 
 def test_a_proxy_from_another_image_is_replaced(local: Any, docker: Any) -> None:

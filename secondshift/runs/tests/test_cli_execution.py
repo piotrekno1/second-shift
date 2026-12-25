@@ -119,6 +119,7 @@ def test_cli_run_explains_a_stopped_sandbox_without_blaming_the_login(
         ("token_budget_exhausted", RunFailure.BUDGET, "Budget used up: Stopped at"),
         ("turn_budget_exhausted", RunFailure.BUDGET, "Budget used up: Stopped at"),
         ("quota_exhausted", RunFailure.MODEL_PROVIDER, "Subscription usage"),
+        ("tools_unavailable", RunFailure.RUNNER, "The agent started without its"),
     ],
 )
 def test_cli_run_records_the_same_failure_as_the_built_in_agent(

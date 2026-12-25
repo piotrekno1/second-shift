@@ -115,35 +115,45 @@ def read_handbacks(event: dict[str, Any], outcome: Outcome) -> None:
             used["finished"] = 1
 
 
-def read(event: dict[str, Any], outcome: Outcome) -> None:
-    """Claude Code reports usage on each reply, sub-agents' replies included.
+def read_start(event: dict[str, Any], outcome: Outcome) -> None:
+    """Stop a run that starts without the broker's tools.
 
-    Adding them up as they arrive lets the budget stop the CLI mid-run. One
-    reply can arrive as several events, so each message ID counts once, at its
-    largest. Replies report output tokens before they finish, so this total
-    runs a little low. The result's usage leaves out sub-agents, and its
-    per-model usage includes them, so the run keeps the largest of each count.
+    Claude Code goes on without a server it could not reach, and the model
+    then reports on work it could not do. A broker always offers a tool. The
+    tools are checked, not the server's status, because that says connected
+    even when listing the tools failed.
     """
-    if event.get("type") == "assistant":
-        message = event.get("message") or {}
-        message_id = message.get("id")
-        if not isinstance(message_id, str):
-            return
-        new = message_id not in outcome.replies
-        outcome.add_model(message.get("model"))
-        usage = numbers(message.get("usage") or {})
-        earlier = outcome.replies.get(message_id, {})
-        outcome.replies[message_id] = {
-            key: max(usage.get(key, 0), earlier.get(key, 0)) for key in TOKEN_KEYS
-        }
-        outcome.usage = reply_totals(outcome.replies)
-        read_subagents(event, message, new, outcome)
+    if not outcome.broker_tools:
         return
-    if event.get("type") == "user":
-        read_handbacks(event, outcome)
+    tools = event.get("tools")
+    if any(
+        isinstance(name, str) and name.startswith(outcome.broker_tools)
+        for name in (tools if isinstance(tools, list) else ())
+    ):
+        outcome.broker_tools = ""
+    else:
+        outcome.reason = AgentOutcome.TOOLS_UNAVAILABLE
+
+
+def read_reply(event: dict[str, Any], outcome: Outcome) -> None:
+    """Count one model reply, the agent's own or a sub-agent's."""
+    message = event.get("message") or {}
+    message_id = message.get("id")
+    if not isinstance(message_id, str):
         return
-    if event.get("type") != "result":
-        return
+    new = message_id not in outcome.replies
+    outcome.add_model(message.get("model"))
+    usage = numbers(message.get("usage") or {})
+    earlier = outcome.replies.get(message_id, {})
+    outcome.replies[message_id] = {
+        key: max(usage.get(key, 0), earlier.get(key, 0)) for key in TOKEN_KEYS
+    }
+    outcome.usage = reply_totals(outcome.replies)
+    read_subagents(event, message, new, outcome)
+
+
+def read_result(event: dict[str, Any], outcome: Outcome) -> None:
+    """The run's end: its final counts, and its report or its error."""
     final = numbers(event.get("usage") or {})
     for totals in (
         reply_totals(outcome.replies),
@@ -161,6 +171,30 @@ def read(event: dict[str, Any], outcome: Outcome) -> None:
         outcome.reason = AgentOutcome.TURN_BUDGET_EXHAUSTED
     elif event.get("is_error", True):
         outcome.error = str(event.get("result") or event.get("errors") or "")
+    elif outcome.broker_tools:
+        # It never listed its tools, so nothing shows whether it had them, or
+        # what it did.
+        outcome.reason = AgentOutcome.INVALID_AGENT_OUTPUT
     else:
         outcome.report = str(event.get("result", ""))[:MAX_REPORT_CHARS]
         outcome.finished = bool(outcome.report.strip())
+
+
+def read(event: dict[str, Any], outcome: Outcome) -> None:
+    """Claude Code reports usage on each reply, sub-agents' replies included.
+
+    Adding them up as they arrive lets the budget stop the CLI mid-run. One
+    reply can arrive as several events, so each message ID counts once, at its
+    largest. Replies report output tokens before they finish, so this total
+    runs a little low. The result's usage leaves out sub-agents, and its
+    per-model usage includes them, so the run keeps the largest of each count.
+    """
+    match event:
+        case {"type": "system", "subtype": "init"}:
+            read_start(event, outcome)
+        case {"type": "assistant"}:
+            read_reply(event, outcome)
+        case {"type": "user"}:
+            read_handbacks(event, outcome)
+        case {"type": "result"}:
+            read_result(event, outcome)
