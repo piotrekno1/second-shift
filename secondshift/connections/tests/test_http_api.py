@@ -7,7 +7,7 @@ import pytest
 from asgiref.sync import async_to_sync
 from django.test import Client
 
-from secondshift.connections.errors import ExternalToolError, FailureKind
+from secondshift.connections.errors import ExternalToolError
 from secondshift.connections.execution import choose_execution
 from secondshift.connections.external import external_access
 from secondshift.connections.http_api.client import APIRequest, build_request, send
@@ -27,6 +27,7 @@ from secondshift.connections.services import connection_target
 from secondshift.jobs.models import CapabilityRequest, JobGrant
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.tests.factories import make_job
+from secondshift.outbound.failures import FailureKind
 from secondshift.repositories.github.scope import repository_ref
 from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.execution.external_tools import external_tools
@@ -161,7 +162,7 @@ def fake(monkeypatch) -> FakeAPI:
     )
     api = FakeAPI()
     monkeypatch.setattr(
-        "secondshift.connections.outbound.BoundedTransport",
+        "secondshift.outbound.client.BoundedTransport",
         lambda: httpx.MockTransport(api.handle),
     )
     return api

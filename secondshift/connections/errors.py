@@ -1,21 +1,6 @@
 """Errors shared by every kind of external tool (MCP servers, HTTP APIs)."""
 
-from enum import StrEnum
-
-
-class FailureKind(StrEnum):
-    """Why a remote call failed, in the terms that point to a fix."""
-
-    # The service answered, with an error. Usually the agent's input.
-    TOOL_ERROR = "tool_error"
-    # No answer within the tool call time limit.
-    TIMEOUT = "timeout"
-    # The service turned the credential down (HTTP 401 or 403).
-    REFUSED = "refused"
-    # The service could not be reached: DNS, connection or TLS.
-    UNREACHABLE = "unreachable"
-    FAILED = "failed"
-
+from secondshift.outbound.failures import FailureKind
 
 # What a failed call says, to the agent and on the Connections page. The
 # service's own text can hold anything, so it is never part of this.

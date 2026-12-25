@@ -7,10 +7,10 @@ from secondshift.connections.access import AccessReason
 from secondshift.connections.errors import (
     ExternalRequestError,
     ExternalToolError,
-    FailureKind,
     ToolArgumentError,
 )
 from secondshift.connections.repository_ref import RepositoryRef
+from secondshift.outbound.failures import FailureKind
 from secondshift.workspaces.models import Workspace
 
 MCPSettings = dict[str, str]

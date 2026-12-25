@@ -12,15 +12,14 @@ from jsonschema import ValidationError, validate
 from secondshift.connections.errors import (
     ExternalRequestError,
     ExternalToolError,
-    FailureKind,
     ToolArgumentError,
 )
 from secondshift.connections.external import Authorization, external_kind
 from secondshift.connections.mcp.base import CustomMCPToolError
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import status_kind
 from secondshift.jobs.argument_rules import ToolRuleViolation, apply_rules
 from secondshift.jobs.tool_policy import AuthorizedTool, resolve_tool
+from secondshift.outbound.failures import FailureKind, status_kind
 from secondshift.repositories.github.scope import repository_ref
 from secondshift.runs.constants import (
     EVENT_DURATION,

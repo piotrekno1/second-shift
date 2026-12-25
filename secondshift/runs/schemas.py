@@ -4,7 +4,7 @@ from typing import Literal
 from ninja import Schema
 from pydantic import Field
 
-from secondshift.connections.errors import FailureKind
+from secondshift.outbound.failures import FailureKind
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runs.constants import RunPhase, RunStart
 from secondshift.runs.models import Run, RunDelivery

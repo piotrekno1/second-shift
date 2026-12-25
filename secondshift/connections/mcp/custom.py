@@ -10,12 +10,12 @@ from secondshift.connections.mcp.base import (
     MCPSettings,
 )
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import (
+from secondshift.connections.repository_ref import RepositoryRef
+from secondshift.outbound.client import (
     OutboundUrlError,
     host_label,
     validate_outbound_url,
 )
-from secondshift.connections.repository_ref import RepositoryRef
 
 URL = "url"
 # Connection.endpoint_url is a URLField with Django's default limit.

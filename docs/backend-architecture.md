@@ -77,6 +77,12 @@ a session's VM may reach and how much memory it needs, so every VM backend
 agrees. `runner/tests/test_vm.py` covers these. `test_namespace_live.py` and
 `test_e2b_live.py` run a whole session on a real VM when given credentials.
 
+`secondshift/outbound` is a plain package, not an app. It is the HTTP client for
+services a person configured, with the address checks that keep it off private
+networks, and it names why a call failed. It imports nothing else from
+SecondShift, so the checks can be read on their own.
+`core/tests/test_runner_boundary.py` checks this.
+
 `secondshift/runner_protocol` is a plain package, not an app. It holds what
 the runner and the control plane agree on: session and command specs, agent
 requests and results, agent backends, sandbox paths and size limits, the
@@ -291,7 +297,7 @@ gateway serves each `ModelFamily` from the routes in `gateway.proxy.ROUTES`.
 ## Outbound HTTP
 
 Calls to a service a person configured go through
-`connections.outbound.outbound_client` or `outbound_sync_client`. They connect
+`outbound.client.outbound_client` or `outbound_sync_client`. They connect
 only to addresses checked at connect time, ignore proxy settings, follow no
 redirects and bound the response size.
 

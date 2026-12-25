@@ -6,16 +6,15 @@ import httpx
 import pytest
 from asgiref.sync import async_to_sync
 
-from secondshift.connections.errors import FailureKind
-from secondshift.connections.outbound import (
+from secondshift.outbound.client import (
     OutboundUrlError,
     PinnedNetworkBackend,
-    failure_kind,
     outbound_client,
     outbound_sync_client,
     validate_outbound_url,
     vetted_addresses,
 )
+from secondshift.outbound.failures import FailureKind, failure_kind
 
 LINK_LOCAL_URLS = [
     "https://169.254.169.254/latest/meta-data/",
@@ -109,7 +108,7 @@ def refuse_private_answers(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         connected.append(host)
 
     monkeypatch.setattr(
-        "secondshift.connections.outbound.anyio.getaddrinfo", fake_getaddrinfo
+        "secondshift.outbound.client.anyio.getaddrinfo", fake_getaddrinfo
     )
     monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: answer("10.0.0.5"))
     monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
@@ -160,7 +159,7 @@ def test_pinned_backend_refuses_private_answers(
         connected.append(host)
 
     monkeypatch.setattr(
-        "secondshift.connections.outbound.anyio.getaddrinfo", fake_getaddrinfo
+        "secondshift.outbound.client.anyio.getaddrinfo", fake_getaddrinfo
     )
     monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
 
@@ -185,7 +184,7 @@ def test_pinned_backend_connects_to_the_vetted_address(
         return "stream"
 
     monkeypatch.setattr(
-        "secondshift.connections.outbound.anyio.getaddrinfo", fake_getaddrinfo
+        "secondshift.outbound.client.anyio.getaddrinfo", fake_getaddrinfo
     )
     monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
     backend = PinnedNetworkBackend()

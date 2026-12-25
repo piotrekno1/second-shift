@@ -8,7 +8,7 @@ from django.conf import settings
 from secondshift.connections.checks import record_check
 from secondshift.connections.credential_store import Secret, has_secret, read_secret
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import (
+from secondshift.outbound.client import (
     OutboundUrlError,
     PinnedSyncTransport,
     validate_outbound_url,

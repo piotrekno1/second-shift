@@ -31,8 +31,8 @@ from secondshift.connections.mcp.providers import (
     mcp_provider,
 )
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import host_label
 from secondshift.connections.repository_ref import RepositoryRef
+from secondshift.outbound.client import host_label
 
 # Prepended to the result of a call that had to start a new session.
 SESSION_RESTARTED_NOTE = (

@@ -152,7 +152,7 @@ class FakeServer:
 def fake(monkeypatch) -> FakeServer:
     server = FakeServer()
     monkeypatch.setattr(
-        "secondshift.connections.outbound.BoundedTransport",
+        "secondshift.outbound.client.BoundedTransport",
         lambda: httpx.MockTransport(server.handle),
     )
     return server

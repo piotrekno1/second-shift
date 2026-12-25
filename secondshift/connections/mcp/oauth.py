@@ -26,7 +26,7 @@ from secondshift.connections.dao import get_connection, lock_connection, mark_ex
 from secondshift.connections.mcp.base import MCPError, MCPProvider, MCPRequestError
 from secondshift.connections.mcp.providers import mcp_provider
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import (
+from secondshift.outbound.client import (
     OutboundUrlError,
     outbound_client,
     validate_outbound_url,

@@ -3,8 +3,8 @@ from django.db import IntegrityError, transaction
 from secondshift.connections.checks import forget_check
 from secondshift.connections.dao import binding_taken
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import host_label
 from secondshift.connections.webhooks import validate_webhook_url
+from secondshift.outbound.client import host_label
 from secondshift.workspaces.models import Workspace
 
 

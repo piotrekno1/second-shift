@@ -23,7 +23,7 @@ from secondshift.connections.errors import (
     ExternalToolError,
     ToolArgumentError,
 )
-from secondshift.connections.outbound import (
+from secondshift.outbound.client import (
     OutboundUrlError,
     outbound_client,
     validate_outbound_url,

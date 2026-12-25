@@ -26,15 +26,15 @@ from secondshift.connections.model_providers import (
     provider_family,
 )
 from secondshift.connections.models import Connection
-from secondshift.connections.outbound import (
-    OutboundUrlError,
-    PinnedTransport,
-    validate_outbound_url,
-)
 from secondshift.gateway.dao import arelease_connection
 from secondshift.gateway.metering import StreamMeter, record_usage, usage_from_json
 from secondshift.gateway.models import RunToken
 from secondshift.gateway.tokens import aauthenticate, request_token
+from secondshift.outbound.client import (
+    OutboundUrlError,
+    PinnedTransport,
+    validate_outbound_url,
+)
 
 logger = logging.getLogger(__name__)
 
