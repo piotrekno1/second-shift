@@ -116,20 +116,26 @@ class Runner:
         self.done.set()
 
 
-def test_a_reply_is_sent_again_when_the_runner_missed_it(
+def test_a_reply_is_kept_and_paid_for_once_however_long_the_runner_is_away(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def reply(http: Any, token: str, call: RelayedCall) -> RelayedAnswer:
+        paid.append(call.id)
         return RelayedAnswer(200, call.body)
 
+    paid: list[str] = []
     monkeypatch.setattr(model_relay, "gateway_answer", reply)
-    monkeypatch.setattr(model_relay, "SEND_RETRY_SECONDS", 0)
-    runner = Runner(failures=2)
+    monkeypatch.setattr(model_relay, "SEND_RETRY_SECONDS", 0.01)
+    monkeypatch.setattr(model_relay, "SEND_RETRY_MAX_SECONDS", 0.01)
+    runner = Runner(failures=20)
 
     with model_calls(runner, "run-1", TOKEN) as calls:  # type: ignore[arg-type]
         calls.submit(CALL)
+        # The runner must not hand the call out again meanwhile.
+        assert calls.held() == ["call-1"]
         assert runner.done.wait(5)
 
+    assert paid == ["call-1"]
     assert runner.answers == [("call-1", RelayedAnswer(200, CALL.body))]
     assert calls.held() == []
 
@@ -211,3 +217,52 @@ def test_a_waiting_model_call_does_not_hold_up_a_tool_call(
     assert [call_id for call_id, _ in runner.answers] == ["tool-1", "call-1"]
     # The runner is told which model calls not to hand out again.
     assert held[:2] == [[], ["call-1"]]
+
+
+def test_model_calls_end_before_a_tool_that_is_still_running(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ended = threading.Event()
+    both_running = threading.Barrier(3)
+
+    async def silent(http: Any, token: str, call: RelayedCall) -> RelayedAnswer:
+        await anyio.to_thread.run_sync(both_running.wait, 5)
+        try:
+            await anyio.sleep(60)
+        finally:
+            ended.set()
+        raise AssertionError
+
+    def slow_tool(lease: Any, call: RelayedCall) -> RelayedAnswer:
+        both_running.wait(5)
+        # Ends only once the model call has.
+        return RelayedAnswer(200 if ended.wait(5) else 500, b"")
+
+    monkeypatch.setattr(model_relay, "gateway_answer", silent)
+    monkeypatch.setattr(agent_relay, "relayed_answer", slow_tool)
+    stop = threading.Event()
+
+    class EndingRunner(Runner):
+        asked = 0
+
+        def __enter__(self) -> "EndingRunner":
+            return self
+
+        def __exit__(self, *exc_info: object) -> None:
+            return None
+
+        def agent_calls(
+            self, session_id: str, held: list[str] | None = None
+        ) -> list[RelayedCall]:
+            self.asked += 1
+            if self.asked == 1:
+                return [CALL, RelayedCall("tool-1", b"{}")]
+            both_running.wait(5)
+            # The agent ends while the runner hands out one more call.
+            stop.set()
+            return [RelayedCall("late", b"{}", CALL.model_path)]
+
+    runner = EndingRunner()
+    agent_relay.relay_thread(lambda: runner, "run-1", None, stop, TOKEN)  # type: ignore[arg-type,return-value]
+
+    assert runner.answers == [("tool-1", RelayedAnswer(200, b""))]

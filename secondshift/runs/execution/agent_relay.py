@@ -84,6 +84,9 @@ def relay_calls(
             continue
         if calls is None:
             return
+        if stop.is_set():
+            # The agent ended meanwhile, so nobody waits for these.
+            return
         for call in calls:
             if call.model_path:
                 if models:
@@ -114,12 +117,14 @@ def relay_thread(
     try:
         with (
             client_for() as client,
-            model_calls(client, session_id, model_token)
-            if model_token
-            else nullcontext() as models,
             ThreadPoolExecutor(
                 PARALLEL_CALLS, thread_name_prefix=f"agent-call-{session_id}"
             ) as pool,
+            # Last, so it ends first. Leaving the pool waits for a tool that is
+            # still running, and model calls cost money meanwhile.
+            model_calls(client, session_id, model_token)
+            if model_token
+            else nullcontext() as models,
         ):
             relay_calls(
                 client,

@@ -38,9 +38,9 @@ from secondshift.runner_protocol.sessions import RunnerProtocolError
 
 logger = logging.getLogger(__name__)
 
-# A reply is paid for by the time it is sent back, so sending it is tried again.
-SEND_ATTEMPTS = 3
-SEND_RETRY_SECONDS = 1
+# How long to wait before sending a reply again. It doubles up to the maximum.
+SEND_RETRY_SECONDS = 1.0
+SEND_RETRY_MAX_SECONDS = 15.0
 # The gateway gives up on a silent provider first, and says so.
 GATEWAY_TIMEOUT = httpx.Timeout(30, read=settings.GATEWAY_READ_TIMEOUT_SECONDS + 30)
 
@@ -108,7 +108,6 @@ class ModelCalls:
     def submit(self, call: RelayedCall) -> None:
         task = self.portal.start_task_soon(self.answer, call)
         self.answering[call.id] = task
-        # Then an answer that never got there is asked for again.
         task.add_done_callback(lambda _: self.answering.pop(call.id, None))
 
     def cancel(self) -> None:
@@ -122,7 +121,13 @@ class ModelCalls:
             logger.exception("answering model call %s failed", call.id)
 
     async def send(self, call_id: str, answer: RelayedAnswer) -> None:
-        for attempt in range(1, SEND_ATTEMPTS + 1):
+        """Keep trying until the runner takes the answer, or the agent ends.
+
+        The answer is paid for, and the runner asks for a dropped one again.
+        It takes answers it no longer waits for too, so this ends.
+        """
+        wait = SEND_RETRY_SECONDS
+        while True:
             try:
                 await anyio.to_thread.run_sync(
                     self.client.answer_agent_call, self.session_id, call_id, answer
@@ -130,8 +135,8 @@ class ModelCalls:
                 return
             except RunnerProtocolError as error:
                 logger.warning("could not answer model call %s: %s", call_id, error)
-                if attempt < SEND_ATTEMPTS:
-                    await anyio.sleep(SEND_RETRY_SECONDS)
+                await anyio.sleep(wait)
+                wait = min(wait * 2, SEND_RETRY_MAX_SECONDS)
 
 
 @contextmanager
