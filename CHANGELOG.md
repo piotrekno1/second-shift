@@ -9,6 +9,13 @@ also hold the notes for alphas, betas and release candidates.
 
 ### New
 
+- Run jobs with Claude Code on an Anthropic API key, or Codex on an OpenAI one,
+  without a subscription. Choose the **Agent** when you add or edit the key on
+  **Models**. Runs show their cost. These agents get the key itself for the
+  run, so use a separate key with a spend limit set at the provider. Codex
+  reports usage only when it finishes, so token and spend limits can't stop it
+  early. Upgrade the runner together with the control plane.
+  ([#724](https://github.com/piotrekno1/second-shift/pull/724))
 - Start jobs from GitHub App pull request events. The run gets the pull
   request's title, description, diff and changed files. Configure the App
   webhook and name the trigger in the job. Upgrade the runner together with
@@ -68,6 +75,16 @@ Check these after you upgrade:
 
 ### Fixed
 
+- Claude Code runs now stop at their token limit on time. Before, long replies
+  were counted only once the run finished, so a run could go well past it.
+  Upgrade the runner to get this.
+  ([#724](https://github.com/piotrekno1/second-shift/pull/724))
+- A Codex run that finishes over its token limit now keeps its report and
+  succeeds. Codex reports usage only at the end, so failing it saved nothing.
+  Upgrade the runner to get this.
+  ([#724](https://github.com/piotrekno1/second-shift/pull/724))
+- With several runners, a Claude Code or Codex run no longer goes to one that
+  can't run it. ([#724](https://github.com/piotrekno1/second-shift/pull/724))
 - A Claude Code run whose agent cannot reach its tools now fails and says so.
   Before, the agent carried on without them and the run could be marked as
   succeeded. Upgrade the runner to get this.

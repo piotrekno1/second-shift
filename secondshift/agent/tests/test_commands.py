@@ -1,5 +1,6 @@
 """How the image starts each CLI: only the broker's tools, nothing else."""
 
+import io
 import json
 import tomllib
 from pathlib import Path
@@ -204,3 +205,107 @@ def test_the_chosen_model_reaches_each_cli_as_one_option(
     # The runner refuses such names. The image refuses them again.
     with pytest.raises(ValueError):
         cli.start({**BROKER, "model": "--dangerously-skip-permissions"})
+
+
+def test_a_key_run_gives_the_cli_its_key_and_reads_no_login(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(outcomes, "TMP", tmp_path)
+    monkeypatch.setattr(outcomes, "AUTH", tmp_path / "missing")
+    config = BROKER | {"api_key": "sk-secret", "model": "claude-sonnet-5-5"}
+
+    argv, env = claude.start(config)
+    # Claude Code's own small requests stay on the model the key's owner chose.
+    assert env == {
+        "ANTHROPIC_API_KEY": "sk-secret",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-sonnet-5-5",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-sonnet-5-5",
+    }
+    assert "sk-secret" not in str(argv)
+    # The token and spend limits need each reply's final counts as they stream.
+    assert "--include-partial-messages" in argv
+
+    argv, env = codex.start(config)
+    assert env["CODEX_API_KEY"] == "sk-secret"
+    assert "sk-secret" not in str(argv)
+    home = tmp_path / "codex"
+    assert [path.name for path in home.iterdir()] == ["config.toml"]
+    assert "sk-secret" not in (home / "config.toml").read_text()
+
+
+PRICES = {
+    "max_usd": 0.01,
+    "input": 1.0,
+    "output": 10.0,
+    "cache_read": 0.1,
+    "cache_write": 1.25,
+}
+
+
+def test_usage_costs_the_same_however_the_cli_counts_cached_input() -> None:
+    claude_usage = {
+        "input_tokens": 1_000,
+        "cache_read_input_tokens": 10_000,
+        "cache_creation_input_tokens": 800,
+        "output_tokens": 100,
+    }
+    # 1,000 + 1,000 + 1,000 + 1,000 millionths of a dollar.
+    assert outcomes.usage_cost(claude_usage, PRICES) == pytest.approx(0.004)
+    codex_usage = {
+        "input_tokens": 11_000,
+        "cached_input_tokens": 10_000,
+        "output_tokens": 100,
+    }
+    assert outcomes.usage_cost(codex_usage, PRICES) == pytest.approx(0.003)
+
+
+def spend(events: list[dict[str, Any]], backend: str) -> outcomes.Outcome:
+    outcome = outcomes.Outcome()
+    config = {"backend": backend, "token_budget": 10**9, "spend_limit": PRICES}
+    stream = io.BytesIO(b"".join(json.dumps(e).encode() + b"\n" for e in events))
+    agent.read_events(stream, config, agent.BACKENDS[backend][2], outcome, None)
+    return outcome
+
+
+def test_the_spend_limit_stops_claude_code_partway() -> None:
+    reply = {"type": "assistant", "message": {"usage": {"output_tokens": 600}}}
+    replies = [
+        reply | {"message": reply["message"] | {"id": f"reply-{number}"}}
+        for number in range(3)
+    ]
+    outcome = spend(replies, "claude_code")
+    assert outcome.reason == outcomes.AgentOutcome.SPEND_LIMIT_REACHED
+    # The second reply reached a cent. The third was never read.
+    assert outcome.usage == {"output_tokens": 1_200}
+
+
+def test_a_finished_report_over_the_spend_limit_is_kept() -> None:
+    outcome = spend(
+        [
+            {
+                "type": "item.completed",
+                "item": {"type": "agent_message", "text": "Report"},
+            },
+            {"type": "turn.completed", "usage": {"output_tokens": 5_000}},
+        ],
+        "codex",
+    )
+    assert (outcome.reason, outcome.finished) == ("", True)
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        # As the pinned CLIs word them.
+        ("Invalid API key · Fix external API key", "reconnect_required"),
+        (
+            "unexpected status 401 Unauthorized: Incorrect API key provided",
+            "reconnect_required",
+        ),
+        ("Credit balance is too low", "quota_exhausted"),
+        ("You exceeded your current quota", "quota_exhausted"),
+    ],
+)
+def test_key_errors_become_reasons(error: str, reason: str) -> None:
+    assert agent.failure_reason(error) == reason

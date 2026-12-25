@@ -10,15 +10,18 @@ import httpx
 from django.conf import settings
 from django.db import transaction
 
+from secondshift.agent.image.outcomes import MODEL_NAME
 from secondshift.connections.checks import forget_check, record_check
 from secondshift.connections.credential_store import Secret, read_secret
 from secondshift.connections.models import Connection
+from secondshift.fleet.registry import agents_offered
 from secondshift.outbound.client import (
     OutboundUrlError,
     host_label,
     outbound_sync_client,
     validate_outbound_url,
 )
+from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.workspaces.models import Workspace
 
 logger = logging.getLogger(__name__)
@@ -40,6 +43,8 @@ class ModelProvider:
     # Serves other vendors' models. Runs use Chat Completions, since not every
     # router offers Responses, and prices are looked up by the router's URL.
     router: bool = False
+    # The vendor's own agent, which can run jobs on this provider's keys too.
+    agent: AgentBackend | None = None
 
     @property
     def custom_endpoint(self) -> bool:
@@ -48,10 +53,14 @@ class ModelProvider:
 
 MODEL_PROVIDERS = {
     Connection.Provider.ANTHROPIC: ModelProvider(
-        ModelFamily.ANTHROPIC, "https://api.anthropic.com"
+        ModelFamily.ANTHROPIC,
+        "https://api.anthropic.com",
+        agent=AgentBackend.CLAUDE_CODE,
     ),
     Connection.Provider.OPENAI: ModelProvider(
-        ModelFamily.OPENAI, "https://api.openai.com/v1"
+        ModelFamily.OPENAI,
+        "https://api.openai.com/v1",
+        agent=AgentBackend.CODEX,
     ),
     Connection.Provider.OPENROUTER: ModelProvider(
         ModelFamily.OPENAI, "https://openrouter.ai/api/v1", router=True
@@ -112,6 +121,23 @@ def clean_models(values: list[str]) -> list[str]:
     return cleaned
 
 
+def set_agent(connection: Connection, agent: str) -> None:
+    """Choose what runs jobs on this key: the built-in agent, or the vendor's."""
+    if agent == AgentBackend.PYDANTIC:
+        connection.agent = ""
+        return
+    offered = model_provider(connection.provider).agent
+    if agent != offered:
+        raise ModelProviderError(
+            f"{connection.get_provider_display()} keys can't run this agent."
+        )
+    if agent != connection.agent and not agents_offered():
+        raise ModelProviderError(
+            f"No runner on this server runs {AgentBackend(agent).product}."
+        )
+    connection.agent = agent
+
+
 def validated_endpoint(provider: str, endpoint_url: str) -> str:
     if not model_provider(provider).custom_endpoint:
         # First-party providers always use their official endpoint.
@@ -133,6 +159,7 @@ def create_model_connection(
     endpoint_url: str = "",
     allowed_models: list[str] | None = None,
     default_model: str = "",
+    agent: str = AgentBackend.PYDANTIC,
 ) -> Connection:
     api_key = checked_api_key(provider, api_key)
     connection = Connection(
@@ -149,6 +176,7 @@ def create_model_connection(
         default_model=default_model.strip(),
     )
     connection.metadata = {"target": host_label(base_url(connection))}
+    set_agent(connection, agent)
     check_default_model(connection)
     connection.full_clean(validate_constraints=False)
     connection.save()
@@ -163,6 +191,7 @@ def update_model_connection(
     endpoint_url: str | None = None,
     allowed_models: list[str] | None = None,
     default_model: str | None = None,
+    agent: str | None = None,
 ) -> Connection:
     if connection.kind != Connection.Kind.MODEL:
         raise ModelProviderError("This is not a model provider connection.")
@@ -180,6 +209,8 @@ def update_model_connection(
         connection.allowed_models = clean_models(allowed_models)
     if default_model is not None:
         connection.default_model = default_model.strip()
+    if agent is not None:
+        set_agent(connection, agent)
     if api_key and api_key.strip():
         connection.access_token = api_key.strip()
         connection.auth_strategy = Connection.AuthStrategy.API_KEY
@@ -201,6 +232,15 @@ def check_default_model(connection: Connection) -> None:
         and connection.default_model not in connection.allowed_models
     ):
         raise ModelProviderError("The default model must be one of the allowed models.")
+    # It becomes an option on the agent's command line.
+    if (
+        connection.agent
+        and connection.default_model
+        and not MODEL_NAME.fullmatch(connection.default_model)
+    ):
+        raise ModelProviderError(
+            f"{connection.agent_backend.product} can't use this model name."
+        )
 
 
 def list_anthropic_models(connection: Connection) -> list[str]:
@@ -214,6 +254,10 @@ def list_anthropic_models(connection: Connection) -> list[str]:
     return [model.id for model in client.models.list()]
 
 
+class KeyRejectedError(ModelProviderError):
+    """The provider answered that the API key itself is not valid."""
+
+
 def list_openai_models(connection: Connection) -> list[str]:
     url = validate_outbound_url(f"{base_url(connection)}/models", "base URL")
     headers = {"Accept": "application/json"}
@@ -221,7 +265,9 @@ def list_openai_models(connection: Connection) -> list[str]:
         headers["Authorization"] = f"Bearer {token}"
     with outbound_sync_client() as client:
         response = client.get(url, headers=headers)
-    if response.status_code in {401, 403}:
+    if response.status_code == 401:
+        raise KeyRejectedError("The provider rejected the API key.")
+    if response.status_code == 403:
         raise ModelProviderError("The provider rejected the API key.")
     if response.status_code != 200:
         raise ModelProviderError(f"The provider answered HTTP {response.status_code}.")
@@ -389,13 +435,35 @@ def run_model_check(connection: Connection) -> ModelProviderCheck:
     )
 
 
+def list_models(connection: Connection) -> list[str]:
+    if provider_family(connection) == ModelFamily.ANTHROPIC:
+        return list_anthropic_models(connection)
+    return list_openai_models(connection)
+
+
+def key_rejected(connection: Connection) -> bool:
+    """Whether the provider says the key is not valid. Saves nothing.
+
+    A timeout, an outage or a missing permission proves nothing about the key.
+    """
+    try:
+        list_models(connection)
+    except (anthropic.AuthenticationError, KeyRejectedError):
+        return True
+    except (
+        anthropic.APIError,
+        ModelProviderError,
+        OutboundUrlError,
+        httpx.HTTPError,
+    ):
+        return False
+    return False
+
+
 def fetch_models(connection: Connection) -> list[str]:
     """The provider's models, saved on the connection."""
     try:
-        if provider_family(connection) == ModelFamily.ANTHROPIC:
-            models = list_anthropic_models(connection)
-        else:
-            models = list_openai_models(connection)
+        models = list_models(connection)
     except anthropic.AuthenticationError as error:
         raise CheckFailed("The provider rejected the API key.") from error
     except anthropic.PermissionDeniedError as error:

@@ -553,3 +553,84 @@ def test_the_runner_leaves_the_codex_home_to_the_image(
     command = agent_command("run-7", tmp_path, IMAGE, EGRESS)
 
     assert not any("CODEX_HOME" in part for part in command)
+
+
+# Runs on an API key
+
+
+KEY = "sk-ant-api03-test-key"
+KEY_VALUES: dict[str, Any] = {
+    name: value
+    for name, value in AGENT_VALUES.items()
+    if name not in ("credential_key", "auth")
+} | {"model": "claude-sonnet-5-5"}
+SPEND = {
+    "max_usd": 2.0,
+    "input": 3.0,
+    "output": 15.0,
+    "cache_read": 0.3,
+    "cache_write": 3.75,
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("backend", ["claude_code", "codex"])
+def test_an_api_key_reaches_only_the_containers_input(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: Any, backend: str
+) -> None:
+    settings.AGENT_BROKER_URL = "http://gateway:8001/gateway/agent/mcp"
+    settings.AGENT_AUTH_ROOT = tmp_path / "agent-auth"
+    RunnerSession.objects.create(
+        session_id="run-1",
+        run_id=1,
+        repository="example/agents",
+        commit_sha="a" * 40,
+        image="test",
+        container_name="sandbox",
+        workspace_path=str(tmp_path / "workspace"),
+        status="active",
+    )
+    monkeypatch.setattr(agents, "require_agent_configuration", lambda backend: IMAGE)
+    reserve = Mock(return_value=None)
+    monkeypatch.setattr(agents.DockerRunnerService, "reserve_command", reserve)
+    launched = Mock(return_value=agents.AgentOutput())
+    monkeypatch.setattr(agents, "run_agent_container", launched)
+    sealed = encrypt_agent_auth(provisioning_public_key(), KEY)
+
+    agents.execute_agent(
+        "run-1",
+        AgentInput(
+            **KEY_VALUES | {"backend": backend}, api_key=sealed, spend_limit=SPEND
+        ),
+    )
+
+    _, command, configuration, _ = launched.call_args.args
+    assert configuration["api_key"] == KEY
+    assert configuration["spend_limit"] == SPEND
+    assert KEY not in str(command) and "dst=/auth" not in str(command)
+    assert "agent-credential" not in str(command)
+    assert KEY not in str(reserve.call_args)
+    for path in tmp_path.rglob("*"):
+        assert not path.is_file() or KEY.encode() not in path.read_bytes()
+
+
+def test_a_run_has_either_a_login_or_a_key() -> None:
+    AgentInput(**KEY_VALUES, api_key=KEY)
+    for values in (
+        KEY_VALUES,
+        KEY_VALUES | {"api_key": KEY, "model": ""},
+        AGENT_VALUES | {"api_key": KEY, "model": "opus"},
+        AGENT_VALUES | {"spend_limit": SPEND},
+        {**AGENT_VALUES, "auth": ""},
+    ):
+        with pytest.raises(ValidationError):
+            AgentInput(**values)
+
+
+def test_requests_leave_out_what_older_runners_do_not_know() -> None:
+    login = agent_payload(AgentInput(**AGENT_VALUES))
+    assert login["auth"] == TOKEN and login["broker_token"] == "broker"
+    assert not {"api_key", "spend_limit"} & login.keys()
+    key = agent_payload(AgentInput(**KEY_VALUES, api_key=KEY))
+    assert key["api_key"] == KEY
+    assert not {"auth", "credential_key", "spend_limit"} & key.keys()

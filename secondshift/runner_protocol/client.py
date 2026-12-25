@@ -40,14 +40,20 @@ CHECK_REQUEST_SECONDS = 180
 
 
 def agent_payload(request: AgentInput | AgentCheckInput) -> dict[str, Any]:
-    """The request as JSON, without a model when none was chosen.
+    """The request as JSON, with its secrets and without what is not set.
 
-    Runners refuse fields they do not know, so a login that keeps the CLI's
-    default model still runs on a runner older than the model choice.
+    Runners refuse fields they do not know, so a run that needs nothing new
+    still works on an older runner.
     """
-    return request.model_dump(
-        mode="json", exclude={"model"} if not request.model else None
-    )
+    payload = request.model_dump(mode="json")
+    payload["auth"] = request.auth.get_secret_value()
+    if isinstance(request, AgentInput):
+        payload["broker_token"] = request.broker_token.get_secret_value()
+        payload["api_key"] = request.api_key.get_secret_value()
+    optional = ("model", "credential_key", "auth", "api_key", "spend_limit")
+    return {
+        name: value for name, value in payload.items() if value or name not in optional
+    }
 
 
 class HttpRunnerClient:
@@ -217,10 +223,10 @@ class HttpRunnerClient:
         return key
 
     def encrypted_auth(self, auth: str) -> str:
-        """An agent login, encrypted so that only the runner can read it.
+        """An agent's login or API key, encrypted so only the runner can read it.
 
         With a registered key, a different answer is refused: whoever answered
-        could read the login.
+        could read it.
         """
         key = self.current_provisioning_key()
         if not self.provisioning_key and self.first_key is not None:
@@ -228,7 +234,7 @@ class HttpRunnerClient:
         if self.provisioning_key and not same_key(key, self.provisioning_key):
             raise RunnerProtocolError(
                 "The runner's provisioning key does not match the one registered "
-                "for it. No login was sent."
+                "for it. Nothing was sent."
             )
         return encrypt_agent_auth(key, auth)
 
@@ -275,12 +281,13 @@ class HttpRunnerClient:
             "POST",
             f"/v1/sessions/{session_id}/agent",
             timeout=request.timeout_seconds + 30,
-            json=agent_payload(request)
-            | {
-                "auth": request.auth.get_secret_value(),
-                "broker_token": request.broker_token.get_secret_value(),
-            },
+            json=agent_payload(request),
         )
+        if response.status_code == 422 and request.api_key.get_secret_value():
+            raise RunnerProtocolError(
+                "The runner refused the API key run. If it is older than this "
+                "server, update it."
+            )
         return AgentOutput.model_validate(self.response_payload(response))
 
     def check_agent(self, request: AgentCheckInput) -> AgentOutput:
@@ -290,7 +297,7 @@ class HttpRunnerClient:
             # The runner stops the CLI after its own limit. This covers startup,
             # including a VM made for the check.
             timeout=CHECK_REQUEST_SECONDS,
-            json=agent_payload(request) | {"auth": request.auth.get_secret_value()},
+            json=agent_payload(request),
         )
         return AgentOutput.model_validate(self.response_payload(response))
 

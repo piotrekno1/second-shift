@@ -35,10 +35,12 @@ START_POLL_SECONDS = 0.05
 # What --wait exits with when nothing listens. Docker's own errors use others.
 NOT_LISTENING = 3
 HTTPS_PORT = 443
-# What the subscription CLIs need: Claude Code's API, and Codex's ChatGPT
-# backend and its sign-in refresh. The runner turns off Claude Code's
+# What the CLIs need: Claude Code's API, Codex's ChatGPT backend and its sign-in
+# refresh, and OpenAI's API for Codex on an API key. The runner turns off Claude Code's
 # telemetry and update checks, so their hosts are left out.
-ALLOWED_HOSTS = frozenset({"api.anthropic.com", "chatgpt.com", "auth.openai.com"})
+ALLOWED_HOSTS = frozenset(
+    {"api.anthropic.com", "api.openai.com", "chatgpt.com", "auth.openai.com"}
+)
 # What the setup phase may reach by default: the Python and npm registries.
 REGISTRY_HOSTS = (
     "pypi.org",

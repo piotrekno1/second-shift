@@ -14,6 +14,9 @@ and check for queued runs. [Queued runs keep their original model](#what-runs-jo
 
 ![Models with an API key that runs jobs, Dana's Claude Code login capped at 20 runs in 24 hours, and Lee's Codex login](screenshots/use/subscription-run-limit.png)
 
+Claude Code and Codex can also run on an
+[Anthropic or OpenAI API key](models.md#agent), billed per use.
+
 ## Plan terms
 
 SecondShift runs the official Claude Code or Codex CLI with the login you
@@ -212,7 +215,8 @@ command sandbox. The container:
 - has the CLI's own shell, file, web search and other built-in tools turned off
 - joins an internal Docker network with no route out. It reaches the internet
   only through the egress proxy, which opens HTTPS tunnels to
-  `api.anthropic.com`, `chatgpt.com` and `auth.openai.com` and nothing else.
+  `api.anthropic.com`, `api.openai.com`, `chatgpt.com` and `auth.openai.com`
+  and nothing else.
 
 The agent reaches the run's tools only through a run-scoped MCP broker. On a
 server it sends each call to its runner, through the egress proxy, and the
@@ -272,7 +276,8 @@ refused before they started don't count. There is no limit by default.
   stopped. Codex runs cannot start sub-agents yet.
 - Token budgets are checked when the CLI reports usage. Claude Code reports
   usage after each model reply, so a run stops soon after it passes the budget.
-  Codex reports usage only when it finishes. Use the model API when you need a
+  Codex reports usage only when it finishes, so a run over the budget still
+  succeeds and keeps its report. Use the model API when you need a
   strict token cap. Cached input counts as a tenth toward the budget, as it
   does for model API runs.
 - Runs show CLI-reported token usage when available, including cached input.

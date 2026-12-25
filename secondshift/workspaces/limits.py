@@ -76,7 +76,7 @@ LIMIT_SPECS = {
     ),
     RunLimit.TOKEN_BUDGET: LimitSpec(
         "Tokens",
-        "Input and output tokens. Cached input counts as a tenth. Model calls past this are refused.",
+        "Input and output tokens. Cached input counts as a tenth. Model calls past this are refused, except with Codex.",
         LimitUnit.TOKENS,
         "MODEL_RUN_TOKEN_BUDGET",
         minimum=1_000,
@@ -90,8 +90,8 @@ LIMIT_SPECS = {
     ),
     RunLimit.MAX_SPEND: LimitSpec(
         "Spend",
-        "Model cost at list price. Model calls past this are refused. A model "
-        "without a known price is bounded by the token limit alone.",
+        "Model cost at list price. Model calls past this are refused, except with "
+        "Codex. A model without a known price is bounded by the token limit alone.",
         LimitUnit.USD_CENTS,
         "RUN_MAX_SPEND_CENTS",
         minimum=10,

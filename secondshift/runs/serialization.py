@@ -61,7 +61,11 @@ def run_failure(run: Run) -> RunFailureSchema | None:
         model = run.plan.model
         connection_id = model.connection_id if model else None
         name = (model.connection_name if model else "") or "the model connection"
-        next_step = model_provider_next_step(view.reason, name)
+        if run.plan.execution.backend.runs_in_worker:
+            next_step = model_provider_next_step(view.reason, name)
+        else:
+            # The reason already says what to do.
+            next_step = f"Open {name} on Models."
     elif run.failure == RunFailure.TOOL_RULE:
         next_step = TOOL_RULE_NEXT_STEP
     return RunFailureSchema(
@@ -74,25 +78,26 @@ def run_failure(run: Run) -> RunFailureSchema | None:
     )
 
 
-def run_models(run: Run, api: bool) -> list[str]:
+def run_models(run: Run) -> list[str]:
     """The models that ran, the agent's own first.
 
-    The built-in agent and its sub-agents call only the plan's model. A login's
-    run keeps the ones its CLI reported. Codex reports none, so its run shows
-    the model chosen for the login, if any.
+    The built-in agent and its sub-agents call only the plan's model. A CLI's
+    run keeps the ones it reported. Codex reports none, so its run shows the
+    model chosen for the key or login, if any.
     """
-    if api:
-        model = run.plan.model.default_model if run.plan.model else ""
-        return [model] if model else []
+    plan = run.plan
     models = getattr(run, "agent_models", None)
-    if isinstance(models, list) and models:
+    reported = not plan.execution.backend.runs_in_worker
+    if reported and isinstance(models, list) and models:
         return [str(name) for name in models]
-    return [run.plan.execution.model] if run.plan.execution.model else []
+    model = plan.model.default_model if plan.model else plan.execution.model
+    return [model] if model else []
 
 
 def serialize_run(run: Run) -> RunSchema:
-    api = not run.plan.execution.uses_login
-    models = run_models(run, api)
+    # The gateway metered the run. Claude Code and Codex report their own usage.
+    api = run.plan.execution.backend.runs_in_worker
+    models = run_models(run)
     input_tokens = getattr(run, "model_input_tokens", None) or 0
     output_tokens = getattr(run, "model_output_tokens", None) or 0
     tokens = getattr(run, "model_tokens", None) or 0
@@ -116,7 +121,9 @@ def serialize_run(run: Run) -> RunSchema:
         # The CLI may report no usage at all. Show that as unknown, not zero.
         tokens = input_tokens + output_tokens if usage else None
         budget_tokens = usage_budget(usage) if usage else None
-        # Claude Code's replies, counted by the wrapper. Codex reports none.
+        # Claude Code's replies, counted by the wrapper. Codex reports none, and
+        # the one row that records a key run's cost is not a turn.
+        requests = 0
         turns = getattr(run, "agent_turns", None)
         if isinstance(turns, int) and turns >= 0:
             requests = turns
@@ -142,7 +149,11 @@ def serialize_run(run: Run) -> RunSchema:
         # Shown only when the turns are known. Codex reports none.
         max_turns=max_turns,
         token_budget=run.plan.limit(RunLimit.TOKEN_BUDGET),
-        max_spend_cents=run.plan.agent.limits.max_spend_cents if api else None,
+        max_spend_cents=(
+            None
+            if run.plan.execution.uses_login
+            else run.plan.agent.limits.max_spend_cents
+        ),
         model_requests=requests,
         model_input_tokens=input_tokens,
         model_output_tokens=output_tokens,

@@ -74,6 +74,10 @@ estimate counts tokens instead. Jobs on a subscription login show none.
 **Models** shows each API key's model with its price per million input and
 output tokens, and the most a run can spend at the workspace's limits.
 
+Token and spend limits can't stop a Codex run early, so a Codex key shows prices
+but no maximum. Until a scheduled job has finished runs to go by, **Spend** says
+**No estimate yet**.
+
 A model without a known price shows **No known price**: only its token limit
 applies. A job on a subscription login shows **No extra cost** and the login's
 name, because its runs use the plan's allowance, not dollars. The token, time
@@ -125,7 +129,8 @@ are taken away and it writes the report with what it has. That run succeeds,
 and its timeline notes that the budget ran out. A run that still goes past a
 limit, or reaches its token or spend limit, fails as **Budget used up**. A run past
 its time limit fails as **Timed out**. Both keep what the agent wrote so far as
-a partial report.
+a partial report. A Claude Code or Codex run that has already finished its report
+when it turns out to be over its token or spend limit succeeds and keeps it.
 
 The runs list shows each run's usage against its limits, and the cost of runs
 on an API key.
@@ -156,8 +161,11 @@ the cap still applies when they start. Schedules can't pile up: a tick is skippe
   models runs may call. The gateway refuses any other model.
 - **Subscription logins.** A Claude Code or Codex login can cap how many runs
   use it in a rolling 24 hours. See [subscription limits](agent-subscriptions.md#limits).
-  Codex reports tokens only when it finishes, so use an API key when you need
-  a strict token cap.
+  Codex reports tokens only when it finishes, so use the built-in agent when
+  you need a strict token cap.
+- **Claude Code and Codex on an API key.** The CLI reports the usage and
+  SecondShift prices it. Claude Code stops soon after it reaches a token or
+  spend limit. Codex can't be stopped by either. See [Agent](models.md#agent).
 
 ## What is not capped
 

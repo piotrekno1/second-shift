@@ -368,7 +368,11 @@ watch(
 
     <section v-if="isOpen({ mode: 'add-key' })" class="panel add-connection-panel">
       <div class="need-setup">
-        <ModelProviderForm @done="(notice) => formDone(notice, null)" @cancel="openForm = null" />
+        <ModelProviderForm
+          :agents-enabled="agentsEnabled"
+          @done="(notice) => formDone(notice, null)"
+          @cancel="openForm = null"
+        />
       </div>
     </section>
     <section v-if="isOpen({ mode: 'add-login' })" class="panel add-connection-panel">
@@ -598,6 +602,7 @@ watch(
             <ModelProviderForm
               v-if="row.connection"
               :connection="row.connection"
+              :agents-enabled="agentsEnabled"
               @done="(notice) => formDone(notice, row.key)"
               @cancel="openForm = null"
             />

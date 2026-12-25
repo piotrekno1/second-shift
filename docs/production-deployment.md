@@ -111,13 +111,13 @@ The agent network is internal, so it has no route out. Agent containers reach
 the gateway's run-scoped MCP endpoint on it. They reach the internet only
 through the `agent-proxy` service at `AGENT_PROXY_ADDRESS` (default
 `172.30.0.3`, inside `AGENT_SUBNET`). The proxy opens HTTPS tunnels only to
-`api.anthropic.com`, `chatgpt.com` and `auth.openai.com`, and only to public
-addresses. It joins one other network of its own, so it can't reach
+`api.anthropic.com`, `api.openai.com`, `chatgpt.com` and `auth.openai.com`, and
+only to public addresses. It joins one other network of its own, so it can't reach
 PostgreSQL or the other services. Run `dc logs agent-proxy` to see each
 tunnel it opened or refused. The runner refuses to start agents when the agent
 network isn't internal or no proxy address is set. Built-in CLI tools are
-disabled. Repository commands still run in the separate offline gVisor sandbox. Agents receive only their own subscription
-login and a run token, never artifact credentials or an artifact directory.
+disabled. Repository commands still run in the separate offline gVisor sandbox. Agents receive only their own
+login or API key and a run token, never artifact credentials or an artifact directory.
 
 ## Setup commands
 

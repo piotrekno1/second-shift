@@ -94,6 +94,7 @@ test('a job without priced runs shows its worst case and needs a look', () => {
   assert.match(limit.detail, /No priced runs yet/)
   assert.equal(forecastText({ ...job, basis: 'subscription' }).text, 'No extra cost')
   assert.equal(forecastText({ ...job, basis: 'unpriced' }).text, 'No known price')
+  assert.equal(forecastText({ ...job, basis: 'uncapped' }).text, 'No estimate yet')
   const idle = { ...job, basis: 'none' as const, spend_usd: 0 }
   assert.equal(forecastText(idle).text, 'No runs expected')
   assert.equal(forecastText(idle).detail, 'No schedule, and no other runs in 30 days')
@@ -148,6 +149,8 @@ test('a model row counts runs and requests', () => {
     modelDetail({ ...row, unpriced_requests: 3 }),
     '2 runs · 40 requests · 3 with no known price',
   )
+  // An agent on an API key reports a run's total, not its requests.
+  assert.equal(modelDetail({ ...row, requests: 0 }), '2 runs')
 })
 
 test('a schedule change says what it does to the month', () => {

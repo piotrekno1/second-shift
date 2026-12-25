@@ -192,10 +192,27 @@ def test_cache_reads_count_as_a_tenth_toward_the_budget(
     assert outcomes.usage_budget(usage) == budget
 
 
-def test_a_codex_run_with_mostly_cached_input_finishes(monkeypatch) -> None:
-    usage = {"input_tokens": 5000, "cached_input_tokens": 4900, "output_tokens": 50}
+@pytest.mark.parametrize(
+    ("report", "fresh", "succeeded", "reason"),
+    [
+        # 100 fresh input, 50 output and 490 for the cache reads.
+        ("Done", 100, True, "completed"),
+        # Codex reports usage at the end. The report is already paid for.
+        ("Done", 9000, True, "completed"),
+        # With nothing to keep, the run says which limit it passed.
+        ("", 9000, False, "token_budget_exhausted"),
+    ],
+)
+def test_codex_keeps_a_finished_report_over_the_token_budget(
+    monkeypatch, report: str, fresh: int, succeeded: bool, reason: str
+) -> None:
+    usage = {
+        "input_tokens": 4900 + fresh,
+        "cached_input_tokens": 4900,
+        "output_tokens": 50,
+    }
     events = [
-        {"type": "item.completed", "item": {"type": "agent_message", "text": "Done"}},
+        {"type": "item.completed", "item": {"type": "agent_message", "text": report}},
         {"type": "turn.completed", "usage": usage},
     ]
     script = (
@@ -211,10 +228,9 @@ def test_a_codex_run_with_mostly_cached_input_finishes(monkeypatch) -> None:
         agent.BACKENDS, "codex", (sys.executable, start, codex_events.read)
     )
 
-    # 100 fresh input, 50 output and 490 for the cache reads.
     finished = agent.run({"backend": "codex", "prompt": "Audit", "token_budget": 1000})
 
-    assert finished["succeeded"] is True
+    assert (finished["succeeded"], finished["reason"]) == (succeeded, reason)
     assert finished["usage"] == usage
 
 
@@ -521,3 +537,37 @@ def test_success_without_a_tool_list_is_not_trusted() -> None:
         {"type": "result", "result": "401 Unauthorized", "is_error": True}, outcome
     )
     assert agent.result(outcome, 1)["reason"] == "reconnect_required"
+
+
+def test_streamed_counts_replace_what_a_reply_started_with() -> None:
+    outcome = outcomes.Outcome()
+
+    def stream(event: dict[str, Any], parent: str | None = None) -> None:
+        claude_events.read(
+            {"type": "stream_event", "parent_tool_use_id": parent, "event": event},
+            outcome,
+        )
+
+    def reply(message_id: str, parent: str | None = None) -> None:
+        stream({"type": "message_start", "message": {"id": message_id}}, parent)
+        usage = {"input_tokens": 100, "output_tokens": 1}
+        claude_events.read(
+            {
+                "type": "assistant",
+                "parent_tool_use_id": parent,
+                "message": {"id": message_id, "usage": usage},
+            },
+            outcome,
+        )
+
+    # A sub-agent's reply starts before the agent's own one ends.
+    reply("main")
+    reply("worker", "toolu_1")
+    stream({"type": "message_delta", "usage": {"output_tokens": 900}})
+    stream({"type": "message_delta", "usage": {"output_tokens": 50}}, "toolu_1")
+    # Counts for a reply that never arrived are not a turn.
+    stream({"type": "message_start", "message": {"id": "lost"}})
+    stream({"type": "message_delta", "usage": {"output_tokens": 7}})
+
+    assert outcome.usage == {"input_tokens": 200, "output_tokens": 950}
+    assert len(outcome.replies) == 2

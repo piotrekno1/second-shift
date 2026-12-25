@@ -24,6 +24,7 @@ from secondshift.agent.image.outcomes import (
     AgentOutcome,
     Outcome,
     usage_budget,
+    usage_cost,
 )
 from secondshift.agent.image.progress import Progress, snapshot
 
@@ -51,7 +52,10 @@ SIGN_IN_WORDS = (
     "oauth",
     "could not be refreshed",
     "sign in again",
+    "invalid api key",
 )
+# How they say the account has no allowance or credit left for now.
+QUOTA_WORDS = ("rate limit", "usage limit", "quota", "credit balance")
 
 
 # How Claude Code and Codex say the login cannot use the chosen model.
@@ -66,7 +70,7 @@ MODEL_WORDS = (
 def failure_reason(error: str) -> str:
     """A reason the control plane can explain, from the CLI's last error."""
     text = error.lower()
-    if any(word in text for word in ("rate limit", "usage limit", "quota")):
+    if any(word in text for word in QUOTA_WORDS):
         return AgentOutcome.QUOTA_EXHAUSTED
     if any(word in text for word in MODEL_WORDS):
         return AgentOutcome.MODEL_UNAVAILABLE
@@ -141,8 +145,15 @@ def read_events(
                 )
         if outcome.reason:
             return
+        # A finished report is already paid for, so it is kept over any limit.
+        if outcome.finished:
+            continue
         if usage_budget(outcome.usage) >= int(config["token_budget"]):
             outcome.reason = AgentOutcome.TOKEN_BUDGET_EXHAUSTED
+            return
+        spend = config.get("spend_limit")
+        if spend and usage_cost(outcome.usage, spend) >= spend["max_usd"]:
+            outcome.reason = AgentOutcome.SPEND_LIMIT_REACHED
             return
 
 

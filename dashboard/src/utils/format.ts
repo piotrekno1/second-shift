@@ -344,6 +344,7 @@ type RunStatSource = Pick<
       | 'model_cache_read_tokens'
       | 'model_budget_tokens'
       | 'max_spend_cents'
+      | 'agent_backend'
     >
   >
 
@@ -389,7 +390,8 @@ export function runStats(run: RunStatSource, now = Date.now()): RunStat[] {
     })
   }
   const cap = run.max_spend_cents ?? null
-  if (agentUsage) {
+  // Runs on an API key have a spend limit. A login's runs never do.
+  if (agentUsage && cap === null) {
     stats.push({
       key: 'cost',
       text: 'No extra cost',
@@ -398,19 +400,24 @@ export function runStats(run: RunStatSource, now = Date.now()): RunStat[] {
   } else if (run.model_cost_usd !== null) {
     const spent = formatCost(run.model_cost_usd, run.model_cost_partial)
     const partial = run.model_cost_partial ? '. Some model calls have no known price' : ''
+    // Codex reports its cost too late for the limit to stop it.
+    const limit = run.agent_backend === 'codex' ? null : cap
     stats.push({
       key: 'cost',
-      text: cap ? `${spent} / ${formatCost(cap / 100)}` : spent,
-      title: cap
-        ? `${spent} of the ${formatCost(cap / 100)} spend limit${partial}`
+      text: limit ? `${spent} / ${formatCost(limit / 100)}` : spent,
+      title: limit
+        ? `${spent} of the ${formatCost(limit / 100)} spend limit${partial}`
         : `Model cost${partial}`,
-      warn: Boolean(cap && run.model_cost_usd * 100 >= cap * 0.8),
+      warn: Boolean(limit && run.model_cost_usd * 100 >= limit * 0.8),
     })
   } else if (run.model_cost_partial) {
     stats.push({
       key: 'cost',
       text: 'No known price',
-      title: 'The model has no known price, so only the token limit applies',
+      title:
+        run.agent_backend === 'codex'
+          ? 'The model has no known price'
+          : 'The model has no known price, so only the token limit applies',
     })
   }
   if (run.model_requests || run.max_turns) {

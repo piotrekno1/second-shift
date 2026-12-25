@@ -18,6 +18,7 @@ const priced: SpendCeiling = {
   limited_by: 'spend',
   input_usd_per_million: 3,
   output_usd_per_million: 15,
+  enforced: true,
   login: '',
 }
 
@@ -41,6 +42,19 @@ test('a priced model shows the most a run can spend and why', () => {
     modelPriceLine(priced),
     '$3.00 input and $15.00 output per million tokens. A run can spend up to $2.00.',
   )
+})
+
+test('a Codex key shows prices but promises no limit', () => {
+  const codex: SpendCeiling = { ...priced, model: 'gpt-5.4', max_usd: null, enforced: false }
+  assert.equal(ceilingText(codex).text, 'No firm limit')
+  assert.match(ceilingText(codex).detail, /can’t stop a run early.*gpt-5\.4: \$3\.00 input/)
+  assert.match(ceilingSentence(codex), /only when it finishes/)
+  assert.equal(
+    modelPriceLine(codex),
+    '$3.00 input and $15.00 output per million tokens. Token and spend limits can’t stop a run early.',
+  )
+  assert.match(modelPriceLine({ ...codex, kind: 'unpriced', max_usd: null }), /^No known price\./)
+  assert.match(spendLimitNote(codex), /too late/)
 })
 
 test('unpriced and subscription runs are labelled, never $0', () => {
@@ -69,6 +83,11 @@ test('unpriced and subscription runs are labelled, never $0', () => {
     ceilingSentence(subscription),
     'It uses the Team plan subscription, at no extra cost.',
   )
+  assert.match(
+    ceilingText({ ...subscription, enforced: false }).detail,
+    /token limit can’t stop a run early/,
+  )
+  assert.match(spendLimitNote({ ...subscription, enforced: false }), /^Does not apply/)
   assert.equal(
     spendLimitNote(subscription),
     'Does not apply: this job runs on the Team plan subscription.',
@@ -116,4 +135,14 @@ test('one run gives no range, and an unpriced model counts tokens', () => {
     'Highest would reach the 2M token limit',
   )
   assert.equal(estimateSentence(unpriced), '')
+})
+
+test('an estimate never warns about a limit that cannot stop the run', () => {
+  const codex: SpendCeiling = { ...priced, enforced: false }
+  const dear = estimateText({ ...estimate, highest_usd: 2.54 }, codex)
+  assert.equal(dear.reachesLimit, false)
+  assert.equal(dear.range, 'Highest $2.54 of 8 runs')
+  assert.doesNotMatch(dear.detail, /would stop/)
+  const tokens = { ...estimate, typical_usd: null, highest_usd: null, highest_tokens: 9_000_000 }
+  assert.equal(estimateText(tokens, codex).reachesLimit, false)
 })

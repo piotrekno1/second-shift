@@ -36,6 +36,8 @@ class ForecastBasis(StrEnum):
     RECENT = "recent"
     # No priced runs yet: only the most a run can spend is known.
     LIMIT = "limit"
+    # No priced runs yet, and no limit stops the agent partway.
+    UNCAPPED = "uncapped"
     # The model has no known price.
     UNPRICED = "unpriced"
     # Runs use a subscription login's allowance, not dollars.
@@ -231,6 +233,8 @@ def forecast_job(
         basis = ForecastBasis.LIMIT
         monthly = ceiling.max_usd * expected
         rest_of_month = ceiling.max_usd * left
+    elif not ceiling.enforced:
+        basis = ForecastBasis.UNCAPPED
     else:
         basis = ForecastBasis.UNPRICED
     spend = money(spent.get("spend"))

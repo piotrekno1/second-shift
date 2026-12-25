@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import genai_prices
 
+from secondshift.agent.image.outcomes import SpendLimit
 from secondshift.connections.model_providers import base_url, model_provider
 from secondshift.connections.models import Connection
 
@@ -94,10 +95,13 @@ class SpendCeiling:
     kind: CeilingKind
     model: str
     token_budget: int
+    # None when no price is known, or no limit stops a run partway.
     max_usd: Decimal | None = None
     # Which limit stops the run first.
     limited_by: CeilingLimit | None = None
     rates: ModelRates | None = None
+    # Whether the limits stop a run partway. Codex reports its usage too late.
+    enforced: bool = True
     # The subscription login's name, for a subscription run.
     login: str = ""
 
@@ -109,18 +113,92 @@ def spend_ceiling(
 
     No token costs more than its share of the budget at that rate: cached
     input counts a tenth and costs about a tenth. So the run cannot spend more
-    than this, apart from the request that crosses a limit.
+    than this, apart from the request that crosses a limit. An agent that
+    reports its usage too late can, so its ceiling has prices and no maximum.
     """
+    enforced = connection.agent_backend.reports_usage_live
     rates = model_rates(connection, model) if model else None
     if rates is None:
-        return SpendCeiling(CeilingKind.UNPRICED, model, token_budget)
+        return SpendCeiling(
+            CeilingKind.UNPRICED, model, token_budget, enforced=enforced
+        )
+    if not enforced:
+        return SpendCeiling(
+            CeilingKind.PRICED, model, token_budget, rates=rates, enforced=False
+        )
     cap = Decimal(cap_cents) / 100
     dearest = max(rates.input_usd, rates.output_usd)
     tokens = dearest * token_budget / 1_000_000
     if tokens < cap:
         return SpendCeiling(
-            CeilingKind.PRICED, model, token_budget, tokens, CeilingLimit.TOKENS, rates
+            CeilingKind.PRICED,
+            model,
+            token_budget,
+            tokens,
+            CeilingLimit.TOKENS,
+            rates,
         )
     return SpendCeiling(
-        CeilingKind.PRICED, model, token_budget, cap, CeilingLimit.SPEND, rates
+        CeilingKind.PRICED,
+        model,
+        token_budget,
+        cap,
+        CeilingLimit.SPEND,
+        rates,
     )
+
+
+def agent_rates(connection: Connection, model: str) -> dict[str, Decimal] | None:
+    """USD per million tokens of each kind, or None without a known price.
+
+    These are the rates below the long-context tiers, because an agent the
+    gateway doesn't meter reports a whole run's tokens, not each request's.
+    """
+    sample = RATE_SAMPLE_TOKENS
+    # genai-prices counts cache reads and writes inside input_tokens.
+    prices = {
+        "input": genai_prices.Usage(input_tokens=sample),
+        "output": genai_prices.Usage(output_tokens=sample),
+        "cache_read": genai_prices.Usage(input_tokens=sample, cache_read_tokens=sample),
+        "cache_write": genai_prices.Usage(
+            input_tokens=sample, cache_write_tokens=sample
+        ),
+    }
+    rates: dict[str, Decimal] = {}
+    for name, usage in prices.items():
+        price = list_price(connection, model, usage)
+        if price is None:
+            return None
+        rates[name] = price * 1_000_000 / sample
+    return rates
+
+
+def agent_spend_limit(
+    connection: Connection, model: str, cap_cents: int
+) -> SpendLimit | None:
+    """The spend cap and the model's rates, for the agent to stop itself at."""
+    rates = agent_rates(connection, model)
+    if rates is None:
+        return None
+    return SpendLimit(
+        max_usd=cap_cents / 100,
+        input=float(rates["input"]),
+        output=float(rates["output"]),
+        cache_read=float(rates["cache_read"]),
+        cache_write=float(rates["cache_write"]),
+    )
+
+
+def whole_run_cost(
+    connection: Connection, model: str, usage: "Usage"
+) -> Decimal | None:
+    """Price a run whose agent reported only its total, as it was billed."""
+    rates = agent_rates(connection, model)
+    if rates is None:
+        return None
+    return (
+        usage.input_tokens * rates["input"]
+        + usage.output_tokens * rates["output"]
+        + usage.cache_read_tokens * rates["cache_read"]
+        + usage.cache_write_tokens * rates["cache_write"]
+    ) / 1_000_000

@@ -1,24 +1,48 @@
-"""Run a subscription job through the agent CLI, in one step that never repeats."""
+"""Run a job through Claude Code or Codex, in one step that never repeats.
 
+The CLI runs on a person's subscription login or on the workspace's API key.
+Both travel sealed to the runner, which gives them to the agent's container.
+"""
+
+import contextlib
 import hashlib
 import secrets
+from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from django.utils import timezone
 from pydantic import ValidationError
 
-from secondshift.agent.image.outcomes import AgentOutcome
+from secondshift.agent.image.outcomes import (
+    AgentOutcome,
+    SpendLimit,
+    cache_reads,
+    fresh_input,
+    usage_cost,
+)
 from secondshift.connections.agents import AgentConnectionError, check_agent_connection
-from secondshift.connections.models import AgentConnection
+from secondshift.connections.credential_store import Secret, read_secret
+from secondshift.connections.dao import get_connection
+from secondshift.connections.model_providers import key_rejected
+from secondshift.connections.models import AgentConnection, Connection
+from secondshift.gateway.dao import record_agent_usage
+from secondshift.gateway.pricing import agent_spend_limit
+from secondshift.runner_protocol.client import HttpRunnerClient
 from secondshift.runner_protocol.schemas import AgentInput
 from secondshift.runs.dao import (
     add_event,
+    agent_usage,
     create_lease,
     end_lease,
     get_run,
     run_has_lease,
 )
-from secondshift.runs.execution.agent_broker import AgentAccessError, run_connection
+from secondshift.runs.execution.agent_broker import (
+    AgentAccessError,
+    run_connection,
+    run_model_key,
+)
 from secondshift.runs.execution.agent_relay import relaying
 from secondshift.runs.execution.budgets import Budget, budget_failure
 from secondshift.runs.execution.deadlines import run_deadline, timeout_failure
@@ -44,6 +68,15 @@ FAILURE_KINDS = {
     AgentOutcome.TOOLS_UNAVAILABLE: RunFailure.RUNNER,
     AgentOutcome.AGENT_STOPPED: RunFailure.SANDBOX,
 }
+# The same stops, for a run on an API key.
+KEY_FAILURE_SUMMARIES = {
+    AgentOutcome.QUOTA_EXHAUSTED: "The provider refused the API key because of its rate limit or credit. Check its limits and billing, then start a new run.",
+    AgentOutcome.RECONNECT_REQUIRED: "The provider refused the API key. Update it on Models, then start a new run.",
+    AgentOutcome.MODEL_UNAVAILABLE: "The API key cannot use the model chosen for it. Choose another model on Models, then start a new run.",
+}
+KEY_DEFAULT_FAILURE = (
+    "The agent could not finish. Check the API key on Models before starting a new run."
+)
 DEFAULT_FAILURE = "The agent could not finish. Check its login and subscription usage before starting a new run."
 
 
@@ -74,6 +107,121 @@ def confirm_sign_in(run: Run, connection: AgentConnection) -> str:
     return AgentOutcome.RECONNECT_REQUIRED
 
 
+def confirm_key_refused(run: Run, connection: Connection) -> str:
+    """Check the key before saying the provider refused it, as for a login.
+
+    The result is not saved on the connection, because a saved failure stops
+    every run. A key replaced or disconnected during the run is not tried again.
+    """
+    try:
+        current = run_model_key(run)
+    except AgentAccessError:
+        return AgentOutcome.AGENT_FAILED
+    if read_secret(current, Secret.TOKEN) != read_secret(connection, Secret.TOKEN):
+        return AgentOutcome.AGENT_FAILED
+    rejected = key_rejected(current)
+    add_event(
+        run.pk, "Checked the API key after the run.", metadata={"rejected": rejected}
+    )
+    return AgentOutcome.RECONNECT_REQUIRED if rejected else AgentOutcome.AGENT_FAILED
+
+
+@dataclass(frozen=True)
+class LoginAccess:
+    """The subscription login a run uses."""
+
+    connection: AgentConnection
+    # Empty means the CLI's default.
+    model: str
+
+    def sealed(self, client: HttpRunnerClient) -> dict[str, Any]:
+        """What the CLI signs in with. Only the runner can read it."""
+        return {
+            "credential_key": self.connection.credential_key.hex,
+            "auth": client.encrypted_auth(self.connection.auth_data),
+            "model": self.model,
+        }
+
+    def confirm_refused(self, run: Run) -> str:
+        return confirm_sign_in(run, self.connection)
+
+    def record_spend(self, run: Run) -> None:
+        """A login spends its plan's allowance, not dollars."""
+
+
+@dataclass(frozen=True)
+class KeyAccess:
+    """The API key a run is billed to, with its model and prices."""
+
+    connection: Connection
+    model: str
+    # None when the model has no known price.
+    spend_limit: SpendLimit | None
+
+    def sealed(self, client: HttpRunnerClient) -> dict[str, Any]:
+        """What the CLI signs in with. Only the runner can read it."""
+        key = read_secret(self.connection, Secret.TOKEN)
+        return {
+            "api_key": client.encrypted_auth(key),
+            "model": self.model,
+            "spend_limit": self.spend_limit,
+        }
+
+    def confirm_refused(self, run: Run) -> str:
+        return confirm_key_refused(run, self.connection)
+
+    def record_spend(self, run: Run) -> None:
+        """Count the tokens the CLI reported, and their price, on the key."""
+        reported = agent_usage(run.pk)
+        if not reported:
+            return
+        cost = usage_cost(reported, self.spend_limit) if self.spend_limit else None
+        record_agent_usage(
+            run.pk,
+            self.connection.pk,
+            self.connection.provider,
+            self.model,
+            {
+                "input_tokens": fresh_input(reported),
+                "output_tokens": reported.get("output_tokens", 0),
+                "cache_read_tokens": cache_reads(reported),
+                "cache_write_tokens": reported.get("cache_creation_input_tokens", 0),
+            },
+            None if cost is None else Decimal(str(round(cost, 8))),
+        )
+
+
+def key_access(run: Run, connection: Connection) -> KeyAccess:
+    model = run.plan.model.default_model if run.plan.model else ""
+    cap = run.plan.agent.limits.max_spend_cents or 0
+    return KeyAccess(connection, model, agent_spend_limit(connection, model, cap))
+
+
+def run_access(run: Run) -> LoginAccess | KeyAccess:
+    """What the run's CLI signs in with. Raises AgentAccessError once it is gone."""
+    plan = run.plan
+    if plan.execution.uses_login or plan.model is None:
+        return LoginAccess(run_connection(run), plan.execution.model)
+    connection = run_model_key(run)
+    if connection.agent_backend != plan.execution.backend:
+        # Its owner may have replaced the key, and was told it stays on the server.
+        raise AgentAccessError(
+            f"{connection.display_name} no longer runs "
+            f"{plan.execution.backend.product}. Start a new run."
+        )
+    return key_access(run, connection)
+
+
+def record_interrupted_spend(run: Run) -> None:
+    """Count what a stopped run used, even if its key was disconnected since."""
+    plan = run.plan
+    if plan.execution.uses_login or plan.model is None:
+        return
+    with contextlib.suppress(Connection.DoesNotExist):
+        connection = get_connection(plan.model.connection_id)
+        key_access(run, connection).record_spend(run)
+
+
 def outcome_failure(run: Run, outcome: str) -> StageFailure:
     """The same failure the built-in agent records for the same stop."""
     if outcome == AgentOutcome.TIMED_OUT:
@@ -83,7 +231,13 @@ def outcome_failure(run: Run, outcome: str) -> StageFailure:
         return budget_failure(Budget.TOKENS, limits.token_budget)
     if outcome == AgentOutcome.TURN_BUDGET_EXHAUSTED:
         return budget_failure(Budget.REQUESTS, limits.max_turns)
+    if outcome == AgentOutcome.SPEND_LIMIT_REACHED:
+        return budget_failure(Budget.SPEND, limits.max_spend_cents or 0)
     summary = FAILURE_SUMMARIES.get(outcome, DEFAULT_FAILURE)
+    if not run.plan.execution.uses_login:
+        summary = KEY_FAILURE_SUMMARIES.get(
+            outcome, FAILURE_SUMMARIES.get(outcome, KEY_DEFAULT_FAILURE)
+        )
     return StageFailure(FAILURE_KINDS.get(outcome, RunFailure.SKILL), summary, summary)
 
 
@@ -109,12 +263,13 @@ def execute_cli_step(run_id: int, session_id: str, prompt: str) -> dict[str, Any
     # A lease means an earlier attempt started the agent before the worker
     # stopped. It may already have changed external services.
     if run_has_lease(run):
+        record_interrupted_spend(run)
         raise RuntimeError(
             "The agent was interrupted. It is not started again, because it may "
             "already have changed external services. Start a new run."
         )
     try:
-        connection = run_connection(run)
+        access = run_access(run)
     except AgentAccessError as error:
         # Run summaries show RuntimeError messages. This one names the fix.
         raise RuntimeError(str(error)) from None
@@ -123,21 +278,20 @@ def execute_cli_step(run_id: int, session_id: str, prompt: str) -> dict[str, Any
         raise RuntimeError("The run reached its time limit.")
     token = secrets.token_urlsafe(40)
     lease = create_lease(run, hashlib.sha256(token.encode()).hexdigest(), session_id)
+    backend = run.plan.execution.backend
     limits = run.plan.agent.limits
     try:
         with runner_client_for(run_id) as client:
             try:
                 agent_input = AgentInput(
-                    backend=connection.backend,
-                    credential_key=connection.credential_key.hex,
-                    auth=client.encrypted_auth(connection.auth_data),
+                    backend=backend,
                     broker_token=token,
                     prompt=prompt,
                     max_turns=limits.max_turns,
                     token_budget=limits.token_budget,
                     timeout_seconds=remaining,
                     subagents=run.plan.agent.subagents,
-                    model=run.plan.execution.model,
+                    **access.sealed(client),
                 )
             except ValidationError:
                 # The message would repeat the prompt, so it is not shown.
@@ -147,36 +301,41 @@ def execute_cli_step(run_id: int, session_id: str, prompt: str) -> dict[str, Any
             # A runner on another host relays the agent's tool calls.
             with relaying(lambda: runner_client_for(run_id), session_id, lease):
                 result = client.run_agent(session_id, agent_input)
+    except BaseException:
+        # The agent may have spent money before the runner stopped answering.
+        access.record_spend(run)
+        raise
     finally:
         end_lease(lease.pk)
     report = result.report.strip()
     succeeded = result.succeeded and bool(report)
     reason = result.reason
     if reason == AgentOutcome.RECONNECT_REQUIRED:
-        reason = confirm_sign_in(run, connection)
+        reason = access.confirm_refused(run)
     record_subagents(run, result.subagents)
     # A count the CLI didn't report is left out, so the run keeps the last
     # one its progress sent before the agent stopped.
     counts = {
-        key: value
-        for key, value in (
+        name: value
+        for name, value in (
             ("usage", result.usage),
             ("models", result.models),
             ("turns", result.turns),
         )
-        if value or (key == "turns" and value is not None)
+        if value or (name == "turns" and value is not None)
     }
     add_event(
         run.pk,
         "Agent execution finished.",
         metadata={
-            "backend": connection.backend,
+            "backend": backend,
             "reason": reason,
             "versions": result.versions,
             **counts,
         },
     )
-    details = {"backend": connection.backend, "reason": reason, "usage": result.usage}
+    access.record_spend(run)
+    details = {"backend": backend, "reason": reason, "usage": result.usage}
     if succeeded:
         agent_result = AgentResult.success(run, report, details)
     else:

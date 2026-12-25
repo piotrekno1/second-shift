@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import type { AgentConfiguration, AgentConnection, Connection } from '../src/types'
 import {
+  keyAgents,
   loginModelLabel,
   modelChoices,
   modelRows,
@@ -25,6 +26,7 @@ function model(id: number, overrides: Partial<Connection> = {}): Connection {
     target: 'api.anthropic.com',
     allowed_models: [],
     default_model: 'claude-opus-5-5',
+    agent: 'pydantic',
     is_default: false,
     available_models: [],
     last_check: null,
@@ -93,6 +95,21 @@ test('modelRows puts what runs jobs first and offers the rest', () => {
   assert.equal(rows[0].summary, 'Codex subscription · Default model · 2 runs in the last 24 hours')
   assert.equal(rows[1].summary, 'Anthropic · claude-opus-5-5 · api.anthropic.com')
   assert.equal(rows[2].problem, 'The model provider Key 2 failed its last check.')
+})
+
+test('a key can run its vendor’s agent, and its row says so', () => {
+  assert.deepEqual(
+    keyAgents('anthropic').map((option) => option.id),
+    ['pydantic', 'claude_code'],
+  )
+  assert.deepEqual(
+    keyAgents('openai').map((option) => option.id),
+    ['pydantic', 'codex'],
+  )
+  assert.deepEqual(keyAgents('openrouter'), [])
+  assert.deepEqual(keyAgents('openai_compatible'), [])
+  const [row] = modelRows([model(1, { agent: 'claude_code' })], [], configuration('', []))
+  assert.equal(row.summary, 'Anthropic · Claude Code · claude-opus-5-5 · api.anthropic.com')
 })
 
 test('modelRows says why a login cannot be picked', () => {

@@ -1,6 +1,10 @@
 import type { SpendCeiling, SpendEstimate } from '../types'
 import { formatCost, formatTokens } from './format'
 
+/** Codex says what it used only at the end, so the limits can't stop it. */
+const LATE_USAGE =
+  'Codex reports usage only when it finishes, so the token and spend limits can’t stop a run early.'
+
 export interface CeilingText {
   /** Short, e.g. "Up to $2.00", "No known price" or "No extra cost". */
   text: string
@@ -25,8 +29,14 @@ export function ceilingText(ceiling: SpendCeiling): CeilingText {
   if (ceiling.kind === 'subscription')
     return {
       text: 'No extra cost',
-      detail: `Runs use ${loginName(ceiling)}'s allowance, so the spend limit does not apply. The ${tokens} limit stops a run.`,
+      detail: `Runs use ${loginName(ceiling)}'s allowance, so the spend limit does not apply. ${ceiling.enforced ? `The ${tokens} limit stops a run.` : 'Codex reports usage only when it finishes, so the token limit can’t stop a run early.'}`,
       source: ceiling.login ? `Uses ${ceiling.login}` : 'Uses a subscription',
+    }
+  if (!ceiling.enforced)
+    return {
+      text: 'No firm limit',
+      detail: `${LATE_USAGE} Time and tool call limits do.${rates(ceiling) && ` ${ceiling.model}: ${rates(ceiling)}.`}`,
+      source: ceiling.model,
     }
   if (ceiling.kind === 'unpriced' || ceiling.max_usd == null)
     return {
@@ -51,6 +61,7 @@ export function ceilingSentence(ceiling: SpendCeiling | null | undefined, subjec
   if (!ceiling) return ''
   if (ceiling.kind === 'subscription')
     return `${subject} uses ${loginName(ceiling)}, at no extra cost.`
+  if (!ceiling.enforced) return LATE_USAGE
   if (ceiling.kind === 'unpriced' || ceiling.max_usd == null)
     return `${ceiling.model || 'The model'} has no known price, so only tokens are limited.`
   return `${subject} can spend up to ${formatCost(ceiling.max_usd)} on ${ceiling.model}.`
@@ -58,14 +69,22 @@ export function ceilingSentence(ceiling: SpendCeiling | null | undefined, subjec
 
 /** The Models page line under a provider, whose summary already names the model. */
 export function modelPriceLine(ceiling: SpendCeiling): string {
-  if (ceiling.kind === 'unpriced' || ceiling.max_usd == null)
-    return 'No known price. Runs are limited by tokens only.'
+  if (ceiling.kind === 'unpriced')
+    return ceiling.enforced
+      ? 'No known price. Runs are limited by tokens only.'
+      : 'No known price. Token and spend limits can’t stop a run early.'
   const prices = rates(ceiling)
-  return `${prices.charAt(0).toUpperCase()}${prices.slice(1)}. A run can spend up to ${formatCost(ceiling.max_usd)}.`
+  const priced = `${prices.charAt(0).toUpperCase()}${prices.slice(1)}.`
+  if (!ceiling.enforced) return `${priced} Token and spend limits can’t stop a run early.`
+  return ceiling.max_usd == null
+    ? priced
+    : `${priced} A run can spend up to ${formatCost(ceiling.max_usd)}.`
 }
 
 /** Why a limit does not apply to a job's runs, or '' when it does. */
 export function spendLimitNote(ceiling: SpendCeiling | null | undefined): string {
+  if (ceiling && ceiling.kind !== 'subscription' && !ceiling.enforced)
+    return 'Codex reports usage too late for this to stop a run early.'
   if (ceiling?.kind !== 'subscription') return ''
   return `Does not apply: this job runs on ${loginName(ceiling)}.`
 }
@@ -93,7 +112,9 @@ function highest(estimate: SpendEstimate, amount: string, limit: string | null):
 
 /** What the next run is likely to cost, from the job's recent runs. */
 export function estimateText(estimate: SpendEstimate, ceiling?: SpendCeiling | null): EstimateText {
-  const budget = ceiling?.token_budget
+  // Limits that can't stop a run early are no reason to warn about them.
+  const limits = ceiling?.enforced ? ceiling : null
+  const budget = limits?.token_budget
   if (estimate.typical_usd == null || estimate.highest_usd == null) {
     const limit =
       budget && estimate.highest_tokens >= budget ? `${formatTokens(budget)} token limit` : null
@@ -104,7 +125,7 @@ export function estimateText(estimate: SpendEstimate, ceiling?: SpendCeiling | n
       reachesLimit: Boolean(limit),
     }
   }
-  const most = ceiling?.max_usd
+  const most = limits?.max_usd
   const limit = most != null && estimate.highest_usd >= most ? `${formatCost(most)} limit` : null
   const stop = limit
     ? ` At today's prices the highest cost ${formatCost(estimate.highest_usd)}, so the limit would stop a run like it.`

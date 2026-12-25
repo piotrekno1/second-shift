@@ -12,8 +12,8 @@ from pydantic_ai import ModelRetry, RunContext, RunUsage, Tool, ToolFailed
 
 from secondshift.agent.image.progress import PROGRESS_METHOD
 from secondshift.connections.agents import usable_agent_connection
-from secondshift.connections.dao import find_agent_connection
-from secondshift.connections.models import AgentConnection
+from secondshift.connections.dao import connected_model, find_agent_connection
+from secondshift.connections.models import AgentConnection, Connection
 from secondshift.runner_protocol.relay import MAX_CALL_BYTES
 from secondshift.runs.artifacts import run_payload
 from secondshift.runs.dao import active_lease, get_run, lock_lease
@@ -60,12 +60,27 @@ def run_connection(run: Run) -> AgentConnection:
     return connection
 
 
+def run_model_key(run: Run) -> Connection:
+    """The model provider whose API key Claude Code or Codex runs on."""
+    plan = run.plan.model
+    connection = connected_model(run.workspace_id, plan.connection_id) if plan else None
+    if connection is None:
+        raise AgentAccessError(
+            "The run's model provider is no longer connected. Reconnect it and "
+            "start a new run."
+        )
+    return connection
+
+
 def lease_run(lease: AgentLease) -> Run:
     run = get_run(lease.run_id, "job")
     if not lease.active or run.status != Run.Status.RUNNING:
         raise AgentAccessError("This agent run is no longer active.")
     check_deadline(run_deadline(run))
-    run_connection(run)
+    if run.plan.execution.uses_login:
+        run_connection(run)
+    else:
+        run_model_key(run)
     return run
 
 

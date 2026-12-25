@@ -58,7 +58,7 @@ A run can use three things. Nothing else is reachable from it.
    that run is active. The gateway forwards only a fixed list of provider paths
    and cuts the run off once it reaches its token or spend limit. Claude Code and Codex
    run in an agent container on the runner instead. It reaches the provider
-   with a person's login, through an egress proxy that allows only the
+   with a person's login or an API key, through an egress proxy that allows only the
    provider's hosts. See [Agent subscriptions](agent-subscriptions.md).
 3. **The tool broker.** Each MCP or API call is checked against the run's frozen
    execution plan, the job's grant, and the connection's allowed tools.
@@ -86,7 +86,8 @@ All credentials are encrypted in the database with `SECONDSHIFT_ENCRYPTION_KEY`.
 
 | Secret | During a run, decrypted by | Never reaches |
 | --- | --- | --- |
-| Model provider key | The gateway service | The agent loop, the sandbox, the model |
+| Model provider key, built-in agent | The gateway service | The agent loop, the sandbox, the model |
+| Model provider key, Claude Code or Codex | The control plane, to seal it for the runner. The runner, for its agent container. Not kept on disk | The sandbox, the model, plans, logs, API responses |
 | MCP and API credentials | The worker or gateway, inside the broker call | The sandbox, the model, audit events |
 | OAuth refresh tokens | The worker, when a token expires | The sandbox, the model |
 | Webhook URL | The worker, when delivering | The sandbox, the model |
@@ -304,7 +305,7 @@ requests and issues use short-lived tokens.
   The same holds for the provider hosts on a VM whose job runs Claude Code or
   Codex. Namespace runs the VMs, so repository files and their changes pass
   through its machines while a run lasts. So does the run's subscription
-  login, which the runner copies to the VM for the run.
+  login or API key, which the runner sends to the VM for the run.
 
 - **A runner on [E2B](sandbox-e2b.md) holds an E2B API key.** It can create,
   reach and kill every sandbox in your E2B team. Use a team for SecondShift
@@ -313,8 +314,8 @@ requests and issues use short-lived tokens.
   the package registries for the whole session, and one whose job runs Claude
   Code or Codex the provider hosts. Its sandbox stays offline, so only code
   that escapes it onto the VM could use that. E2B runs the VMs, so repository
-  files, their changes and the run's subscription login pass through its
-  machines while a run lasts.
+  files, their changes and the run's subscription login or API key pass through
+  its machines while a run lasts.
 
 - **Claude Code and Codex come from Docker's images.** The runner pins
   [`sbx/claude-image` and `sbx/codex-image`](agent-subscriptions.md#the-agent-images)
@@ -335,13 +336,18 @@ requests and issues use short-lived tokens.
   that service.
 - **The model provider sees the context.** Repository content sent to the model
   leaves your environment unless you use a local provider.
-- **A subscription agent can reach its provider.** The agent container sits
+- **Claude Code and Codex hold what they sign in with.** On an API key, the
+  agent's container has the key itself during the run. The model has no tool
+  that reads it. A flaw in the CLI or a compromised runner could expose it, and
+  it then works anywhere until you revoke it. Use a separate key with a spend
+  limit set at the provider, or keep the built-in agent, which never sees it.
+- **Claude Code and Codex can reach their provider.** The agent container sits
   on an internal network with no route out. It reaches the gateway, and the
   internet only through the egress proxy. The proxy opens HTTPS tunnels only
-  to `api.anthropic.com`, `chatgpt.com` and `auth.openai.com`, and only to
-  public addresses. A prompt injection could still send data to the
+  to `api.anthropic.com`, `api.openai.com`, `chatgpt.com` and
+  `auth.openai.com`, and only to public addresses. A prompt injection could still send data to the
   provider in a model request. The CLI's own shell, file and web tools are
-  switched off, and the container holds only its login and a run token.
+  switched off, and the container holds only its login or key and a run token.
   Protect the runner's `agent-auth` directory and its backups as secrets.
 - **The credential sets the reach.** For custom MCP servers and HTTP APIs,
   SecondShift cannot narrow what the credential itself can access. Use the

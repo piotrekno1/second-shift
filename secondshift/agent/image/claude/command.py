@@ -21,6 +21,7 @@ WORKER_PROMPT = (HERE / "worker_prompt.md").read_text()
 SERVER = "secondshift"
 BROKER_TOOL_PREFIX = f"mcp__{SERVER}__"
 BROKER_TOOLS = f"{BROKER_TOOL_PREFIX}*"
+MODEL_TIERS = ("HAIKU", "SONNET", "OPUS")
 
 
 def subagent_options(limit: int) -> list[str]:
@@ -39,6 +40,19 @@ def subagent_options(limit: int) -> list[str]:
     return ["--agents", agents, "--settings", str(outcomes.TMP / "settings.json")]
 
 
+def model_access(config: AgentConfig) -> dict[str, str]:
+    """What the CLI signs in with: the run's API key, or its login."""
+    if not config.get("api_key"):
+        token = (outcomes.AUTH / AUTH_FILES["claude_code"]).read_text().strip()
+        return {"CLAUDE_CODE_OAUTH_TOKEN": token}
+    # Aliases and Claude Code's own small requests stay on the chosen model,
+    # since the key's owner may not allow others.
+    model = config["model"]
+    return {"ANTHROPIC_API_KEY": config["api_key"]} | {
+        f"ANTHROPIC_DEFAULT_{tier}_MODEL": model for tier in MODEL_TIERS
+    }
+
+
 def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
     """Claude Code with no built-in tools and only the run's broker.
 
@@ -52,6 +66,9 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
         "--verbose",
         "--output-format",
         "stream-json",
+        # Replies name their output tokens only as they start. The stream has
+        # the final counts, which the token and spend limits need.
+        "--include-partial-messages",
         "--tools",
         AGENT_TOOLS[0] if subagents else "",
         "--strict-mcp-config",
@@ -80,5 +97,4 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
         "--no-session-persistence",
         *outcomes.model_options(config),
     ]
-    token = (outcomes.AUTH / AUTH_FILES["claude_code"]).read_text().strip()
-    return argv, {"CLAUDE_CODE_OAUTH_TOKEN": token}
+    return argv, model_access(config)

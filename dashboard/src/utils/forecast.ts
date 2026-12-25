@@ -67,6 +67,12 @@ export function forecastText(job: JobForecast): ForecastText {
         detail: 'No priced runs yet, so the total leaves it out',
         warn: true,
       }
+    case 'uncapped':
+      return {
+        text: 'No estimate yet',
+        detail: `${runs} a month. Codex’s spend can’t be capped, so set a limit at the provider`,
+        warn: true,
+      }
     case 'unpriced':
       return { text: 'No known price', detail: `${runs} a month. Only the token limit applies` }
     case 'subscription':
@@ -115,7 +121,9 @@ export function atLimitsNote(report: SpendReport): string {
 
 /** A model's runs and requests, with any it could not price. */
 export function modelDetail(row: ModelSpend): string {
-  const counts = `${countLabel(row.runs, 'run')} · ${countLabel(row.requests, 'request')}`
+  const runs = countLabel(row.runs, 'run')
+  // Claude Code and Codex on an API key report a run's total, not its requests.
+  const counts = row.requests ? `${runs} · ${countLabel(row.requests, 'request')}` : runs
   return row.unpriced_requests ? `${counts} · ${row.unpriced_requests} with no known price` : counts
 }
 

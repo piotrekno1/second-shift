@@ -272,7 +272,7 @@ CHECK_LOST_AFTER = timedelta(minutes=10)
 
 
 def product_name(backend: str) -> str:
-    return AgentBackend(backend).name.replace("_", " ").title()
+    return AgentBackend(backend).product
 
 
 def check_agent_connection(
