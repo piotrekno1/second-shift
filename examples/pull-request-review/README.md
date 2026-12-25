@@ -1,0 +1,64 @@
+# Pull request review
+
+Review each pull request for bugs and broken project rules. The review is one
+comment on the pull request, and it is updated after each push. It lists at most
+five problems, worst first, each with the file and line, what goes wrong and how
+to fix it. When it finds nothing, it says so in one sentence.
+
+The skill reads the changes, the code around them, and your rules for
+contributors, such as `AGENTS.md`. It leaves out style and anything your linter
+or tests already catch.
+
+SecondShift reviews its own pull requests with this skill. Two of the points it
+raised on [#726](https://github.com/piotrekno1/second-shift/pull/726), which
+added a monthly spend limit:
+
+> - `secondshift/workspaces/dao.py:42` — Pruning runs also deletes their
+>   `ModelUsage` rows. With seven-day retention, a workspace that spends its
+>   budget on the first can start spending again later that month.
+> - `CHANGELOG.md:39` — The entry links only to issue #83. Add the PR #726 link
+>   alongside it as required by `AGENTS.md`.
+
+## Before you start
+
+- The repository is connected through the GitHub App. With a personal access
+  token, or on a server GitHub can't reach such as `localhost`, reviews don't
+  start by themselves, but **Run now** works.
+- The App has a webhook. One
+  [created from the dashboard](../../docs/github-app.md#create-the-app) on a
+  public HTTPS address does.
+
+## Try it
+
+1. Copy this example's `.agents/skills/pull-request-review` directory into your
+   repository's `.agents/skills`.
+2. Merge the sample `.secondshift.yaml` into your root manifest. Commit both to
+   the branch SecondShift follows, usually `main`.
+3. Connect a model provider or an agent subscription, and import or resync the
+   repository in SecondShift.
+4. Open the job, choose **Run now** and enter the number of an open pull
+   request. Read the review before anything is posted.
+5. When you like the result, an owner turns on **GitHub writes** in the
+   repository's settings. From then on, reviews are posted as comments.
+
+The job starts active. Once it is synced, new pull requests and pushes start a
+review, also before **GitHub writes** is on. Those reviews stay in SecondShift.
+Drafts and pull requests from forks are skipped.
+
+## What it costs
+
+Each push to an open pull request starts a review and stops the one before it.
+On an API key, set a [monthly limit](../../docs/spend.md#monthly-limit). On a
+subscription, set the login's
+[runs per day](../../docs/agent-subscriptions.md#limits).
+
+## Make it yours
+
+Put rules in your `AGENTS.md`, where people and other agents see them too.
+Change `SKILL.md` to look for something else, such as missing translations. The
+new version applies once it is merged and synced. A pull request can't change
+the skill that reviews it.
+
+The agent reads the changes but can't run your tests against them. Keep CI for
+that. See [GitHub pull request triggers](../../docs/repository-configuration.md#github-pull-request-triggers)
+for what a run gets and when nothing is posted.

@@ -74,7 +74,7 @@ jobs:
   # Reviews each pull request into main and keeps one comment on it.
   pull-request-review:
     name: Pull request review
-    skill: .agents/skills/pull-request-review/SKILL.md
+    skill: examples/pull-request-review/.agents/skills/pull-request-review/SKILL.md
     triggers: [github_pull_request]
     comment_on_pull_request: true
 

@@ -1,0 +1,7 @@
+version: 1
+jobs:
+  pull-request-review:
+    name: Pull request review
+    skill: .agents/skills/pull-request-review/SKILL.md
+    triggers: [github_pull_request]
+    comment_on_pull_request: true
