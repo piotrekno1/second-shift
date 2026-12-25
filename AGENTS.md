@@ -18,7 +18,7 @@ ephemeral sandbox, and delivers results to connected services.
   one app's endpoints grow too many, `api` becomes a package with one module
   per area, like `connections/api/`. Its `__init__.py` composes their routers.
 - Domain ownership: `repositories` owns source access, `jobs` owns definitions
-  and approval policy, `runs` owns execution and history, `connections` owns
+  and approval policy, `runs` owns execution and history, `fleet` owns the registered runners, `connections` owns
   credentials and provider adapters, and `runner` owns sandbox sessions.
   See [Backend architecture](docs/backend-architecture.md) for boundaries
   and migration history.

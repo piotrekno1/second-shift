@@ -8,16 +8,23 @@
 | `runs` | Tasks, runs, their events, agent execution, durable workflows, recovery, artifacts, retention, report delivery |
 | `connections` | Connection lifecycle, encrypted credentials, OAuth sign-ins, GitHub source connections, adapters for MCP, HTTP APIs, models and webhooks, outbound HTTP rules |
 | `runner` | The isolated service's sandbox sessions, runtime enforcement, command execution and its client |
+| `fleet` | The registered runners, their state, keys and environments, the home runner of each login, which runner fits |
 | `gateway` | Model proxy, run tokens, model usage |
 | `mcp_server` | The `/mcp` endpoint, MCP tool adapters, tool call audit and rate limit |
 | `workspaces` | Membership, workspace selection, authorization, API tokens and workspace settings |
 | `core` | Account and application infrastructure, the dashboard overview |
 
-Apps depend on each other in one direction: config, github, workspaces,
-connections, repositories, jobs, gateway, runs, triggers, mcp_server, core. A
+Apps depend on each other in one direction: config, github, fleet,
+workspaces, connections, repositories, jobs, gateway, runs, triggers, mcp_server, core. A
 domain module imports only apps before its own. The HTTP and composition files
 (`api.py` or an `api/` package, `schemas.py`, `serialization.py`, `admin.py`, `urls.py`, management
-commands and MCP tools) may import any app.
+commands and MCP tools) may import any app. `core/tests/test_app_order.py`
+checks this and lists the imports still to remove.
+
+`fleet` never reads a run. `runs.runners` counts the runs on each runner and
+pins a run to the one `fleet.selection` picks. The `Runner` and `LoginHome`
+models keep the `runs` app label, because their tables, migrations and content
+types were made there. A change to either adds a migration to `runs`.
 
 `secondshift/github` is a plain package, not an app. It holds GitHub App
 tokens and creation, the REST client, authenticated git and repository lookups. It
@@ -182,7 +189,7 @@ notifications both ask it.
 A failed run records a `RunFailure` kind and a reason. Pages and queries read
 these fields. The summary is text for people.
 
-`runs.runners` holds the runners registered with `secondshift runners`. The
+`fleet.registry` holds the runners registered with `secondshift runners`. The
 worker keeps the configured runner registered as `default`. The
 `start_runner_session` step pins the run to a runner with `Run.runner` before
 uploading anything, while it holds the run's row lock. A retried step finds the
@@ -198,7 +205,7 @@ took or a check it ran. A disconnect or reconnect queues an
 `removed_from` records the runners that confirmed. A runner that is down is not
 asked until it comes back, but the cleanup stays until it confirms.
 
-Each login has a home runner, `runs.LoginHome`, set the first time a run or a
+Each login has a home runner, `fleet.LoginHome`, set the first time a run or a
 check uses it. Its runs and checks go only there while it is active and offers
 the run's environment, and wait when it is full. Codex refreshes its tokens
 into that runner's copy and the old refresh token stops working, so the home
@@ -219,7 +226,7 @@ its `max_sessions`. Among those, the one with the most free sessions wins. The
 worker asks each runner for its environments every minute and stores their
 names, images and default on its registry row. A runner that has never
 answered may take any environment, and it refuses a session it can't run.
-`jobs.environments` reads those rows, so job readiness and the settings page
+`fleet.environments` reads those rows, so job readiness and the settings page
 never wait on a runner. An environment is missing only when no runner in the
 `default` pool offers it, counting drained runners, since they may come back.
 A list of jobs reads the runners once. Choosing locks the run and the candidate runners, always in the same

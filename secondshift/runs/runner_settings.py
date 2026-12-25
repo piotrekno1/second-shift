@@ -10,11 +10,12 @@ from datetime import datetime
 
 from django.utils import timezone
 
+from secondshift.fleet import dao as fleet_dao
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import UNREACHABLE_SECONDS, fingerprint
 from secondshift.runner_protocol.environments import environment_variable
 from secondshift.runs import dao
-from secondshift.runs.models import Runner
 from secondshift.runs.runner_health import LOST_SECONDS
-from secondshift.runs.runners import UNREACHABLE_SECONDS, fingerprint
 from secondshift.workspaces.server_settings import Tone, image_label, isolation_label
 
 
@@ -110,6 +111,6 @@ def runner_view(runner: Runner, unfinished: int) -> RunnerView:
 
 
 def runner_views() -> list[RunnerView]:
-    runners = dao.all_runners()
+    runners = fleet_dao.all_runners()
     unfinished = dao.unfinished_run_counts([runner.pk for runner in runners])
     return [runner_view(runner, unfinished.get(runner.pk, 0)) for runner in runners]

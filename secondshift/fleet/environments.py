@@ -8,10 +8,11 @@ runner.
 
 from dataclasses import dataclass
 
+from secondshift.fleet.dao import runners_in_pool
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import DEFAULT_POOL
+from secondshift.fleet.selection import offers
 from secondshift.runner_protocol.environments import RunnerEnvironments
-from secondshift.runs.dao import runners_in_pool
-from secondshift.runs.models import Runner
-from secondshift.runs.runners import DEFAULT_POOL, offers
 
 
 @dataclass(frozen=True)

@@ -19,12 +19,7 @@ from secondshift.repositories.github.access import (
     posting_account,
 )
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
-from secondshift.runs.dao import (
-    create_delivery,
-    finish_delivery,
-    get_run,
-    run_delivery,
-)
+from secondshift.runs.dao import create_delivery, finish_delivery, get_run, run_delivery
 from secondshift.runs.inputs import PullRequestPayload
 from secondshift.runs.links import repository_paths, run_reference
 from secondshift.runs.models import Run, RunDelivery

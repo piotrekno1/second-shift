@@ -164,7 +164,7 @@ own.
   safe to repeat. `AgentCredentialCleanup.removed_from` lists the runners that
   confirmed. A runner that is down is not asked, but the cleanup stays until it
   confirms.
-- Each login has a home runner (`runs.LoginHome`). Its runs and checks go only
+- Each login has a home runner (`fleet.LoginHome`). Its runs and checks go only
   there while it is active and offers the environment. Codex refreshes its
   tokens into the runner's copy and the old refresh token stops working, so
   spreading a login across runners would break it on all but one. The login
@@ -178,7 +178,7 @@ own.
 
 ### Environments
 
-`jobs.environments` changes from asking one runner to reading the registry
+`fleet.environments` changes from asking one runner to reading the registry
 rows of the runners in the `default` pool. An environment is missing when none
 of them offers it. Drained and unanswering runners still count, because
 placement waits for them rather than failing the run. A runner that has never

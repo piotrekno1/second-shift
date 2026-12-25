@@ -2,19 +2,19 @@ import os
 
 import djclick as click
 
-from secondshift.runs.dao import all_runners
-from secondshift.runs.models import Runner
-from secondshift.runs.runner_health import check_runner
-from secondshift.runs.runners import (
+from secondshift.fleet.dao import all_runners
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import (
     DEFAULT_POOL,
     RunnerRegistryError,
     add_runner,
     change_runner_state,
     fingerprint,
-    remove_runner,
     sync_configured_runner,
     trust_current_key,
 )
+from secondshift.runs.runner_health import check_runner
+from secondshift.runs.runners import remove_runner
 
 
 def refused(error: RunnerRegistryError) -> click.ClickException:

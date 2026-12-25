@@ -21,8 +21,8 @@ from secondshift.connections.dao import (
     usable_models,
 )
 from secondshift.connections.models import AgentConnection, Connection
+from secondshift.fleet.registry import agents_offered
 from secondshift.runner_protocol.agents import AgentBackend
-from secondshift.runs.runners import agents_offered
 from secondshift.workspaces.models import Workspace
 
 # Choice keys name one model key or one login, for example "model:3" or "agent:7".

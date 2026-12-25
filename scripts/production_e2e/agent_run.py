@@ -18,13 +18,13 @@ from django.contrib.auth import get_user_model
 
 from secondshift.connections.agents import save_agent_connection
 from secondshift.connections.execution import choose_execution
+from secondshift.fleet.registry import agents_offered
 from secondshift.jobs.models import Job
 from secondshift.runs.artifacts import artifact_storage, read_text, run_artifact_prefix
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import delete_runs
 from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run
-from secondshift.runs.runners import agents_offered
 from secondshift.runs.services import start_run
 
 

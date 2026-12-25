@@ -5,7 +5,7 @@ operator marked down. A runner that answers has its environments refreshed
 and, at first contact, its provisioning key pinned. A runner that doesn't is
 failing from that moment until it answers again:
 
-- After `runners.UNREACHABLE_SECONDS` it takes no new runs, and logins whose
+- After `registry.UNREACHABLE_SECONDS` it takes no new runs, and logins whose
   home it is move.
 - After `LOST_SECONDS` its active runs fail. Their sandbox is gone or out of
   reach, and a run never moves mid-way. Their sessions are kept to stop when
@@ -19,10 +19,12 @@ import logging
 
 from django.db import transaction
 
+from secondshift.fleet import dao as fleet_dao
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import pin_first_key, runner_client
 from secondshift.runner_protocol.sessions import RunnerProtocolError, session_id_for
 from secondshift.runs import dao
-from secondshift.runs.models import Run, RunFailure, Runner
-from secondshift.runs.runners import pin_first_key, runner_client
+from secondshift.runs.models import Run, RunFailure
 from secondshift.runs.transitions import finish_run
 
 logger = logging.getLogger(__name__)
@@ -45,7 +47,7 @@ def refresh_runners() -> int:
     A runner that does not answer keeps the environments it last offered.
     """
     answered = 0
-    for runner in dao.all_runners():
+    for runner in fleet_dao.all_runners():
         if runner.state == Runner.State.DOWN:
             continue
         if check_runner(runner):
@@ -64,9 +66,9 @@ def check_runner(runner: Runner) -> bool:
             )
     except RunnerProtocolError as error:
         logger.warning("runner %s did not answer: %s", runner.name, error)
-        dao.mark_runner_failing(runner.pk)
+        fleet_dao.mark_runner_failing(runner.pk)
         return False
-    dao.set_runner_environments(
+    fleet_dao.set_runner_environments(
         runner.pk,
         offered.images,
         offered.default,
@@ -75,7 +77,7 @@ def check_runner(runner: Runner) -> bool:
     )
     if not runner.provisioning_key:
         pin_first_key(runner, key)
-    if dao.mark_runner_answering(runner.pk):
+    if fleet_dao.mark_runner_answering(runner.pk):
         logger.info("runner %s answers again", runner.name)
     stop_lost_sessions(runner)
     return True
@@ -89,7 +91,7 @@ def fail_runs_on_lost_runners() -> int:
     workflow changes nothing.
     """
     failed = 0
-    for runner in dao.runners_failing_for(LOST_SECONDS):
+    for runner in fleet_dao.runners_failing_for(LOST_SECONDS):
         for run_id in dao.active_run_ids_on(runner.pk):
             failed += int(fail_lost_run(run_id, runner))
     return failed

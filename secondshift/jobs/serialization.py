@@ -5,10 +5,10 @@ from secondshift.connections.execution import (
 )
 from secondshift.connections.external import external_access
 from secondshift.connections.models import Connection
+from secondshift.fleet.environments import EnvironmentOffer, environment_offer
 from secondshift.gateway.serialization import serialize_ceiling, serialize_estimate
 from secondshift.github.urls import blob_url
 from secondshift.jobs.dao import active_jobs_with_grants
-from secondshift.jobs.environments import EnvironmentOffer, environment_offer
 from secondshift.jobs.limits import (
     job_limit_views,
     job_spend_ceiling,

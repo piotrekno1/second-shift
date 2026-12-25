@@ -11,6 +11,7 @@ from secondshift.connections.models import AgentConnection
 from secondshift.connections.tests.fixtures import TOKEN
 from secondshift.runner.tests.fakes import agent_runner
 from secondshift.runner_protocol.sessions import RunnerProtocolError
+from secondshift.runs.runners import runner_for_login
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
 from secondshift.workspaces.tests.factories import make_user
 
@@ -151,7 +152,7 @@ def test_a_check_runs_in_the_background_once_at_a_time(
 
     # The worker's check ends it.
     fake_runner(monkeypatch, {"reason": "completed", "succeeded": True})
-    agent_logins.run_login_check(login.pk)
+    agent_logins.run_login_check(login.pk, runner_for_login)
     stored = AgentConnection.objects.get(pk=login.pk)
     assert stored.check_started_at is None
     assert stored.last_check["ok"] is True
@@ -171,7 +172,7 @@ def test_a_check_of_a_replaced_login_is_dropped(
 
     runner, _ = agent_runner({"reason": "reconnect_required", "succeeded": False})
     monkeypatch.setattr(agent_logins, "runner_client", reconnect_meanwhile)
-    agent_logins.run_login_check(login.pk)
+    agent_logins.run_login_check(login.pk, runner_for_login)
     stored = AgentConnection.objects.get(pk=login.pk)
     assert (stored.last_check, stored.check_started_at) == (None, None)
 

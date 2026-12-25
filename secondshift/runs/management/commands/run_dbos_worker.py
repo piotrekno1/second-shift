@@ -15,6 +15,7 @@ from django.db import connections
 
 from secondshift.connections.agents import retry_credential_cleanups
 from secondshift.connections.mcp.client import refresh_built_in_tools
+from secondshift.fleet.registry import sync_configured_runner
 from secondshift.jobs.autosync import request_moved_syncs, server_syncs
 from secondshift.jobs.repository_sync import run_requested_syncs
 from secondshift.mcp_server.audit import prune_tool_calls
@@ -40,7 +41,6 @@ from secondshift.runs.runner_health import (
     refresh_runners,
     stop_sessions_of_stopped_runs,
 )
-from secondshift.runs.runners import sync_configured_runner
 from secondshift.triggers.waiting import start_waiting_requests
 
 logger = logging.getLogger(__name__)

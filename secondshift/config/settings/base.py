@@ -128,6 +128,7 @@ INSTALLED_APPS = [
     "axes",
     "health_check",
     "secondshift.core",
+    "secondshift.fleet",
     "secondshift.workspaces",
     "secondshift.connections",
     "secondshift.repositories",

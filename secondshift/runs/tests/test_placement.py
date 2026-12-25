@@ -6,22 +6,18 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
-from secondshift.runs import runners
-from secondshift.runs.dao import (
-    login_home,
-    run_events,
-    set_login_home,
-    update_run,
-)
-from secondshift.runs.models import LoginHome, Run, Runner
-from secondshift.runs.runners import (
+from secondshift.fleet.dao import login_home, set_login_home
+from secondshift.fleet.models import LoginHome, Runner
+from secondshift.fleet.registry import (
     add_runner,
-    assign_runner,
     change_runner_state,
-    choose_runner,
     sync_configured_runner,
-    try_assign_runner,
 )
+from secondshift.fleet.selection import choose_runner
+from secondshift.runs import runners
+from secondshift.runs.dao import run_events, update_run
+from secondshift.runs.models import Run
+from secondshift.runs.runners import assign_runner, try_assign_runner
 from secondshift.runs.tests.test_workflows import execution_run
 
 TOKEN = "t" * 32

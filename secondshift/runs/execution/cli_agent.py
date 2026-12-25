@@ -27,7 +27,7 @@ from secondshift.runs.execution.subagents import FINISHED, finish
 from secondshift.runs.models import Run, RunFailure
 from secondshift.runs.orchestration import durable
 from secondshift.runs.reporting.failures import StageFailure
-from secondshift.runs.runners import runner_client_for
+from secondshift.runs.runners import runner_client_for, runner_for_login
 
 FAILURE_SUMMARIES = {
     AgentOutcome.QUOTA_EXHAUSTED: "Subscription usage exhausted. Wait for your provider's allowance to reset, then start a new run.",
@@ -54,7 +54,7 @@ def confirm_sign_in(run: Run, connection: AgentConnection) -> str:
     reason. The run's lock on the login has ended, so the check can take it.
     """
     try:
-        check = check_agent_connection(connection).last_check or {}
+        check = check_agent_connection(connection, runner_for_login).last_check or {}
     except AgentConnectionError:
         # The check could not run. Keep the run's own reason.
         return AgentOutcome.RECONNECT_REQUIRED

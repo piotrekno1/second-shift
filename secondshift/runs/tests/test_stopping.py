@@ -5,6 +5,8 @@ from typing import Any
 import pytest
 from django.contrib.auth.models import User
 
+from secondshift.fleet.models import Runner
+from secondshift.fleet.registry import change_runner_state
 from secondshift.runner_protocol.environments import RunnerEnvironments
 from secondshift.runner_protocol.sessions import (
     RunnerProtocolError,
@@ -14,10 +16,10 @@ from secondshift.runner_protocol.sessions import (
 )
 from secondshift.runs.dao import run_events
 from secondshift.runs.execution.result import AgentResult
-from secondshift.runs.models import Run, Runner, SessionCleanup
+from secondshift.runs.models import Run, SessionCleanup
 from secondshift.runs.orchestration import workflows
 from secondshift.runs.runner_health import stop_sessions_of_stopped_runs
-from secondshift.runs.runners import change_runner_state, try_assign_runner
+from secondshift.runs.runners import try_assign_runner
 from secondshift.runs.stopping import stop_run
 from secondshift.runs.tests.test_runner_health import (
     FakeRunners,
