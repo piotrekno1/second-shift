@@ -45,9 +45,17 @@ function status(overrides: Partial<ExecutionStatus> = {}): ExecutionStatus {
     chosen: true,
     needs_setup: false,
     fix_connection_id: null,
+    monthly_limit_reached: false,
     ...overrides,
   }
 }
+
+test('executionFix sends a workspace at its monthly limit to Spend', () => {
+  const problem = 'This workspace reached its $50.00 monthly limit.'
+  const fix = executionFix(status({ problem, monthly_limit_reached: true }))
+  assert.equal(fix?.text, problem)
+  assert.equal(fix?.action, 'Open Spend')
+})
 
 test('executionFix asks a new workspace to choose what runs jobs', () => {
   const fix = executionFix(
@@ -368,6 +376,8 @@ test('the sidebar calls a chosen model that stopped working failing', () => {
     sidebarNotes(sidebar({ execution: status({ problem: 'The key was rejected.' }) })).models,
     { text: 'failing', tone: 'danger' },
   )
+  const atLimit = status({ problem: 'Limit reached.', monthly_limit_reached: true })
+  assert.equal(sidebarNotes(sidebar({ execution: atLimit })).models, null)
 })
 
 test('environmentProblems groups the jobs that share a missing environment', () => {

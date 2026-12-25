@@ -1,12 +1,13 @@
 """Queries and writes on people, workspaces, memberships, invites and API tokens."""
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import F, Q, QuerySet
+from django.db.models import F, Q, QuerySet, Sum
 from django.utils import timezone
 
 from secondshift.workspaces.models import (
@@ -34,6 +35,15 @@ def get_or_create_user(
 
 
 # Workspaces
+
+
+def workspace_spend(workspace_id: int, since: datetime) -> Decimal:
+    """What the workspace's priced model requests cost since then."""
+    usage = "repositories__tasks__runs__model_usage"
+    total = Workspace.objects.filter(
+        pk=workspace_id, **{f"{usage}__created_at__gte": since}
+    ).aggregate(spend=Sum(f"{usage}__cost_usd"))
+    return total["spend"] or Decimal(0)
 
 
 @transaction.atomic

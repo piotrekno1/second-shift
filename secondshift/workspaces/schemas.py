@@ -31,6 +31,13 @@ class RunLimitsUpdateSchema(Schema):
     max_spend_cents: int | None = None
 
 
+class MonthlyLimitSchema(Schema):
+    """US cents. Null removes the limit."""
+
+    # Up to $1,000,000, which also fits the column.
+    monthly_limit_cents: int | None = Field(ge=1, le=100_000_000)
+
+
 class SettingValueSchema(Schema):
     label: str
     value: str

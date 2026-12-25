@@ -21,6 +21,7 @@ export const Action = {
   RemoveRepositories: 'remove repositories',
   EnableJobs: 'pause or resume jobs',
   RunJobs: 'run jobs',
+  ChangeRunLimits: 'change run limits',
   ManageTriggers: 'manage job triggers',
   AllowGitHubWrites: 'let jobs write to GitHub',
 } as const

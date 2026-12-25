@@ -17,6 +17,7 @@ function report(days: [string, number][]): SpendReport {
     subscription_runs: 0,
     ad_hoc_spend_usd: 0,
     ad_hoc_runs: 0,
+    monthly_limit_cents: null,
     repositories: [],
     models: [],
     days: days.map(([day, spend_usd]) => ({ day, spend_usd })),

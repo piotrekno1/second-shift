@@ -258,7 +258,8 @@ covers risks specific to agents. Two apply most to tool access.
 [ASI02 Tool Misuse](https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/)
 asks for a policy layer that checks each call and its arguments before it runs,
 sandboxes with egress allowlists, and usage budgets. SecondShift has the
-broker, the gVisor sandbox with its egress proxies, and run limits.
+broker, the gVisor sandbox with its egress proxies, run limits, and a
+[monthly limit](spend.md#monthly-limit) for the workspace.
 
 [ASI03 Identity and Privilege Abuse](https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/)
 asks to check each privileged step with a central policy engine and to scope

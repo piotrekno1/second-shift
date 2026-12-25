@@ -363,6 +363,7 @@ class ExecutionStatusSchema(Schema):
     # Nothing to choose yet: no model provider and no login saved.
     needs_setup: bool
     fix_connection_id: int | None
+    monthly_limit_reached: bool
 
 
 class ExecutionConfigurationSchema(Schema):

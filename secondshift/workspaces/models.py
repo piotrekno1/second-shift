@@ -40,6 +40,8 @@ class Workspace(RunLimitOverrides):
         blank=True,
         related_name="default_workspaces",
     )
+    # US cents. Runs on an API key stop starting once the month's spend gets here.
+    monthly_limit_cents = models.PositiveIntegerField(null=True, blank=True)
     name = models.CharField(max_length=160)
     slug = models.SlugField(unique=True)
     created_at = models.DateTimeField(auto_now_add=True)

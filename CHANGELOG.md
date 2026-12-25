@@ -34,6 +34,10 @@ also hold the notes for alphas, betas and release candidates.
   notifications and on GitHub include it too. Old links still work and open
   in the workspace you used last.
 
+- Set a monthly limit on **Spend**. When this month's spend reaches it, runs on an
+  API key stop starting until someone raises it or the month ends. Runs on a
+  subscription don't count. ([#83](https://github.com/piotrekno1/second-shift/issues/83))
+
 ### Changed
 
 - Connections is one list. Each connection shows its binding, the jobs that
@@ -48,8 +52,8 @@ also hold the notes for alphas, betas and release candidates.
   server or HTTP API, with each tool's description shown.
 - Jobs start active. Merging a job with a schedule or trigger is enough, with
   nothing to enable afterward, and GitHub repositories no longer start paused.
-  **Runs cost money, so a merged schedule starts spending by itself.** Run limits
-  cap each run, not the total. ([#690](https://github.com/piotrekno1/second-shift/issues/690))
+  **Runs cost money, so a merged schedule starts spending by itself.** Set a
+  monthly limit on **Spend** to cap the total. ([#690](https://github.com/piotrekno1/second-shift/issues/690))
 - **Pause job** and **Resume job** cover the schedule and every trigger. Triggers
   have no switch of their own. ([#690](https://github.com/piotrekno1/second-shift/issues/690))
 - One repository setting, **GitHub writes**, replaces the separate ones for draft

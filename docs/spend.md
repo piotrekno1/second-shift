@@ -3,7 +3,8 @@
 [README](../README.md) · [Control](control.md) · [Models](models.md) · [Configure](server-configuration.md)
 
 Every run has limits on model calls, tool calls, tokens, spend and time. Triggers,
-subscription logins and the worker also cap how many runs start.
+subscription logins and the worker also cap how many runs start. A
+[monthly limit](#monthly-limit) caps the workspace's total.
 
 ## See what you spend
 
@@ -21,7 +22,7 @@ line that turns up steeply after today means the coming runs will cost more
 than the ones so far, as when a schedule now runs more often. Hover a day to
 compare it with the same day last month.
 
-![The Spend page: spent this month and the forecast, this month's spend day by day beside last month's with a dashed line to the forecast, then each repository's jobs with their spend and forecast for the month, and spend by model](screenshots/control/spend-page.png)
+![The Spend page: spent this month and the forecast, the monthly limit, this month's spend day by day beside last month's with a dashed line to the forecast, then each repository's jobs with their spend and forecast for the month, and spend by model](screenshots/control/spend-page.png)
 
 Each job shows what it spent this month and its forecast for the month. The
 forecast adds the runs it should make by the end of the month: the runs its
@@ -137,6 +138,35 @@ token count to see every token as the provider reported it.
 
 ![A run that failed as Budget used up: 2.1M of a 2M token budget, with a link to change the job's limits and a timeline of tool calls](screenshots/control/run-budget-used-up.png)
 
+## Monthly limit
+
+Owners and admins can set the most the workspace spends in a calendar month,
+at the top of **Spend**. There is no limit until someone sets one.
+`.secondshift.yaml` cannot set it.
+
+Once this month's spend reaches the limit, runs on an API key don't start:
+
+- **Run now**, new tasks and MCP refuse with the reason.
+- A trigger request is refused and listed under **Recent requests**. It is not
+  kept for later, so send it again once the limit is raised.
+- A scheduled run fails right away with the reason, and notifies like any other
+  failed run.
+- A run still waiting in the queue fails the same way.
+
+Raise or remove the limit to continue at once. Otherwise runs start again when
+the next month begins, in the server's time zone.
+
+Runs already going finish, so spend can end a little over the limit. Each of
+them still has its own [limits](#run-limits).
+
+The limit counts the same estimated spend the page shows. These add nothing to
+it:
+
+- Runs on a subscription login. They still start when the limit is reached. A
+  login has [its own limit](agent-subscriptions.md#limits) on runs per day.
+- Models without a known price. Their runs do stop once other spend reaches the
+  limit.
+
 ## Webhook triggers
 
 A webhook trigger starts runs for anyone who holds its secret, so each trigger
@@ -161,13 +191,13 @@ the cap still applies when they start. Schedules can't pile up: a tick is skippe
 
 ## What is not capped
 
-Limits apply to each run. SecondShift has no workspace-wide token or dollar
-budget per day or month yet. Total spend is bounded by each run's limits, each
-trigger's runs per hour, the job schedules, each subscription login's daily
-cap, and how many runs the server runs at once.
+Without a [monthly limit](#monthly-limit), total spend is bounded only by each
+run's limits, each trigger's runs per hour, the job schedules, and how many runs
+the server runs at once. There is no daily limit, and none for a single
+repository or job.
 
-**Spend** reports spend but doesn't stop it, so set a spending limit with
-your model provider as well.
+SecondShift estimates costs from list prices, so set a spending limit with your
+model provider as well.
 
 ## Server limits
 

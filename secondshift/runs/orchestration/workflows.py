@@ -86,6 +86,7 @@ from secondshift.runs.runners import assign_runner, runner_client_for, runner_fo
 from secondshift.runs.services import create_scheduled_run
 from secondshift.runs.stopping import require_unfinished, was_stopped
 from secondshift.runs.transitions import RunStopped, finish_run, mark_running
+from secondshift.workspaces.monthly_limit import monthly_limit_problem
 from secondshift.workspaces.server_settings import isolation_label
 
 logger = logging.getLogger(__name__)
@@ -110,7 +111,7 @@ def create_scheduled_run_step(scheduled_time: datetime, context: Any) -> int | N
 
 
 class RunNotReadyError(RuntimeError):
-    """The run's access plan was not ready when it was created.
+    """The run's access plan was not ready, or the monthly limit was reached.
 
     A RuntimeError, so its message, which SecondShift writes, shows in the summary.
     """
@@ -142,6 +143,13 @@ def mark_run_started_step(run_id: int) -> bool:
         raise RunNotReadyError(
             " ".join(problems) or "The frozen execution plan is not ready."
         )
+    if (
+        run.status == Run.Status.QUEUED
+        and plan.model is not None
+        and (problem := monthly_limit_problem(run.repository.workspace))
+    ):
+        # The limit was reached while the run waited in the queue.
+        raise RunNotReadyError(problem)
     started = mark_running(run_id, DBOS.workflow_id or run.dbos_workflow_id)
     if started:
         add_event(run_id, "Run started.")
