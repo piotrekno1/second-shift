@@ -17,16 +17,18 @@ def local_agent_broker_url(gateway_url: str) -> str:
 
 
 class AgentBackend(StrEnum):
-    """Who runs the agent: SecondShift's own loop, or a subscription CLI."""
+    """Who runs the agent: SecondShift's own loop, or Claude Code or Codex."""
+
+    # It does not say who pays. A plan's and a selection's `uses_login` do.
 
     PYDANTIC = "pydantic"
     CLAUDE_CODE = "claude_code"
     CODEX = "codex"
 
     @property
-    def uses_model_api(self) -> bool:
-        """Runs call a model provider through SecondShift's gateway. The CLIs
-        call their provider directly with the subscription login."""
+    def runs_in_worker(self) -> bool:
+        """The agent's loop runs in the worker. The CLIs run in a container of
+        their own, on the runner."""
         return self is AgentBackend.PYDANTIC
 
     @property

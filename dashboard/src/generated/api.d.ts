@@ -1910,7 +1910,7 @@ export interface components {
     }
     /**
      * AgentBackend
-     * @description Who runs the agent: SecondShift's own loop, or a subscription CLI.
+     * @description Who runs the agent: SecondShift's own loop, or Claude Code or Codex.
      * @enum {string}
      */
     AgentBackend: 'pydantic' | 'claude_code' | 'codex'

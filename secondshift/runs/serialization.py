@@ -91,7 +91,7 @@ def run_models(run: Run, api: bool) -> list[str]:
 
 
 def serialize_run(run: Run) -> RunSchema:
-    api = run.plan.execution.backend.uses_model_api
+    api = not run.plan.execution.uses_login
     models = run_models(run, api)
     input_tokens = getattr(run, "model_input_tokens", None) or 0
     output_tokens = getattr(run, "model_output_tokens", None) or 0

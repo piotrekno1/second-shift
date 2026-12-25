@@ -35,7 +35,7 @@ class ProgressRefused(ValueError):
 def record_progress(run: Run, params: Any) -> None:
     """Keep the latest counts on the run. Raises ValidationError for bad ones."""
     backend = run.plan.execution.backend
-    if backend.uses_model_api:
+    if backend.runs_in_worker:
         # The gateway meters the built-in agent's model calls itself.
         raise ProgressRefused("This run's usage is metered by the gateway.")
     progress = AgentProgress.model_validate(params or {})

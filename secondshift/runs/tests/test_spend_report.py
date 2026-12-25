@@ -12,7 +12,9 @@ from secondshift.gateway.models import ModelUsage
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.scheduling import occurrences
+from secondshift.jobs.tests.plans import stored_plan
 from secondshift.jobs.tests.test_planner import create_job
+from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runs.constants import RunStart
 from secondshift.runs.models import Run
 from secondshift.runs.reporting.spend import (
@@ -342,3 +344,28 @@ def test_spend_per_day_follows_the_local_day(job: Job, settings: Any) -> None:
     spent = {day.day.isoformat(): day.spend_usd for day in report.days}
     assert spent["2026-12-01"] == 0
     assert spent["2026-12-02"] == Decimal("0.40")
+
+
+@pytest.mark.django_db
+def test_only_runs_on_a_login_count_as_subscription_runs(job: Job) -> None:
+    """Which agent ran does not say who paid."""
+    for day, connection_id in ((1, 7), (2, None)):
+        make_run(
+            job,
+            scheduled_for=datetime(2026, 12, day, tzinfo=UTC),
+            execution_plan=stored_plan(
+                execution={
+                    "backend": AgentBackend.CLAUDE_CODE,
+                    "connection_id": connection_id,
+                }
+            ),
+        )
+    # Plans stored before logins existed have no such key.
+    old = stored_plan()
+    del old["execution"]["connection_id"]
+    make_run(job, scheduled_for=datetime(2026, 12, 3, tzinfo=UTC), execution_plan=old)
+    Run.objects.update(created_at=datetime(2026, 12, 2, tzinfo=UTC))
+
+    report = spend_report(job.workspace, NOW)
+
+    assert report.subscription_runs == 1

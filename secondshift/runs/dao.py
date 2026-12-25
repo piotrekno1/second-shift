@@ -100,7 +100,7 @@ def with_model_usage(runs: QuerySet[Run]) -> QuerySet[Run]:
         return RunEvent.objects.filter(
             run_id=OuterRef("pk"),
             metadata__backend__in=[
-                backend for backend in AgentBackend if not backend.uses_model_api
+                backend for backend in AgentBackend if not backend.runs_in_worker
             ],
             metadata__has_key=key,
         ).order_by("-pk")
@@ -389,7 +389,9 @@ def run_counts_per_job(
     runs among them, and runs started other than by the schedule since
     `window_start`. For one repository or job when given."""
     month = Q(created_at__gte=month_start)
-    logins = [backend for backend in AgentBackend if not backend.uses_model_api]
+    # A run on an API key stores null. Plans from before logins have no key.
+    login = "execution_plan__execution__connection_id"
+    on_login = Q(**{f"{login}__isnull": False}) & ~Q(**{login: None})
     runs = workspace_runs(workspace_id)
     if repository_id is not None:
         runs = runs.filter(task__repository_id=repository_id)
@@ -400,9 +402,7 @@ def run_counts_per_job(
         .values("job_id")
         .annotate(
             runs=Count("pk", filter=month),
-            subscription_runs=Count(
-                "pk", filter=month & Q(execution_plan__execution__backend__in=logins)
-            ),
+            subscription_runs=Count("pk", filter=month & on_login),
             triggered=Count(
                 "pk",
                 filter=Q(created_at__gte=window_start)

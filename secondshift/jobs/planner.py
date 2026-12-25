@@ -324,7 +324,7 @@ def compile_execution_plan(
         issues=issues,
         approved_issues=approved_issues,
         comment_on_pull_request=comment_on_pull_request,
-        model=model_plan(workspace) if selection.backend.uses_model_api else None,
+        model=None if selection.uses_login else model_plan(workspace),
         capabilities=capabilities,
     )
 
