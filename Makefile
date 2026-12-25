@@ -33,5 +33,6 @@ fix:
 	npm --prefix dashboard run format
 
 # Opens the pull request that releases VERSION. Merging it publishes the release.
+# It updates uv.lock, which UV_LOCKED refuses.
 release:
-	uv run --no-project python scripts/release.py $(VERSION)
+	env -u UV_LOCKED uv run --no-project python scripts/release.py $(VERSION)
