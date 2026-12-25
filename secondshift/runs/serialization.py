@@ -121,7 +121,9 @@ def serialize_run(run: Run) -> RunSchema:
         # The CLI may report no usage at all. Show that as unknown, not zero.
         tokens = input_tokens + output_tokens if usage else None
         budget_tokens = usage_budget(usage) if usage else None
-        # Claude Code's replies, counted by the wrapper. Codex reports none.
+        # Claude Code's replies, counted by the wrapper. Codex reports none, and
+        # the one row that records a key run's cost is not a turn.
+        requests = 0
         turns = getattr(run, "agent_turns", None)
         if isinstance(turns, int) and turns >= 0:
             requests = turns

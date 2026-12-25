@@ -115,7 +115,9 @@ export function atLimitsNote(report: SpendReport): string {
 
 /** A model's runs and requests, with any it could not price. */
 export function modelDetail(row: ModelSpend): string {
-  const counts = `${countLabel(row.runs, 'run')} · ${countLabel(row.requests, 'request')}`
+  const runs = countLabel(row.runs, 'run')
+  // Claude Code and Codex on an API key report a run's total, not its requests.
+  const counts = row.requests ? `${runs} · ${countLabel(row.requests, 'request')}` : runs
   return row.unpriced_requests ? `${counts} · ${row.unpriced_requests} with no known price` : counts
 }
 

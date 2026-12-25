@@ -10,6 +10,7 @@ from django.test import Client
 
 from secondshift.connections import model_providers
 from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import connect_model
 from secondshift.connections.tests.fixtures import offer_agents
 from secondshift.fleet.models import Runner
 from secondshift.workspaces.dao import create_workspace
@@ -539,3 +540,38 @@ def test_a_key_runs_only_its_vendors_agent(
     Runner.objects.update(agents=False)
     assert edit(display_name="Mine", agent="codex").status_code == 200
     assert edit(agent="pydantic").json()["agent"] == "pydantic"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("status", "rejected"), [(401, True), (403, False), (500, False), (200, False)]
+)
+def test_only_a_refused_key_counts_as_rejected_and_nothing_is_saved(
+    monkeypatch: pytest.MonkeyPatch,
+    owner: tuple[AbstractUser, Workspace],
+    status: int,
+    rejected: bool,
+) -> None:
+    connection = connect_model(
+        owner[1], provider="openai", metadata={"target": "api.openai.com"}
+    )
+    monkeypatch.setattr(model_providers, "validate_outbound_url", lambda url, noun: url)
+    fake_client(
+        monkeypatch,
+        lambda request: httpx.Response(status, json={"data": [{"id": "m"}]}),
+    )
+    assert model_providers.key_rejected(connection) is rejected
+    connection.refresh_from_db()
+    assert connection.metadata == {"target": "api.openai.com"}
+
+
+@pytest.mark.django_db
+def test_an_unreachable_provider_does_not_make_the_key_rejected(
+    monkeypatch: pytest.MonkeyPatch, owner: tuple[AbstractUser, Workspace]
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("slow")
+
+    monkeypatch.setattr(model_providers, "validate_outbound_url", lambda url, noun: url)
+    fake_client(monkeypatch, handle)
+    assert not model_providers.key_rejected(connect_model(owner[1], provider="openai"))

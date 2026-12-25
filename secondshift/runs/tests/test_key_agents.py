@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
-from secondshift.connections.model_providers import ModelProviderCheck
 from secondshift.connections.models import Connection
 from secondshift.connections.tests.factories import MODEL, connect_model
 from secondshift.connections.tests.fixtures import offer_agents
+from secondshift.gateway.dao import spend_per_model
 from secondshift.gateway.models import ModelUsage
 from secondshift.jobs.models import Job
 from secondshift.jobs.planner import build_execution_plan
@@ -181,21 +181,52 @@ def test_failures_talk_about_the_key_not_a_subscription(
 
 
 @pytest.mark.parametrize(
-    ("works", "expected"), [(True, "could not finish"), (False, "refused the API key")]
+    ("rejected", "expected"),
+    [(False, "could not finish"), (True, "refused the API key")],
 )
 def test_a_refused_key_is_checked_without_blocking_other_runs(
-    key_run: Run, monkeypatch: pytest.MonkeyPatch, works: bool, expected: str
+    key_run: Run, monkeypatch: pytest.MonkeyPatch, rejected: bool, expected: str
 ) -> None:
-    monkeypatch.setattr(
-        cli_agent,
-        "run_model_check",
-        lambda connection: ModelProviderCheck(works, "", []),
-    )
+    monkeypatch.setattr(cli_agent, "key_rejected", lambda connection: rejected)
     answer(monkeypatch, {"reason": "reconnect_required"})
     result = execute_cli_step(key_run.pk, "run-1", "Read the skill")
     assert expected in result["summary"]
     connection = Connection.objects.get(pk=key_run.plan.model.connection_id)
     assert connection.last_check is None
+
+
+@pytest.mark.parametrize("change", ["replaced", "disconnected"])
+def test_a_key_changed_during_the_run_is_not_tried_again(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    before = Connection.objects.get(pk=key_run.plan.model.connection_id)
+    after = Connection.objects.get(pk=before.pk)
+    if change == "replaced":
+        after.access_token = "sk-replacement"
+    else:
+        after.status = Connection.Status.REVOKED
+    after.save()
+    tried: list[Connection] = []
+    monkeypatch.setattr(cli_agent, "key_rejected", tried.append)
+    assert cli_agent.confirm_key_refused(key_run, before) == "agent_failed"
+    assert tried == []
+
+
+def test_a_run_with_no_turn_count_shows_none(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    answer(
+        monkeypatch,
+        {
+            "report": "Done",
+            "succeeded": True,
+            "usage": {"input_tokens": 1000, "output_tokens": 100},
+        },
+    )
+    execute_cli_step(key_run.pk, "run-1", "Read the skill")
+    assert shown(key_run).model_requests == 0
+    [row] = spend_per_model(key_run.workspace_id, key_run.created_at)
+    assert (row["runs"], row["requests"]) == (1, 0)
 
 
 def test_a_failed_run_links_to_its_provider(key_run: Run) -> None:

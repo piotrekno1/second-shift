@@ -23,7 +23,7 @@ from secondshift.agent.image.outcomes import (
 )
 from secondshift.connections.agents import AgentConnectionError, check_agent_connection
 from secondshift.connections.credential_store import Secret, read_secret
-from secondshift.connections.model_providers import run_model_check
+from secondshift.connections.model_providers import key_rejected
 from secondshift.connections.models import AgentConnection, Connection
 from secondshift.gateway.dao import record_agent_usage
 from secondshift.gateway.pricing import agent_spend_limit
@@ -109,12 +109,20 @@ def confirm_sign_in(run: Run, connection: AgentConnection) -> str:
 def confirm_key_refused(run: Run, connection: Connection) -> str:
     """Check the key before saying the provider refused it, as for a login.
 
-    The result is not saved on the connection. A saved failure stops every
-    run, and this check can fail for a passing reason.
+    The result is not saved on the connection, because a saved failure stops
+    every run. A key replaced or disconnected during the run is not tried again.
     """
-    check = run_model_check(connection)
-    add_event(run.pk, "Checked the API key after the run.", metadata={"ok": check.ok})
-    return AgentOutcome.AGENT_FAILED if check.ok else AgentOutcome.RECONNECT_REQUIRED
+    try:
+        current = run_model_key(run)
+    except AgentAccessError:
+        return AgentOutcome.AGENT_FAILED
+    if read_secret(current, Secret.TOKEN) != read_secret(connection, Secret.TOKEN):
+        return AgentOutcome.AGENT_FAILED
+    rejected = key_rejected(current)
+    add_event(
+        run.pk, "Checked the API key after the run.", metadata={"rejected": rejected}
+    )
+    return AgentOutcome.RECONNECT_REQUIRED if rejected else AgentOutcome.AGENT_FAILED
 
 
 @dataclass(frozen=True)

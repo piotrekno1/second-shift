@@ -327,6 +327,10 @@ async function submit(): Promise<void> {
             : 'Choose multiple models, or leave empty to allow any model.'
         }}</small
       >
+      <small v-if="agent !== 'pydantic' && agentOptions.length"
+        >{{ VENDOR_AGENTS[provider]?.label }} isn’t held to this list. It only limits the default
+        model.</small
+      >
     </div>
     <div class="model-field">
       <label for="default-model">Default model</label>

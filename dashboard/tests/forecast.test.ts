@@ -148,6 +148,8 @@ test('a model row counts runs and requests', () => {
     modelDetail({ ...row, unpriced_requests: 3 }),
     '2 runs · 40 requests · 3 with no known price',
   )
+  // An agent on an API key reports a run's total, not its requests.
+  assert.equal(modelDetail({ ...row, requests: 0 }), '2 runs')
 })
 
 test('a schedule change says what it does to the month', () => {

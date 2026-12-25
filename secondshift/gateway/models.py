@@ -50,7 +50,8 @@ class RunToken(models.Model):
 
 
 class ModelUsage(models.Model):
-    """One gateway request: what was called and what it cost in tokens."""
+    """What was called and what it cost in tokens: one gateway request, or a
+    whole run of Claude Code or Codex on an API key."""
 
     run = models.ForeignKey(
         "runs.Run", on_delete=models.CASCADE, related_name="model_usage"
@@ -72,6 +73,8 @@ class ModelUsage(models.Model):
     cost_usd = models.DecimalField(
         max_digits=14, decimal_places=8, null=True, blank=True
     )
+    # The CLI reported the run's total, so the number of requests is unknown.
+    whole_run = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

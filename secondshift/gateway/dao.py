@@ -155,6 +155,7 @@ def record_agent_usage(
             "model": model,
             "status_code": 200,
             "cost_usd": cost_usd,
+            "whole_run": True,
             **tokens,
         },
     )
@@ -239,15 +240,15 @@ def spend_per_model(
     repository_id: int | None = None,
     job_id: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Per connection and model since then: spend, runs, requests and
-    requests with no known price. A removed connection's id is None."""
+    """Per connection and model since then: spend, runs, gateway requests and
+    usage with no known price. A removed connection's id is None."""
     return list(
         workspace_usage(workspace_id, since, repository_id, job_id)
         .values("connection_id", "connection__display_name", "model")
         .annotate(
             spend=Sum("cost_usd"),
             runs=Count("run_id", distinct=True),
-            requests=Count("pk"),
+            requests=Count("pk", filter=Q(whole_run=False)),
             unpriced=Count("pk", filter=Q(cost_usd__isnull=True)),
         )
         .order_by()

@@ -254,6 +254,10 @@ def list_anthropic_models(connection: Connection) -> list[str]:
     return [model.id for model in client.models.list()]
 
 
+class KeyRejectedError(ModelProviderError):
+    """The provider answered that the API key itself is not valid."""
+
+
 def list_openai_models(connection: Connection) -> list[str]:
     url = validate_outbound_url(f"{base_url(connection)}/models", "base URL")
     headers = {"Accept": "application/json"}
@@ -261,7 +265,9 @@ def list_openai_models(connection: Connection) -> list[str]:
         headers["Authorization"] = f"Bearer {token}"
     with outbound_sync_client() as client:
         response = client.get(url, headers=headers)
-    if response.status_code in {401, 403}:
+    if response.status_code == 401:
+        raise KeyRejectedError("The provider rejected the API key.")
+    if response.status_code == 403:
         raise ModelProviderError("The provider rejected the API key.")
     if response.status_code != 200:
         raise ModelProviderError(f"The provider answered HTTP {response.status_code}.")
@@ -429,13 +435,35 @@ def run_model_check(connection: Connection) -> ModelProviderCheck:
     )
 
 
+def list_models(connection: Connection) -> list[str]:
+    if provider_family(connection) == ModelFamily.ANTHROPIC:
+        return list_anthropic_models(connection)
+    return list_openai_models(connection)
+
+
+def key_rejected(connection: Connection) -> bool:
+    """Whether the provider says the key is not valid. Saves nothing.
+
+    A timeout, an outage or a missing permission proves nothing about the key.
+    """
+    try:
+        list_models(connection)
+    except (anthropic.AuthenticationError, KeyRejectedError):
+        return True
+    except (
+        anthropic.APIError,
+        ModelProviderError,
+        OutboundUrlError,
+        httpx.HTTPError,
+    ):
+        return False
+    return False
+
+
 def fetch_models(connection: Connection) -> list[str]:
     """The provider's models, saved on the connection."""
     try:
-        if provider_family(connection) == ModelFamily.ANTHROPIC:
-            models = list_anthropic_models(connection)
-        else:
-            models = list_openai_models(connection)
+        models = list_models(connection)
     except anthropic.AuthenticationError as error:
         raise CheckFailed("The provider rejected the API key.") from error
     except anthropic.PermissionDeniedError as error:
