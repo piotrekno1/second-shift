@@ -24,6 +24,7 @@ from secondshift.jobs.models import Job
 from secondshift.jobs.scheduling import occurrences
 from secondshift.runs.dao import run_counts_per_job
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.monthly_limit import month_bounds
 
 # Runs started other than by the schedule are counted over this window.
 PACE_WINDOW = timedelta(days=30)
@@ -137,15 +138,8 @@ class SpendReport:
     # Each local day from the start of last month to today, zero without
     # spend.
     days: list[DaySpend] = field(default_factory=list)
-
-
-def month_bounds(now: datetime) -> tuple[datetime, datetime]:
-    """The start of this calendar month and of the next, in local time."""
-    start = timezone.localtime(now).replace(
-        day=1, hour=0, minute=0, second=0, microsecond=0
-    )
-    following = (start + timedelta(days=32)).replace(day=1)
-    return start, following
+    # The workspace's own limit, also in a report on one repository or job.
+    monthly_limit_cents: int | None = None
 
 
 def previous_month_start(month_start: datetime) -> datetime:
@@ -322,6 +316,7 @@ def spend_report(
         repositories=by_repository(forecasts),
         models=by_model(workspace, month_start, scope),
         days=spend_by_day(workspace, last_month_start, now, scope),
+        monthly_limit_cents=workspace.monthly_limit_cents,
     )
 
 

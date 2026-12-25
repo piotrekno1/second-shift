@@ -4,6 +4,7 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ListRow from '../components/ListRow.vue'
+import MonthlyLimitPanel from '../components/MonthlyLimitPanel.vue'
 import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -12,6 +13,8 @@ import SpendChart from '../components/SpendChart.vue'
 import StatCard from '../components/StatCard.vue'
 import { errorMessage } from '../services/api'
 import { spendQuery } from '../queries/workspace'
+import { useAppStore } from '../stores/app'
+import { Action } from '../utils/permissions'
 import { countLabel, formatCost } from '../utils/format'
 import { monthCurves } from '../utils/spendChart'
 import {
@@ -26,6 +29,7 @@ import {
   spentText,
 } from '../utils/forecast'
 
+const app = useAppStore()
 const { data, error: loadError, isLoading: loading } = useQuery(spendQuery({}))
 const report = computed(() => data.value ?? null)
 const error = computed(() => (loadError.value ? errorMessage(loadError.value) : null))
@@ -93,6 +97,12 @@ const expensiveRuns = { path: workspacePath('/runs'), query: { period: '30d', so
           :detail="leftOut(report)"
         />
       </section>
+
+      <MonthlyLimitPanel
+        :limit="report.monthly_limit_cents"
+        :spent-usd="report.spend_usd"
+        :can-edit="app.can(Action.ChangeRunLimits)"
+      />
 
       <PageNotice v-if="atLimitsNote(report)" tone="warning">{{ atLimitsNote(report) }}</PageNotice>
 

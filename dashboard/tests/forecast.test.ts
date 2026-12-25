@@ -51,6 +51,7 @@ const report: SpendReport = {
   subscription_runs: 0,
   ad_hoc_spend_usd: 0,
   ad_hoc_runs: 0,
+  monthly_limit_cents: null,
   repositories: [],
   models: [],
   days: [],

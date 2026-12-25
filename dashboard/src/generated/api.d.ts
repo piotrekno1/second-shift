@@ -483,6 +483,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/settings/monthly-limit': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Set Monthly Limit
+     * @description Set the most the workspace spends in a month. Null removes the limit.
+     */
+    post: operations['secondshift_workspaces_api_set_monthly_limit']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/workspaces': {
     parameters: {
       query?: never
@@ -1448,6 +1468,8 @@ export interface components {
       needs_setup: boolean
       /** Fix Connection Id */
       fix_connection_id: number | null
+      /** Monthly Limit Reached */
+      monthly_limit_reached: boolean
     }
     /** FailingJobSchema */
     FailingJobSchema: {
@@ -1694,6 +1716,8 @@ export interface components {
       models: components['schemas']['ModelSpendSchema'][]
       /** Days */
       days: components['schemas']['DaySpendSchema'][]
+      /** Monthly Limit Cents */
+      monthly_limit_cents: number | null
     }
     /** AccessSchema */
     AccessSchema: {
@@ -3078,6 +3102,14 @@ export interface components {
       limits: components['schemas']['LimitSchema'][]
       /** Can Edit Limits */
       can_edit_limits: boolean
+    }
+    /**
+     * MonthlyLimitSchema
+     * @description US cents. Null removes the limit.
+     */
+    MonthlyLimitSchema: {
+      /** Monthly Limit Cents */
+      monthly_limit_cents: number | null
     }
     /** WorkspaceChoiceSchema */
     WorkspaceChoiceSchema: {
@@ -4499,6 +4531,28 @@ export interface operations {
         content: {
           'application/json': components['schemas']['WorkspaceSettingsSchema']
         }
+      }
+    }
+  }
+  secondshift_workspaces_api_set_monthly_limit: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MonthlyLimitSchema']
+      }
+    }
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
     }
   }

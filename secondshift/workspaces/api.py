@@ -38,6 +38,7 @@ from secondshift.workspaces.schemas import (
     InviteCreateSchema,
     InviteSchema,
     MemberSchema,
+    MonthlyLimitSchema,
     NewApiTokenSchema,
     NewInviteSchema,
     PendingInviteSchema,
@@ -85,6 +86,15 @@ def set_workspace_limits(
     except LimitError as error:
         raise HttpError(422, limit_error_detail(request, error)) from error
     return serialize_settings(request, workspace)
+
+
+@router.post("/settings/monthly-limit", response={204: None}, auth=django_auth)
+def set_monthly_limit(request: HttpRequest, payload: MonthlyLimitSchema) -> Status:
+    """Set the most the workspace spends in a month. Null removes the limit."""
+    workspace = require(request, Action.CHANGE_RUN_LIMITS)
+    workspace.monthly_limit_cents = payload.monthly_limit_cents
+    workspace.save(update_fields=["monthly_limit_cents", "updated_at"])
+    return Status(204, None)
 
 
 @router.get("/workspaces", response=list[WorkspaceChoiceSchema])

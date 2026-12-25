@@ -30,7 +30,7 @@ SecondShift is built on a few ideas:
 | Agent holds credentials | No. A broker calls tools for it | No, by design | A GitLab token limited to the lower of the user's and the agent's roles | Yes, a token limited to the pipeline's grants and the user's roles |
 | Who approves access | **An owner, per job, down to arguments** | Whoever merges the workflow | A Maintainer who turns on the flow | Whoever edits the pipeline, within admin policies |
 | Where limits and access are set | **By an owner in SecondShift** | In the workflow file | <ul><li>In the repository's agent config</li><li>In GitLab settings</li></ul> | <ul><li>In the pipeline</li><li>In OPA policies</li></ul> |
-| Spend limits | Per run:<ul><li>Tokens</li><li>Turns</li><li>Tool calls</li><li>Time</li></ul> | <ul><li>Dollars per run</li><li>Dollars per day</li></ul> | Credits per month:<ul><li>Per subscription</li><li>Per user</li></ul> | Turns |
+| Spend limits | Per run:<ul><li>Dollars</li><li>Tokens</li><li>Turns</li><li>Tool calls</li><li>Time</li></ul>Per month:<ul><li>Dollars</li></ul> | <ul><li>Dollars per run</li><li>Dollars per day</li></ul> | Credits per month:<ul><li>Per subscription</li><li>Per user</li></ul> | Turns |
 
 </div>
 

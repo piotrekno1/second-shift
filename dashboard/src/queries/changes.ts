@@ -55,6 +55,10 @@ export const connectionsChanged = (cache: QueryCache) =>
 export const agentsChanged = (cache: QueryCache) =>
   refetch(cache, Root.agents, Root.settings, Root.connections, Root.needs, Root.jobs, Root.overview)
 
+/** Reaching or raising the monthly limit decides whether runs can start. */
+export const monthlyLimitChanged = (cache: QueryCache) =>
+  refetch(cache, Root.spend, Root.jobs, Root.overview)
+
 /** Every list the app store shares, for a page that shows them all and polls. */
 export const sharedListsChanged = (cache: QueryCache) =>
   refetch(

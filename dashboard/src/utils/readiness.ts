@@ -119,6 +119,13 @@ export function executionFix(execution: ExecutionStatus | null | undefined): Exe
       to: { path: workspacePath('/models') },
     }
   }
+  if (execution.monthly_limit_reached) {
+    return {
+      text: execution.problem,
+      action: 'Open Spend',
+      to: { path: workspacePath('/spend') },
+    }
+  }
   if (execution.fix_connection_id !== null) {
     return {
       text: `Runs will fail. ${execution.problem}`,
@@ -384,7 +391,8 @@ export function sidebarNotes(
   state: SidebarState,
 ): Record<'jobs' | 'models' | 'connections', SidebarNote | null> {
   if (state.inSetup) return { jobs: null, models: null, connections: null }
-  const problem = state.execution?.problem
+  // At the monthly limit the model still works, and the page's warning leads to Spend.
+  const problem = !state.execution?.monthly_limit_reached && state.execution?.problem
   return {
     jobs: state.jobsAwaitingApproval
       ? { text: `${state.jobsAwaitingApproval} to approve`, tone: 'warning' }

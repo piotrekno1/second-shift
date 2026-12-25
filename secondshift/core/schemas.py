@@ -111,6 +111,8 @@ class SpendReportSchema(Schema):
     models: list[ModelSpendSchema]
     # Each local day from the start of last month to today.
     days: list[DaySpendSchema]
+    # The most the whole workspace spends in a month. None without a limit.
+    monthly_limit_cents: int | None
 
 
 class RunDaySchema(Schema):

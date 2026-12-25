@@ -1,7 +1,7 @@
 """What runs a workspace's jobs: one model key or one agent login."""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any
 
@@ -24,6 +24,7 @@ from secondshift.connections.models import AgentConnection, Connection
 from secondshift.fleet.registry import agents_offered
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.workspaces.models import Workspace
+from secondshift.workspaces.monthly_limit import monthly_limit_problem
 
 # Choice keys name one model key or one login, for example "model:3" or "agent:7".
 MODEL_PREFIX = "model:"
@@ -41,6 +42,8 @@ class ExecutionSelection:
     connection: AgentConnection | None = None
     model: Connection | None = None
     problem: str = ""
+    # The problem is the workspace's monthly limit, not the model key.
+    monthly_limit_reached: bool = False
 
     @property
     def uses_login(self) -> bool:
@@ -134,8 +137,8 @@ def subscription_selection(
     )
 
 
-def workspace_execution(workspace: Workspace) -> ExecutionSelection:
-    """What runs the workspace's jobs. It changes only when an owner changes it."""
+def chosen_execution(workspace: Workspace) -> ExecutionSelection:
+    """The model key or login an owner chose, and whether it works."""
     if workspace.default_agent_connection_id:
         return subscription_selection(workspace.default_agent_connection, workspace)
     if workspace.default_model_connection_id:
@@ -146,6 +149,15 @@ def workspace_execution(workspace: Workspace) -> ExecutionSelection:
         backend=AgentBackend.PYDANTIC,
         problem=NOTHING_CHOSEN,
     )
+
+
+def workspace_execution(workspace: Workspace) -> ExecutionSelection:
+    """What runs the workspace's jobs, or why nothing can start now."""
+    selected = chosen_execution(workspace)
+    if selected.model is None:
+        return selected
+    problem = monthly_limit_problem(workspace)
+    return replace(selected, problem=problem, monthly_limit_reached=bool(problem))
 
 
 def execution_choices(workspace: Workspace, user: User) -> list[ExecutionSelection]:
@@ -202,8 +214,12 @@ def execution_status(workspace: Workspace) -> dict[str, Any]:
         "needs_setup": nothing_chosen and not has_models_or_logins(workspace.pk),
         # The chosen model provider, so the page can open it ready to fix.
         "fix_connection_id": workspace.default_model_connection_id
-        if selected.problem and not nothing_chosen and not selected.uses_login
+        if selected.problem
+        and not nothing_chosen
+        and not selected.uses_login
+        and not selected.monthly_limit_reached
         else None,
+        "monthly_limit_reached": selected.monthly_limit_reached,
     }
 
 
@@ -250,7 +266,8 @@ def use_when_nothing_runs(
     A broken newcomer only fills an empty choice, so it never hides a working
     fix behind another problem. Settings shows the result.
     """
-    current = workspace_execution(workspace)
+    # Reaching the monthly limit is no reason to switch to another provider.
+    current = chosen_execution(workspace)
     if current.ready:
         return
     candidate = model_selection(model) if model else None
