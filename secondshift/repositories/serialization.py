@@ -102,7 +102,8 @@ def serialize_repository_detail(
     repository: Repository,
 ) -> RepositoryDetailSchema:
     jobs = list(repository_jobs_with_grants(repository))
-    summary = serialize_repository(request, repository, len(jobs))
+    job_count = sum(job.removed_at is None for job in jobs)
+    summary = serialize_repository(request, repository, job_count)
     return RepositoryDetailSchema(
         **summary.model_dump(),
         config_path=repository.config_path,

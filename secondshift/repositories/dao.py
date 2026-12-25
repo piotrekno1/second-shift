@@ -33,8 +33,10 @@ def active_repositories(workspace_id: int) -> QuerySet[Repository]:
 
 
 def active_repositories_with_job_counts(workspace_id: int) -> QuerySet[Repository]:
-    """active_repositories, each with job_count counted in the database."""
-    return active_repositories(workspace_id).annotate(job_count=Count("jobs"))
+    """active_repositories, each with a job_count of the jobs still in its manifest."""
+    return active_repositories(workspace_id).annotate(
+        job_count=Count("jobs", filter=Q(jobs__removed_at__isnull=True))
+    )
 
 
 def active_repository_ids() -> set[int]:

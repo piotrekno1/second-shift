@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from secondshift.agent.image.outcomes import CACHE_READ_DIVISOR
 from secondshift.connections.models import Connection
-from secondshift.jobs.dao import active_jobs
+from secondshift.jobs.dao import current_jobs
 from secondshift.jobs.execution_plan import ExecutionPlan
 from secondshift.jobs.models import Job
 from secondshift.runner_protocol.agents import AgentBackend
@@ -923,7 +923,7 @@ def job_with_last_run(job_id: int) -> Job:
 
 
 def jobs_whose_last_run_failed(workspace_id: int) -> list[Job]:
-    """Active jobs whose newest finished run failed, by name.
+    """Current jobs whose newest finished run failed, by name.
 
     Each job gets `latest_run_id`.
     """
@@ -931,7 +931,7 @@ def jobs_whose_last_run_failed(workspace_id: int) -> list[Job]:
         job=OuterRef("pk"), status__in=Run.FINISHED_STATUSES
     ).order_by("-created_at", "-pk")
     return list(
-        active_jobs(workspace_id)
+        current_jobs(workspace_id)
         .annotate(
             latest_run_id=Subquery(latest.values("pk")[:1]),
             latest_status=Subquery(latest.values("status")[:1]),

@@ -71,7 +71,10 @@ def active_jobs_with_grants(
 
 
 def repository_job_count(repository_id: int) -> int:
-    return Job.objects.filter(repository_id=repository_id).count()
+    """How many jobs the repository's manifest still has."""
+    return Job.objects.filter(
+        repository_id=repository_id, removed_at__isnull=True
+    ).count()
 
 
 def enabled_job_count(workspace_id: int) -> int:

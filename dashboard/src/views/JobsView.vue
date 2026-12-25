@@ -36,20 +36,21 @@ const JOB_STATES: { value: JobState; label: string; matches: (job: Job) => boole
   {
     value: 'scheduled',
     label: 'Scheduled',
-    matches: (job) => !job.removed_at && Boolean(job.cron),
+    matches: (job) => Boolean(job.cron),
   },
   // A job can have a schedule and triggers, so this looks at the triggers alone.
   {
     value: 'triggered',
     label: 'Triggered',
-    matches: (job) => !job.removed_at && job.triggers.length > 0,
+    matches: (job) => job.triggers.length > 0,
   },
   { value: 'manual', label: 'Manual', matches: (job) => jobState(job) === 'manual' },
-  { value: 'enabled', label: 'Active', matches: (job) => !job.removed_at && job.enabled },
+  { value: 'enabled', label: 'Active', matches: (job) => job.enabled },
   { value: 'disabled', label: 'Paused', matches: (job) => jobState(job) === 'disabled' },
   { value: 'failing', label: 'Failing', matches: (job) => failingJobIds.value.has(job.id) },
   { value: 'review', label: 'Needs approval', matches: (job) => awaitsApproval(job.grant_status) },
-  { value: 'removed', label: 'Removed', matches: (job) => jobState(job) === 'removed' },
+  // The one state whose jobs are not in the others, so they don't pile up in the list.
+  { value: 'removed', label: 'Removed', matches: () => true },
 ]
 const search = computed(() => list.text('q'))
 const repositoryFilter = computed(() => list.number('repository'))
@@ -59,11 +60,14 @@ const state = computed<JobState>(
 const repositoryOptions = computed(() =>
   app.repositories.map((repository) => ({ value: repository.id, label: repository.display_name })),
 )
-// Search and repository narrow the list first, so each state chip counts what it would show.
-const searchedJobs = computed(() => {
+const hasJobs = computed(() => app.jobs.length + app.removedJobs.length > 0)
+/** The jobs a state shows. Search and repository narrow it, so each chip counts what it would show. */
+function jobsIn(item: (typeof JOB_STATES)[number]): Job[] {
   const needle = search.value.toLowerCase()
-  return app.jobs.filter(
+  const jobs = item.value === 'removed' ? app.removedJobs : app.jobs
+  return jobs.filter(
     (job) =>
+      item.matches(job) &&
       (repositoryFilter.value === null || job.repository_id === repositoryFilter.value) &&
       (!needle ||
         [
@@ -73,19 +77,18 @@ const searchedJobs = computed(() => {
           ...job.capabilities.map((capability) => capability.binding),
         ].some((field) => field.toLowerCase().includes(needle))),
   )
-})
+}
 // Empty groups stay out of the row, unless a link chose one.
 const stateOptions = computed(() =>
   JOB_STATES.map((item) => ({
     value: item.value,
     label: item.label,
-    count: searchedJobs.value.filter(item.matches).length,
+    count: jobsIn(item).length,
   })).filter((item) => item.value === '' || item.count > 0 || item.value === state.value),
 )
-const visibleJobs = computed(() => {
-  const matches = JOB_STATES.find((item) => item.value === state.value)?.matches ?? (() => true)
-  return searchedJobs.value.filter(matches)
-})
+const visibleJobs = computed(() =>
+  jobsIn(JOB_STATES.find((item) => item.value === state.value) ?? JOB_STATES[0]!),
+)
 const filtered = computed(() => Boolean(search.value || repositoryFilter.value || state.value))
 
 function clearFilters(): void {
@@ -98,7 +101,7 @@ function clearFilters(): void {
     <PageHeader compact title="Jobs" :description="jobsSubtitle" />
     <!-- The warning guards the Run buttons. With no jobs, the Overview checklist asks for a model instead. -->
     <ExecutionWarning v-if="app.can(Action.RunJobs) && app.jobs.length" />
-    <div v-if="app.jobs.length" class="list-toolbar runs-toolbar">
+    <div v-if="hasJobs" class="list-toolbar runs-toolbar">
       <SearchInput
         :model-value="search"
         placeholder="Search jobs, repositories or skills"
@@ -118,7 +121,7 @@ function clearFilters(): void {
       />
     </div>
     <section class="panel table-panel">
-      <div v-if="app.jobs.length" class="list-head">
+      <div v-if="hasJobs" class="list-head">
         <FilterChips
           :model-value="state"
           :options="stateOptions"
