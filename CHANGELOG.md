@@ -84,6 +84,10 @@ Check these after you upgrade:
   link to the run, and a connection nothing has tried says so. Disconnected
   connections no longer count as failing, and denied jobs no longer show as
   ready.
+- Jobs removed from `.secondshift.yaml` no longer fill the jobs list and its
+  counts. Find them under **Removed**. ([#707](https://github.com/piotrekno1/second-shift/pull/707), [#244](https://github.com/piotrekno1/second-shift/issues/244))
+- On installs that use SQLite, tool calls running at the same time no longer fail
+  with "database is locked". ([#706](https://github.com/piotrekno1/second-shift/pull/706))
 
 ## 0.2.0
 
