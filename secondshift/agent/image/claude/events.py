@@ -189,14 +189,12 @@ def read(event: dict[str, Any], outcome: Outcome) -> None:
     runs a little low. The result's usage leaves out sub-agents, and its
     per-model usage includes them, so the run keeps the largest of each count.
     """
-    if event.get("type") == "system" and event.get("subtype") == "init":
-        read_start(event, outcome)
-        return
-    if event.get("type") == "assistant":
-        read_reply(event, outcome)
-        return
-    if event.get("type") == "user":
-        read_handbacks(event, outcome)
-        return
-    if event.get("type") == "result":
-        read_result(event, outcome)
+    match event:
+        case {"type": "system", "subtype": "init"}:
+            read_start(event, outcome)
+        case {"type": "assistant"}:
+            read_reply(event, outcome)
+        case {"type": "user"}:
+            read_handbacks(event, outcome)
+        case {"type": "result"}:
+            read_result(event, outcome)
