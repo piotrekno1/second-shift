@@ -512,7 +512,7 @@ def test_claude_code_stops_when_it_starts_without_the_brokers_tools(
 def test_success_without_a_tool_list_is_not_trusted() -> None:
     outcome = outcomes.Outcome(broker_tools="mcp__secondshift__")
     claude_events.read({"type": "result", "result": "Done", "is_error": False}, outcome)
-    # Not tools_unavailable, which tells people that no work was done.
+    # Not tools_unavailable, which says it was stopped at the start.
     assert agent.result(outcome, 0)["reason"] == "invalid_agent_output"
 
     # A CLI that failed before it started keeps its own reason.
