@@ -32,6 +32,15 @@ class AgentBackend(StrEnum):
         return self is AgentBackend.PYDANTIC
 
     @property
+    def model_api(self) -> str:
+        """The gateway path a CLI on an API key gets as its provider's address.
+        Anthropic's client adds the version itself."""
+        return {
+            AgentBackend.CLAUDE_CODE: "gateway/anthropic",
+            AgentBackend.CODEX: "gateway/openai/v1",
+        }[self]
+
+    @property
     def starts_subagents(self) -> bool:
         """Runs can start sub-agents when the job allows them."""
         return self is not AgentBackend.CODEX

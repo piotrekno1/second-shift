@@ -1,4 +1,4 @@
-"""Holds an agent's tool calls on its VM until the runner answers them.
+"""Holds an agent's calls on its VM until the runner answers them.
 
 A VM can't reach the runner, and the runner opens no port on the VM. So the
 runner starts this program with `docker run -i` over its SSH connection and
@@ -24,9 +24,18 @@ from typing import IO
 INBOX_PORT = 8001
 # The relay's limits, so the agent sees the same answers on a VM.
 MAX_CALL_BYTES = 1024 * 1024
-MAX_WAITING_CALLS = 16
-ANSWER_WAIT_SECONDS = 600
+MAX_MODEL_CALL_BYTES = 32 * 1024 * 1024
+# Tool and model calls together. The runner limits each kind.
+MAX_WAITING_CALLS = 32
+# The runner answers sooner, even when the worker doesn't.
+ANSWER_WAIT_SECONDS = 30 * 60
+BROKER_PATH = "/gateway/agent/mcp"
+MODEL_PATHS = ("/gateway/anthropic/", "/gateway/openai/")
 CHUNK_LINE_LIMIT = 1024
+
+
+# Status, body and headers.
+Answer = tuple[int, bytes, dict[str, str]]
 
 
 class TooLarge(Exception):
@@ -40,20 +49,24 @@ class Inbox:
         self.output = output
         self.lock = threading.Lock()
         self.next_id = 0
-        self.waiting: dict[int, tuple[threading.Event, list[tuple[int, bytes]]]] = {}
+        self.waiting: dict[int, tuple[threading.Event, list[Answer]]] = {}
 
-    def ask(self, token: str, body: bytes) -> tuple[int, bytes]:
+    def ask(
+        self, path: str, token: str, headers: dict[str, str], body: bytes
+    ) -> Answer:
         """Send the call to the runner and wait for its answer."""
         event = threading.Event()
-        answer: list[tuple[int, bytes]] = []
+        answer: list[Answer] = []
         with self.lock:
             if len(self.waiting) >= MAX_WAITING_CALLS:
-                return 429, b""
+                return 429, b"", {}
             self.next_id += 1
             call_id = self.next_id
             self.waiting[call_id] = (event, answer)
             line = {
                 "id": call_id,
+                "path": path,
+                "headers": headers,
                 "token": token,
                 "body": base64.b64encode(body).decode(),
             }
@@ -61,7 +74,7 @@ class Inbox:
             self.output.flush()
         try:
             if not event.wait(ANSWER_WAIT_SECONDS) or not answer:
-                return 504, b""
+                return 504, b"", {}
             return answer[0]
         finally:
             with self.lock:
@@ -74,13 +87,14 @@ class Inbox:
             call_id = int(message["id"])
             status = int(message["status"])
             body = base64.b64decode(message["body"])
+            headers = dict(message.get("headers") or {})
         except (KeyError, TypeError, ValueError):
             return
         with self.lock:
             found = self.waiting.get(call_id)
         if found is not None:
             event, answer = found
-            answer.append((status, body))
+            answer.append((status, body, headers))
             event.set()
 
     def release_all(self) -> None:
@@ -92,6 +106,8 @@ class Inbox:
 
 def read_body(handler: BaseHTTPRequestHandler) -> bytes:
     """The request body, with a length or in chunks."""
+    model_call = handler.path.startswith(MODEL_PATHS)
+    limit = MAX_MODEL_CALL_BYTES if model_call else MAX_CALL_BYTES
     if handler.headers.get("Transfer-Encoding", "").lower() == "chunked":
         body = bytearray()
         while True:
@@ -106,12 +122,12 @@ def read_body(handler: BaseHTTPRequestHandler) -> bytes:
                 ):
                     pass
                 return bytes(body)
-            if len(body) + size > MAX_CALL_BYTES:
+            if len(body) + size > limit:
                 raise TooLarge
             body += handler.rfile.read(size)
             handler.rfile.readline(CHUNK_LINE_LIMIT)
     length = int(handler.headers.get("Content-Length") or 0)
-    if length > MAX_CALL_BYTES:
+    if length > limit:
         raise TooLarge
     return handler.rfile.read(length)
 
@@ -138,17 +154,32 @@ def handler_for(inbox: Inbox) -> type[BaseHTTPRequestHandler]:
             except ValueError:
                 self.reply(400, b"", close=True)
                 return
-            status, answer = inbox.ask(token, body)
-            self.reply(status, answer)
+            # The runner picks the headers that go on. The token goes apart.
+            headers = {
+                name.lower(): value
+                for name, value in self.headers.items()
+                if name.lower() != "authorization"
+            }
+            path = self.path.split("?", 1)[0]
+            status, answer, extra = inbox.ask(path, token, headers, body)
+            self.reply(status, answer, headers=extra)
 
         def do_GET(self) -> None:
             self.reply(405, b"")
 
         do_DELETE = do_GET
 
-        def reply(self, status: int, body: bytes, close: bool = False) -> None:
+        def reply(
+            self,
+            status: int,
+            body: bytes,
+            close: bool = False,
+            headers: dict[str, str] | None = None,
+        ) -> None:
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            sent = {"content-type": "application/json"} | (headers or {})
+            for name, value in sent.items():
+                self.send_header(name, value)
             self.send_header("Content-Length", str(len(body)))
             if close:
                 self.send_header("Connection", "close")

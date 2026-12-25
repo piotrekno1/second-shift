@@ -4,12 +4,13 @@ import base64
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID
 
 import pytest
 from django.test import Client
 
-from secondshift.runner import relay, views
+from secondshift.runner import relay
 from secondshift.runner.models import AgentCall, AgentRelay, RunnerSession
 from secondshift.runner.relay import (
     answer_call,
@@ -19,12 +20,18 @@ from secondshift.runner.relay import (
     wait_for_answer,
 )
 from secondshift.runner_protocol.agents import AGENT_BROKER_PATH
-from secondshift.runner_protocol.relay import RELAY_OFF, RelayedAnswer
+from secondshift.runner_protocol.relay import (
+    MODEL_REPLY_SECONDS,
+    RELAY_OFF,
+    RelayedAnswer,
+)
 
 pytestmark = [pytest.mark.django_db, pytest.mark.urls("secondshift.runner.urls")]
 
 RELAY_PORT = 8003
 BROKER_TOKEN = "broker-token"
+MODEL_TOKEN = "ssrt_model-token"
+MESSAGES = "anthropic/v1/messages"
 CALL = b'{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
 
 
@@ -44,13 +51,20 @@ def relay_on(settings: Any, tmp_path: Path) -> str:
     return settings.RUNNER_SERVICE_TOKEN
 
 
-def agent_post(body: bytes, token: str = BROKER_TOKEN, port: int = RELAY_PORT) -> Any:
+def agent_post(
+    body: bytes,
+    token: str = BROKER_TOKEN,
+    port: int = RELAY_PORT,
+    path: str = AGENT_BROKER_PATH,
+    **headers: str,
+) -> Any:
     return Client().post(
-        f"/{AGENT_BROKER_PATH}",
+        f"/{path}",
         data=body,
         content_type="application/json",
         HTTP_AUTHORIZATION=f"Bearer {token}",
         SERVER_PORT=str(port),
+        **headers,
     )
 
 
@@ -64,7 +78,7 @@ def test_an_agent_call_is_answered_with_the_worker_s_answer(
     answer = b'{"jsonrpc": "2.0", "id": 1, "result": {"tools": []}}'
     real_wait = relay.wait_for_answer
 
-    def worker_answers(call_id: UUID) -> RelayedAnswer | None:
+    def worker_answers(call_id: UUID, wait: float) -> RelayedAnswer | None:
         # What the worker does while the agent's request waits.
         collected = Client().get("/v1/sessions/run-1/agent/calls", **api(relay_on))
         [call] = collected.json()["calls"]
@@ -78,7 +92,7 @@ def test_an_agent_call_is_answered_with_the_worker_s_answer(
         assert stored.status_code == 204
         return real_wait(call_id, timeout=1)
 
-    monkeypatch.setattr(views, "wait_for_answer", worker_answers)
+    monkeypatch.setattr(relay, "wait_for_answer", worker_answers)
 
     with relaying("run-1", BROKER_TOKEN):
         response = agent_post(CALL)
@@ -249,3 +263,149 @@ def test_without_the_relay_an_agent_registers_nothing(settings: Any) -> None:
 
     with relaying("run-1", BROKER_TOKEN):
         assert not AgentRelay.objects.exists()
+
+
+# Model calls, from an agent that runs on an API key.
+
+
+def test_a_model_call_and_its_answer_pass_through_whole(
+    relay_on: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Larger than any tool call may be.
+    prompt = b"x" * (2 * 1024 * 1024)
+    reply = b"event: message_stop\ndata: {}\n\n"
+    real_wait = relay.wait_for_answer
+
+    def worker_answers(call_id: UUID, wait: float) -> RelayedAnswer | None:
+        assert wait > MODEL_REPLY_SECONDS
+        collected = Client().get(
+            "/v1/sessions/run-1/agent/calls?held=", **api(relay_on)
+        )
+        [call] = collected.json()["calls"]
+        assert base64.b64decode(call["body"]) == prompt
+        assert call["model_path"] == MESSAGES
+        # Neither the token nor a header the gateway has no use for.
+        assert call["headers"] == {"anthropic-beta": "one,two"}
+        headers = {"Content-Type": "text/event-stream", "Set-Cookie": "a=b"}
+        stored = Client().post(
+            f"/v1/sessions/run-1/agent/calls/{call['id']}"
+            f"?status=200&headers={quote(json.dumps(headers))}",
+            data=reply,
+            content_type="application/octet-stream",
+            **api(relay_on),
+        )
+        assert stored.status_code == 204
+        return real_wait(call_id, timeout=1)
+
+    monkeypatch.setattr(relay, "wait_for_answer", worker_answers)
+
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        assert MODEL_TOKEN not in str(AgentRelay.objects.values())
+        response = agent_post(
+            prompt,
+            token=MODEL_TOKEN,
+            path=f"gateway/{MESSAGES}?beta=true",
+            HTTP_ANTHROPIC_BETA="one,two",
+            HTTP_X_OTHER="dropped",
+        )
+
+    assert (response.status_code, response.content) == (200, reply)
+    assert response["Content-Type"] == "text/event-stream"
+    assert "Set-Cookie" not in response
+    assert not AgentCall.objects.exists()
+
+
+def test_each_token_is_good_only_for_its_own_calls(relay_on: str) -> None:
+    model = f"gateway/{MESSAGES}"
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        assert agent_post(CALL, token=MODEL_TOKEN).status_code == 401
+        refused = agent_post(CALL, token=BROKER_TOKEN, path=model)
+        assert refused.status_code == 401
+        # Claude Code tries again for minutes unless told not to.
+        assert refused["x-should-retry"] == "false"
+    # A run on a login has no model token, so it relays no model calls.
+    with relaying("run-1", BROKER_TOKEN):
+        assert agent_post(CALL, token=MODEL_TOKEN, path=model).status_code == 401
+        assert agent_post(CALL, token="", path=model).status_code == 401
+    assert not AgentCall.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "gateway/anthropic/v1/files",
+        "gateway/anthropic/v1/messages/",
+        "gateway/anthropic/v1/../../agent/mcp",
+        "gateway/openai/v1/models",
+        "gateway/",
+    ],
+)
+def test_only_the_model_apis_are_relayed(relay_on: str, path: str) -> None:
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        assert agent_post(CALL, token=MODEL_TOKEN, path=path).status_code == 404
+    assert not AgentCall.objects.exists()
+
+
+def test_an_oversized_model_call_is_refused(
+    relay_on: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(relay, "MAX_MODEL_CALL_BYTES", 10)
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        response = agent_post(b"x" * 11, token=MODEL_TOKEN, path=f"gateway/{MESSAGES}")
+    assert response.status_code == 413
+
+
+def test_waiting_model_calls_leave_room_for_tool_calls(relay_on: str) -> None:
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        for _ in range(relay.MAX_UNANSWERED_CALLS):
+            submit_call(MODEL_TOKEN, CALL, MESSAGES)
+        with pytest.raises(relay.RelayFull):
+            submit_call(MODEL_TOKEN, CALL, MESSAGES)
+
+        assert submit_call(BROKER_TOKEN, CALL) is not None
+
+
+def test_a_model_call_lost_on_its_way_is_handed_out_again(relay_on: str) -> None:
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        model_call = submit_call(MODEL_TOKEN, CALL, MESSAGES)
+        submit_call(BROKER_TOKEN, CALL)
+        assert model_call is not None
+        assert len(collect_calls("run-1", wait=0, held=[])) == 2
+
+        # The worker has it.
+        assert collect_calls("run-1", wait=0, held=[model_call]) == []
+        # The worker never got it. The tool call may have run, so it stays.
+        [again] = collect_calls("run-1", wait=0, held=[])
+        assert again.id == str(model_call)
+
+        answer_call("run-1", model_call, RelayedAnswer(200, b"{}"))
+        assert collect_calls("run-1", wait=0, held=[]) == []
+
+
+def test_large_calls_are_collected_a_few_at_a_time(
+    relay_on: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(relay, "MAX_MODEL_CALL_BYTES", 10)
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        for size in (6, 4, 11, 1):
+            submit_call(MODEL_TOKEN, b"x" * size, MESSAGES)
+
+        sizes = [
+            [len(call.body) for call in collect_calls("run-1", wait=0)]
+            for _ in range(4)
+        ]
+
+    # One over the limit still goes, alone.
+    assert sizes == [[6, 4], [11], [1], []]
+
+
+@pytest.mark.parametrize("headers", ["[]", "nope", '{"content-type": 1}'])
+def test_answer_headers_must_be_names_and_text(relay_on: str, headers: str) -> None:
+    stored = Client().post(
+        "/v1/sessions/run-1/agent/calls/6f1c1c2e-8f43-4d5c-9a8e-3c0b7f0d2a11"
+        f"?status=200&headers={quote(headers)}",
+        data=b"{}",
+        content_type="application/octet-stream",
+        **api(relay_on),
+    )
+    assert stored.status_code == 422

@@ -1,5 +1,6 @@
 import base64
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Collection
 from dataclasses import asdict
 from pathlib import Path
 from types import TracebackType
@@ -40,14 +41,22 @@ CHECK_REQUEST_SECONDS = 180
 
 
 def agent_payload(request: AgentInput | AgentCheckInput) -> dict[str, Any]:
-    """The request as JSON, without a model when none was chosen.
+    """The request as JSON, with its secrets and without what is not set.
 
-    Runners refuse fields they do not know, so a login that keeps the CLI's
-    default model still runs on a runner older than the model choice.
+    Runners refuse fields they do not know, so a run that needs nothing new
+    still works on an older runner.
     """
-    return request.model_dump(
-        mode="json", exclude={"model"} if not request.model else None
-    )
+    payload = request.model_dump(mode="json")
+    secrets = ["auth"]
+    if isinstance(request, AgentInput):
+        secrets += ["broker_token", "model_token"]
+    payload |= {name: getattr(request, name).get_secret_value() for name in secrets}
+    unset = [
+        name
+        for name in ("model", "credential_key", "auth", "model_token")
+        if not payload.get(name)
+    ]
+    return {name: value for name, value in payload.items() if name not in unset}
 
 
 class HttpRunnerClient:
@@ -232,14 +241,20 @@ class HttpRunnerClient:
             )
         return encrypt_agent_auth(key, auth)
 
-    def agent_calls(self, session_id: str) -> list[RelayedCall] | None:
-        """The agent's tool calls nobody has collected yet. The runner holds
-        the request a few seconds while there are none. None when the runner
+    def agent_calls(
+        self, session_id: str, held: Collection[str] | None = None
+    ) -> list[RelayedCall] | None:
+        """The agent's calls nobody has collected yet. The runner holds the
+        request a few seconds while there are none. None when the runner
         doesn't relay agent calls.
+
+        `held` names the model calls being answered. The runner sends any
+        other unanswered one again, in case an earlier response was lost.
         """
         response = self.send(
             "GET",
             f"/v1/sessions/{session_id}/agent/calls",
+            params=None if held is None else {"held": ",".join(held)},
             timeout=COLLECT_WAIT_SECONDS + 15,
         )
         if response.status_code == 404:
@@ -250,11 +265,14 @@ class HttpRunnerClient:
         try:
             return [
                 RelayedCall(
-                    str(UUID(item["id"])), base64.b64decode(item["body"], validate=True)
+                    str(UUID(item["id"])),
+                    base64.b64decode(item["body"], validate=True),
+                    str(item.get("model_path", "")),
+                    dict(item.get("headers", {})),
                 )
                 for item in calls
             ]
-        except (KeyError, TypeError, ValueError):
+        except (AttributeError, KeyError, TypeError, ValueError):
             raise RunnerProtocolError("Runner returned an invalid response.") from None
 
     def answer_agent_call(
@@ -263,7 +281,10 @@ class HttpRunnerClient:
         response = self.send(
             "POST",
             f"/v1/sessions/{session_id}/agent/calls/{call_id}",
-            params={"status": answer.status},
+            params={
+                "status": answer.status,
+                **({"headers": json.dumps(answer.headers)} if answer.headers else {}),
+            },
             content=answer.body,
             headers={"Content-Type": "application/octet-stream"},
         )
@@ -275,11 +296,7 @@ class HttpRunnerClient:
             "POST",
             f"/v1/sessions/{session_id}/agent",
             timeout=request.timeout_seconds + 30,
-            json=agent_payload(request)
-            | {
-                "auth": request.auth.get_secret_value(),
-                "broker_token": request.broker_token.get_secret_value(),
-            },
+            json=agent_payload(request),
         )
         return AgentOutput.model_validate(self.response_payload(response))
 
@@ -290,7 +307,7 @@ class HttpRunnerClient:
             # The runner stops the CLI after its own limit. This covers startup,
             # including a VM made for the check.
             timeout=CHECK_REQUEST_SECONDS,
-            json=agent_payload(request) | {"auth": request.auth.get_secret_value()},
+            json=agent_payload(request),
         )
         return AgentOutput.model_validate(self.response_payload(response))
 

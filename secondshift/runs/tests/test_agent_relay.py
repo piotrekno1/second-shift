@@ -58,7 +58,9 @@ class RelayingRunner:
     def __exit__(self, *exc_info: object) -> None:
         return None
 
-    def agent_calls(self, session_id: str) -> list[RelayedCall] | None:
+    def agent_calls(
+        self, session_id: str, held: list[str] | None = None
+    ) -> list[RelayedCall] | None:
         if not self.batches:
             self.stop.set()
             return []
@@ -132,7 +134,9 @@ def test_collection_goes_on_after_the_runner_did_not_answer(
 
 def test_collection_ends_when_the_runner_does_not_relay() -> None:
     class LocalRunner(RelayingRunner):
-        def agent_calls(self, session_id: str) -> list[RelayedCall] | None:
+        def agent_calls(
+            self, session_id: str, held: list[str] | None = None
+        ) -> list[RelayedCall] | None:
             return None
 
     stop = threading.Event()
@@ -146,7 +150,9 @@ def test_the_relay_thread_stops_with_the_agent() -> None:
     stop_seen = threading.Event()
 
     class QuietRunner(RelayingRunner):
-        def agent_calls(self, session_id: str) -> list[RelayedCall] | None:
+        def agent_calls(
+            self, session_id: str, held: list[str] | None = None
+        ) -> list[RelayedCall] | None:
             stop_seen.wait(0.05)
             return []
 
@@ -180,7 +186,9 @@ def test_an_agent_s_tool_call_is_answered_while_it_runs(
         def encrypted_auth(self, auth: str) -> str:
             return "sealed"
 
-        def agent_calls(self, session_id: str) -> list[RelayedCall] | None:
+        def agent_calls(
+            self, session_id: str, held: list[str] | None = None
+        ) -> list[RelayedCall] | None:
             return self.calls.pop(0) if self.calls else []
 
         def answer_agent_call(

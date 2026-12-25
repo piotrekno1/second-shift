@@ -252,6 +252,8 @@ def test_gateway_enforces_auth_paths_models_and_budget(
 
     assert unauthenticated.status_code == 401
     assert unauthenticated.json()["error"]["type"] == "authentication_error"
+    # Claude Code retries a 401 for minutes unless told not to.
+    assert unauthenticated["x-should-retry"] == "false"
     assert wrong_family.status_code == 404
     assert other_path.status_code == 404
     assert other_api.status_code == 404

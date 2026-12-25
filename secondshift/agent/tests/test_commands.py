@@ -204,3 +204,53 @@ def test_the_chosen_model_reaches_each_cli_as_one_option(
     # The runner refuses such names. The image refuses them again.
     with pytest.raises(ValueError):
         cli.start({**BROKER, "model": "--dangerously-skip-permissions"})
+
+
+def test_a_run_on_an_api_key_calls_only_the_gateway_and_needs_no_login(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(outcomes, "TMP", tmp_path)
+    monkeypatch.setattr(outcomes, "AUTH", tmp_path / "no-login")
+
+    argv, env = claude.start(
+        {
+            **BROKER,
+            "model": "claude-sonnet-5-5",
+            "model_url": "http://gateway:8001/gateway/anthropic",
+            "model_token": "ssrt_run",
+        }
+    )
+    assert "ssrt_run" not in str(argv)
+    assert env == {
+        "ANTHROPIC_BASE_URL": "http://gateway:8001/gateway/anthropic",
+        "ANTHROPIC_AUTH_TOKEN": "ssrt_run",
+        # The gateway refuses any model the key does not allow.
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-sonnet-5-5",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-sonnet-5-5",
+        # Longer than the relay takes to pass a reply on.
+        "API_TIMEOUT_MS": "1800000",
+        "CLAUDE_STREAM_FIRST_BYTE_TIMEOUT_MS": "1800000",
+        "CLAUDE_STREAM_IDLE_TIMEOUT_MS": "1800000",
+    }
+
+    url = "http://gateway:8001/gateway/openai/v1"
+    argv, env = codex.start({**BROKER, "model_url": url, "model_token": "ssrt_run"})
+    assert "ssrt_run" not in str(argv)
+    assert env["SECONDSHIFT_MODEL_TOKEN"] == "ssrt_run"
+    text = (tmp_path / "codex" / "config.toml").read_text()
+    config = tomllib.loads(text)
+    assert "ssrt_run" not in text
+    assert config["model_provider"] == "gateway"
+    assert config["model_providers"]["gateway"] == {
+        "name": "SecondShift",
+        "base_url": url,
+        "env_key": "SECONDSHIFT_MODEL_TOKEN",
+        "wire_api": "responses",
+        "supports_websockets": False,
+        "stream_idle_timeout_ms": 1_800_000,
+    }
+    # The server's own settings still apply.
+    assert config["approval_policy"] == "never"
+    assert config["mcp_servers"]["secondshift"]["required"] is True
+    assert not (tmp_path / "codex" / "auth.json").is_symlink()

@@ -13,6 +13,7 @@ from secondshift.agent.image.outcomes import (
 BINARY = "codex"
 HERE = Path(__file__).parent
 BROKER_TOKEN_VAR = "SECONDSHIFT_BROKER_TOKEN"
+MODEL_TOKEN_VAR = "SECONDSHIFT_MODEL_TOKEN"
 BROKER_STARTUP_TIMEOUT_SECONDS = 60
 
 
@@ -29,17 +30,29 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
             url=config["broker_url"],
             token_var=BROKER_TOKEN_VAR,
         )
-    home = codex_home()
+    if config.get("model_url"):
+        # Before the tables: it sets a top-level key.
+        settings = (
+            fill_template(
+                HERE / "gateway.toml",
+                url=config["model_url"],
+                token_var=MODEL_TOKEN_VAR,
+            )
+            + settings
+        )
+    home = codex_home(login=not config.get("model_url"))
     argv = [BINARY, "exec", "--skip-git-repo-check", "--ephemeral"]
     argv += [*outcomes.model_options(config), "--strict-config", "--json", "-"]
     env = {"CODEX_HOME": str(home)}
     if config.get("broker_url"):
         env[BROKER_TOKEN_VAR] = config["broker_token"]
+    if config.get("model_url"):
+        env[MODEL_TOKEN_VAR] = config["model_token"]
     private_file(home / "config.toml", settings)
     return argv, env
 
 
-def codex_home() -> Path:
+def codex_home(login: bool = True) -> Path:
     """This run's own Codex home, sharing only the login with the login's
     other runs.
 
@@ -51,6 +64,8 @@ def codex_home() -> Path:
     """
     home = outcomes.TMP / "codex"
     home.mkdir(mode=0o700, exist_ok=True)
+    if not login:
+        return home
     link = home / AUTH_FILES["codex"]
     if not link.is_symlink():
         link.symlink_to(outcomes.AUTH / AUTH_FILES["codex"])

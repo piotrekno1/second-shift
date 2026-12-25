@@ -1,4 +1,4 @@
-"""Tool calls from an agent on a session's VM.
+"""Calls from an agent on a session's VM.
 
 The VM can't reach the runner. The runner starts the inbox on the VM, keeps
 its input and output open over SSH or E2B's API, and hands each call it reads to the
@@ -11,11 +11,11 @@ import json
 import select
 import subprocess
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
+from functools import partial
 from pathlib import Path
 from typing import IO
-from uuid import UUID
 
 from django.db import connections
 
@@ -25,16 +25,16 @@ from secondshift.runner.backends import SandboxHost
 from secondshift.runner.backends.base import HostProcess
 from secondshift.runner.containers import sandbox_flags
 from secondshift.runner.egress import container_address, proxy_program
-from secondshift.runner.relay import RelayFull, submit_call, wait_for_answer
+from secondshift.runner.relay import relay_call
 from secondshift.runner_protocol.agents import AGENT_BROKER_PATH
-from secondshift.runner_protocol.relay import MAX_CALL_BYTES
+from secondshift.runner_protocol.relay import MAX_MODEL_CALL_BYTES, RelayedAnswer
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 
 INBOX_NAME = "secondshift-inbox"
 INBOX_FILE = Path(program.__file__)
 READY_SECONDS = 60
 # Base64 makes a call a third larger, and the line has a little more.
-MAX_LINE_BYTES = MAX_CALL_BYTES * 2
+MAX_LINE_BYTES = MAX_MODEL_CALL_BYTES * 2
 
 
 def inbox_command(host: SandboxHost, folder: Path, network: str) -> list[str]:
@@ -101,12 +101,21 @@ def relay_calls(process: HostProcess) -> None:
         try:
             call = json.loads(line)
             call_id = int(call["id"])
+            path = str(call["path"]).removeprefix("/")
             token = str(call["token"])
+            headers = dict(call["headers"])
             body = base64.b64decode(call["body"])
         except (KeyError, TypeError, ValueError):
             continue
         threading.Thread(
-            target=answer_call, args=(stdin, lock, call_id, token, body), daemon=True
+            target=answer_call,
+            args=(
+                stdin,
+                lock,
+                call_id,
+                partial(relay_call, path, token, body, headers),
+            ),
+            daemon=True,
         ).start()
 
 
@@ -114,31 +123,19 @@ def answer_call(
     stdin: IO[bytes],
     lock: threading.Lock,
     call_id: int,
-    token: str,
-    body: bytes,
+    ask: Callable[[], RelayedAnswer],
 ) -> None:
     try:
-        status, answer = relayed_answer(token, body)
+        answer = ask()
     finally:
         # The thread's own database connection.
         connections.close_all()
-    line = {"id": call_id, "status": status, "body": base64.b64encode(answer).decode()}
+    line = {
+        "id": call_id,
+        "status": answer.status,
+        "headers": answer.headers,
+        "body": base64.b64encode(answer.body).decode(),
+    }
     with lock, suppress(OSError, ValueError):
         stdin.write((json.dumps(line) + "\n").encode())
         stdin.flush()
-
-
-def relayed_answer(token: str, body: bytes) -> tuple[int, bytes]:
-    """What the relay port would answer, with the same statuses."""
-    if len(body) > MAX_CALL_BYTES:
-        return 413, b""
-    try:
-        call_id: UUID | None = submit_call(token, body)
-    except RelayFull:
-        return 429, b""
-    if call_id is None:
-        return 401, b""
-    answer = wait_for_answer(call_id)
-    if answer is None:
-        return 504, b""
-    return answer.status, answer.body

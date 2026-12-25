@@ -58,6 +58,7 @@ def test_the_runner_lists_its_environments_to_the_control_plane_only(
         },
         "default": "python",
         "agents": False,
+        "agent_api_keys": False,
         "sandbox": "gvisor",
     }
 

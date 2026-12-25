@@ -56,6 +56,9 @@ MAX_CONNECTIONS = 256
 # A tunnel with no bytes either way for this long is closed. Model streams
 # send data or keep-alive pings well within it.
 IDLE_SECONDS = 600
+# A forward leads to the runner or the gateway. A model reply can be silent
+# until it is whole, so this is longer than either waits for one.
+FORWARD_IDLE_SECONDS = 30 * 60
 # Package downloads don't pause. A registry connection that goes quiet has
 # stalled, and closing it lets npm or pip retry instead of waiting out setup.
 SETUP_IDLE_SECONDS = 60
@@ -265,7 +268,7 @@ Handler = Callable[[asyncio.StreamReader, asyncio.StreamWriter], Awaitable[None]
 
 
 def forwarder(
-    target_host: str, target_port: int, idle_seconds: float = IDLE_SECONDS
+    target_host: str, target_port: int, idle_seconds: float = FORWARD_IDLE_SECONDS
 ) -> Handler:
     """Pass every connection through to one fixed, server-owned address."""
 
@@ -309,9 +312,7 @@ async def serve(
     servers = []
     for listen, host, target in forwards:
         servers.append(
-            await asyncio.start_server(
-                forwarder(host, target, idle_seconds), "0.0.0.0", listen
-            )
+            await asyncio.start_server(forwarder(host, target), "0.0.0.0", listen)
         )
     # Last, so once this port answers, the forwards do too.
     servers.append(

@@ -145,6 +145,12 @@ class GatewayRefusal(Exception):
         super().__init__(message)
         self.response = error_response(family, status, kind, message)
 
+    def final(self) -> "GatewayRefusal":
+        """Tell provider SDKs not to retry. They retry a 429, and Claude Code
+        a 401 for minutes, unless told not to. Waiting never helps here."""
+        self.response["x-should-retry"] = "false"
+        return self
+
 
 async def forward(request: HttpRequest, family_name: str, path: str) -> HttpResponse:
     if family_name not in ROUTES:
@@ -175,7 +181,7 @@ async def authorize(request: HttpRequest, family: ModelFamily, path: str) -> Run
     if run_token is None:
         raise GatewayRefusal(
             family, 401, "authentication_error", "Invalid or expired run token."
-        )
+        ).final()
     if provider_family(run_token.connection) != family:
         raise GatewayRefusal(
             family,
@@ -252,10 +258,7 @@ def check_request(
     elif run_token.spend_cap_reached:
         message = SPEND_CAP_MESSAGE
     if message:
-        refusal = GatewayRefusal(family, 429, "rate_limit_error", message)
-        # Provider SDKs retry a 429 unless told not to. Waiting never helps here.
-        refusal.response["x-should-retry"] = "false"
-        raise refusal
+        raise GatewayRefusal(family, 429, "rate_limit_error", message).final()
     return model, metered
 
 

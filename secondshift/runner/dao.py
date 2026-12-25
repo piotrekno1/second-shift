@@ -1,9 +1,11 @@
 """Queries and writes on runner sessions, their commands and relayed agent calls."""
 
+from collections.abc import Collection
 from typing import Any
 from uuid import UUID, uuid4
 
 from django.db import transaction
+from django.db.models import Q
 
 from secondshift.runner.models import (
     AgentCall,
@@ -97,9 +99,10 @@ def complete_command(
     )
 
 
-def open_relay(session_id: str, token_hash: str) -> None:
+def open_relay(session_id: str, token_hash: str, model_token_hash: str | None) -> None:
     AgentRelay.objects.update_or_create(
-        session_id=session_id, defaults={"token_hash": token_hash}
+        session_id=session_id,
+        defaults={"token_hash": token_hash, "model_token_hash": model_token_hash},
     )
 
 
@@ -112,37 +115,85 @@ def relay_for_token(token_hash: str) -> AgentRelay | None:
     return AgentRelay.objects.filter(token_hash=token_hash).first()
 
 
-def unanswered_call_count(relay_id: int) -> int:
-    return AgentCall.objects.filter(relay_id=relay_id, answer_status=None).count()
+def relay_for_model_token(token_hash: str) -> AgentRelay | None:
+    return AgentRelay.objects.filter(model_token_hash=token_hash).first()
 
 
-def add_call(relay_id: int, body: bytes) -> AgentCall:
-    return AgentCall.objects.create(id=uuid4(), relay_id=relay_id, body=body)
+def unanswered_call_count(relay_id: int, for_model: bool) -> int:
+    """The agent's waiting model calls, or its waiting tool calls."""
+    calls = AgentCall.objects.filter(relay_id=relay_id, answer_status=None)
+    tool_call = Q(model_path="")
+    return calls.filter(~tool_call if for_model else tool_call).count()
 
 
-def find_call(call_id: UUID) -> AgentCall | None:
-    return AgentCall.objects.filter(pk=call_id).first()
+def add_call(
+    relay_id: int, body: bytes, model_path: str, headers: dict[str, str]
+) -> AgentCall:
+    return AgentCall.objects.create(
+        id=uuid4(),
+        relay_id=relay_id,
+        body=body,
+        model_path=model_path,
+        headers=headers,
+    )
+
+
+def call_answered(call_id: UUID) -> bool | None:
+    """Whether the call has its answer. None when it is gone.
+
+    Asked several times a second, so it leaves the body, which can be large.
+    """
+    status = AgentCall.objects.filter(pk=call_id).values_list("answer_status").first()
+    return None if status is None else status[0] is not None
+
+
+def take_answer(call_id: UUID) -> AgentCall | None:
+    """Remove the call and return it, without what the agent sent."""
+    call = AgentCall.objects.filter(pk=call_id).defer("body").first()
+    delete_call(call_id)
+    return call
 
 
 def delete_call(call_id: UUID) -> None:
     AgentCall.objects.filter(pk=call_id).delete()
 
 
-def take_calls(session_id: str) -> list[AgentCall]:
-    """The session's calls nobody has collected, marked collected."""
+def take_calls(
+    session_id: str, max_bytes: int, held: Collection[UUID] | None = None
+) -> list[AgentCall]:
+    """The session's calls nobody has collected, marked collected.
+
+    Stops after `max_bytes`, with at least one call. The rest wait for the
+    next collection. With `held`, the model calls the worker already has, it
+    also hands out again any other unanswered one, which was lost on its way.
+    """
+    due = Q(collected=False)
+    if held is not None:
+        due |= Q(answer_status=None) & ~Q(model_path="") & ~Q(pk__in=held)
+    calls: list[AgentCall] = []
     with transaction.atomic():
-        calls = list(
+        waiting = (
             AgentCall.objects.select_for_update()
-            .filter(relay__session_id=session_id, collected=False)
+            .filter(due, relay__session_id=session_id)
             .order_by("created_at")
+            .values_list("pk", flat=True)
         )
+        size = 0
+        for pk in list(waiting):
+            call = AgentCall.objects.get(pk=pk)
+            size += len(call.body)
+            if calls and size > max_bytes:
+                break
+            calls.append(call)
         AgentCall.objects.filter(pk__in=[call.pk for call in calls]).update(
             collected=True
         )
     return calls
 
 
-def set_call_answer(session_id: str, call_id: UUID, status: int, body: bytes) -> bool:
+def set_call_answer(
+    session_id: str, call_id: UUID, status: int, body: bytes, headers: dict[str, str]
+) -> bool:
     """Store the answer to a collected call. False when it is gone or answered."""
     return bool(
         AgentCall.objects.filter(
@@ -150,5 +201,5 @@ def set_call_answer(session_id: str, call_id: UUID, status: int, body: bytes) ->
             relay__session_id=session_id,
             collected=True,
             answer_status=None,
-        ).update(answer_status=status, answer=body)
+        ).update(answer_status=status, answer=body, answer_headers=headers)
     )

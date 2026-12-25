@@ -22,13 +22,13 @@ from secondshift.runner.agent_images import AGENT_IMAGES, agents_configured
 from secondshift.runner.backends import SandboxHost, SandboxHosts, get_hosts
 from secondshift.runner.backends.namespace import NamespaceHosts, VmShape, vm_shape
 from secondshift.runner.egress import PROXY_IMAGE
-from secondshift.runner.relay import RelayFull, relay_enabled
+from secondshift.runner.relay import relay_enabled
 from secondshift.runner.schemas import SessionInput
 from secondshift.runner.services import DockerRunnerService
 from secondshift.runner.tests.factories import SESSION_ID, SPEC, make_session
 from secondshift.runner.tests.fakes import RecordingHost
 from secondshift.runner.tests.test_namespace import TOKEN, FakeNamespace
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AGENT_BROKER_PATH, AgentBackend
 from secondshift.runner_protocol.credentials import encrypt_agent_auth
 from secondshift.runner_protocol.environments import SandboxIsolation
 from secondshift.runner_protocol.relay import RelayedAnswer
@@ -197,6 +197,38 @@ def test_a_run_on_a_vm_has_its_proxy_inbox_and_login_there(
 
 
 @pytest.mark.django_db
+def test_a_run_on_an_api_key_puts_no_login_on_the_vm(
+    vm: AgentVm, tmp_path: Path, settings: Any
+) -> None:
+    make_session(tmp_path / "work")
+    request = AgentInput(
+        backend="codex",
+        broker_token="broker-token",
+        model_token="ssrt_model",
+        model="gpt-5",
+        prompt="Read the skill.",
+        max_turns=5,
+        token_budget=1000,
+        timeout_seconds=60,
+    )
+
+    assert agents.execute_agent(SESSION_ID, request).reason == "completed"
+
+    ((command, configuration),) = vm.streamed
+    assert not any(
+        "dst=/auth" in item or "agent-credential" in item for item in command
+    )
+    assert "ssrt_model" not in str(command)
+    # Model calls go to the inbox, as tool calls do.
+    root = INBOX_URL.removesuffix(AGENT_BROKER_PATH)
+    assert configuration["model_url"] == f"{root}gateway/openai/v1"
+    assert configuration["model_token"] == "ssrt_model"
+    assert not settings.AGENT_AUTH_ROOT.exists()
+    session = tmp_path / "work" / "sessions" / SESSION_ID
+    assert not (session / "agent-login").exists()
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("backend", "login", "written"),
     [
@@ -273,29 +305,6 @@ def test_a_check_on_a_vm_runs_there_and_leaves_nothing(
 # What the runner does with the calls the inbox hands it.
 
 
-@pytest.mark.parametrize(
-    ("submitted", "answer", "expected"),
-    [
-        (None, None, (401, b"")),
-        (RelayFull(), None, (429, b"")),
-        ("call", None, (504, b"")),
-        ("call", RelayedAnswer(200, b'{"ok": 1}'), (200, b'{"ok": 1}')),
-    ],
-)
-def test_calls_from_the_inbox_get_the_relay_ports_answers(
-    monkeypatch: pytest.MonkeyPatch, submitted: Any, answer: Any, expected: Any
-) -> None:
-    def submit(token: str, body: bytes) -> Any:
-        assert (token, body) == ("broker-token", b"{}")
-        if isinstance(submitted, Exception):
-            raise submitted
-        return submitted
-
-    monkeypatch.setattr(inbox, "submit_call", submit)
-    monkeypatch.setattr(inbox, "wait_for_answer", lambda call_id: answer)
-    assert inbox.relayed_answer("broker-token", b"{}") == expected
-
-
 class InboxHost(RecordingHost):
     """Runs the real inbox program here, as a VM's Docker would."""
 
@@ -338,13 +347,16 @@ def test_the_inbox_passes_calls_to_the_relay_and_ends_with_the_block(
     settings.RUNNER_WORK_ROOT = tmp_path
     port = free_port()
     host = InboxHost(port)
-    seen: list[tuple[str, bytes]] = []
+    seen: list[tuple[str, str, bytes, str]] = []
 
-    def relayed(token: str, body: bytes) -> tuple[int, bytes]:
-        seen.append((token, body))
-        return 200, b'{"result": "from the worker"}'
+    def relayed(
+        path: str, token: str, body: bytes, headers: dict[str, str]
+    ) -> RelayedAnswer:
+        seen.append((path, token, body, headers.get("anthropic-beta", "")))
+        kind = {"content-type": "text/event-stream"}
+        return RelayedAnswer(200, b'{"result": "from the worker"}', kind)
 
-    monkeypatch.setattr(inbox, "relayed_answer", relayed)
+    monkeypatch.setattr(inbox, "relay_call", relayed)
 
     with inbox.session_inbox(host, tmp_path / "inbox", NETWORK) as broker:
         assert broker == "http://172.31.0.9:8001/gateway/agent/mcp"
@@ -355,8 +367,20 @@ def test_the_inbox_passes_calls_to_the_relay_and_ends_with_the_block(
         )
         with urllib.request.urlopen(request, timeout=10) as response:
             assert response.read() == b'{"result": "from the worker"}'
+        # A model call, larger than a tool call may be.
+        prompt = b"x" * (2 * 1024 * 1024)
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/gateway/anthropic/v1/messages?beta=true",
+            data=prompt,
+            headers={"Authorization": "Bearer ssrt_model", "Anthropic-Beta": "one"},
+        )
+        with urllib.request.urlopen(request, timeout=10) as response:
+            assert response.headers["Content-Type"] == "text/event-stream"
 
-    assert seen == [("broker-token", b'{"call": 1}')]
+    assert seen == [
+        (AGENT_BROKER_PATH, "broker-token", b'{"call": 1}', ""),
+        ("gateway/anthropic/v1/messages", "ssrt_model", prompt, "one"),
+    ]
     (command,) = host.started
     assert command[:4] == ["run", "--rm", "--interactive", "--name"]
     assert "--read-only" in command and f"--network={NETWORK}" in command

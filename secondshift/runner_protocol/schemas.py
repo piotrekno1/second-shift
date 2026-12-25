@@ -3,10 +3,10 @@
 The control plane sends only fixed agent choices, never Docker options.
 """
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from ninja import Schema
-from pydantic import ConfigDict, Field, SecretStr
+from pydantic import ConfigDict, Field, SecretStr, model_validator
 
 from secondshift.agent.image.outcomes import MAX_MODELS, MODEL_NAME, AgentOutcome
 from secondshift.runner_protocol.agents import AgentBackend
@@ -18,8 +18,12 @@ MODEL_FIELD = Field(default="", pattern=f"^(?:{MODEL_NAME.pattern})?$")
 class AgentInput(Schema):
     model_config = ConfigDict(extra="forbid")
     backend: Literal[AgentBackend.CLAUDE_CODE, AgentBackend.CODEX]
-    credential_key: str = Field(pattern=r"^[0-9a-f]{32}$")
-    auth: SecretStr = Field(max_length=64000, exclude=True)
+    # A run uses a subscription login, or an API key through the model gateway.
+    # A login comes sealed. A key never comes at all, only the run's own token
+    # for the gateway.
+    credential_key: str = Field(default="", pattern=r"^(?:[0-9a-f]{32})?$")
+    auth: SecretStr = Field(default=SecretStr(""), max_length=64000, exclude=True)
+    model_token: SecretStr = Field(default=SecretStr(""), max_length=200, exclude=True)
     broker_token: SecretStr = Field(max_length=200, exclude=True)
     prompt: str = Field(max_length=250000)
     max_turns: int = Field(ge=1, le=10000)
@@ -27,8 +31,18 @@ class AgentInput(Schema):
     timeout_seconds: int = Field(ge=1, le=86400)
     # The most sub-agents the agent may start. Only Claude Code can so far.
     subagents: int = Field(default=0, ge=0, le=100)
-    # The model the login's owner chose. Empty means the CLI's default.
+    # The model the owner chose. Empty means the CLI's default for the login.
     model: str = MODEL_FIELD
+
+    @model_validator(mode="after")
+    def one_way_to_pay(self) -> Self:
+        login = (bool(self.credential_key), bool(self.auth.get_secret_value()))
+        if self.model_token.get_secret_value():
+            if any(login) or not self.model:
+                raise ValueError("A run on an API key names a model and no login.")
+        elif not all(login):
+            raise ValueError("The run needs a login or a model token.")
+        return self
 
 
 class AgentCheckInput(Schema):

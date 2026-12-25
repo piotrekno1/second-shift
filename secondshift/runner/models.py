@@ -65,8 +65,8 @@ class RunnerCommand(models.Model):
 
 
 class AgentRelay(models.Model):
-    """A running agent whose tool calls the runner relays. Removed when the
-    agent ends, with its calls.
+    """A running agent whose calls the runner relays. Removed when the agent
+    ends, with its calls.
     """
 
     session = models.OneToOneField(
@@ -75,18 +75,26 @@ class AgentRelay(models.Model):
     # SHA-256 of the broker token the agent sends. The token itself is kept
     # only in the agent's configuration.
     token_hash = models.CharField(max_length=64, unique=True)
+    # The same for the model gateway token of a run on an API key.
+    model_token_hash = models.CharField(
+        max_length=64, unique=True, null=True, blank=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
 
 class AgentCall(models.Model):
-    """One tool call an agent sent, until the worker answers it."""
+    """One call an agent sent, until the worker answers it."""
 
     id = models.UUIDField(primary_key=True)
     relay = models.ForeignKey(AgentRelay, on_delete=models.CASCADE, related_name="+")
+    # The model API it is for. Empty for a tool call.
+    model_path = models.CharField(max_length=100, blank=True, default="")
+    headers = models.JSONField(default=dict, blank=True)
     body = models.BinaryField()
-    # Set when the worker collects it. A call is handed out only once, so a
-    # tool never runs twice for one call.
+    # Set when the worker collects it. A tool call is handed out only once, so
+    # a tool never runs twice for one call.
     collected = models.BooleanField(default=False)
     answer_status = models.PositiveSmallIntegerField(null=True, blank=True)
+    answer_headers = models.JSONField(default=dict, blank=True)
     answer = models.BinaryField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

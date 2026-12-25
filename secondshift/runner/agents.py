@@ -40,7 +40,7 @@ from secondshift.runner.egress import (
 from secondshift.runner.inbox import session_inbox
 from secondshift.runner.relay import relaying
 from secondshift.runner.services import DockerRunnerService
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AGENT_BROKER_PATH, AgentBackend
 from secondshift.runner_protocol.schemas import AgentCheckInput, AgentInput, AgentOutput
 from secondshift.runner_protocol.sessions import CommandRequest, RunnerProtocolError
 
@@ -74,13 +74,13 @@ def require_agent_configuration(backend: AgentBackend) -> str:
 
 def agent_command(
     session_id: str,
-    auth_path: Path,
+    auth_path: Path | None,
     image: str,
     egress: AgentEgress,
     host: SandboxHost | None = None,
 ) -> list[str]:
     """The agent container's docker arguments, on the runner's own Docker
-    unless a host is named."""
+    unless a host is named. A run on an API key has no login to mount."""
     host = host or get_host()
     uid, gid = settings.RUNNER_SANDBOX_UID, settings.RUNNER_SANDBOX_GID
     # No resolver. Agents reach the proxy and the gateway by address, and the
@@ -96,19 +96,26 @@ def agent_command(
         f"--network={settings.AGENT_NETWORK}",
         *egress.flags(),
         f"--tmpfs=/tmp:rw,nosuid,size=256m,uid={uid},gid={gid}",
-        f"--mount=type=bind,src={host.path(auth_path)},dst=/auth",
+        *(login_flags(host, auth_path) if auth_path else ()),
         f"--mount=type=bind,src={host.path(wrapper_folder())},dst={WRAPPER_MOUNT},readonly",
         f"--env=PYTHONPATH={WRAPPER_MOUNT}",
         "--workdir=/tmp",
         "--env=HOME=/tmp",
         "--env=CLAUDE_CONFIG_DIR=/tmp/claude",
         "--env=DISABLE_AUTOUPDATER=1",
-        f"--label=secondshift.agent-credential={auth_path.name}",
         "--log-driver=none",
         "--entrypoint=python3",
         image,
         "-m",
         "secondshift.agent.image.agent",
+    ]
+
+
+def login_flags(host: SandboxHost, auth_path: Path) -> list[str]:
+    """The login, and the label that finds its containers when it is removed."""
+    return [
+        f"--mount=type=bind,src={host.path(auth_path)},dst=/auth",
+        f"--label=secondshift.agent-credential={auth_path.name}",
     ]
 
 
@@ -172,16 +179,10 @@ def execute_agent(session_id: str, request: AgentInput) -> AgentOutput:
         return execute_on_session_host(hosts, session_id, request, image)
     # Before the reservation, so a missing proxy leaves the run retryable.
     egress = prepare_egress()
-    # Reserve once, before starting the process: an ambiguous outcome is not retried.
-    reservation = CommandRequest(
-        call_id="agent-execution", argv=(request.backend, request.credential_key)
-    )
-    service = DockerRunnerService()
-    if service.reserve_command(session_id, reservation) is not None:
-        raise RunnerProtocolError("This agent execution cannot be repeated.")
-    auth_path = provision_auth(request)
-    configuration = run_configuration(request)
-    with relaying(session_id, request.broker_token.get_secret_value()):
+    reserve_execution(DockerRunnerService(), session_id, request)
+    auth_path = provision_auth(request) if request.credential_key else None
+    configuration = run_configuration(request, settings.AGENT_BROKER_URL)
+    with relaying(session_id, *relay_tokens(request)):
         return run_agent_container(
             agent_name(session_id),
             agent_command(session_id, auth_path, image, egress),
@@ -190,10 +191,31 @@ def execute_agent(session_id: str, request: AgentInput) -> AgentOutput:
         )
 
 
-def run_configuration(request: AgentInput) -> AgentConfig:
+def reserve_execution(
+    service: DockerRunnerService, session_id: str, request: AgentInput
+) -> None:
+    """Reserve once, before starting the process: an ambiguous outcome is not
+    retried."""
+    reservation = CommandRequest(
+        call_id="agent-execution",
+        argv=(request.backend, request.credential_key or "api-key"),
+    )
+    if service.reserve_command(session_id, reservation) is not None:
+        raise RunnerProtocolError("This agent execution cannot be repeated.")
+
+
+def relay_tokens(request: AgentInput) -> tuple[str, str]:
+    """The tokens the agent's tool calls and model calls carry."""
+    return (
+        request.broker_token.get_secret_value(),
+        request.model_token.get_secret_value(),
+    )
+
+
+def run_configuration(request: AgentInput, broker_url: str) -> AgentConfig:
     configuration: AgentConfig = {
         "backend": request.backend,
-        "broker_url": settings.AGENT_BROKER_URL,
+        "broker_url": broker_url,
         "broker_token": request.broker_token.get_secret_value(),
         "prompt": request.prompt,
         "max_turns": request.max_turns,
@@ -202,6 +224,12 @@ def run_configuration(request: AgentInput) -> AgentConfig:
     }
     if request.model:
         configuration["model"] = request.model
+    if token := request.model_token.get_secret_value():
+        # Whatever answers tool calls, the gateway or the relay in its place,
+        # answers model calls too.
+        root = broker_url.removesuffix(AGENT_BROKER_PATH)
+        configuration["model_url"] = root + request.backend.model_api
+        configuration["model_token"] = token
     return configuration
 
 
@@ -210,8 +238,8 @@ def execute_on_session_host(
 ) -> AgentOutput:
     """Run the agent on the session's own host, such as its VM.
 
-    Its proxy and inbox run there too. The worker still answers its tool
-    calls through the relay.
+    Its proxy and inbox run there too. The worker still answers its calls
+    through the relay.
     """
     session = get_session(session_id)
     folder = Path(session.workspace_path).parent
@@ -219,32 +247,28 @@ def execute_on_session_host(
     with one_run_per_login(request, request.timeout_seconds / 2):
         # Before the reservation, so a missing proxy leaves the run retryable.
         egress = session_egress(host, folder / AGENT_PROXY_DIR)
-        reservation = CommandRequest(
-            call_id="agent-execution", argv=(request.backend, request.credential_key)
-        )
-        if DockerRunnerService(hosts).reserve_command(session_id, reservation):
-            raise RunnerProtocolError("This agent execution cannot be repeated.")
-        login = provision_auth(request)
-        copy = copy_login(login, folder / AGENT_LOGIN_DIR, request.backend)
-        host.put(copy)
+        reserve_execution(DockerRunnerService(hosts), session_id, request)
+        login = provision_auth(request) if request.credential_key else None
+        copy = None
+        if login:
+            copy = copy_login(login, folder / AGENT_LOGIN_DIR, request.backend)
+            host.put(copy)
         host.put(wrapper_folder())
-        token = request.broker_token.get_secret_value()
         with (
-            relaying(session_id, token),
+            relaying(session_id, *relay_tokens(request)),
             session_inbox(host, folder / INBOX_DIR, settings.AGENT_NETWORK) as broker,
         ):
-            configuration = run_configuration(request)
-            configuration["broker_url"] = broker
             output = run_agent_container(
                 agent_name(session_id),
                 agent_command(
                     session_id, copy, image, replace(egress, broker_url=broker), host
                 ),
-                configuration,
+                run_configuration(request, broker),
                 request.timeout_seconds,
                 host,
             )
-        keep_refreshed_login(host, copy, login, request.backend)
+        if login and copy:
+            keep_refreshed_login(host, copy, login, request.backend)
         return output
 
 
@@ -256,9 +280,10 @@ def one_run_per_login(
 
     Each VM has a copy of the login. Codex refreshes it now and then, and the
     refresh replaces the old token, so two copies refreshing at once would
-    break one of them. Claude Code's login never changes.
+    break one of them. Claude Code's login never changes, and a run on an API
+    key has none.
     """
-    if request.backend != AgentBackend.CODEX:
+    if request.backend != AgentBackend.CODEX or not request.credential_key:
         yield
         return
     folder = settings.RUNNER_WORK_ROOT / LOGIN_LOCK_DIR

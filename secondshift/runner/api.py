@@ -1,5 +1,6 @@
 import base64
 import hmac
+import json
 from uuid import UUID
 
 from django.conf import settings
@@ -33,7 +34,7 @@ from secondshift.runner.setup import run_setup
 from secondshift.runner.sources import has_source, receive_source
 from secondshift.runner_protocol.relay import (
     COLLECT_WAIT_SECONDS,
-    MAX_ANSWER_BYTES,
+    MAX_MODEL_ANSWER_BYTES,
     RELAY_OFF,
     RelayedAnswer,
 )
@@ -84,13 +85,17 @@ def health(request: HttpRequest) -> dict[str, bool]:
 @api.get("/v1/environments", response=dict[str, dict[str, str] | str | bool])
 def environments(request: HttpRequest) -> dict[str, dict[str, str] | str | bool]:
     """Each environment this runner offers, its image, the default's name,
-    whether it can run Claude Code and Codex, and how it isolates sandboxes.
+    whether it can run Claude Code and Codex, with a login and on an API key,
+    and how it isolates sandboxes.
     """
     offered = settings.RUNNER_ENVIRONMENTS
+    agents = agents_configured(get_hosts())
     return {
         "environments": offered.images,
         "default": offered.default,
-        "agents": agents_configured(get_hosts()),
+        "agents": agents,
+        # Older runners leave this out, and refuse such a run.
+        "agent_api_keys": agents,
         "sandbox": sandbox_isolation(),
     }
 
@@ -148,17 +153,24 @@ def run_agent(
 
 
 @api.get("/v1/sessions/{session_id}/agent/calls")
-def agent_calls(request: HttpRequest, session_id: str):
-    """The agent's tool calls nobody has collected, waiting briefly for one.
+def agent_calls(request: HttpRequest, session_id: str, held: str | None = None):
+    """The agent's calls nobody has collected, waiting briefly for one.
 
-    Each call is handed out once.
+    Each tool call is handed out once. `held` lists the model calls the worker
+    has, separated by commas. It gets any other unanswered one again.
     """
     if not relay_enabled():
         return api.create_response(request, {"error": RELAY_OFF}, status=404)
-    calls = collect_calls(session_id, COLLECT_WAIT_SECONDS)
+    holds = None if held is None else [UUID(item) for item in held.split(",") if item]
+    calls = collect_calls(session_id, COLLECT_WAIT_SECONDS, holds)
     return {
         "calls": [
-            {"id": call.id, "body": base64.b64encode(call.body).decode()}
+            {
+                "id": call.id,
+                "body": base64.b64encode(call.body).decode(),
+                "model_path": call.model_path,
+                "headers": call.headers,
+            }
             for call in calls
         ]
     }
@@ -166,9 +178,14 @@ def agent_calls(request: HttpRequest, session_id: str):
 
 @api.post("/v1/sessions/{session_id}/agent/calls/{call_id}", response={204: None})
 def answer_agent_call(
-    request: HttpRequest, session_id: str, call_id: UUID, status: int
+    request: HttpRequest,
+    session_id: str,
+    call_id: UUID,
+    status: int,
+    headers: str = "{}",
 ) -> Status[None]:
-    """The broker's answer to a call, as the raw body and its HTTP status.
+    """The gateway's answer to a call: the raw body, its HTTP status, and its
+    headers as JSON.
 
     An answer for a call that is gone, because the agent ended or stopped
     waiting, is dropped.
@@ -178,11 +195,21 @@ def answer_agent_call(
     if not 100 <= status <= 599:
         raise ValueError("Invalid answer status.")
     # Read the stream: the runner's upload limit is far smaller than an answer.
-    body = request.read(MAX_ANSWER_BYTES + 1)
-    if len(body) > MAX_ANSWER_BYTES:
+    body = request.read(MAX_MODEL_ANSWER_BYTES + 1)
+    if len(body) > MAX_MODEL_ANSWER_BYTES:
         raise ValueError("The answer is too large.")
-    answer_call(session_id, call_id, RelayedAnswer(status, body))
+    answer = RelayedAnswer(status, body, answer_headers(headers))
+    answer_call(session_id, call_id, answer)
     return Status(204, None)
+
+
+def answer_headers(value: str) -> dict[str, str]:
+    headers = json.loads(value)
+    if not isinstance(headers, dict) or not all(
+        isinstance(item, str) for item in headers.values()
+    ):
+        raise ValueError("Invalid answer headers.")
+    return headers
 
 
 @api.post("/v1/agent-checks", response=AgentOutput)

@@ -52,6 +52,10 @@ class AgentConfig(TypedDict):
     subagents: NotRequired[int]
     # The model the login's owner chose. Absent means the CLI's default.
     model: NotRequired[str]
+    # The model gateway for this provider, and the run's token for it. Set for
+    # runs on an API key, which have no login. The key stays in the gateway.
+    model_url: NotRequired[str]
+    model_token: NotRequired[str]
 
 
 class AgentOutcome(StrEnum):

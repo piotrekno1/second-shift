@@ -1,4 +1,5 @@
 import base64
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -305,3 +306,36 @@ def test_the_client_sends_an_answer_as_its_raw_body() -> None:
     assert seen[0].url.path == "/v1/sessions/run-1/agent/calls/call-1"
     assert seen[0].url.params["status"] == "202"
     assert seen[1].content == b'{"id": 1}'
+
+
+def test_a_model_call_and_its_answer_keep_their_headers() -> None:
+    item = {
+        "id": "6f1c1c2e-8f43-4d5c-9a8e-3c0b7f0d2a11",
+        "body": "e30=",
+        "model_path": "anthropic/v1/messages",
+        "headers": {"anthropic-beta": "one"},
+    }
+    client, seen = runner(
+        lambda request: (
+            httpx.Response(200, json={"calls": [item]})
+            if request.method == "GET"
+            else httpx.Response(204)
+        )
+    )
+
+    calls = client.agent_calls("run-1", held=["a", "b"])
+    client.agent_calls("run-1", held=[])
+    client.answer_agent_call(
+        "run-1",
+        "call-1",
+        RelayedAnswer(200, b"", {"content-type": "text/event-stream"}),
+    )
+
+    assert calls == [
+        RelayedCall(item["id"], b"{}", item["model_path"], item["headers"])
+    ]
+    # An empty list still says that the worker keeps track.
+    assert [request.url.params.get("held") for request in seen[:2]] == ["a,b", ""]
+    assert json.loads(seen[2].url.params["headers"]) == {
+        "content-type": "text/event-stream"
+    }

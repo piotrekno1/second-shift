@@ -1,0 +1,10 @@
+# Runs on an API key call models through SecondShift's gateway. Dotted keys,
+# so config.toml's own top-level settings can follow.
+model_provider = "gateway"
+model_providers.gateway.name = "SecondShift"
+model_providers.gateway.base_url = $url
+model_providers.gateway.env_key = $token_var
+model_providers.gateway.wire_api = "responses"
+model_providers.gateway.supports_websockets = false
+model_providers.gateway.stream_idle_timeout_ms = 1800000
+

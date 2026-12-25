@@ -21,6 +21,16 @@ WORKER_PROMPT = (HERE / "worker_prompt.md").read_text()
 SERVER = "secondshift"
 BROKER_TOOL_PREFIX = f"mcp__{SERVER}__"
 BROKER_TOOLS = f"{BROKER_TOOL_PREFIX}*"
+MODEL_TIERS = ("HAIKU", "SONNET", "OPUS")
+# A relayed reply arrives whole, after up to 28 silent minutes. Giving up
+# sooner, as Claude Code does after 5, sends the request again while the first
+# is still being billed. This is the longest it can wait.
+MODEL_WAIT_MS = str(30 * 60 * 1000)
+MODEL_WAIT_VARS = (
+    "API_TIMEOUT_MS",
+    "CLAUDE_STREAM_FIRST_BYTE_TIMEOUT_MS",
+    "CLAUDE_STREAM_IDLE_TIMEOUT_MS",
+)
 
 
 def subagent_options(limit: int) -> list[str]:
@@ -37,6 +47,23 @@ def subagent_options(limit: int) -> list[str]:
     )
     private_file(outcomes.TMP / "settings.json", settings)
     return ["--agents", agents, "--settings", str(outcomes.TMP / "settings.json")]
+
+
+def model_access(config: AgentConfig) -> dict[str, str]:
+    """The login, or the model gateway for a run on an API key."""
+    if not config.get("model_url"):
+        token = (outcomes.AUTH / AUTH_FILES["claude_code"]).read_text().strip()
+        return {"CLAUDE_CODE_OAUTH_TOKEN": token}
+    env = {
+        "ANTHROPIC_BASE_URL": config["model_url"],
+        "ANTHROPIC_AUTH_TOKEN": config["model_token"],
+        **dict.fromkeys(MODEL_WAIT_VARS, MODEL_WAIT_MS),
+    }
+    if model := config.get("model"):
+        # Aliases and Claude Code's own small requests stay on the chosen
+        # model. The gateway refuses models the key's owner did not allow.
+        env |= {f"ANTHROPIC_DEFAULT_{tier}_MODEL": model for tier in MODEL_TIERS}
+    return env
 
 
 def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
@@ -80,5 +107,4 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
         "--no-session-persistence",
         *outcomes.model_options(config),
     ]
-    token = (outcomes.AUTH / AUTH_FILES["claude_code"]).read_text().strip()
-    return argv, {"CLAUDE_CODE_OAUTH_TOKEN": token}
+    return argv, model_access(config)

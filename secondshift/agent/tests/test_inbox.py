@@ -13,7 +13,9 @@ import pytest
 
 from secondshift.agent.image import inbox
 from secondshift.agent.image.inbox import Inbox, handler_for
+from secondshift.runner import relay as runner_relay
 from secondshift.runner_protocol import relay
+from secondshift.runner_protocol.agents import AGENT_BROKER_PATH
 
 
 class Lines(io.StringIO):
@@ -61,6 +63,11 @@ def answer_when_asked(box: Inbox, output: Lines, status: int, body: bytes) -> No
 
 def test_limits_match_the_relay() -> None:
     assert inbox.MAX_CALL_BYTES == relay.MAX_CALL_BYTES
+    assert inbox.MAX_MODEL_CALL_BYTES == relay.MAX_MODEL_CALL_BYTES
+    assert f"/{AGENT_BROKER_PATH}" == inbox.BROKER_PATH
+    # The runner limits each kind, and answers before the inbox gives up.
+    assert inbox.MAX_WAITING_CALLS == 2 * runner_relay.MAX_UNANSWERED_CALLS
+    assert inbox.ANSWER_WAIT_SECONDS > runner_relay.MODEL_ANSWER_WAIT_SECONDS
 
 
 def test_a_call_goes_out_with_its_token_and_its_answer_comes_back(
@@ -74,6 +81,8 @@ def test_a_call_goes_out_with_its_token_and_its_answer_comes_back(
     assert (response.status, response.read()) == (200, b'{"result": 1}')
     (call,) = output.calls()
     assert call["token"] == "broker-token"
+    assert call["path"] == "/gateway/agent/mcp"
+    assert "authorization" not in call["headers"]
     assert base64.b64decode(call["body"]) == b'{"call": 1}'
 
 
@@ -130,4 +139,4 @@ def test_too_many_waiting_calls_are_refused() -> None:
     box = Inbox(Lines())
     for number in range(inbox.MAX_WAITING_CALLS):
         box.waiting[number] = (threading.Event(), [])
-    assert box.ask("token", b"{}") == (429, b"")
+    assert box.ask(inbox.BROKER_PATH, "token", {}, b"{}") == (429, b"", {})

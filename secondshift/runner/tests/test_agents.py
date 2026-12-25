@@ -553,3 +553,74 @@ def test_the_runner_leaves_the_codex_home_to_the_image(
     command = agent_command("run-7", tmp_path, IMAGE, EGRESS)
 
     assert not any("CODEX_HOME" in part for part in command)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"model_token": "ssrt_model", "model": "opus"},
+        {"credential_key": "", "auth": "", "model_token": "ssrt_model"},
+        {"credential_key": "", "auth": ""},
+        {"auth": ""},
+    ],
+)
+def test_a_run_has_either_a_login_or_a_model_token(fields: dict[str, str]) -> None:
+    with pytest.raises(ValidationError):
+        AgentInput(**(AGENT_VALUES | fields))
+
+
+def test_a_login_run_sends_nothing_an_older_runner_refuses() -> None:
+    payload = agent_payload(AgentInput(**AGENT_VALUES))
+    assert payload["auth"] == AGENT_VALUES["auth"]
+    assert "model_token" not in payload
+
+
+@pytest.mark.django_db
+def test_a_run_on_an_api_key_mounts_no_login(
+    settings: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.AGENT_BROKER_URL = "http://172.30.0.3:8001/gateway/agent/mcp"
+    settings.AGENT_AUTH_ROOT = tmp_path / "agent-auth"
+    monkeypatch.setattr(LocalHost, "verify_runtime", Mock())
+    RunnerSession.objects.create(
+        session_id="run-1",
+        run_id=1,
+        repository="example/agents",
+        commit_sha="a" * 40,
+        image="test",
+        container_name="sandbox",
+        workspace_path=str(tmp_path / "workspace"),
+        status="active",
+    )
+    started: list[tuple[list[str], dict[str, Any]]] = []
+
+    def stream(
+        arguments: list[str], output: BinaryIO, timeout: float, stdin: bytes | None
+    ) -> int:
+        started.append((arguments, json.loads(stdin or b"{}")))
+        output.write(b'{"reason": "completed", "succeeded": true, "report": "Done"}')
+        return 0
+
+    stream_docker(monkeypatch, stream)
+    answer_docker(
+        monkeypatch,
+        lambda arguments, timeout: subprocess.CompletedProcess([], 0, "", ""),
+    )
+    values = {
+        k: v for k, v in AGENT_VALUES.items() if k not in ("auth", "credential_key")
+    }
+    request = AgentInput(**values, model="claude-sonnet-5-5", model_token="ssrt_model")
+    assert "ssrt_model" not in repr(request)
+    # As it arrives over HTTP.
+    request = AgentInput(**agent_payload(request))
+
+    assert agents.execute_agent("run-1", request).succeeded
+
+    ((command, configuration),) = started
+    assert not any(
+        "dst=/auth" in item or "agent-credential" in item for item in command
+    )
+    assert "ssrt_model" not in str(command)
+    assert configuration["model_url"] == "http://172.30.0.3:8001/gateway/anthropic"
+    assert configuration["model_token"] == "ssrt_model"
+    assert not settings.AGENT_AUTH_ROOT.exists()
