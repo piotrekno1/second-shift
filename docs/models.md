@@ -78,8 +78,8 @@ other model. Leave it empty to allow any model the provider offers.
 Runs on an API key show their cost on the job page and in **Runs**, next to
 their tokens, and the Overview totals the week by job. Each run stops at its
 [token and spend limits](spend.md#run-limits), $2.00 by default. Codex is the
-[exception](#agent).
-SecondShift has no monthly budget, so set a spending limit with the provider
+[exception](#agent). A [monthly limit](spend.md#monthly-limit) caps the
+workspace's total. Costs are estimates, so set a spending limit with the provider
 too.
 
 ## Subscriptions

@@ -155,6 +155,17 @@ def test_runs_on_a_subscription_still_start(job: Job) -> None:
     assert mark_run_started_step(run.pk) is True
 
 
+def test_runs_of_claude_code_on_an_api_key_are_refused(job: Job) -> None:
+    offer_agents()
+    spend(job, "5.00")
+    set_limit(job, 500)
+    model = job.workspace.default_model_connection
+    model.agent = AgentBackend.CLAUDE_CODE
+    model.save(update_fields=["agent"])
+    with pytest.raises(RunNotReady, match="monthly limit"):
+        start_manual_run(job)
+
+
 def test_the_limit_is_not_blamed_on_the_provider(job: Job) -> None:
     spend(job, "5.00")
     set_limit(job, 500)

@@ -9,8 +9,8 @@ What a job can reach, call and spend is set in four places:
 - **[Services](services.md)**: which tools a job may call, and with which
   arguments. Set by workspace owners.
 - **[Spend](spend.md)**: limits on model calls, tool calls, tokens, time and
-  model spend per run, plus limits on run frequency and which models can be
-  used. Owners and admins set these within the server's maximums.
+  model spend per run, a monthly limit for the workspace, and limits on run
+  frequency and which models can be used. Owners and admins set these within the server's maximums.
 - **[Sandbox and compute](sandbox.md)**: what a run's commands can reach, and
   the memory, CPU and images they get. Set by the server operator.
 
