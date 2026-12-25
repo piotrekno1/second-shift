@@ -39,10 +39,12 @@ const copied = ref(false)
 const confirmRemove = ref(false)
 const showTaskForm = ref(false)
 const justAdded = computed(() => route.query.added === '1')
-const detailedJobs = computed(() => {
-  const jobIds = new Set(repository.value?.jobs.map((job) => job.id) ?? [])
-  return app.jobs.filter((job) => jobIds.has(job.id))
-})
+const detailedJobs = computed(() => app.jobs.filter((job) => job.repository_id === repositoryId))
+// Removed jobs come last, so their history stays within reach.
+const listedJobs = computed(() => [
+  ...detailedJobs.value,
+  ...app.removedJobs.filter((job) => job.repository_id === repositoryId),
+])
 const requiredReviews = computed(() =>
   detailedJobs.value.flatMap((job) =>
     waitingCapabilities(job).map((capability) => ({ job, capability })),
@@ -82,7 +84,7 @@ const repositorySubtitle = computed(() => {
   const item = repository.value
   if (!item) return loading.value ? 'Loading repository…' : 'This repository could not be loaded'
   const source = item.source_type === 'local' ? 'Local' : 'GitHub'
-  return `${source} · ${item.default_branch} · ${countLabel(item.jobs.length, 'job')}`
+  return `${source} · ${item.default_branch} · ${countLabel(item.job_count, 'job')}`
 })
 
 const { running: action, error: actionError, run } = useAction()
@@ -472,7 +474,7 @@ watch(() => repository.value?.id, reschedule)
           <RouterLink :to="workspacePath('/jobs')">All jobs</RouterLink>
         </PanelHeader>
         <!-- The same rows as the Jobs page, so a job looks and acts the same in both places. -->
-        <JobList v-if="detailedJobs.length" :jobs="detailedJobs" />
+        <JobList v-if="listedJobs.length" :jobs="listedJobs" />
         <EmptyState v-else icon="calendar-search" title="No jobs discovered" />
       </section>
       <section v-if="app.can(Action.RemoveRepositories)" class="repository-danger">

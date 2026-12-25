@@ -79,7 +79,7 @@ const active = computed(() => (run.value ? isRunActive(run.value.status) : false
 // A delivery being retried can still change after the run has finished.
 // Why Run again would be refused. The job may be gone from the list, and then the server decides.
 const rerunBlocker = computed(() => {
-  const job = app.jobs.find((item) => item.id === run.value?.job_id)
+  const job = [...app.jobs, ...app.removedJobs].find((item) => item.id === run.value?.job_id)
   if (!job) return ''
   const repository = app.repositories.find((item) => item.id === job.repository_id)
   return runBlocker(job, repository?.enabled ?? true, app.overview?.execution, app.connections)

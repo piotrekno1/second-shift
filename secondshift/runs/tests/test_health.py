@@ -67,6 +67,9 @@ def test_failing_jobs_look_only_at_each_jobs_latest_finished_run() -> None:
         job.save(update_fields=["enabled"])
     paused.enabled = False
     paused.save(update_fields=["enabled"])
+    removed = make_job(workspace, "acme/web", "removed")
+    removed.removed_at = NOW
+    removed.save(update_fields=["removed_at"])
     manual = make_job(workspace, "acme/web", "manual")
     manual.cron = ""
     manual.save(update_fields=["cron"])
@@ -83,6 +86,7 @@ def test_failing_jobs_look_only_at_each_jobs_latest_finished_run() -> None:
     )
     add_run(broken, Run.Status.RUNNING, 1)
     add_run(paused, Run.Status.FAILED, 5, "Timed out")
+    add_run(removed, Run.Status.FAILED, 5, "Timed out")
     manual_failed = add_run(manual, Run.Status.FAILED, 5, "Timed out")
 
     found = {job.job_id: job for job in failing_jobs(workspace)}

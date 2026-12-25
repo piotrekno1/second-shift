@@ -42,7 +42,10 @@ export const useAppStore = defineStore('app', () => {
   const mcpProvidersList = useQuery(() => ({ ...mcpProvidersQuery, enabled: inWorkspace() }))
   const overview = computed(() => queries.overview.data.value ?? null)
   const repositories = computed(() => queries.repositories.data.value ?? [])
-  const jobs = computed(() => queries.jobs.data.value ?? [])
+  const listedJobs = computed(() => queries.jobs.data.value ?? [])
+  const jobs = computed(() => listedJobs.value.filter((job) => !job.removed_at))
+  /** Jobs no longer in their manifest. Only their history is left. */
+  const removedJobs = computed(() => listedJobs.value.filter((job) => job.removed_at))
   /** The newest runs, for the overview. The runs view pages through its own store. */
   const runs = computed(() => queries.runs.data.value ?? [])
   const connections = computed(() => queries.connections.data.value ?? [])
@@ -151,6 +154,7 @@ export const useAppStore = defineStore('app', () => {
     overview,
     repositories,
     jobs,
+    removedJobs,
     runs,
     connections,
     needs,

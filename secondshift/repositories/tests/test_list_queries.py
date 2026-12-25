@@ -2,6 +2,7 @@ import pytest
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from secondshift.jobs.models import Job
 from secondshift.repositories.models import Repository
@@ -72,3 +73,23 @@ def test_repository_detail_counts_jobs_without_skill_previews(
     assert response.status_code == 200, response.content
     assert response.json()["job_count"] == 2
     assert not any(SKILL_COLUMN in query["sql"] for query in queries.captured_queries)
+
+
+def test_job_counts_leave_out_jobs_removed_from_the_manifest(
+    client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "secondshift.repositories.serialization.validate_repository", valid
+    )
+    workspace = make_workspace("team")
+    job = make_job(workspace, "acme/api", "review")
+    dropped = make_job(workspace, "acme/api", "dropped")
+    dropped.removed_at = timezone.now()
+    dropped.save(update_fields=["removed_at"])
+    client.force_login(workspace_owner(workspace))
+
+    [listed] = client.get("/api/repositories").json()
+    detail = client.get(f"/api/repositories/{job.repository_id}").json()
+
+    assert listed["job_count"] == detail["job_count"] == 1
+    assert {item["name"] for item in detail["jobs"]} == {"Review", "Dropped"}

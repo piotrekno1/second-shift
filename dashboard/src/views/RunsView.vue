@@ -78,7 +78,10 @@ const statusOptions = computed(() => [
   ),
 ])
 const jobOptions = computed(() =>
-  app.jobs.map((job) => ({ value: job.id, label: `${job.name} · ${job.repository}` })),
+  [...app.jobs, ...app.removedJobs].map((job) => ({
+    value: job.id,
+    label: `${job.name} · ${job.repository}`,
+  })),
 )
 const repositoryOptions = computed(() =>
   app.repositories.map((repository) => ({ value: repository.id, label: repository.display_name })),
