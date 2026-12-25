@@ -2,7 +2,10 @@
 
 import base64
 import json
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -14,7 +17,7 @@ from django.db import connection, connections
 from django.test import Client
 from django.utils import timezone
 
-from secondshift.runner import relay
+from secondshift.runner import dao, relay
 from secondshift.runner.models import AgentCall, AgentRelay, RunnerSession
 from secondshift.runner.relay import (
     answer_call,
@@ -485,3 +488,37 @@ def test_only_a_model_answer_may_be_larger_than_a_tool_s(
         with pytest.raises(ValueError, match="too large"):
             answer_call("run-1", tool, large)
         assert answer_call("run-1", model, large) is True
+        # The worker may send it again after the agent took it. It is dropped,
+        # so that the worker stops.
+        dao.delete_call(model)
+        assert answer_call("run-1", model, large) is False
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.skipif(
+    connection.vendor != "postgresql", reason="SQLite in memory has one connection."
+)
+def test_an_agent_can_end_while_it_sends_calls(relay_on: str) -> None:
+    ended = threading.Event()
+
+    def send() -> None:
+        try:
+            while not ended.is_set():
+                with suppress(relay.RelayFull):
+                    submit_call(BROKER_TOKEN, CALL)
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(8) as pool:
+        senders = [pool.submit(send) for _ in range(8)]
+        try:
+            for _ in range(40):
+                with relaying("run-1", BROKER_TOKEN):
+                    time.sleep(0.005)
+        finally:
+            ended.set()
+
+    for sender in senders:
+        sender.result()
+    assert not AgentRelay.objects.exists()
+    assert not AgentCall.objects.exists()

@@ -99,16 +99,17 @@ def complete_command(
     )
 
 
-def open_relay(session_id: str, token_hash: str, model_token_hash: str | None) -> None:
-    AgentRelay.objects.update_or_create(
+def open_relay(session_id: str, token_hash: str, model_token_hash: str | None) -> int:
+    relay, _ = AgentRelay.objects.update_or_create(
         session_id=session_id,
         defaults={"token_hash": token_hash, "model_token_hash": model_token_hash},
     )
+    return relay.pk
 
 
-def close_relay(session_id: str) -> None:
+def close_relay(relay_id: int) -> None:
     """Remove the relay and every call it still holds."""
-    AgentRelay.objects.filter(session_id=session_id).delete()
+    AgentRelay.objects.filter(pk=relay_id).delete()
 
 
 def relay_for_token(token_hash: str) -> AgentRelay | None:
@@ -144,8 +145,9 @@ def add_call(
     )
 
 
-def is_model_call(call_id: UUID) -> bool:
-    return AgentCall.objects.filter(pk=call_id).exclude(model_path="").exists()
+def is_tool_call(call_id: UUID) -> bool:
+    """False for a model call, and for a call that is gone."""
+    return AgentCall.objects.filter(pk=call_id, model_path="").exists()
 
 
 def call_answered(call_id: UUID) -> bool | None:

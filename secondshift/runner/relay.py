@@ -81,7 +81,7 @@ def relaying(
     if not relay_enabled():
         yield
         return
-    dao.open_relay(
+    relay_id = dao.open_relay(
         session_id,
         token_hash(broker_token),
         token_hash(model_token) if model_token else None,
@@ -89,7 +89,11 @@ def relaying(
     try:
         yield
     finally:
-        dao.close_relay(session_id)
+        # A call may be on its way in. Removing the relay waits for it, or the
+        # new call would still point at the relay and the removal would fail.
+        with transaction.atomic():
+            dao.lock_relay(relay_id)
+            dao.close_relay(relay_id)
 
 
 def call_limit(path: str) -> int:
@@ -230,7 +234,7 @@ def reply_seconds(asked_at: datetime) -> float:
 
 
 def answer_call(session_id: str, call_id: UUID, answer: RelayedAnswer) -> bool:
-    if len(answer.body) > MAX_ANSWER_BYTES and not dao.is_model_call(call_id):
+    if len(answer.body) > MAX_ANSWER_BYTES and dao.is_tool_call(call_id):
         raise ValueError("The answer is too large.")
     headers = only(MODEL_ANSWER_HEADERS, answer.headers)
     return dao.set_call_answer(session_id, call_id, answer.status, answer.body, headers)
