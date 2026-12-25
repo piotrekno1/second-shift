@@ -98,7 +98,8 @@ class Outcome:
     # The models that answered, the agent's own first.
     models: list[str] = field(default_factory=list)
     # What the broker's tool names start with, for a run that needs them.
-    # Empty when there is no broker, or the CLI requires its tools itself.
+    # Emptied once the CLI lists one. Empty too when there is no broker, or the
+    # CLI requires its tools itself.
     broker_tools: str = ""
 
     def add_model(self, name: Any) -> None:

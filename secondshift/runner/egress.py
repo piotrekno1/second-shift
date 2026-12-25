@@ -10,7 +10,7 @@ import fcntl
 import hashlib
 import ipaddress
 import json
-import shutil
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
@@ -87,8 +87,12 @@ def proxy_program(
     folder.mkdir(mode=0o755, parents=True, exist_ok=True)
     # The sandbox user reads it, whoever the runner runs as.
     folder.chmod(0o755)
-    copied = Path(shutil.copyfile(program, folder / program.name))
-    copied.chmod(0o644)
+    # Renamed into place. Runs start together, and a container of another run
+    # may be reading the file.
+    with tempfile.NamedTemporaryFile(dir=folder, delete=False) as staged:
+        staged.write(program.read_bytes())
+    Path(staged.name).chmod(0o644)
+    Path(staged.name).replace(folder / program.name)
     host.put(folder)
     return [
         f"--mount=type=bind,src={host.path(folder)},dst={PROXY_MOUNT},readonly",

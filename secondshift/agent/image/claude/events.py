@@ -126,10 +126,12 @@ def read_start(event: dict[str, Any], outcome: Outcome) -> None:
     if not outcome.broker_tools:
         return
     tools = event.get("tools")
-    if not any(
+    if any(
         isinstance(name, str) and name.startswith(outcome.broker_tools)
         for name in (tools if isinstance(tools, list) else ())
     ):
+        outcome.broker_tools = ""
+    else:
         outcome.reason = AgentOutcome.TOOLS_UNAVAILABLE
 
 
@@ -150,6 +152,33 @@ def read_reply(event: dict[str, Any], outcome: Outcome) -> None:
     read_subagents(event, message, new, outcome)
 
 
+def read_result(event: dict[str, Any], outcome: Outcome) -> None:
+    """The run's end: its final counts, and its report or its error."""
+    final = numbers(event.get("usage") or {})
+    for totals in (
+        reply_totals(outcome.replies),
+        model_usage_totals(event.get("modelUsage")),
+    ):
+        for key, value in totals.items():
+            final[key] = max(final.get(key, 0), value)
+    outcome.usage = final
+    # Claude Code also calls a small model for its own chores, which no reply
+    # shows. Its per-model usage names it.
+    model_usage = event.get("modelUsage")
+    for name in model_usage if isinstance(model_usage, dict) else ():
+        outcome.add_model(name)
+    if event.get("subtype") == "error_max_turns":
+        outcome.reason = AgentOutcome.TURN_BUDGET_EXHAUSTED
+    elif event.get("is_error", True):
+        outcome.error = str(event.get("result") or event.get("errors") or "")
+    elif outcome.broker_tools:
+        # It never listed its tools, so nothing shows that it had them.
+        outcome.reason = AgentOutcome.TOOLS_UNAVAILABLE
+    else:
+        outcome.report = str(event.get("result", ""))[:MAX_REPORT_CHARS]
+        outcome.finished = bool(outcome.report.strip())
+
+
 def read(event: dict[str, Any], outcome: Outcome) -> None:
     """Claude Code reports usage on each reply, sub-agents' replies included.
 
@@ -168,25 +197,5 @@ def read(event: dict[str, Any], outcome: Outcome) -> None:
     if event.get("type") == "user":
         read_handbacks(event, outcome)
         return
-    if event.get("type") != "result":
-        return
-    final = numbers(event.get("usage") or {})
-    for totals in (
-        reply_totals(outcome.replies),
-        model_usage_totals(event.get("modelUsage")),
-    ):
-        for key, value in totals.items():
-            final[key] = max(final.get(key, 0), value)
-    outcome.usage = final
-    # Claude Code also calls a small model for its own chores, which no reply
-    # shows. Its per-model usage names it.
-    model_usage = event.get("modelUsage")
-    for name in model_usage if isinstance(model_usage, dict) else ():
-        outcome.add_model(name)
-    if event.get("subtype") == "error_max_turns":
-        outcome.reason = AgentOutcome.TURN_BUDGET_EXHAUSTED
-    elif event.get("is_error", True):
-        outcome.error = str(event.get("result") or event.get("errors") or "")
-    else:
-        outcome.report = str(event.get("result", ""))[:MAX_REPORT_CHARS]
-        outcome.finished = bool(outcome.report.strip())
+    if event.get("type") == "result":
+        read_result(event, outcome)

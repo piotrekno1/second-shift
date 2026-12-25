@@ -507,3 +507,16 @@ def test_claude_code_stops_when_it_starts_without_the_brokers_tools(
     # A login check has no broker, and so no tools.
     assert finished["reason"] == (reason if broker else "completed")
     assert finished["report"] == ("Done" if finished["succeeded"] else "")
+
+
+def test_success_without_a_tool_list_is_not_trusted() -> None:
+    outcome = outcomes.Outcome(broker_tools="mcp__secondshift__")
+    claude_events.read({"type": "result", "result": "Done", "is_error": False}, outcome)
+    assert agent.result(outcome, 0)["reason"] == "tools_unavailable"
+
+    # A CLI that failed before it started keeps its own reason.
+    outcome = outcomes.Outcome(broker_tools="mcp__secondshift__")
+    claude_events.read(
+        {"type": "result", "result": "401 Unauthorized", "is_error": True}, outcome
+    )
+    assert agent.result(outcome, 1)["reason"] == "reconnect_required"
