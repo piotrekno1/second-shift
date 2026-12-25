@@ -344,6 +344,16 @@ def started_run_count(job: Job, started_by: str, since: datetime) -> int:
     )
 
 
+def oldest_started_run(job: Job, started_by: str, since: datetime) -> Run | None:
+    """The first run this source started for the job since then."""
+    return (
+        Run.objects.filter(job=job, started_by=started_by, created_at__gte=since)
+        .exclude(ENQUEUE_FAILED)
+        .order_by("created_at")
+        .first()
+    )
+
+
 def finished_runs_before(cutoff: datetime) -> list[Run]:
     """Finished runs that ended before the cutoff, with their jobs."""
     return list(

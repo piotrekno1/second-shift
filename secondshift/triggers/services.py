@@ -26,6 +26,7 @@ from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import (
     active_run_about,
     active_subjects,
+    oldest_started_run,
     run_for_repeat_key,
     started_run_count,
 )
@@ -270,6 +271,11 @@ def run_source(trigger: JobTrigger) -> RunStart:
     return RunStart.WEBHOOK
 
 
+def _minutes_until_free(oldest: Run) -> int:
+    """How long until the oldest run in the last hour stops counting."""
+    return (timezone.now() - oldest.created_at).seconds // 60
+
+
 def check_hourly_limit(trigger: JobTrigger) -> None:
     limit = runs_per_hour(trigger)
     started = started_run_count(
@@ -279,9 +285,13 @@ def check_hourly_limit(trigger: JobTrigger) -> None:
     )
     if started >= limit:
         runs = "run" if limit == 1 else "runs"
-        raise HourlyLimitReached(
-            f"This trigger already started {limit} {runs} in the last hour."
+        message = f"This trigger already started {limit} {runs} in the last hour."
+        oldest = oldest_started_run(
+            trigger.job, run_source(trigger), timezone.now() - timedelta(hours=1)
         )
+        if oldest is not None:
+            message += f" Try again in {_minutes_until_free(oldest)} minutes."
+        raise HourlyLimitReached(message)
 
 
 def admission(
