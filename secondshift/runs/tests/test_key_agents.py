@@ -2,12 +2,14 @@
 
 import hashlib
 import json
+import uuid
 from contextlib import nullcontext
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from secondshift.connections.models import Connection
@@ -33,7 +35,7 @@ from secondshift.runs.execution.agent_broker import AgentAccessError, lease_run
 from secondshift.runs.execution.agent_progress import record_progress
 from secondshift.runs.execution.cli_agent import execute_cli_step
 from secondshift.runs.models import AgentLease, Run, RunFailure
-from secondshift.runs.runners import assign_runner
+from secondshift.runs.runners import assign_runner, runner_for_login
 from secondshift.runs.schemas import RunSchema
 from secondshift.runs.serialization import serialize_run
 from secondshift.runs.tests.factories import make_run
@@ -351,3 +353,27 @@ def test_a_key_run_fails_at_once_when_no_runner_has_the_agents(
     Runner.objects.update(agents=False)
     with pytest.raises(RuntimeError, match="can run Claude Code or Codex"):
         assign_runner(key_run.pk)
+
+
+def test_a_run_is_never_charged_twice(key_run: Run) -> None:
+    usage = {"run": key_run, "model": MODEL, "status_code": 200, "whole_run": True}
+    ModelUsage.objects.create(**usage)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ModelUsage.objects.create(**usage)
+    # The gateway still records each of a run's requests.
+    for _ in range(2):
+        ModelUsage.objects.create(**usage | {"whole_run": False})
+
+
+def test_a_login_check_leaves_a_home_that_lost_the_agents(
+    db: None, settings: Any
+) -> None:
+    settings.RUNNER_SERVICE_URL = "http://runner-a:8002"
+    settings.RUNNER_SERVICE_TOKEN = "t" * 32
+    offer_agents()
+    home = Runner.objects.get()
+    login = uuid.uuid4().hex
+    assert runner_for_login(login) == home
+    capable = add_runner("capable", "https://capable:8002", "c" * 32)
+    Runner.objects.filter(pk=home.pk).update(agents=False)
+    assert runner_for_login(login) == capable

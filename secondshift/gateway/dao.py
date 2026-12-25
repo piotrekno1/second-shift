@@ -151,13 +151,13 @@ def record_agent_usage(
     whole run. A step repeated after a crash records nothing more."""
     ModelUsage.objects.get_or_create(
         run_id=run_id,
+        whole_run=True,
         defaults={
             "connection_id": connection_id,
             "provider": provider,
             "model": model,
             "status_code": 200,
             "cost_usd": cost_usd,
-            "whole_run": True,
             **tokens,
         },
     )

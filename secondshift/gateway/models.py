@@ -82,6 +82,14 @@ class ModelUsage(models.Model):
         indexes = [
             models.Index(fields=["created_at"], name="gateway_usage_created_at_idx")
         ]
+        constraints = [
+            # Two attempts at one run must not charge it twice.
+            models.UniqueConstraint(
+                fields=["run"],
+                condition=models.Q(whole_run=True),
+                name="gateway_usage_one_whole_run",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"Run {self.run_id}: {self.model} ({self.status_code})"

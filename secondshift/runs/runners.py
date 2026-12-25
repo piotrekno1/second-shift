@@ -28,6 +28,7 @@ from secondshift.fleet.registry import (
 from secondshift.fleet.selection import (
     choose_runner,
     login_candidates,
+    offers,
     placement_problem,
 )
 from secondshift.runner_protocol.client import HttpRunnerClient, get_runner_client
@@ -177,7 +178,11 @@ def runner_for_login(credential_key: str) -> Runner | None:
         home = fleet_dao.login_home(credential_key)
         for runner in runners:
             # A check is short, so the home takes it even when full.
-            if home is not None and runner.pk == home.runner_id:
+            if (
+                home is not None
+                and runner.pk == home.runner_id
+                and offers(runner, DEFAULT_ENVIRONMENT, agents=True)
+            ):
                 return runner
         counts = dao.unfinished_run_counts([runner.pk for runner in runners])
         chosen = choose_runner(runners, counts, DEFAULT_ENVIRONMENT, agents=True)
