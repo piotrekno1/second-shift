@@ -8,16 +8,16 @@ secondshift.agent.image.inbox.
 
 import base64
 import json
+import logging
 import select
 import subprocess
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager, suppress
-from functools import partial
 from pathlib import Path
 from typing import IO
 
-from django.db import connections
+from django.db import DatabaseError, connections
 
 from secondshift.agent.image import inbox as program
 from secondshift.agent.image.inbox import INBOX_PORT
@@ -25,10 +25,12 @@ from secondshift.runner.backends import SandboxHost
 from secondshift.runner.backends.base import HostProcess
 from secondshift.runner.containers import sandbox_flags
 from secondshift.runner.egress import container_address, proxy_program
-from secondshift.runner.relay import relay_call
+from secondshift.runner.relay import WaitingCall, accept_call, finish_call
 from secondshift.runner_protocol.agents import AGENT_BROKER_PATH
 from secondshift.runner_protocol.relay import MAX_MODEL_CALL_BYTES, RelayedAnswer
 from secondshift.runner_protocol.sessions import RunnerProtocolError
+
+logger = logging.getLogger(__name__)
 
 INBOX_NAME = "secondshift-inbox"
 INBOX_FILE = Path(program.__file__)
@@ -92,11 +94,27 @@ def wait_until_ready(process: HostProcess) -> None:
 
 
 def relay_calls(process: HostProcess) -> None:
-    """Hand each call to the relay, each in its own thread, until the inbox ends."""
+    """Hand each call to the relay, and wait for each answer in its own thread,
+    until the inbox ends."""
     lock = threading.Lock()
     stdout, stdin = process.stdout, process.stdin
     if stdout is None or stdin is None:
         return
+    try:
+        while found := next_call(stdout):
+            threading.Thread(
+                target=answer_call, args=(stdin, lock, *found), daemon=True
+            ).start()
+    finally:
+        # The thread's own database connection.
+        connections.close_all()
+
+
+def next_call(stdout: IO[bytes]) -> tuple[int, WaitingCall | RelayedAnswer] | None:
+    """The inbox's next call, once the relay has it. None when the inbox ended.
+
+    It returns without the call's body, which can be large.
+    """
     while line := stdout.readline(MAX_LINE_BYTES):
         try:
             call = json.loads(line)
@@ -107,26 +125,23 @@ def relay_calls(process: HostProcess) -> None:
             body = base64.b64decode(call["body"])
         except (KeyError, TypeError, ValueError):
             continue
-        threading.Thread(
-            target=answer_call,
-            args=(
-                stdin,
-                lock,
-                call_id,
-                partial(relay_call, path, token, body, headers),
-            ),
-            daemon=True,
-        ).start()
+        try:
+            return call_id, accept_call(path, token, body, headers)
+        except DatabaseError:
+            # Later calls may still get through.
+            logger.exception("could not keep a call from the inbox")
+            return call_id, RelayedAnswer(503, b"")
+    return None
 
 
 def answer_call(
     stdin: IO[bytes],
     lock: threading.Lock,
     call_id: int,
-    ask: Callable[[], RelayedAnswer],
+    accepted: WaitingCall | RelayedAnswer,
 ) -> None:
     try:
-        answer = ask()
+        answer = finish_call(accepted)
     finally:
         # The thread's own database connection.
         connections.close_all()

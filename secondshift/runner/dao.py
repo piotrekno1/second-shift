@@ -119,6 +119,12 @@ def relay_for_model_token(token_hash: str) -> AgentRelay | None:
     return AgentRelay.objects.filter(model_token_hash=token_hash).first()
 
 
+def lock_relay(relay_id: int) -> bool:
+    """Lock the relay for this transaction. False when the agent has ended."""
+    relays = AgentRelay.objects.select_for_update().filter(pk=relay_id)
+    return relays.first() is not None
+
+
 def unanswered_call_count(relay_id: int, for_model: bool) -> int:
     """The agent's waiting model calls, or its waiting tool calls."""
     calls = AgentCall.objects.filter(relay_id=relay_id, answer_status=None)

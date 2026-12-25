@@ -2,7 +2,7 @@
 
 from django.http import Http404, HttpRequest, HttpResponse
 
-from secondshift.runner.relay import call_limit, on_relay_port, relay_call
+from secondshift.runner.relay import accept_call, call_limit, finish_call, on_relay_port
 
 
 def agent_relay(request: HttpRequest, model_path: str = "") -> HttpResponse:
@@ -17,8 +17,10 @@ def agent_relay(request: HttpRequest, model_path: str = "") -> HttpResponse:
     path = request.path.removeprefix("/")
     token = request.headers.get("Authorization", "").removeprefix("Bearer ")
     # Read the stream: the runner's upload limit is far smaller than a call.
-    body = request.read(call_limit(path) + 1)
-    answer = relay_call(path, token, body, dict(request.headers))
+    accepted = accept_call(
+        path, token, request.read(call_limit(path) + 1), dict(request.headers)
+    )
+    answer = finish_call(accepted)
     return HttpResponse(
         answer.body,
         status=answer.status,

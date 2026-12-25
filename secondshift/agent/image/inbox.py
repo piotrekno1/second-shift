@@ -38,8 +38,12 @@ CHUNK_LINE_LIMIT = 1024
 Answer = tuple[int, bytes, dict[str, str]]
 
 
-class TooLarge(Exception):
-    pass
+class Refused(Exception):
+    """A call the inbox answers itself, with this status."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(status)
+        self.status = status
 
 
 class Inbox:
@@ -51,18 +55,18 @@ class Inbox:
         self.next_id = 0
         self.waiting: dict[int, tuple[threading.Event, list[Answer]]] = {}
 
-    def ask(
-        self, path: str, token: str, headers: dict[str, str], body: bytes
-    ) -> Answer:
-        """Send the call to the runner and wait for its answer."""
-        event = threading.Event()
-        answer: list[Answer] = []
+    def send(self, path: str, token: str, headers: dict[str, str], body: bytes) -> int:
+        """Send the call to the runner. Refused when too many are waiting.
+
+        This is apart from wait() so that nothing holds the body, which can be
+        large, while the agent waits.
+        """
         with self.lock:
             if len(self.waiting) >= MAX_WAITING_CALLS:
-                return 429, b"", {}
+                raise Refused(429)
             self.next_id += 1
             call_id = self.next_id
-            self.waiting[call_id] = (event, answer)
+            self.waiting[call_id] = (threading.Event(), [])
             line = {
                 "id": call_id,
                 "path": path,
@@ -72,6 +76,11 @@ class Inbox:
             }
             self.output.write(json.dumps(line) + "\n")
             self.output.flush()
+        return call_id
+
+    def wait(self, call_id: int) -> Answer:
+        """The runner's answer to a call that was sent."""
+        event, answer = self.waiting[call_id]
         try:
             if not event.wait(ANSWER_WAIT_SECONDS) or not answer:
                 return 504, b"", {}
@@ -123,12 +132,12 @@ def read_body(handler: BaseHTTPRequestHandler) -> bytes:
                     pass
                 return bytes(body)
             if len(body) + size > limit:
-                raise TooLarge
+                raise Refused(413)
             body += handler.rfile.read(size)
             handler.rfile.readline(CHUNK_LINE_LIMIT)
     length = int(handler.headers.get("Content-Length") or 0)
     if length > limit:
-        raise TooLarge
+        raise Refused(413)
     return handler.rfile.read(length)
 
 
@@ -145,15 +154,20 @@ def handler_for(inbox: Inbox) -> type[BaseHTTPRequestHandler]:
         protocol_version = "HTTP/1.1"
 
         def do_POST(self) -> None:
-            token = self.headers.get("Authorization", "").removeprefix("Bearer ")
             try:
-                body = read_body(self)
-            except TooLarge:
-                self.reply(413, b"", close=True)
+                call_id = self.send_call()
+            except Refused as refused:
+                # The body may be unread, so the connection can't go on.
+                self.reply(refused.status, b"", close=True)
                 return
             except ValueError:
                 self.reply(400, b"", close=True)
                 return
+            status, answer, extra = inbox.wait(call_id)
+            self.reply(status, answer, headers=extra)
+
+        def send_call(self) -> int:
+            token = self.headers.get("Authorization", "").removeprefix("Bearer ")
             # The runner picks the headers that go on. The token goes apart.
             headers = {
                 name.lower(): value
@@ -161,8 +175,7 @@ def handler_for(inbox: Inbox) -> type[BaseHTTPRequestHandler]:
                 if name.lower() != "authorization"
             }
             path = self.path.split("?", 1)[0]
-            status, answer, extra = inbox.ask(path, token, headers, body)
-            self.reply(status, answer, headers=extra)
+            return inbox.send(path, token, headers, read_body(self))
 
         def do_GET(self) -> None:
             self.reply(405, b"")

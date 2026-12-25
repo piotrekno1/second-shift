@@ -170,6 +170,7 @@ def agent_calls(request: HttpRequest, session_id: str, held: str | None = None):
                 "body": base64.b64encode(call.body).decode(),
                 "model_path": call.model_path,
                 "headers": call.headers,
+                "reply_seconds": call.reply_seconds,
             }
             for call in calls
         ]

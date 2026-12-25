@@ -67,6 +67,9 @@ class RelayedCall:
     # One of MODEL_PATHS. Empty for a tool call.
     model_path: str = ""
     headers: dict[str, str] = field(default_factory=dict)
+    # How much of MODEL_REPLY_SECONDS is left. The time runs from when the
+    # agent asked, not from when the worker collected the call.
+    reply_seconds: float = MODEL_REPLY_SECONDS
 
 
 @dataclass(frozen=True)

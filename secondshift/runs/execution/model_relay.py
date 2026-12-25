@@ -28,7 +28,6 @@ from secondshift.runner_protocol.relay import (
     MODEL_CALL_HEADERS,
     MODEL_PATHS,
     MODEL_PREFIX,
-    MODEL_REPLY_SECONDS,
     NO_RETRY,
     RelayedAnswer,
     RelayedCall,
@@ -55,6 +54,9 @@ async def gateway_answer(
     """
     if call.model_path not in MODEL_PATHS:
         return RelayedAnswer(404, b"", NO_RETRY)
+    if call.reply_seconds <= 0:
+        # The agent is about to give up, so a reply would be paid for in vain.
+        return RelayedAnswer(504, b"", NO_RETRY)
     url = f"{settings.MODEL_GATEWAY_URL.rstrip('/')}/{MODEL_PREFIX}{call.model_path}"
     headers = only(MODEL_CALL_HEADERS, call.headers) | {
         "authorization": f"Bearer {token}",
@@ -62,7 +64,7 @@ async def gateway_answer(
     }
     body = bytearray()
     try:
-        with anyio.fail_after(MODEL_REPLY_SECONDS):
+        with anyio.fail_after(call.reply_seconds):
             async with http.stream(
                 "POST", url, content=call.body, headers=headers
             ) as reply:

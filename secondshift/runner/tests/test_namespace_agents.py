@@ -356,7 +356,7 @@ def test_the_inbox_passes_calls_to_the_relay_and_ends_with_the_block(
         kind = {"content-type": "text/event-stream"}
         return RelayedAnswer(200, b'{"result": "from the worker"}', kind)
 
-    monkeypatch.setattr(inbox, "relay_call", relayed)
+    monkeypatch.setattr(inbox, "accept_call", relayed)
 
     with inbox.session_inbox(host, tmp_path / "inbox", NETWORK) as broker:
         assert broker == "http://172.31.0.9:8001/gateway/agent/mcp"

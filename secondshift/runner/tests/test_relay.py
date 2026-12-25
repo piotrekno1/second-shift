@@ -2,13 +2,17 @@
 
 import base64
 import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 from uuid import UUID
 
 import pytest
+from django.db import connection, connections
 from django.test import Client
+from django.utils import timezone
 
 from secondshift.runner import relay
 from secondshift.runner.models import AgentCall, AgentRelay, RunnerSession
@@ -409,3 +413,57 @@ def test_answer_headers_must_be_names_and_text(relay_on: str, headers: str) -> N
         **api(relay_on),
     )
     assert stored.status_code == 422
+
+
+def test_the_time_for_a_reply_runs_from_when_the_agent_asked(relay_on: str) -> None:
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        call_id = submit_call(MODEL_TOKEN, CALL, MESSAGES)
+        AgentCall.objects.update(created_at=timezone.now() - timedelta(minutes=10))
+
+        [call] = collect_calls("run-1", wait=0, held=[])
+
+    assert call.id == str(call_id)
+    left = MODEL_REPLY_SECONDS - 600
+    assert left - 5 < call.reply_seconds <= left
+
+
+def test_a_model_call_nobody_answered_is_not_repeated(
+    relay_on: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(relay, "MODEL_ANSWER_WAIT_SECONDS", 0)
+    with relaying("run-1", BROKER_TOKEN, MODEL_TOKEN):
+        response = agent_post(CALL, token=MODEL_TOKEN, path=f"gateway/{MESSAGES}")
+
+    assert (response.status_code, response["x-should-retry"]) == (504, "false")
+
+
+def test_a_call_that_arrives_as_the_agent_ends_is_refused(
+    relay_on: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with relaying("run-1", BROKER_TOKEN):
+        found = AgentRelay.objects.get()
+    monkeypatch.setattr(relay.dao, "relay_for_token", lambda token_hash: found)
+
+    assert submit_call(BROKER_TOKEN, CALL) is None
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.skipif(
+    connection.vendor != "postgresql", reason="SQLite in memory has one connection."
+)
+def test_calls_that_arrive_together_stay_within_the_limit(relay_on: str) -> None:
+    def submit(number: int) -> bool:
+        try:
+            return submit_call(MODEL_TOKEN, CALL, MESSAGES) is not None
+        except relay.RelayFull:
+            return False
+        finally:
+            connections.close_all()
+
+    with (
+        relaying("run-1", BROKER_TOKEN, MODEL_TOKEN),
+        ThreadPoolExecutor(32) as pool,
+    ):
+        accepted = list(pool.map(submit, range(64)))
+
+    assert sum(accepted) == relay.MAX_UNANSWERED_CALLS

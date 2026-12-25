@@ -6,6 +6,8 @@ import io
 import json
 import socket
 import threading
+import time
+import tracemalloc
 from collections.abc import Iterator
 from typing import Any
 
@@ -45,9 +47,14 @@ def served() -> Iterator[tuple[Inbox, Lines, int]]:
     server.shutdown()
 
 
-def post(port: int, body: bytes, headers: dict[str, str] | None = None) -> Any:
+def post(
+    port: int,
+    body: bytes,
+    headers: dict[str, str] | None = None,
+    path: str = "/gateway/agent/mcp",
+) -> Any:
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-    connection.request("POST", "/gateway/agent/mcp", body, headers or {})
+    connection.request("POST", path, body, headers or {})
     return connection.getresponse()
 
 
@@ -141,4 +148,34 @@ def test_too_many_waiting_calls_are_refused() -> None:
     box = Inbox(Lines())
     for number in range(inbox.MAX_WAITING_CALLS):
         box.waiting[number] = (threading.Event(), [])
-    assert box.ask("/gateway/agent/mcp", "token", {}, b"{}") == (429, b"", {})
+    with pytest.raises(inbox.Refused) as refused:
+        box.send("/gateway/agent/mcp", "token", {}, b"{}")
+    assert refused.value.status == 429
+
+
+def test_a_waiting_call_does_not_stay_in_memory(
+    served: tuple[Inbox, Lines, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A VM has 1 GiB, and an agent may have sixteen calls of 32 MiB waiting."""
+    box, output, port = served
+    # Standard output keeps nothing in a real inbox either.
+    monkeypatch.setattr(output, "write", lambda text: output.written.set() or len(text))
+    size = 8 * 1024 * 1024
+    body = b"x" * size
+    tracemalloc.start()
+    try:
+        waiting = threading.Thread(
+            target=lambda: post(port, body, path="/gateway/anthropic/v1/messages"),
+            daemon=True,
+        )
+        waiting.start()
+        assert output.written.wait(5)
+        for _ in range(50):
+            held = tracemalloc.get_traced_memory()[0]
+            if held < size / 2:
+                break
+            time.sleep(0.1)
+    finally:
+        tracemalloc.stop()
+    assert held < size / 2
+    assert len(box.waiting) == 1

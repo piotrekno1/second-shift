@@ -18,6 +18,7 @@ from secondshift.runner_protocol.credentials import (
 from secondshift.runner_protocol.environments import RunnerEnvironments
 from secondshift.runner_protocol.relay import (
     COLLECT_WAIT_SECONDS,
+    MODEL_REPLY_SECONDS,
     RelayedAnswer,
     RelayedCall,
 )
@@ -269,6 +270,7 @@ class HttpRunnerClient:
                     base64.b64decode(item["body"], validate=True),
                     str(item.get("model_path", "")),
                     dict(item.get("headers", {})),
+                    float(item.get("reply_seconds", MODEL_REPLY_SECONDS)),
                 )
                 for item in calls
             ]

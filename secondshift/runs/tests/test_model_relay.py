@@ -2,6 +2,7 @@
 
 import threading
 from collections.abc import AsyncIterator, Callable
+from dataclasses import replace
 from typing import Any
 
 import anyio
@@ -93,9 +94,18 @@ def test_a_broken_reply_may_be_tried_again_but_not_a_long_or_large_one(
     large = ask(lambda _: httpx.Response(200, content=endless()))
     assert large == RelayedAnswer(502, b"", final)
     monkeypatch.setattr(model_relay, "MAX_MODEL_ANSWER_BYTES", 1_000_000)
-    monkeypatch.setattr(model_relay, "MODEL_REPLY_SECONDS", 0.05)
-    slow = ask(lambda _: httpx.Response(200, content=endless()))
+    late = replace(CALL, reply_seconds=0.05)
+    slow = ask(lambda _: httpx.Response(200, content=endless()), late)
     assert slow == RelayedAnswer(504, b"", final)
+
+
+def test_a_call_collected_too_late_is_never_paid_for() -> None:
+    def never(request: httpx.Request) -> httpx.Response:
+        raise AssertionError(request.url)
+
+    answer = ask(never, replace(CALL, reply_seconds=-1))
+
+    assert answer == RelayedAnswer(504, b"", {"x-should-retry": "false"})
 
 
 class Runner:

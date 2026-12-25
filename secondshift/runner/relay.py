@@ -8,10 +8,14 @@ import hashlib
 import time
 from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from django.conf import settings
+from django.db import transaction
 from django.http import HttpRequest
+from django.utils import timezone
 
 from secondshift.runner import dao
 from secondshift.runner.backends import hosts_class
@@ -92,13 +96,24 @@ def call_limit(path: str) -> int:
     return MAX_CALL_BYTES if path == AGENT_BROKER_PATH else MAX_MODEL_CALL_BYTES
 
 
-def relay_call(
-    path: str, token: str, body: bytes, headers: dict[str, str]
-) -> RelayedAnswer:
-    """The answer to an agent's call, however the call got to the runner.
+@dataclass(frozen=True)
+class WaitingCall:
+    """A call the runner took, and how long its agent waits for the answer."""
 
-    Waits for the worker. `path` is the one the agent asked for, without its
-    first slash or its query.
+    id: UUID
+    seconds: float
+    # What the agent gets when no answer comes.
+    timed_out: RelayedAnswer
+
+
+def accept_call(
+    path: str, token: str, body: bytes, headers: dict[str, str]
+) -> WaitingCall | RelayedAnswer:
+    """Keep an agent's call for the worker, or refuse it.
+
+    `path` is the one the agent asked for, without its first slash or its
+    query. This is apart from finish_call so that nothing holds the body,
+    which can be large, while the agent waits.
     """
     model_path = ""
     if path != AGENT_BROKER_PATH:
@@ -113,8 +128,18 @@ def relay_call(
         return RelayedAnswer(429, b"")
     if call_id is None:
         return RelayedAnswer(401, b"", NO_RETRY)
-    wait = MODEL_ANSWER_WAIT_SECONDS if model_path else ANSWER_WAIT_SECONDS
-    return wait_for_answer(call_id, wait) or RelayedAnswer(504, b"")
+    if model_path:
+        # The provider may have been paid already, so the CLI must not repeat it.
+        timed_out = RelayedAnswer(504, b"", NO_RETRY)
+        return WaitingCall(call_id, MODEL_ANSWER_WAIT_SECONDS, timed_out)
+    return WaitingCall(call_id, ANSWER_WAIT_SECONDS, RelayedAnswer(504, b""))
+
+
+def finish_call(accepted: WaitingCall | RelayedAnswer) -> RelayedAnswer:
+    """What the agent gets, once the worker has answered."""
+    if isinstance(accepted, RelayedAnswer):
+        return accepted
+    return wait_for_answer(accepted.id, accepted.seconds) or accepted.timed_out
 
 
 def submit_call(
@@ -132,11 +157,15 @@ def submit_call(
     relay = find(token_hash(token)) if token else None
     if relay is None:
         return None
-    waiting = dao.unanswered_call_count(relay.pk, for_model=bool(model_path))
-    if waiting >= MAX_UNANSWERED_CALLS:
-        raise RelayFull
     kept = only(MODEL_CALL_HEADERS, headers or {}) if model_path else {}
-    return dao.add_call(relay.pk, body, model_path, kept).pk
+    # Calls that arrive together are counted one after another.
+    with transaction.atomic():
+        if not dao.lock_relay(relay.pk):
+            return None
+        waiting = dao.unanswered_call_count(relay.pk, for_model=bool(model_path))
+        if waiting >= MAX_UNANSWERED_CALLS:
+            raise RelayFull
+        return dao.add_call(relay.pk, body, model_path, kept).pk
 
 
 def wait_for_answer(
@@ -183,11 +212,20 @@ def collect_calls(
         if calls or clock() >= deadline:
             return [
                 RelayedCall(
-                    str(call.pk), bytes(call.body), call.model_path, call.headers
+                    str(call.pk),
+                    bytes(call.body),
+                    call.model_path,
+                    call.headers,
+                    reply_seconds(call.created_at),
                 )
                 for call in calls
             ]
         sleep(POLL_SECONDS)
+
+
+def reply_seconds(asked_at: datetime) -> float:
+    """How long the worker has left for a reply to a model call."""
+    return MODEL_REPLY_SECONDS - (timezone.now() - asked_at).total_seconds()
 
 
 def answer_call(session_id: str, call_id: UUID, answer: RelayedAnswer) -> bool:
