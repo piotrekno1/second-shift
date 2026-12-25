@@ -41,8 +41,9 @@ When the public address starts with `https://`, the App also sends
 `localhost`, so an App created there has no webhook. Once the server has a public
 HTTPS address, [replace the App](#replace-the-app) to get one.
 
-Only the account that owns the App can install it. To install it on other
-accounts, make it public in its settings on GitHub.
+The App can only be installed on the account that owns it. To install it on other
+accounts too, such as your own and an organization's, open its settings on GitHub
+and choose **Advanced → Make public**.
 
 If something goes wrong on GitHub, you come back to **Connect GitHub**, which says
 what to do. When an organization's owner must approve the App first, connect
