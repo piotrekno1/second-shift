@@ -19,8 +19,9 @@ from django.contrib.auth import get_user_model
 from secondshift.connections.agents import save_agent_connection
 from secondshift.connections.execution import choose_execution
 from secondshift.jobs.models import Job
-from secondshift.runs.artifacts import read_text
+from secondshift.runs.artifacts import artifact_storage, read_text, run_artifact_prefix
 from secondshift.runs.constants import RunStart
+from secondshift.runs.dao import delete_runs
 from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run
 from secondshift.runs.runners import agents_offered
@@ -39,6 +40,45 @@ def wait_for_agent_runner() -> None:
         time.sleep(1)
 
 
+def probe_run(job: Job) -> Run:
+    """Run the deterministic agent once and check what it reported."""
+    run = start_run(
+        job, RunStart.WEBHOOK, RunRequest(b"production-agent-payload-probe")
+    )
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        run.refresh_from_db()
+        if run.status in Run.FINISHED_STATUSES:
+            break
+        time.sleep(1)
+    assert run.status == Run.Status.SUCCEEDED, (run.status, run.summary)
+    output = read_text(run.output_path, 4000)[0]
+    assert output == "production-agent-payload-probe", output
+    # The second-runner step drains the first, so the run lands elsewhere.
+    if expected := os.environ.get("E2E_RUNNER"):
+        assert run.runner is not None and run.runner.name == expected, run.runner
+    return run
+
+
+def stored_files(run: Run) -> set[str]:
+    """What the store itself lists for the run. S3 has no error for a missing folder."""
+    try:
+        return set(artifact_storage().listdir(run_artifact_prefix(run))[1])
+    except FileNotFoundError:
+        return set()
+
+
+def check_deletion(deleted: Run, kept: Run) -> None:
+    """Deleting a run deletes its files from the store, and no other run's."""
+    before = stored_files(kept)
+    expected = {"input.md", "output.log", "payload.txt"}
+    assert expected <= stored_files(deleted), stored_files(deleted)
+    assert expected <= before, before
+    delete_runs([deleted])
+    assert not stored_files(deleted), stored_files(deleted)
+    assert stored_files(kept) == before, stored_files(kept)
+
+
 def main() -> None:
     wait_for_agent_runner()
     job = Job.objects.select_related("workspace", "repository").get(key="smoke-report")
@@ -53,28 +93,9 @@ def main() -> None:
     )
     try:
         choose_execution(workspace, login=login)
-        run = start_run(
-            job, RunStart.WEBHOOK, RunRequest(b"production-agent-payload-probe")
-        )
-        deadline = time.monotonic() + 120
-        while time.monotonic() < deadline:
-            run.refresh_from_db()
-            if run.status in {
-                Run.Status.SUCCEEDED,
-                Run.Status.FAILED,
-                Run.Status.CANCELED,
-            }:
-                break
-            time.sleep(1)
-        assert run.status == Run.Status.SUCCEEDED, (run.status, run.summary)
-        output = read_text(run.output_path, 4000)[0]
-        assert output == "production-agent-payload-probe", output
-        # The second-runner step drains the first, so the run lands elsewhere.
-        if expected := os.environ.get("E2E_RUNNER"):
-            run.refresh_from_db()
-            assert run.runner is not None and run.runner.name == expected, run.runner
+        check_deletion(deleted=probe_run(job), kept=probe_run(job))
         print(
-            "1 checks passed: agent reads its payload and lists workspace files without storage or database access, leaves only through the egress proxy and has no route to the control plane"
+            "2 checks passed: deleting a run deletes only its files; agent reads its payload and lists workspace files without storage or database access, leaves only through the egress proxy and has no route to the control plane"
         )
     finally:
         choose_execution(workspace, model=model)

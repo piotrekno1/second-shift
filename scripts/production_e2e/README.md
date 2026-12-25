@@ -50,8 +50,9 @@ token and secret replaced by `[redacted]`. The test host is removed either way.
 5. A deterministic agent runs under gVisor through the real workflow and MCP
    broker, reads its webhook payload from both S3 and local storage, and checks
    that artifact credentials, artifact mounts and database DNS are unavailable
-   inside its container. This checks transport and isolation, not real CLI or
-   provider authentication.
+   inside its container. In both storage modes, deleting one of two such runs
+   deletes its stored files and keeps the other's. This checks transport and
+   isolation, not real CLI or provider authentication.
 6. After the upgrade, a full restart, and a restore of a backup onto a wiped
    server: password sign-in, run history, artifacts, saved credentials and new
    runs all work.
