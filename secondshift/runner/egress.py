@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 
 from secondshift.agent.image import egress as proxy
-from secondshift.agent.image.egress import PROXY_PORT, START_SECONDS
+from secondshift.agent.image.egress import NOT_LISTENING, PROXY_PORT, START_SECONDS
 from secondshift.docker.commands import DockerError
 from secondshift.runner.backends import SandboxHost, get_host
 from secondshift.runner.containers import sandbox_flags
@@ -239,7 +239,8 @@ def ensure_local_proxy(
             f'{{{{.State.Running}}}} {{{{index .Config.Labels "{CONFIG_LABEL}"}}}}',
             name,
         )
-        if state.returncode or state.stdout.split() != ["true", config]:
+        created = state.returncode != 0 or state.stdout.split() != ["true", config]
+        if created:
             host.run("rm", "--force", name)
             host.output(
                 "create",
@@ -251,7 +252,7 @@ def ensure_local_proxy(
             host.output("network", "connect", EGRESS_NETWORK, name)
             host.output("start", name)
         # A running one too: the runner may have died before it checked.
-        wait_until_listening(host, name)
+        wait_until_listening(host, name, created)
         return container_address(host, name, network)
     except DockerError as error:
         raise RunnerProtocolError(
@@ -263,22 +264,32 @@ def ensure_local_proxy(
         ) from error
 
 
-def wait_until_listening(host: SandboxHost, name: str) -> None:
-    """Return once the proxy accepts connections, or remove it and fail.
+def wait_until_listening(host: SandboxHost, name: str, created: bool) -> None:
+    """Return once the proxy accepts connections, or fail.
 
     `docker start` returns before the program inside listens. An agent that
     connects in between is refused, and starts without its tools.
+
+    A proxy that does not listen is removed, so the next run starts another.
+    When Docker could not run the check, only a new one is: a proxy that was
+    already running may be serving other runs.
     """
     program = f"{PROXY_MOUNT}/{PROXY_FILE.name}"
+    failure = DockerError("The proxy did not start listening.")
     try:
-        host.output(
+        code = host.run(
             "exec", name, "python3", program, "--wait", timeout=PROXY_WAIT_SECONDS
-        )
-    except DockerError:
-        # Left running, the next run would use it without this check.
+        ).returncode
+        if code not in (0, NOT_LISTENING):
+            failure = DockerError("docker exec failed.")
+    except DockerError as error:
+        code, failure = None, error
+    if code == 0:
+        return
+    if created or code == NOT_LISTENING:
         with suppress(DockerError):
             host.run("rm", "--force", name)
-        raise
+    raise failure
 
 
 def container_address(host: SandboxHost, name: str, network: str) -> str:

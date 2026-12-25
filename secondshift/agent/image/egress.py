@@ -32,6 +32,8 @@ PROXY_PORT = 3128
 # How long a proxy may take to listen, and how often --wait looks.
 START_SECONDS = 15
 START_POLL_SECONDS = 0.05
+# What --wait exits with when nothing listens. Docker's own errors use others.
+NOT_LISTENING = 3
 HTTPS_PORT = 443
 # What the subscription CLIs need: Claude Code's API, and Codex's ChatGPT
 # backend and its sign-in refresh. The runner turns off Claude Code's
@@ -235,7 +237,13 @@ async def open_tunnel(
     try:
         try:
             head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), HEADER_SECONDS)
-        except (asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+        except asyncio.IncompleteReadError as error:
+            if not error.partial and client == "127.0.0.1":
+                # The --wait check, which sends nothing. Not a refused tunnel.
+                writer.close()
+                return
+            raise Denied(400, "malformed") from None
+        except asyncio.LimitOverrunError:
             raise Denied(400, "malformed") from None
         except TimeoutError:
             raise Denied(408, "timeout") from None
@@ -377,11 +385,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--wait",
         action="store_true",
         help="Start nothing. Wait until the proxy running in this container "
-        "listens, and exit with 1 if it doesn't.",
+        "listens, and exit with an error if it doesn't.",
     )
     arguments = parser.parse_args(argv)
     if arguments.wait:
-        sys.exit(0 if wait_until_listening(arguments.port) else 1)
+        sys.exit(0 if wait_until_listening(arguments.port) else NOT_LISTENING)
     names = [
         *(REGISTRY_HOSTS if arguments.allow_registries else ()),
         *arguments.allow_host,

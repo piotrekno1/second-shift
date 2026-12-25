@@ -333,7 +333,7 @@ def test_waiting_for_the_proxy_says_whether_it_listens(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(egress, "wait_until_listening", lambda port: port == 1)
-    for port, code in (("1", 0), ("2", 1)):
+    for port, code in (("1", 0), ("2", egress.NOT_LISTENING)):
         with pytest.raises(SystemExit) as stopped:
             egress.main(["--port", port, "--wait"])
         assert stopped.value.code == code
@@ -344,3 +344,22 @@ def test_the_wait_ends_when_a_port_opens_or_time_runs_out() -> None:
         port = server.getsockname()[1]
         assert egress.wait_until_listening(port, seconds=0)
     assert not egress.wait_until_listening(port, seconds=0.1)
+
+
+def test_the_wait_leaves_no_refusal_in_the_proxy_log(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async def check(data: bytes) -> None:
+        server = await asyncio.start_server(egress.handle_connect, "127.0.0.1", 0)
+        async with server:
+            port = server.sockets[0].getsockname()[1]
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            writer.write(data)
+            writer.write_eof()
+            await reader.read()
+            writer.close()
+
+    asyncio.run(check(b""))
+    assert capsys.readouterr().out == ""
+    asyncio.run(check(b"nonsense"))
+    assert "malformed" in capsys.readouterr().out
