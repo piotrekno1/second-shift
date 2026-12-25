@@ -14,7 +14,7 @@ than one team.
 
 | Skill | What it does | Data needed |
 | --- | --- | --- |
-| [Pull request review](pull-request-review/README.md) | Reviews each pull request for bugs and broken project rules, in one comment it keeps up to date. | A repository connected through the GitHub App. |
+| [Pull request review](pull-request-review/README.md) | Reviews each pull request for bugs and broken project rules, in one comment it keeps up to date. | A repository connected to GitHub. Not in Explore, because it needs a pull request. Try it with **Run now**. |
 | [Repository health](repository-health/README.md) | Prioritizes code defects, unsafe configuration, and test gaps. | Repository source, configuration, project guidance, and tests. |
 | [Django performance review](django-perf-review/README.md) | Traces and validates Django ORM performance problems. | Django source, tests, and any available query evidence. |
 | [Django access review](django-access-review/README.md) | Finds endpoints where one user or tenant can reach another's data. | Django source and tests. |
