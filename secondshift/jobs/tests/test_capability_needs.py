@@ -142,7 +142,11 @@ def test_needs_flag_binding_used_by_other_kind(
     need = capability_needs(workspace)[0]
 
     assert need.status == "unavailable"
-    assert "not notification" in need.detail
+    assert need.detail == (
+        "The manifest asks for a notification webhook named engineering-alerts, but "
+        "Wrong kind already uses that name and is an MCP server. Use another name in "
+        "the manifest, or replace the connection."
+    )
 
 
 @pytest.mark.django_db

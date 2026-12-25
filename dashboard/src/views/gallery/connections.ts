@@ -146,6 +146,17 @@ export const unmetNeeds: CapabilityNeed[] = [
     detail: 'The connection does not provide: search_events',
   },
 ]
+/** The job wants an HTTP API, but an MCP server has the name. */
+export const otherKindNeeds: CapabilityNeed[] = [
+  {
+    ...approvedNeeds[0]!,
+    kind: 'api',
+    status: 'unavailable',
+    detail:
+      'The manifest asks for an HTTP API named sentry, but Sentry already uses that name and is an MCP server. Use another name in the manifest, or replace the connection.',
+    jobs: [{ ...approvedNeeds[0]!.jobs[0]!, grant_status: 'unconfigured' }],
+  },
+]
 /** A server whose owner picks the tools. Every field in the details is filled. */
 export const customServer = connection({
   provider: 'mcp',

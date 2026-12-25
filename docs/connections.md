@@ -23,7 +23,8 @@ requires:
 ```
 
 A connection serves one binding. Connect each name once and every job that
-asks for it is covered. Bindings that jobs ask for but nothing serves yet are
+asks for it is covered. Jobs that share a name must ask for the same kind of
+connection: an HTTP API and an MCP server need different names. Bindings that jobs ask for but nothing serves yet are
 listed under **Not connected**, with what each job needs. The manifest side is in
 [MCP and API declarations](repository-configuration.md#mcp-and-api-declarations).
 

@@ -29,6 +29,7 @@ import {
   apiOperations,
   customServer,
   mixedNeeds,
+  otherKindNeeds,
   unmetNeeds,
   services,
 } from './gallery/connections'
@@ -259,10 +260,10 @@ const allRuns = Object.values(runs)
       </GallerySample>
       <GallerySample
         title="What jobs ask for"
-        note="Waiting for an owner, with a tool that may change data. Missing a tool a job asks for, and disconnected while jobs use it."
+        note="Waiting for an owner, with a tool that may change data. Missing a tool a job asks for, blocking a job that asks for another kind of connection, and disconnected while jobs use it."
       >
         <section class="panel services-panel">
-          <PanelHeader title="Connections" :count="3" />
+          <PanelHeader title="Connections" :count="4" />
           <div class="need-list">
             <ConnectionRow
               :connection="customServer"
@@ -271,6 +272,7 @@ const allRuns = Object.values(runs)
               can-review
             />
             <ConnectionRow :connection="connected" :access="ownerAccess" :needs="unmetNeeds" />
+            <ConnectionRow :connection="connected" :access="ownerAccess" :needs="otherKindNeeds" />
             <ConnectionRow :connection="services[3]!" :access="ownerAccess" :needs="mixedNeeds" />
           </div>
         </section>
