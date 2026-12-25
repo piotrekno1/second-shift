@@ -39,6 +39,17 @@ CACHE_READ_DIVISOR = 10
 AUTH_FILES = {"claude_code": "claude-token", "codex": "auth.json"}
 
 
+class SpendLimit(TypedDict):
+    """The most a run on an API key may cost, and its model's list prices in
+    USD per million tokens."""
+
+    max_usd: float
+    input: float
+    output: float
+    cache_read: float
+    cache_write: float
+
+
 class AgentConfig(TypedDict):
     """What the runner hands the agent image. A login check has no broker."""
 
@@ -50,8 +61,12 @@ class AgentConfig(TypedDict):
     broker_token: NotRequired[str]
     # The most sub-agents the agent may start.
     subagents: NotRequired[int]
-    # The model the login's owner chose. Absent means the CLI's default.
+    # The model the owner chose. Absent means the CLI's default for the login.
     model: NotRequired[str]
+    # Set for a run billed to an API key, which has no login. Only the CLI's
+    # own process gets it.
+    api_key: NotRequired[str]
+    spend_limit: NotRequired["SpendLimit"]
 
 
 class AgentOutcome(StrEnum):
@@ -61,6 +76,7 @@ class AgentOutcome(StrEnum):
     MODEL_UNAVAILABLE = "model_unavailable"
     TIMED_OUT = "timed_out"
     TOKEN_BUDGET_EXHAUSTED = "token_budget_exhausted"
+    SPEND_LIMIT_REACHED = "spend_limit_reached"
     TURN_BUDGET_EXHAUSTED = "turn_budget_exhausted"
     SUBAGENT_REFUSED = "subagent_refused"
     AGENT_OUTPUT_LIMIT = "agent_output_limit"
@@ -85,6 +101,8 @@ class Outcome:
     error: str = ""
     # Token usage of each model reply so far, by message ID.
     replies: dict[str, dict[str, int]] = field(default_factory=dict)
+    # The message streaming now, by the sub-agent it belongs to. None is the agent.
+    streaming: dict[Any, str] = field(default_factory=dict)
     # Set for runs with sub-agents: the most model replies, theirs included,
     # and the most sub-agents.
     max_replies: int | None = None
@@ -166,14 +184,25 @@ def cache_reads(usage: dict[str, int]) -> int:
     return usage.get("cache_read_input_tokens", 0) + usage.get("cached_input_tokens", 0)
 
 
+def fresh_input(usage: dict[str, int]) -> int:
+    """Input no cache held. Codex counts cached input inside its input tokens."""
+    return max(usage.get("input_tokens", 0) - usage.get("cached_input_tokens", 0), 0)
+
+
+def usage_cost(usage: dict[str, int], prices: SpendLimit) -> float:
+    """What CLI usage costs in USD at these prices."""
+    return (
+        fresh_input(usage) * prices["input"]
+        + usage.get("output_tokens", 0) * prices["output"]
+        + cache_reads(usage) * prices["cache_read"]
+        + usage.get("cache_creation_input_tokens", 0) * prices["cache_write"]
+    ) / 1_000_000
+
+
 def usage_budget(usage: dict[str, int]) -> int:
     """Tokens counted toward a run's budget, from CLI usage."""
-    # Codex counts cached input inside its input tokens.
-    fresh_input = max(
-        usage.get("input_tokens", 0) - usage.get("cached_input_tokens", 0), 0
-    )
     fresh = (
-        fresh_input
+        fresh_input(usage)
         + usage.get("output_tokens", 0)
         + usage.get("cache_creation_input_tokens", 0)
     )

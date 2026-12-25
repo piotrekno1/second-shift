@@ -10,6 +10,8 @@ from django.test import Client
 
 from secondshift.connections import model_providers
 from secondshift.connections.models import Connection
+from secondshift.connections.tests.fixtures import offer_agents
+from secondshift.fleet.models import Runner
 from secondshift.workspaces.dao import create_workspace
 from secondshift.workspaces.models import Workspace
 from secondshift.workspaces.tests.factories import make_user
@@ -489,3 +491,51 @@ def test_discovery_preview_does_not_change_saved_credentials(
     connection = Connection.objects.get(pk=saved["id"])
     assert connection.access_token == KEY
     assert "available_models" not in connection.metadata
+
+
+@pytest.mark.django_db
+def test_a_key_runs_only_its_vendors_agent(
+    client: Client, owner: tuple[AbstractUser, Workspace]
+) -> None:
+    user, _ = owner
+    client.force_login(user)
+    refused = create(client, provider="anthropic", agent="claude_code")
+    assert refused.status_code == 422
+    assert "No runner on this server runs Claude Code" in refused.content.decode()
+
+    offer_agents()
+    for provider, agent in (
+        ("anthropic", "codex"),
+        ("openai", "claude_code"),
+        ("openrouter", "codex"),
+        ("openai_compatible", "codex"),
+    ):
+        response = create(
+            client, provider=provider, agent=agent, base_url="https://1.1.1.1/v1"
+        )
+        assert response.status_code == 422, provider
+        assert "can't run this agent" in response.json()["detail"]
+    assert not Connection.objects.exists()
+
+    codex = create(client, provider="openai", agent="codex", default_model="gpt-5.4")
+    assert codex.json()["agent"] == "codex"
+    # Codex reports its usage too late for the limits to stop it.
+    assert codex.json()["run_ceiling"]["enforced"] is False
+    plain = create(client, provider="anthropic", default_model="claude-opus-5-5")
+    assert plain.json()["agent"] == "pydantic"
+    assert plain.json()["run_ceiling"]["enforced"] is True
+
+    def edit(**body: Any) -> Any:
+        return client.post(
+            f"/api/connections/{codex.json()['id']}/model",
+            data=json.dumps(body),
+            content_type="application/json",
+        )
+
+    # An edit that doesn't name the agent keeps it.
+    assert edit(display_name="Team").json()["agent"] == "codex"
+    assert edit(default_model="--sandbox").status_code == 422
+    # Without a runner for it, the key can still be edited or switched back.
+    Runner.objects.update(agents=False)
+    assert edit(display_name="Mine", agent="codex").status_code == 200
+    assert edit(agent="pydantic").json()["agent"] == "pydantic"

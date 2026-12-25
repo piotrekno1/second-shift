@@ -135,6 +135,29 @@ def read_start(event: dict[str, Any], outcome: Outcome) -> None:
         outcome.reason = AgentOutcome.TOOLS_UNAVAILABLE
 
 
+def count_reply(message_id: str, usage: dict[str, int], outcome: Outcome) -> None:
+    """Keep the largest of each count, since a message reports more than once."""
+    earlier = outcome.replies.get(message_id, {})
+    outcome.replies[message_id] = {
+        key: max(usage.get(key, 0), earlier.get(key, 0)) for key in TOKEN_KEYS
+    }
+    outcome.usage = reply_totals(outcome.replies)
+
+
+def read_stream(event: dict[str, Any], outcome: Outcome) -> None:
+    """A reply's final counts, for runs that stream them. They come after the
+    reply itself, and name no message."""
+    parent = event.get("parent_tool_use_id")
+    match event.get("event"):
+        case {"type": "message_start", "message": {"id": str() as message_id}}:
+            outcome.streaming[parent] = message_id
+        case {"type": "message_delta", "usage": dict() as usage}:
+            message_id = outcome.streaming.get(parent, "")
+            # The reply counts as a turn when it arrives, not here.
+            if message_id in outcome.replies:
+                count_reply(message_id, numbers(usage), outcome)
+
+
 def read_reply(event: dict[str, Any], outcome: Outcome) -> None:
     """Count one model reply, the agent's own or a sub-agent's."""
     message = event.get("message") or {}
@@ -143,12 +166,7 @@ def read_reply(event: dict[str, Any], outcome: Outcome) -> None:
         return
     new = message_id not in outcome.replies
     outcome.add_model(message.get("model"))
-    usage = numbers(message.get("usage") or {})
-    earlier = outcome.replies.get(message_id, {})
-    outcome.replies[message_id] = {
-        key: max(usage.get(key, 0), earlier.get(key, 0)) for key in TOKEN_KEYS
-    }
-    outcome.usage = reply_totals(outcome.replies)
+    count_reply(message_id, numbers(message.get("usage") or {}), outcome)
     read_subagents(event, message, new, outcome)
 
 
@@ -185,8 +203,8 @@ def read(event: dict[str, Any], outcome: Outcome) -> None:
 
     Adding them up as they arrive lets the budget stop the CLI mid-run. One
     reply can arrive as several events, so each message ID counts once, at its
-    largest. Replies report output tokens before they finish, so this total
-    runs a little low. The result's usage leaves out sub-agents, and its
+    largest. Replies report output tokens before they finish, so without the
+    stream's counts this total runs low. The result's usage leaves out sub-agents, and its
     per-model usage includes them, so the run keeps the largest of each count.
     """
     match event:
@@ -194,6 +212,8 @@ def read(event: dict[str, Any], outcome: Outcome) -> None:
             read_start(event, outcome)
         case {"type": "assistant"}:
             read_reply(event, outcome)
+        case {"type": "stream_event"}:
+            read_stream(event, outcome)
         case {"type": "user"}:
             read_handbacks(event, outcome)
         case {"type": "result"}:

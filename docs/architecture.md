@@ -52,9 +52,9 @@ how they pay for models and where their loop runs.
 
 | | Built-in agent | Claude Code or Codex |
 | --- | --- | --- |
-| Pays with | A provider API key, per use | A person's subscription |
+| Pays with | A provider API key, per use | A person's subscription, or an Anthropic or OpenAI API key |
 | Loop runs in | The worker, on the control plane | A container on the runner |
-| Reaches models | Through the gateway | Through the egress proxy, with the login |
+| Reaches models | Through the gateway | Through the egress proxy, with the login or key |
 | Reaches tools | Direct calls in the worker | The MCP broker, relayed by the runner |
 | Token usage | Metered by the gateway | Reported by the CLI |
 | Out of budget | Writes a partial report | Stops without a report |
@@ -64,7 +64,7 @@ The built-in agent never sees a Docker socket or a provider key. Each model call
 gets a short-lived gateway token that exists only inside that durable step.
 
 Claude Code and Codex run in a container next to the sandbox. The container
-holds only the login, with no Docker socket or host home directory. It sits on
+holds only the login or key, with no Docker socket or host home directory. It sits on
 an internal network with no route out. It reaches the gateway there, and its
 provider only through an egress proxy that opens HTTPS tunnels to the
 provider's hosts and nothing else. The
@@ -72,8 +72,8 @@ repository stays in the sandbox. The CLI reaches it the way the built-in agent
 does, through tools that list, read and search files and run commands.
 
 The CLI's own shell, file and web tools are switched off, so every action goes
-through the MCP broker. The broker checks each call against the run, the login
-and its owner.
+through the MCP broker. The broker checks each call against the run, and that
+its login or key is still connected.
 
 These runs never restart on their own, because the agent may already have
 changed things in other services.

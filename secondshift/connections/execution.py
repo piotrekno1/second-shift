@@ -71,6 +71,11 @@ def model_problem(model: Connection) -> str:
         return f"The model provider {model.display_name} has no model selected."
     if model.failed_last_check:
         return f"The model provider {model.display_name} failed its last check."
+    if model.agent and not cli_enabled():
+        return (
+            f"{model.agent_backend.product} is not set up on this server. "
+            f"Choose the built-in agent for {model.display_name}."
+        )
     return ""
 
 
@@ -82,11 +87,12 @@ def workspace_model(workspace: Workspace) -> Connection | None:
 
 def model_selection(connection: Connection) -> ExecutionSelection:
     problem = model_problem(connection)
+    agent = connection.agent_backend
     return ExecutionSelection(
         key=f"{MODEL_PREFIX}{connection.pk}",
-        label=f"Model provider · {connection.display_name}"
+        label=f"{agent.product or 'Model provider'} · {connection.display_name}"
         + ("" if problem else f" · {connection.default_model}"),
-        backend=AgentBackend.PYDANTIC,
+        backend=agent,
         model=None if problem else connection,
         problem=problem,
     )

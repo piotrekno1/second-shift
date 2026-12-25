@@ -1,0 +1,241 @@
+"""Claude Code and Codex on a model provider's API key, instead of a login."""
+
+import hashlib
+import json
+from contextlib import nullcontext
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+from django.utils import timezone
+
+from secondshift.connections.model_providers import ModelProviderCheck
+from secondshift.connections.models import Connection
+from secondshift.connections.tests.factories import MODEL, connect_model
+from secondshift.connections.tests.fixtures import offer_agents
+from secondshift.gateway.models import ModelUsage
+from secondshift.jobs.models import Job
+from secondshift.jobs.planner import build_execution_plan
+from secondshift.jobs.tests.factories import make_job
+from secondshift.repositories.tests.factories import make_repository
+from secondshift.runner.agent_credentials import decrypt_agent_auth
+from secondshift.runner.tests.fakes import agent_runner
+from secondshift.runner_protocol.sessions import RunnerProtocolError
+from secondshift.runs.dao import with_model_usage
+from secondshift.runs.execution import cli_agent
+from secondshift.runs.execution.agent_broker import AgentAccessError, lease_run
+from secondshift.runs.execution.agent_progress import record_progress
+from secondshift.runs.execution.cli_agent import execute_cli_step
+from secondshift.runs.models import AgentLease, Run, RunFailure
+from secondshift.runs.schemas import RunSchema
+from secondshift.runs.serialization import serialize_run
+from secondshift.runs.tests.factories import make_run
+from secondshift.workspaces.dao import create_workspace
+from secondshift.workspaces.tests.factories import make_user
+
+pytestmark = pytest.mark.django_db
+
+KEY = "sk-ant-api03-test-key"
+USAGE = {
+    "input_tokens": 1_000,
+    "output_tokens": 2_000,
+    "cache_read_input_tokens": 10_000,
+    "cache_creation_input_tokens": 400,
+}
+
+
+@pytest.fixture(autouse=True)
+def runner_files(settings: Any, tmp_path: Path) -> None:
+    settings.STORAGES = {
+        **settings.STORAGES,
+        "run_artifacts": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    }
+    settings.AGENT_AUTH_ROOT = tmp_path / "agent-auth"
+
+
+@pytest.fixture
+def key_run(db: None) -> Run:
+    """A running job run on Claude Code, billed to the workspace's key."""
+    offer_agents()
+    workspace = create_workspace("Keys", "keys", make_user())
+    connect_model(workspace, access_token=KEY, agent="claude_code")
+    repository = make_repository(workspace, "example/keys", config_sha="a" * 40)
+    job = make_job(repository, skill_path="SKILL.md", config_hash="abc")
+    return make_run(
+        job,
+        commit_sha="a" * 40,
+        started_at=timezone.now(),
+        status=Run.Status.RUNNING,
+        execution_plan=build_execution_plan(job).stored(),
+    )
+
+
+def answer(monkeypatch: pytest.MonkeyPatch, result: Any) -> list[dict[str, Any]]:
+    runner, sent = agent_runner(result)
+    monkeypatch.setattr(cli_agent, "runner_client_for", lambda run_id: runner)
+    monkeypatch.setattr(cli_agent, "relaying", lambda *args: nullcontext())
+    return sent
+
+
+def shown(run: Run) -> RunSchema:
+    return serialize_run(
+        with_model_usage(Run.objects.select_related("job", "task__repository")).get(
+            pk=run.pk
+        )
+    )
+
+
+def test_the_key_goes_sealed_to_the_runner_with_its_model_and_spend_limit(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent = answer(monkeypatch, {"report": "Done", "succeeded": True, "usage": USAGE})
+
+    result = execute_cli_step(key_run.pk, "run-1", "Read the skill")
+
+    assert result["succeeded"] is True
+    request = sent[-1]["json"]
+    assert KEY not in json.dumps(sent)
+    assert KEY not in json.dumps(key_run.execution_plan)
+    assert decrypt_agent_auth(request["api_key"]) == KEY
+    assert request["model"] == MODEL
+    assert "auth" not in request and "credential_key" not in request
+    limit = request["spend_limit"]
+    cap = key_run.plan.agent.limits.max_spend_cents
+    assert cap is not None and limit["max_usd"] == cap / 100
+    assert 0 < limit["cache_read"] < limit["input"] < limit["output"]
+
+
+def test_a_run_records_its_cost_on_the_key_once(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent = answer(monkeypatch, {"report": "Done", "succeeded": True, "usage": USAGE})
+    execute_cli_step(key_run.pk, "run-1", "Read the skill")
+
+    prices = sent[-1]["json"]["spend_limit"]
+    cost = (
+        1_000 * prices["input"]
+        + 2_000 * prices["output"]
+        + 10_000 * prices["cache_read"]
+        + 400 * prices["cache_write"]
+    ) / 1_000_000
+    row = ModelUsage.objects.get(run=key_run)
+    assert row.connection == key_run.job.workspace.default_model_connection
+    assert row.cost_usd == Decimal(str(round(cost, 8)))
+    response = shown(key_run)
+    assert response.model_cost_usd == pytest.approx(cost)
+    assert response.model_usage_source == "agent"
+    assert response.model_tokens == 13_400
+    assert response.max_spend_cents == key_run.plan.agent.limits.max_spend_cents
+    assert response.model == MODEL
+
+    # The step is repeated after a crash. It neither starts again nor counts twice.
+    with pytest.raises(RuntimeError, match="interrupted"):
+        execute_cli_step(key_run.pk, "run-1", "Read the skill")
+    assert ModelUsage.objects.filter(run=key_run).count() == 1
+
+
+def test_spend_reported_before_the_runner_vanished_still_counts(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record_progress(key_run, {"usage": USAGE, "turns": 2, "models": [MODEL]})
+    answer(monkeypatch, RunnerProtocolError("gone"))
+    with pytest.raises(RunnerProtocolError):
+        execute_cli_step(key_run.pk, "run-1", "Read the skill")
+    assert ModelUsage.objects.get(run=key_run).output_tokens == 2_000
+
+
+def test_a_model_without_a_known_price_runs_without_a_spend_limit(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("secondshift.gateway.pricing.list_price", lambda *args: None)
+    sent = answer(monkeypatch, {"report": "Done", "succeeded": True, "usage": USAGE})
+    execute_cli_step(key_run.pk, "run-1", "Read the skill")
+    assert "spend_limit" not in sent[-1]["json"]
+    assert ModelUsage.objects.get(run=key_run).cost_usd is None
+    assert shown(key_run).model_cost_partial is True
+
+
+@pytest.mark.parametrize(
+    ("reason", "failure", "words"),
+    [
+        ("quota_exhausted", RunFailure.MODEL_PROVIDER, "limits and billing"),
+        ("model_unavailable", RunFailure.MODEL_PROVIDER, "Choose another model"),
+        ("spend_limit_reached", RunFailure.BUDGET, "model spend"),
+        ("agent_failed", RunFailure.SKILL, "Check the API key"),
+        ("tools_unavailable", RunFailure.RUNNER, "without its tools"),
+    ],
+)
+def test_failures_talk_about_the_key_not_a_subscription(
+    key_run: Run,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+    failure: RunFailure,
+    words: str,
+) -> None:
+    answer(monkeypatch, {"reason": reason})
+    result = execute_cli_step(key_run.pk, "run-1", "Read the skill")
+    assert result["failure"] == failure
+    assert words in result["summary"]
+    assert "ubscription" not in result["summary"]
+
+
+@pytest.mark.parametrize(
+    ("works", "expected"), [(True, "could not finish"), (False, "refused the API key")]
+)
+def test_a_refused_key_is_checked_without_blocking_other_runs(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch, works: bool, expected: str
+) -> None:
+    monkeypatch.setattr(
+        cli_agent,
+        "run_model_check",
+        lambda connection: ModelProviderCheck(works, "", []),
+    )
+    answer(monkeypatch, {"reason": "reconnect_required"})
+    result = execute_cli_step(key_run.pk, "run-1", "Read the skill")
+    assert expected in result["summary"]
+    connection = Connection.objects.get(pk=key_run.plan.model.connection_id)
+    assert connection.last_check is None
+
+
+def test_a_failed_run_links_to_its_provider(key_run: Run) -> None:
+    key_run.status = Run.Status.FAILED
+    key_run.failure = RunFailure.MODEL_PROVIDER
+    key_run.failure_reason = "The provider refused the API key."
+    key_run.save()
+    failure = shown(key_run).failure
+    assert failure is not None
+    assert failure.login_id is None
+    assert failure.connection_id == key_run.plan.model.connection_id
+    assert failure.next_step == "Open Anthropic on Models."
+
+
+def test_disconnecting_the_provider_cuts_off_the_agent(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lease = AgentLease.objects.create(
+        run=key_run,
+        session_id="run-1",
+        token_hash=hashlib.sha256(b"broker-token").hexdigest(),
+    )
+    assert lease_run(lease).pk == key_run.pk
+    Connection.objects.filter(pk=key_run.plan.model.connection_id).update(
+        status=Connection.Status.REVOKED
+    )
+    with pytest.raises(AgentAccessError, match="no longer connected"):
+        lease_run(lease)
+
+
+def test_the_plan_names_the_agent_and_needs_a_runner_for_it(
+    key_run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    execution = key_run.plan.execution
+    assert execution.label == f"Claude Code · Anthropic · {MODEL}"
+    assert execution.backend == "claude_code"
+    assert not execution.uses_login
+    monkeypatch.setattr(
+        "secondshift.connections.execution.agents_offered", lambda: False
+    )
+    plan = build_execution_plan(Job.objects.get(pk=key_run.job_id))
+    assert not plan.ready
+    assert "Claude Code is not set up on this server" in plan.execution.problem

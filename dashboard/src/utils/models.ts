@@ -1,4 +1,4 @@
-import type { AgentConfiguration, AgentConnection, Connection, Run } from '../types'
+import type { AgentConfiguration, AgentConnection, Connection, ModelProvider, Run } from '../types'
 import { runUsageLabel } from './agents'
 import { providerLabel } from './format'
 
@@ -31,6 +31,46 @@ export const SUBSCRIPTION_NAMES: Record<AgentConnection['backend'], string> = {
   codex: 'Codex',
 }
 
+/** Who can run jobs. SecondShift's own agent has no product name. */
+export const AGENT_NAMES: Record<Connection['agent'], string> = {
+  pydantic: 'Built-in',
+  ...SUBSCRIPTION_NAMES,
+}
+
+export interface AgentOption {
+  id: Connection['agent']
+  label: string
+  help: string
+}
+
+/** The vendor's own agent, for the providers that have one. */
+export const VENDOR_AGENTS: Partial<Record<ModelProvider, AgentOption>> = {
+  anthropic: {
+    id: 'claude_code',
+    label: AGENT_NAMES.claude_code,
+    help: 'Anthropic’s agent, billed to this key. Doesn’t resume after a crash.',
+  },
+  openai: {
+    id: 'codex',
+    label: AGENT_NAMES.codex,
+    help: 'OpenAI’s agent, billed to this key. Doesn’t resume after a crash. It reports usage only when it finishes, so token and spend limits can’t stop it early.',
+  },
+}
+
+/** The agents a provider's keys can run. Empty when there is nothing to choose. */
+export function keyAgents(provider: ModelProvider): AgentOption[] {
+  const vendor = VENDOR_AGENTS[provider]
+  if (!vendor) return []
+  return [
+    {
+      id: 'pydantic',
+      label: AGENT_NAMES.pydantic,
+      help: 'Resumes after a crash. Writes a partial report if it runs out of budget.',
+    },
+    vendor,
+  ]
+}
+
 /** The choice to type a full model name. No model name starts with _. */
 export const OTHER_MODEL = '_other'
 
@@ -60,6 +100,7 @@ export function loginModelLabel(login: AgentConnection): string {
 
 function modelSummary(connection: Connection): string {
   const parts = [providerLabel(connection.provider)]
+  if (connection.agent !== 'pydantic') parts.push(AGENT_NAMES[connection.agent])
   parts.push(connection.default_model || 'no model selected')
   if (connection.target) parts.push(connection.target)
   return parts.join(' · ')

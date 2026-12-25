@@ -16,9 +16,14 @@ import {
   updateModelProvider,
 } from '../queries/connections'
 import type { Connection, ModelProvider, Notice } from '../types'
+import { AGENT_NAMES, keyAgents, VENDOR_AGENTS } from '../utils/models'
 import { errorMessage } from '../services/api'
 
-const props = defineProps<{ connection?: Connection }>()
+const props = defineProps<{
+  connection?: Connection
+  /** A runner here can run Claude Code and Codex. */
+  agentsEnabled: boolean
+}>()
 const emit = defineEmits<{ done: [notice: Notice, binding: string]; cancel: [] }>()
 
 const providerOptions: { id: ModelProvider; help: string }[] = [
@@ -40,6 +45,11 @@ const provider = ref<ModelProvider>(
 const displayName = ref(props.connection?.display_name ?? '')
 const apiKey = ref('')
 const baseUrl = ref('')
+const agent = ref<Connection['agent']>(props.connection?.agent ?? 'pydantic')
+const agentOptions = computed(() => keyAgents(provider.value))
+const agentHelp = computed(
+  () => agentOptions.value.find((option) => option.id === agent.value)?.help ?? '',
+)
 const allowedModels = ref<string[]>([...(props.connection?.allowed_models ?? [])])
 const defaultModel = ref(props.connection?.default_model ?? '')
 const saving = ref(false)
@@ -91,6 +101,7 @@ watch([provider, apiKey, baseUrl], () => {
 watch(provider, () => {
   allowedModels.value = []
   defaultModel.value = ''
+  agent.value = 'pydantic'
 })
 async function loadModels(): Promise<void> {
   const version = ++discoveryVersion
@@ -138,6 +149,7 @@ async function submit(): Promise<void> {
       display_name: displayName.value.trim(),
       allowed_models: modelList.value,
       default_model: (defaultModel.value ?? '').trim(),
+      agent: agent.value,
     }
     const saved = props.connection
       ? await updateModelProvider(props.connection.id, {
@@ -185,8 +197,13 @@ async function submit(): Promise<void> {
         }}
       </h3>
       <p>
-        The key stays on the server. Runs can use only the models you allow. The provider sees the
-        code a run reads.
+        <template v-if="agent === 'pydantic'"
+          >The key stays on the server. Runs can use only the models you allow.</template
+        ><template v-else
+          >Runs hand the key to {{ AGENT_NAMES[agent] }} on the runner. Use a separate key, with a
+          spend limit set at the provider.</template
+        >
+        The provider sees the code a run reads.
         <DocsLink :page="DocsPage.SecurityModel" section="remaining-risks">Security model</DocsLink>
       </p>
     </div>
@@ -209,6 +226,28 @@ async function submit(): Promise<void> {
       >
         {{ providerLabel(option.id) }}
       </button>
+    </div>
+
+    <div v-if="agentOptions.length" class="model-field need-setup-wide">
+      <span id="provider-agent">Agent</span>
+      <div class="need-setup-type" role="radiogroup" aria-labelledby="provider-agent">
+        <button
+          v-for="option in agentOptions"
+          :key="option.id"
+          type="button"
+          role="radio"
+          :aria-checked="agent === option.id"
+          :class="{ active: agent === option.id }"
+          :disabled="option.id !== 'pydantic' && !agentsEnabled && agent !== option.id"
+          @click="agent = option.id"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <small>{{ agentHelp }}</small>
+      <small v-if="!agentsEnabled"
+        >{{ VENDOR_AGENTS[provider]?.label }} is not set up on this server.</small
+      >
     </div>
 
     <label>
@@ -335,6 +374,11 @@ async function submit(): Promise<void> {
   min-width: 0;
   align-content: start;
   gap: 8px;
+}
+#provider-agent {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 .model-field small {
   color: var(--muted);

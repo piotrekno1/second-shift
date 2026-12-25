@@ -137,6 +137,29 @@ def record_model_usage(
     return usage
 
 
+def record_agent_usage(
+    run_id: int,
+    connection_id: int,
+    provider: str,
+    model: str,
+    tokens: dict[str, int],
+    cost_usd: Decimal | None,
+) -> None:
+    """Record what Claude Code or Codex used on an API key, as one row for the
+    whole run. A step repeated after a crash records nothing more."""
+    ModelUsage.objects.get_or_create(
+        run_id=run_id,
+        defaults={
+            "connection_id": connection_id,
+            "provider": provider,
+            "model": model,
+            "status_code": 200,
+            "cost_usd": cost_usd,
+            **tokens,
+        },
+    )
+
+
 arecord_model_usage = sync_to_async(record_model_usage)
 
 

@@ -80,6 +80,7 @@ def serialize_connection(
         target=connection_target(connection),
         allowed_models=connection.allowed_models,
         default_model=connection.default_model,
+        agent=connection.agent_backend,
         is_default=connection.kind == Connection.Kind.MODEL
         and connection.workspace.default_model_connection_id == connection.pk,
         available_models=list(connection.metadata.get("available_models", [])),

@@ -18,6 +18,7 @@ const priced: SpendCeiling = {
   limited_by: 'spend',
   input_usd_per_million: 3,
   output_usd_per_million: 15,
+  enforced: true,
   login: '',
 }
 
@@ -41,6 +42,16 @@ test('a priced model shows the most a run can spend and why', () => {
     modelPriceLine(priced),
     '$3.00 input and $15.00 output per million tokens. A run can spend up to $2.00.',
   )
+})
+
+test('a Codex key shows prices but promises no limit', () => {
+  const codex: SpendCeiling = { ...priced, model: 'gpt-5.4', enforced: false }
+  assert.equal(ceilingText(codex).text, 'No firm limit')
+  assert.match(ceilingText(codex).detail, /can’t stop a run early.*gpt-5\.4: \$3\.00 input/)
+  assert.match(ceilingSentence(codex), /only when it finishes/)
+  assert.doesNotMatch(modelPriceLine(codex), /up to/)
+  assert.match(modelPriceLine({ ...codex, kind: 'unpriced', max_usd: null }), /^No known price\./)
+  assert.match(spendLimitNote(codex), /too late/)
 })
 
 test('unpriced and subscription runs are labelled, never $0', () => {

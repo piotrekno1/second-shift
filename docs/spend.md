@@ -156,8 +156,11 @@ the cap still applies when they start. Schedules can't pile up: a tick is skippe
   models runs may call. The gateway refuses any other model.
 - **Subscription logins.** A Claude Code or Codex login can cap how many runs
   use it in a rolling 24 hours. See [subscription limits](agent-subscriptions.md#limits).
-  Codex reports tokens only when it finishes, so use an API key when you need
-  a strict token cap.
+  Codex reports tokens only when it finishes, so use the built-in agent when
+  you need a strict token cap.
+- **Claude Code and Codex on an API key.** The CLI reports the usage and
+  SecondShift prices it. Claude Code stops soon after it reaches a token or
+  spend limit. Codex can't be stopped by either. See [Agent](models.md#agent).
 
 ## What is not capped
 

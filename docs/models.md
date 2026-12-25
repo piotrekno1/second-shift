@@ -34,9 +34,38 @@ budgets need.
 Amazon SageMaker endpoints use AWS request signing, not an API key. Put an
 OpenAI-compatible proxy such as LiteLLM in front of them.
 
-The key is encrypted in the database. Only the model gateway decrypts it, for
-each model call. The agent, the sandbox and the model never see it. See
-[where secrets live](security-model.md#where-secrets-live).
+The key is encrypted in the database. With the built-in agent, only the model
+gateway decrypts it, for each model call, and the agent, the sandbox and the
+model never see it. See [where secrets live](security-model.md#where-secrets-live).
+
+### Agent
+
+An Anthropic or OpenAI key also chooses the agent that runs jobs on it:
+
+| Agent | Keys | |
+| --- | --- | --- |
+| Built-in | Any | The default. Resumes after a crash. Writes a partial report if it runs out of budget. |
+| Claude Code | Anthropic | Doesn't resume after a crash. |
+| Codex | OpenAI | Doesn't resume after a crash. Token and spend limits can't stop it early. |
+
+Claude Code and Codex need a runner that [runs them](agent-subscriptions.md#the-agent-images).
+Upgrade the runner together with the control plane before choosing one.
+
+**These agents get the key itself.** The control plane seals it to the runner,
+which hands it to the agent's container for the run and never writes it to
+disk. The model has no tool that can read it, and repository commands run in
+a separate sandbox without it. A flaw in the CLI, or a compromised runner,
+could still expose it, and it works anywhere until you revoke it. Use a key
+made only for SecondShift, with a spend limit set at the provider.
+
+- **Limits.** The CLI reports its usage, and SecondShift prices it at list
+  price. Claude Code stops soon after a run reaches its token or spend limit.
+  Codex reports usage only when it finishes, so only its time and tool call
+  limits stop it early.
+- **Models.** SecondShift starts the CLI with the default model, and keeps
+  Claude Code's own small requests on it. The gateway can't check these calls
+  against **Allowed models**.
+- **Check** tries the key and the model directly. It doesn't start the CLI.
 
 ### Default and allowed models
 
@@ -48,7 +77,8 @@ other model. Leave it empty to allow any model the provider offers.
 
 Runs on an API key show their cost on the job page and in **Runs**, next to
 their tokens, and the Overview totals the week by job. Each run stops at its
-[token and spend limits](spend.md#run-limits), $2.00 by default.
+[token and spend limits](spend.md#run-limits), $2.00 by default. Codex is the
+[exception](#agent).
 SecondShift has no monthly budget, so set a spending limit with the provider
 too.
 

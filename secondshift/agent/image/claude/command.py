@@ -21,6 +21,7 @@ WORKER_PROMPT = (HERE / "worker_prompt.md").read_text()
 SERVER = "secondshift"
 BROKER_TOOL_PREFIX = f"mcp__{SERVER}__"
 BROKER_TOOLS = f"{BROKER_TOOL_PREFIX}*"
+MODEL_TIERS = ("HAIKU", "SONNET", "OPUS")
 
 
 def subagent_options(limit: int) -> list[str]:
@@ -37,6 +38,19 @@ def subagent_options(limit: int) -> list[str]:
     )
     private_file(outcomes.TMP / "settings.json", settings)
     return ["--agents", agents, "--settings", str(outcomes.TMP / "settings.json")]
+
+
+def model_access(config: AgentConfig) -> dict[str, str]:
+    """What the CLI signs in with: the run's API key, or its login."""
+    if not config.get("api_key"):
+        token = (outcomes.AUTH / AUTH_FILES["claude_code"]).read_text().strip()
+        return {"CLAUDE_CODE_OAUTH_TOKEN": token}
+    # Aliases and Claude Code's own small requests stay on the chosen model,
+    # since the key's owner may not allow others.
+    model = config["model"]
+    return {"ANTHROPIC_API_KEY": config["api_key"]} | {
+        f"ANTHROPIC_DEFAULT_{tier}_MODEL": model for tier in MODEL_TIERS
+    }
 
 
 def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
@@ -72,6 +86,10 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
             "--allowedTools",
             BROKER_TOOLS,
         ]
+    if config.get("spend_limit"):
+        # Replies name their output tokens only as they start. The stream has
+        # the final counts, which the spend limit needs.
+        argv.append("--include-partial-messages")
     argv += [
         "--max-turns",
         str(config["max_turns"]),
@@ -80,5 +98,4 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
         "--no-session-persistence",
         *outcomes.model_options(config),
     ]
-    token = (outcomes.AUTH / AUTH_FILES["claude_code"]).read_text().strip()
-    return argv, {"CLAUDE_CODE_OAUTH_TOKEN": token}
+    return argv, model_access(config)

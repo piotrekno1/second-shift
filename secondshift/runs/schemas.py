@@ -38,7 +38,7 @@ class RunSchema(Schema):
     summary: str
     plan_ready: bool
     commit_sha: str
-    # Who ran the agent: SecondShift's own loop, or a subscription CLI.
+    # Who ran the agent: SecondShift's own loop, or a CLI.
     agent_backend: AgentBackend
     # The model that ran the agent, and every model the run used.
     model: str | None

@@ -78,6 +78,8 @@ class ConnectionSchema(Schema):
     target: str
     allowed_models: list[str]
     default_model: str
+    # Model providers: the agent that runs jobs on the key.
+    agent: AgentBackend
     is_default: bool
     available_models: list[str]
     last_check: ConnectionCheckSchema | None
@@ -238,6 +240,9 @@ class ModelConnectionCreateSchema(Schema):
     base_url: str = Field(default="", max_length=2000)
     allowed_models: list[str] = Field(default_factory=list, max_length=100)
     default_model: str = Field(default="", max_length=200)
+    # Claude Code for Anthropic keys, Codex for OpenAI ones, or the built-in
+    # agent for any.
+    agent: AgentBackend = AgentBackend.PYDANTIC
     is_default: bool | None = None
 
 
@@ -247,6 +252,7 @@ class ModelConnectionUpdateSchema(Schema):
     base_url: str | None = Field(default=None, max_length=2000)
     allowed_models: list[str] | None = Field(default=None, max_length=100)
     default_model: str | None = Field(default=None, max_length=200)
+    agent: AgentBackend | None = None
     is_default: bool | None = None
 
 

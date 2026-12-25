@@ -1704,6 +1704,12 @@ export interface components {
       /** Text */
       text: string
     }
+    /**
+     * AgentBackend
+     * @description Who runs the agent: SecondShift's own loop, or Claude Code or Codex.
+     * @enum {string}
+     */
+    AgentBackend: 'pydantic' | 'claude_code' | 'codex'
     /** CapabilityNeedSchema */
     CapabilityNeedSchema: {
       /** Binding */
@@ -1773,6 +1779,7 @@ export interface components {
       allowed_models: string[]
       /** Default Model */
       default_model: string
+      agent: components['schemas']['AgentBackend']
       /** Is Default */
       is_default: boolean
       /** Available Models */
@@ -1905,15 +1912,11 @@ export interface components {
       input_usd_per_million: number | null
       /** Output Usd Per Million */
       output_usd_per_million: number | null
+      /** Enforced */
+      enforced: boolean
       /** Login */
       login: string
     }
-    /**
-     * AgentBackend
-     * @description Who runs the agent: SecondShift's own loop, or Claude Code or Codex.
-     * @enum {string}
-     */
-    AgentBackend: 'pydantic' | 'claude_code' | 'codex'
     /** AllowedRuleSchema */
     AllowedRuleSchema: {
       /**
@@ -3706,6 +3709,7 @@ export interface components {
       allowed_models?: string[]
       /** Default Model */
       default_model?: string
+      agent?: components['schemas']['AgentBackend']
       /** Is Default */
       is_default?: boolean | null
     }
@@ -3721,6 +3725,7 @@ export interface components {
       allowed_models?: string[] | null
       /** Default Model */
       default_model?: string | null
+      agent?: components['schemas']['AgentBackend'] | null
       /** Is Default */
       is_default?: boolean | null
     }

@@ -19,11 +19,17 @@ def local_agent_broker_url(gateway_url: str) -> str:
 class AgentBackend(StrEnum):
     """Who runs the agent: SecondShift's own loop, or Claude Code or Codex."""
 
-    # It does not say who pays. A plan's and a selection's `uses_login` do.
+    # It does not say who pays: Claude Code and Codex run on a login or an API
+    # key. A plan's and a selection's `uses_login` say which.
 
     PYDANTIC = "pydantic"
     CLAUDE_CODE = "claude_code"
     CODEX = "codex"
+
+    @property
+    def product(self) -> str:
+        """Its name for people. Empty for SecondShift's own agent."""
+        return {"claude_code": "Claude Code", "codex": "Codex"}.get(self, "")
 
     @property
     def runs_in_worker(self) -> bool:
@@ -34,6 +40,12 @@ class AgentBackend(StrEnum):
     @property
     def starts_subagents(self) -> bool:
         """Runs can start sub-agents when the job allows them."""
+        return self is not AgentBackend.CODEX
+
+    @property
+    def reports_usage_live(self) -> bool:
+        """Token and spend limits can stop a run partway. Codex reports what it
+        used only once it finishes."""
         return self is not AgentBackend.CODEX
 
     @property

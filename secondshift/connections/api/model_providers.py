@@ -88,6 +88,7 @@ def create_model_provider(
             endpoint_url=payload.base_url,
             allowed_models=payload.allowed_models,
             default_model=payload.default_model,
+            agent=payload.agent,
         )
     except ModelProviderError as error:
         raise HttpError(422, str(error)) from error
@@ -112,6 +113,7 @@ def update_model_provider(
             endpoint_url=payload.base_url,
             allowed_models=payload.allowed_models,
             default_model=payload.default_model,
+            agent=payload.agent,
         )
     except ModelProviderError as error:
         raise HttpError(422, str(error)) from error

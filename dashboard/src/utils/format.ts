@@ -389,7 +389,8 @@ export function runStats(run: RunStatSource, now = Date.now()): RunStat[] {
     })
   }
   const cap = run.max_spend_cents ?? null
-  if (agentUsage) {
+  // Runs on an API key have a spend limit. A login's runs never do.
+  if (agentUsage && cap === null) {
     stats.push({
       key: 'cost',
       text: 'No extra cost',

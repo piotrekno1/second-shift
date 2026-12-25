@@ -390,6 +390,26 @@ test('kindLabel and statusLabel use the same words on every page', () => {
   assert.equal(statusLabel('unconfigured'), 'Not connected')
 })
 
+test('runStats shows what an agent on an API key cost', () => {
+  const cost = (usd: number | null) =>
+    runStats({
+      started_at: null,
+      finished_at: null,
+      model_tokens: 123,
+      model_input_tokens: 120,
+      model_output_tokens: 3,
+      model_cost_usd: usd,
+      model_cost_partial: false,
+      model_requests: 0,
+      max_turns: null,
+      model_usage_source: 'agent',
+      max_spend_cents: 200,
+    }).find((stat) => stat.key === 'cost')?.text
+  assert.equal(cost(0.42), '$0.42 / $2.00')
+  // Still running: the cost is known once the agent finishes.
+  assert.equal(cost(null), undefined)
+})
+
 test('runStats distinguishes CLI-reported usage, zero and unavailable usage', () => {
   const base = {
     started_at: null,

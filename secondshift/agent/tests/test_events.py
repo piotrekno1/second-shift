@@ -521,3 +521,37 @@ def test_success_without_a_tool_list_is_not_trusted() -> None:
         {"type": "result", "result": "401 Unauthorized", "is_error": True}, outcome
     )
     assert agent.result(outcome, 1)["reason"] == "reconnect_required"
+
+
+def test_streamed_counts_replace_what_a_reply_started_with() -> None:
+    outcome = outcomes.Outcome()
+
+    def stream(event: dict[str, Any], parent: str | None = None) -> None:
+        claude_events.read(
+            {"type": "stream_event", "parent_tool_use_id": parent, "event": event},
+            outcome,
+        )
+
+    def reply(message_id: str, parent: str | None = None) -> None:
+        stream({"type": "message_start", "message": {"id": message_id}}, parent)
+        usage = {"input_tokens": 100, "output_tokens": 1}
+        claude_events.read(
+            {
+                "type": "assistant",
+                "parent_tool_use_id": parent,
+                "message": {"id": message_id, "usage": usage},
+            },
+            outcome,
+        )
+
+    # A sub-agent's reply starts before the agent's own one ends.
+    reply("main")
+    reply("worker", "toolu_1")
+    stream({"type": "message_delta", "usage": {"output_tokens": 900}})
+    stream({"type": "message_delta", "usage": {"output_tokens": 50}}, "toolu_1")
+    # Counts for a reply that never arrived are not a turn.
+    stream({"type": "message_start", "message": {"id": "lost"}})
+    stream({"type": "message_delta", "usage": {"output_tokens": 7}})
+
+    assert outcome.usage == {"input_tokens": 200, "output_tokens": 950}
+    assert len(outcome.replies) == 2

@@ -582,6 +582,22 @@ def save_agent_progress(run_id: int, message: str, metadata: dict[str, Any]) -> 
         RunEvent.objects.create(run_id=run_id, message=message, metadata=metadata)
 
 
+def agent_usage(run_id: int) -> dict[str, int]:
+    """The last token counts the run's CLI reported, if any."""
+    event = (
+        RunEvent.objects.filter(
+            run_id=run_id,
+            metadata__backend__in=[
+                backend for backend in AgentBackend if not backend.runs_in_worker
+            ],
+            metadata__has_key="usage",
+        )
+        .order_by("-pk")
+        .first()
+    )
+    return (event.metadata.get("usage") or {}) if event else {}
+
+
 def has_scheduled_skip(job: Job, slot: str) -> bool:
     """Whether a run of this job already recorded an overlap skip for the slot."""
     return RunEvent.objects.filter(

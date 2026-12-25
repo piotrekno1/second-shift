@@ -9,6 +9,7 @@ from django.utils import timezone
 from encrypted_model_fields.fields import EncryptedTextField
 
 from secondshift.github.app import AppCredentials
+from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.workspaces.models import Workspace
 
 # Where a connection's metadata keeps its latest check. See checks.py.
@@ -70,6 +71,9 @@ class Connection(models.Model):
     # Model providers only. Runs may call just these models. Empty allows any.
     allowed_models = models.JSONField(default=list, blank=True)
     default_model = models.CharField(max_length=200, blank=True)
+    # Model providers only: Claude Code or Codex, billed to this key. Empty for
+    # SecondShift's built-in agent.
+    agent = models.CharField(max_length=24, blank=True, default="")
     auth_strategy = models.CharField(
         max_length=24,
         choices=AuthStrategy.choices,
@@ -109,6 +113,11 @@ class Connection(models.Model):
     def __str__(self) -> str:
         binding = f" [{self.binding_key}]" if self.binding_key else ""
         return f"{self.get_provider_display()}: {self.display_name}{binding}"
+
+    @property
+    def agent_backend(self) -> AgentBackend:
+        """The agent that runs jobs on this model provider."""
+        return AgentBackend(self.agent or AgentBackend.PYDANTIC)
 
     @property
     def tool_definitions(self) -> dict[str, Any]:

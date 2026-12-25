@@ -9,6 +9,12 @@ also hold the notes for alphas, betas and release candidates.
 
 ### New
 
+- Run jobs with Claude Code on an Anthropic API key, or Codex on an OpenAI one,
+  without a subscription. Choose the **Agent** when you add or edit the key on
+  **Models**. Runs show their cost. These agents get the key itself for the
+  run, so use a separate key with a spend limit set at the provider. Codex
+  reports usage only when it finishes, so token and spend limits can't stop it
+  early. Upgrade the runner together with the control plane.
 - Start jobs from GitHub App pull request events. The run gets the pull
   request's title, description, diff and changed files. Configure the App
   webhook and name the trigger in the job. Upgrade the runner together with
