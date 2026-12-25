@@ -66,6 +66,9 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
         "--verbose",
         "--output-format",
         "stream-json",
+        # Replies name their output tokens only as they start. The stream has
+        # the final counts, which the token and spend limits need.
+        "--include-partial-messages",
         "--tools",
         AGENT_TOOLS[0] if subagents else "",
         "--strict-mcp-config",
@@ -86,10 +89,6 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
             "--allowedTools",
             BROKER_TOOLS,
         ]
-    if config.get("spend_limit"):
-        # Replies name their output tokens only as they start. The stream has
-        # the final counts, which the spend limit needs.
-        argv.append("--include-partial-messages")
     argv += [
         "--max-turns",
         str(config["max_turns"]),

@@ -141,9 +141,11 @@ sandbox. Calls to other services go through the control plane, which checks
 each one against the frozen plan.
 
 Each credential is decrypted only where it's used. The gateway decrypts model
-keys, and the control plane decrypts MCP and API credentials for each call. A
-subscription login goes to the runner sealed with the runner's key, and only
-its own agent container gets it. None ever appears in repository
+keys for the built-in agent, and the control plane decrypts MCP and API
+credentials for each call. Claude Code and Codex hold what they sign in with.
+The worker seals the subscription login or API key with the runner's key, and
+only the run's agent container gets it. So for these runs you also trust the
+runner's host with a usable key. None ever appears in repository
 configuration, workflow arguments, plans or sandboxes. The sandbox and these
 checks are the boundary. Shell allowlists are not.
 

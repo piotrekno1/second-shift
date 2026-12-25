@@ -46,6 +46,7 @@ def job_spend_ceiling(
             CeilingKind.SUBSCRIPTION,
             execution.connection.default_model,
             budget,
+            enforced=execution.backend.reports_usage_live,
             login=execution.connection.display_name,
         )
     return None

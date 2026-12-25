@@ -75,6 +75,12 @@ Check these after you upgrade:
 
 ### Fixed
 
+- Claude Code runs now stop at their token limit on time. Before, long replies
+  were counted only once the run finished, so a run could go well past it.
+  Upgrade the runner to get this.
+  ([#724](https://github.com/piotrekno1/second-shift/pull/724))
+- With several runners, a Claude Code or Codex run no longer goes to one that
+  can't run it. ([#724](https://github.com/piotrekno1/second-shift/pull/724))
 - A Claude Code run whose agent cannot reach its tools now fails and says so.
   Before, the agent carried on without them and the run could be marked as
   succeeded. Upgrade the runner to get this.

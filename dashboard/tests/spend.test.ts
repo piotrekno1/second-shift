@@ -83,6 +83,11 @@ test('unpriced and subscription runs are labelled, never $0', () => {
     ceilingSentence(subscription),
     'It uses the Team plan subscription, at no extra cost.',
   )
+  assert.match(
+    ceilingText({ ...subscription, enforced: false }).detail,
+    /token limit can’t stop a run early/,
+  )
+  assert.match(spendLimitNote({ ...subscription, enforced: false }), /^Does not apply/)
   assert.equal(
     spendLimitNote(subscription),
     'Does not apply: this job runs on the Team plan subscription.',

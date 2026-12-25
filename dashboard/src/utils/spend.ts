@@ -29,7 +29,7 @@ export function ceilingText(ceiling: SpendCeiling): CeilingText {
   if (ceiling.kind === 'subscription')
     return {
       text: 'No extra cost',
-      detail: `Runs use ${loginName(ceiling)}'s allowance, so the spend limit does not apply. The ${tokens} limit stops a run.`,
+      detail: `Runs use ${loginName(ceiling)}'s allowance, so the spend limit does not apply. ${ceiling.enforced ? `The ${tokens} limit stops a run.` : 'Codex reports usage only when it finishes, so the token limit can’t stop a run early.'}`,
       source: ceiling.login ? `Uses ${ceiling.login}` : 'Uses a subscription',
     }
   if (!ceiling.enforced)
@@ -83,7 +83,7 @@ export function modelPriceLine(ceiling: SpendCeiling): string {
 
 /** Why a limit does not apply to a job's runs, or '' when it does. */
 export function spendLimitNote(ceiling: SpendCeiling | null | undefined): string {
-  if (ceiling && !ceiling.enforced)
+  if (ceiling && ceiling.kind !== 'subscription' && !ceiling.enforced)
     return 'Codex reports usage too late for this to stop a run early.'
   if (ceiling?.kind !== 'subscription') return ''
   return `Does not apply: this job runs on ${loginName(ceiling)}.`

@@ -223,9 +223,7 @@ def test_a_key_run_gives_the_cli_its_key_and_reads_no_login(
         "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-sonnet-5-5",
     }
     assert "sk-secret" not in str(argv)
-    # The spend limit needs each reply's final counts as they stream.
-    assert "--include-partial-messages" not in argv
-    argv, _ = claude.start(config | {"spend_limit": PRICES})
+    # The token and spend limits need each reply's final counts as they stream.
     assert "--include-partial-messages" in argv
 
     argv, env = codex.start(config)
