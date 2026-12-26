@@ -87,6 +87,9 @@ class TriggerRequest(RunRequest):
     name: str = ""
     # Whether it makes a run about the same subject pointless, so that run stops.
     replaces_run: bool = False
+    # Whether it waits when the trigger is at its hourly cap. For a sender that
+    # would not send a refused request again.
+    waits_at_cap: bool = False
 
     def describe(self, text: str) -> str:
         return f"{self.name}: {text}" if self.name else text
@@ -323,8 +326,10 @@ def stop_replaced_run(run: Run) -> None:
 
 
 @transaction.atomic
-def queue_request(trigger: JobTrigger, request: TriggerRequest) -> Received:
-    """Keep the request until the job is free. See waiting.start_waiting_requests."""
+def queue_request(
+    trigger: JobTrigger, request: TriggerRequest, until: str = "the job is free"
+) -> Received:
+    """Keep the request until it may start. See waiting.start_waiting_requests."""
     lock_job(trigger.job)
     active = active_run_about(trigger.job, request.subject)
     waiting = waiting_request(trigger, request.subject)
@@ -338,16 +343,27 @@ def queue_request(trigger: JobTrigger, request: TriggerRequest) -> Received:
         return refuse(trigger, 409, request.describe(reason))
     if active and request.replaces_run:
         stop_replaced_run(active)
-    reason = request.describe("Waiting until the job is free.")
+    reason = request.describe(f"Waiting until {until}.")
     add_waiting_request(trigger, reason, request)
     return Received(202, reason)
 
 
-def replaces_earlier(trigger: JobTrigger, request: TriggerRequest) -> bool:
-    """Whether the request takes the place of a waiting one or of a run."""
-    if waiting_request(trigger, request.subject):
-        return True
-    return request.replaces_run and bool(active_run_about(trigger.job, request.subject))
+@transaction.atomic
+def drop_outdated_request(trigger: JobTrigger, request: TriggerRequest) -> None:
+    """Take an older waiting request about the same thing out of the queue.
+
+    A pull request can go back to a commit that already has its review. The
+    commit that waits is then no longer the one to review. It stays unless this
+    request is surely newer, so a repeated event never drops a wanted review.
+    """
+    lock_job(trigger.job)
+    waiting = waiting_request(trigger, request.subject)
+    if waiting is None or not request.occurred_at or not waiting.occurred_at:
+        return
+    if request.occurred_at <= waiting.occurred_at:
+        return
+    reason = request.describe("Replaced by a commit that was already reviewed.")
+    settle(waiting, TriggerEvent.Outcome.SUPERSEDED, reason)
 
 
 def start(
@@ -368,11 +384,15 @@ def start(
         admit_in_turn()
         run = start_run(job, run_source(trigger), request, admit=admit_in_turn)
     except RepeatedEvent as error:
+        if request.replaces_run:
+            drop_outdated_request(trigger, request)
         return ignore(trigger, str(error))
     except HourlyLimitReached as error:
-        # Refusing would leave outdated work to run instead.
-        if replaces_earlier(trigger, request):
-            return queue_request(trigger, request)
+        # Refusing a newer request would leave the outdated one to run instead.
+        if request.waits_at_cap or waiting_request(trigger, request.subject):
+            return queue_request(
+                trigger, request, until="the hourly cap allows another run"
+            )
         return refuse(trigger, 429, str(error))
     except (RunInProgress, RequestsWaiting):
         return queue_request(trigger, request)

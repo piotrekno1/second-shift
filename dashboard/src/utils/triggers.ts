@@ -2,17 +2,25 @@ import type { JobTrigger, RunStart, TriggerEvent, TriggerKind } from '../types'
 
 export const TRIGGER_DISPLAY: Record<
   TriggerKind,
-  { title: string; usesJobSecret: boolean; description: string; requestRule?: string }
+  {
+    title: string
+    usesJobSecret: boolean
+    description: string
+    overCap: string
+    requestRule?: string
+  }
 > = {
   webhook: {
     title: 'Webhook',
     usesJobSecret: true,
     description: 'A request with the secret starts a run.',
+    overCap: 'Requests over the limit are refused.',
   },
   github_pull_request: {
     title: 'GitHub pull requests',
     usesJobSecret: false,
     description: 'Events arrive through the GitHub App.',
+    overCap: 'Pull requests over the limit wait until there is room.',
     requestRule:
       'Starts a review when a pull request in this repository is opened, reopened, marked ready, or updated on the followed branch.',
   },

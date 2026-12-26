@@ -406,9 +406,63 @@ def test_a_newer_revision_replaces_the_waiting_one_at_the_hourly_cap(
     JobTrigger.objects.update(max_runs_per_hour=1)
 
     assert send(client, revision(event, 8, "2", 2)).status_code == 202
-    assert send(client, revision(event, 9, "3", 3)).status_code == 429
     waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
     assert waiting.repeat_key == f"pull/8@{'2' * 40}"
+
+
+def test_a_pull_request_at_the_hourly_cap_waits_and_is_reviewed_later(
+    client: Client,
+    review_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    handed_off: None,
+) -> None:
+    JobTrigger.objects.update(max_runs_per_hour=1)
+    send(client, event)
+    finish_all()
+
+    # The job is free, so only the cap holds this one back.
+    response = send(client, revision(event, 8, "1"))
+    assert response.status_code == 202
+    assert response.json()["run_ids"] == []
+    waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
+    assert waiting.reason == (
+        "Pull request #8: Waiting until the hourly cap allows another run."
+    )
+    assert start_waiting_requests() == 0
+
+    Run.objects.update(created_at=timezone.now() - timedelta(hours=2))
+    assert start_waiting_requests() == 1
+    assert active_keys() == [f"pull/8@{'1' * 40}"]
+
+
+def test_going_back_to_a_reviewed_commit_drops_the_waiting_one(
+    client: Client,
+    review_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    handed_off: None,
+) -> None:
+    JobTrigger.objects.update(max_runs_per_hour=1)
+    reviewed = revision(event, 7, "1", 1)
+    send(client, reviewed)
+    finish_all()
+    send(client, revision(event, 7, "2", 2))
+
+    # GitHub sends the first event again, or one from the same second. The newer
+    # commit still waits.
+    assert send(client, reviewed).status_code == 200
+    assert send(client, revision(event, 7, "1", 2)).status_code == 200
+    waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
+    assert waiting.repeat_key == f"pull/7@{'2' * 40}"
+
+    # A force-push goes back to the reviewed commit.
+    assert send(client, revision(event, 7, "1", 3)).status_code == 200
+    waiting.refresh_from_db()
+    assert waiting.outcome == TriggerEvent.Outcome.SUPERSEDED
+    JobTrigger.objects.update(max_runs_per_hour=None)
+    assert start_waiting_requests() == 0
+    assert Run.objects.count() == 1
 
 
 @pytest.mark.parametrize("action", ["closed", "converted_to_draft"])

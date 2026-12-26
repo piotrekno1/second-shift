@@ -258,8 +258,8 @@ defineExpose({ load })
             capParsed(trigger).problem
           }}</small>
           <small v-else
-            >{{ capSource(trigger) }} Maximum {{ trigger.max_runs_per_hour }}. Requests over the
-            limit are refused.</small
+            >{{ capSource(trigger) }} Maximum {{ trigger.max_runs_per_hour }}.
+            {{ display.overCap }}</small
           >
         </form>
       </div>
