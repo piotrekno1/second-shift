@@ -142,12 +142,18 @@ class Fields:
 
     def __init__(self, data: bytes) -> None:
         self.data = data
+        self.position = 0
+
+    @property
+    def left(self) -> int:
+        return len(self.data) - self.position
 
     def take(self, size: int) -> bytes:
-        if size > len(self.data):
+        if size > self.left:
             raise Denied(400, "tls")
-        taken, self.data = self.data[:size], self.data[size:]
-        return taken
+        start = self.position
+        self.position += size
+        return self.data[start : self.position]
 
     def number(self, size: int) -> int:
         return int.from_bytes(self.take(size))
@@ -166,14 +172,14 @@ def server_name(hello: bytes) -> str:
     fields.field(1)  # Compression methods.
     extensions = Fields(fields.field(2))
     names: list[bytes] = []
-    while extensions.data:
+    while extensions.left:
         kind, body = extensions.number(2), extensions.field(2)
         if kind == TLS_ENCRYPTED_HELLO:
             raise Denied(403, "encrypted_hello")
         if kind != TLS_SERVER_NAME:
             continue
         entries = Fields(Fields(body).field(2))
-        while entries.data:
+        while entries.left:
             if entries.number(1) != TLS_HOST_NAME:
                 raise Denied(400, "tls")
             names.append(entries.field(2))
@@ -450,6 +456,16 @@ def allowed_hosts(names: Sequence[str]) -> frozenset[str]:
     return frozenset(name.lower().rstrip(".") for name in names) or ALLOWED_HOSTS
 
 
+def host_name(value: str) -> str:
+    """An --allow-host value. TLS clients never name an address, so allowing one
+    would only refuse every connection to it."""
+    try:
+        ipaddress.ip_address(value.strip("[]"))
+    except ValueError:
+        return value
+    raise argparse.ArgumentTypeError(f"{value} is an address. Use its host name.")
+
+
 def idle_limit(names: Sequence[str]) -> float:
     """Package hosts get the short limit. The agents' providers stream slowly."""
     return SETUP_IDLE_SECONDS if names else IDLE_SECONDS
@@ -473,6 +489,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument(
         "--allow-host",
+        type=host_name,
         action="append",
         default=[],
         help="Another host to allow in place of the agents' providers, such as "
