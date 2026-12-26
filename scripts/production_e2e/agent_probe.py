@@ -3,6 +3,7 @@
 import json
 import os
 import socket
+import ssl
 import sys
 import urllib.parse
 import urllib.request
@@ -42,6 +43,19 @@ def connect_status(proxy: str, host: str) -> int:
         return int(sock.recv(1024).split(b" ", 2)[1])
 
 
+def tls_refusal(proxy: str, host: str, name: str) -> str:
+    """Why TLS for name fails in a tunnel to host. Empty when it works."""
+    address = urllib.parse.urlsplit(proxy)
+    with socket.create_connection((address.hostname, address.port), timeout=20) as sock:
+        sock.sendall(f"CONNECT {host}:443 HTTP/1.1\r\n\r\n".encode())
+        assert b" 200 " in sock.recv(1024)
+        try:
+            ssl.create_default_context().wrap_socket(sock, server_hostname=name).close()
+        except ssl.SSLError as error:
+            return error.reason or "unknown"
+    return ""
+
+
 def check_egress() -> None:
     """The agent leaves only through the proxy, and only to its providers."""
     try:
@@ -53,6 +67,10 @@ def check_egress() -> None:
     proxy = os.environ["HTTPS_PROXY"]
     assert connect_status(proxy, "api.anthropic.com") == 200
     assert connect_status(proxy, "example.com") == 403
+    # Another site on an allowed host's CDN.
+    assert tls_refusal(proxy, "chatgpt.com", "chatgpt.com") == ""
+    refusal = tls_refusal(proxy, "chatgpt.com", "www.cloudflare.com")
+    assert "UNRECOGNIZED_NAME" in refusal, refusal
 
 
 def check_no_control_plane(broker_url: str) -> None:

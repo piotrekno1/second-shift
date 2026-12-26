@@ -114,7 +114,8 @@ offline.
   [production guide](production-deployment.md#setup-commands).
 - The proxy allows `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org`
   and `registry.yarnpkg.com`. Add a private index with another
-  `--allow-host=<host>` in the proxy's command.
+  `--allow-host=<host>` in the proxy's command. Use its host name, not an IP
+  address. The proxy refuses a connection that asks for any other name.
 - The proxy closes a connection that sends nothing for 60 seconds. A stalled
   download then fails fast and the package manager retries it, instead of
   using up the setup time limit. Change it with `--idle-seconds=<seconds>`.

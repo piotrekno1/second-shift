@@ -52,6 +52,9 @@ A run can use three things. Nothing else is reachable from it.
    result or model output has entered the run yet, so no model can be steered
    while the network is open. The agent's first command closes setup for good.
    A registry also accepts uploads, so setup could publish repository content.
+   The proxy checks the host name a connection asks for but can't see the
+   request inside, and the CDN in front of PyPI can answer for other sites
+   there. So setup could send that content to one of them too.
    That is content anyone who can merge can already read.
 2. **The model.** The built-in agent reaches the model provider only through
    the gateway. A run authenticates with its own token, which only works while
@@ -346,9 +349,11 @@ requests and issues use short-lived tokens.
   on an internal network with no route out. It reaches the gateway, and the
   internet only through the egress proxy. The proxy opens HTTPS tunnels only
   to `api.anthropic.com`, `api.openai.com`, `chatgpt.com` and
-  `auth.openai.com`, and only to public addresses. A prompt injection could still send data to the
-  provider in a model request. The CLI's own shell, file and web tools are
-  switched off, and the container holds only its login or key and a run token.
+  `auth.openai.com`, and only to public addresses. The TLS connection inside
+  must ask for the same host, so a tunnel can't reach another site on the same
+  CDN. The proxy decrypts nothing, so it can't see the request itself. A
+  prompt injection could still send data to the provider in a model request.
+  The CLI's own shell, file and web tools are switched off, and the container holds only its login or key and a run token.
   Protect the runner's `agent-auth` directory and its backups as secrets.
 - **The credential sets the reach.** For custom MCP servers and HTTP APIs,
   SecondShift cannot narrow what the credential itself can access. Use the
