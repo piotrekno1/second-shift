@@ -17,6 +17,7 @@ import ToolName from '../components/ToolName.vue'
 import ToolPicker from '../components/ToolPicker.vue'
 import ToolRulesEditor from '../components/ToolRulesEditor.vue'
 import StatusPill from '../components/StatusPill.vue'
+import type { ToolRules } from '../types'
 import GallerySample from './gallery/GallerySample.vue'
 import {
   accountWithoutApp,
@@ -62,6 +63,7 @@ const role = ref('member')
 const ownRole = ref('owner')
 const dismissed = ref(false)
 const pickedOperations = ref(['listCharges'])
+const toolRules = ref<ToolRules>({ post_message: { channel: { type: 'fixed', value: '#ops' } } })
 const allRuns = Object.values(runs)
 </script>
 
@@ -514,12 +516,17 @@ const allRuns = Object.values(runs)
       <h2>ToolName</h2>
       <GallerySample
         title="In the access review"
-        note="A tool that may change data, one that only reads, and a long name with nowhere to break."
+        note="A tool that may change data, with a restriction, one that only reads, and a long name with nowhere to break."
       >
         <ul class="capability-tools">
           <li v-for="tool in requestedTools" :key="tool.name">
             <ToolName :name="tool.name" :may-change-data="tool.mayChangeData" />
-            <ToolRulesEditor :tool="tool.name" :input="tool.input" :rules="{}" editable />
+            <ToolRulesEditor
+              :tool="tool.name"
+              :input="tool.input"
+              v-model:rules="toolRules"
+              editable
+            />
           </li>
         </ul>
       </GallerySample>
