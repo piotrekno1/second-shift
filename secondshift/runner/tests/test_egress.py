@@ -189,6 +189,27 @@ def test_a_proxy_from_another_image_is_replaced(local: Any, docker: Any) -> None
     assert "create" in [call[0] for call in fake.calls]
 
 
+def test_a_proxy_running_an_older_program_is_replaced(
+    local: Any, docker: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    command = egress.local_proxy_command("host.docker.internal", 8001)
+    older = tmp_path / "older.py"
+    older.write_text("# The proxy before an upgrade.")
+    with monkeypatch.context() as patch:
+        patch.setattr(egress, "PROXY_FILE", older)
+        config = egress.config_hash(command)
+    fake = docker(
+        {
+            "network inspect": (0, "true\n"),
+            "container inspect --format {{.State": (0, f"true {config}\n"),
+            "container inspect --format {{json": (0, networks("172.24.0.2")),
+        }
+    )
+    prepare_egress()
+    assert ("rm", "--force", PROXY) in fake.calls
+    assert "create" in [call[0] for call in fake.calls]
+
+
 def test_one_machine_refuses_an_existing_network_with_a_way_out(
     local: Any, docker: Any
 ) -> None:

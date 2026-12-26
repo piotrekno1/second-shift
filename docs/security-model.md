@@ -350,9 +350,11 @@ requests and issues use short-lived tokens.
   internet only through the egress proxy. The proxy opens HTTPS tunnels only
   to `api.anthropic.com`, `api.openai.com`, `chatgpt.com` and
   `auth.openai.com`, and only to public addresses. The TLS connection inside
-  must ask for the same host, so a tunnel can't reach another site on the same
-  CDN. The proxy decrypts nothing, so it can't see the request itself. A
-  prompt injection could still send data to the provider in a model request.
+  must ask for the same host, so a tunnel can't be opened to one site and used
+  to connect to another. The proxy decrypts nothing, so it can't see which site
+  the request itself names. Refusing a request for another site on the same CDN
+  is up to the provider. A prompt injection could still send data to the
+  provider in a model request.
   The CLI's own shell, file and web tools are switched off, and the container holds only its login or key and a run token.
   Protect the runner's `agent-auth` directory and its backups as secrets.
 - **The credential sets the reach.** For custom MCP servers and HTTP APIs,

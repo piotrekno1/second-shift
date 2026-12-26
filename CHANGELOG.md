@@ -136,6 +136,10 @@ Check these after you upgrade:
   ([#723](https://github.com/piotrekno1/second-shift/pull/723))
 - On a phone, **Deny** no longer covers the approval status in the access review.
   ([#731](https://github.com/piotrekno1/second-shift/pull/731))
+- A connection through the agent or setup proxy can no longer ask for a different
+  site than the allowed host it was opened to. If you allow a private package
+  index by IP address, switch both its URL and `--allow-host` to its host name
+  before you upgrade. ([#732](https://github.com/piotrekno1/second-shift/pull/732))
 
 ## 0.2.0
 
