@@ -313,8 +313,8 @@ redirects and bound the response size.
 The control plane and the runner have separate migration graphs and databases.
 Migrations are generated, never written by hand. A data migration calls a
 versioned helper in the app's `migration_helpers.py`, since it runs with
-historical models. Before a release, the migrations added since the last one
-are squashed into one per app.
+historical models. A migration in any release, prereleases included, is final,
+because people have already applied it. Change the schema with a new one.
 
 0.1.0 squashed the whole beta history into `0001_release_0_1_0` per app.
 `connections` has a second one, because it and `workspaces` refer to each

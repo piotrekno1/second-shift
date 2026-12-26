@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.contrib import admin
-from django.http import FileResponse, Http404, HttpRequest
+from django.http import FileResponse, Http404, HttpRequest, JsonResponse
 from django.urls import include, path
 from health_check.views import HealthCheckView
 
@@ -25,6 +25,11 @@ def spa(request: HttpRequest, path: str = "") -> FileResponse:
     return FileResponse(index.open("rb"), content_type="text/html")
 
 
+def unknown_api(request: HttpRequest, path: str) -> JsonResponse:
+    """Without this, the dashboard page would answer 200 to API clients."""
+    return JsonResponse({"detail": "Not found."}, status=404)
+
+
 urlpatterns = [
     path("github/connect/", github_start),
     path("github/callback/", github_callback, name="github-callback"),
@@ -35,6 +40,7 @@ urlpatterns = [
     path("sign-in/<str:token>/", sign_in, name="sign-in"),
     path("invite/<str:token>/", open_invite, name="invite"),
     path("api/", api.urls),
+    path("api/<path:path>", unknown_api),
     path("mcp", mcp_api.urls),
     path(
         "-/health/",
