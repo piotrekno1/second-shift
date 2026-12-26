@@ -1101,6 +1101,10 @@ body .account-menu {
      minimum width from shrinking to a single letter. */
   overflow-wrap: break-word;
 }
+/* A long name with nowhere to break wraps instead of covering Restrict. */
+.capability-tool > code {
+  min-width: 0;
+}
 /* The editor's parts join the tool's row: the link beside the name, its
    restrictions and form below it. */
 .capability-tools .tool-rules {

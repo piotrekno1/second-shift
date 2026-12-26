@@ -124,3 +124,14 @@ export const statuses = [
   'warning',
   'expired',
 ]
+
+const toolInput = { properties: { channel: { type: 'string' } }, required: ['channel'] }
+export const requestedTools = [
+  { name: 'post_message', mayChangeData: true, input: toolInput },
+  { name: 'search_messages', mayChangeData: false, input: toolInput },
+  {
+    name: 'createCustomerNotificationSubscriptionPreference',
+    mayChangeData: true,
+    input: toolInput,
+  },
+]

@@ -13,7 +13,9 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import RowMenu from '../components/RowMenu.vue'
 import RunRow from '../components/RunRow.vue'
+import ToolName from '../components/ToolName.vue'
 import ToolPicker from '../components/ToolPicker.vue'
+import ToolRulesEditor from '../components/ToolRulesEditor.vue'
 import StatusPill from '../components/StatusPill.vue'
 import GallerySample from './gallery/GallerySample.vue'
 import {
@@ -33,7 +35,7 @@ import {
   unmetNeeds,
   services,
 } from './gallery/connections'
-import { dangerItems, menuItems, runs, statuses } from './gallery/samples'
+import { dangerItems, menuItems, requestedTools, runs, statuses } from './gallery/samples'
 
 // The shared components in every state they show, with sample data. Development builds only.
 // Check here before writing new list, empty-state or notice markup.
@@ -46,6 +48,7 @@ const sections = [
   { id: 'page-notice', label: 'PageNotice' },
   { id: 'row-menu', label: 'RowMenu' },
   { id: 'status', label: 'Status' },
+  { id: 'tool-name', label: 'ToolName' },
 ]
 const here = (id: string): { path: string; hash: string } => ({
   path: '/dev/components',
@@ -504,6 +507,21 @@ const allRuns = Object.values(runs)
           <StatusPill v-for="status in statuses" :key="status" :status="status" />
           <StatusPill status="failed" label="Failing" />
         </div>
+      </GallerySample>
+    </section>
+
+    <section :id="sections[8].id" class="gallery-section">
+      <h2>ToolName</h2>
+      <GallerySample
+        title="In the access review"
+        note="A tool that may change data, one that only reads, and a long name with nowhere to break."
+      >
+        <ul class="capability-tools">
+          <li v-for="tool in requestedTools" :key="tool.name">
+            <ToolName :name="tool.name" :may-change-data="tool.mayChangeData" />
+            <ToolRulesEditor :tool="tool.name" :input="tool.input" :rules="{}" editable />
+          </li>
+        </ul>
       </GallerySample>
     </section>
   </div>

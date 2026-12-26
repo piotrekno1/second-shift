@@ -10,6 +10,7 @@ import Select from 'primevue/select'
 import AppIcon from './AppIcon.vue'
 import DocsLink from './DocsLink.vue'
 import StatusPill from './StatusPill.vue'
+import ToolName from './ToolName.vue'
 import ToolRulesEditor from './ToolRulesEditor.vue'
 import { errorMessage } from '../services/api'
 import { useReviewGrant } from '../queries/jobs'
@@ -20,7 +21,7 @@ import { Action } from '../utils/permissions'
 import { approvalPending, connectionSetupQuery } from '../utils/readiness'
 import { writingTools } from '../utils/connectionRow'
 import { sameRules } from '../utils/toolRules'
-import { accessLabel, kindLabel, nameParts, withArticle } from '../utils/format'
+import { accessLabel, kindLabel, withArticle } from '../utils/format'
 
 const props = withDefaults(
   defineProps<{
@@ -212,15 +213,7 @@ async function reviewCapability(
       <div class="capability-detail">
         <ul v-if="capability.requested_tools.length" class="capability-tools">
           <li v-for="tool in capability.requested_tools" :key="tool">
-            <span class="capability-tool">
-              <code
-                ><template v-for="(part, index) in nameParts(tool)" :key="index"
-                  >{{ part }}<wbr /></template
-              ></code>
-              <span v-if="mayChangeData(capability, tool)" class="mcp-flag"
-                ><AppIcon name="alert-outline" />May change data</span
-              >
-            </span>
+            <ToolName :name="tool" :may-change-data="mayChangeData(capability, tool)" />
             <ToolRulesEditor
               v-if="
                 capability.tool_inputs?.[tool] &&
