@@ -162,14 +162,26 @@ validation. It does not silently replace a working job definition.
 
 ## Receive pull request events
 
-This needs the GitHub App. Repositories connected with a personal access token
-cannot start jobs from pull request events. You can
-[move them to the App](#use-a-personal-access-token).
+Jobs with a [GitHub pull request trigger](repository-configuration.md#github-pull-request-triggers)
+start in one of two ways:
+
+- **By webhook**, within seconds. This needs the GitHub App and a public HTTPS
+  address.
+- **By checking GitHub**, every 300 seconds. SecondShift does this for a personal
+  access token, and for an App without a webhook, such as on `localhost`. There is
+  nothing to set up. The token or App needs **Pull requests: Read-only**. Change the
+  interval with `SECONDSHIFT_REPOSITORY_SYNC_INTERVAL_SECONDS`. `0` turns this off
+  too.
+
+The job page says which one applies, and why GitHub could not be read if a check
+fails.
+
+### Set up the webhook
 
 An App [created from the dashboard](#create-the-app) on a public HTTPS address
 is ready. Only step 3 is left. One created on `localhost` has no webhook, and a
 webhook secret in the environment does not add one.
-[Replace the App](#replace-the-app) instead. For an App you registered by hand:
+[Replace the App](#replace-the-app) to get one. For an App you registered by hand:
 
 1. In the GitHub App settings, grant **Pull requests: Read-only** (or keep
    **Read and write** for drafts or [comments](#pull-request-comments)). Subscribe to **Pull request**
@@ -326,8 +338,8 @@ the token on **Connections**.
 
 A token works differently from the App:
 
-- [GitHub pull request triggers](#receive-pull-request-events) do not work with a
-  token.
+- [GitHub pull request triggers](#receive-pull-request-events) check GitHub every few
+  minutes instead of getting events, so reviews start later.
 - One token does everything it was given. SecondShift cannot narrow it per
   step, so a token that can write is also the one used to read.
 - Pushes, draft pull requests and issues appear as the token's owner, and GitHub does

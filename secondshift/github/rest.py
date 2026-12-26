@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 
 from secondshift.config.constants import GITHUB_BASE_URL
-from secondshift.github.errors import GitHubError
+from secondshift.github.errors import GitHubError, GitHubRateLimited
 
 GITHUB_API_URL = "https://api.github.com"
 GITHUB_OAUTH_URL = f"{GITHUB_BASE_URL}/login/oauth"
@@ -17,6 +17,7 @@ GITHUB_API_VERSION = "2022-11-28"
 PAGE_SIZE = 100
 MAX_PAGES = 100
 TIMEOUT_SECONDS = 30
+RATE_LIMITED = "GitHub's rate limit was reached. SecondShift tries again later."
 
 
 def headers(token: str = "") -> dict[str, str]:
@@ -40,11 +41,21 @@ def send(method: str, url: str, token: str = "", **kwargs: Any) -> httpx.Respons
         raise GitHubError("GitHub could not be reached.") from error
 
 
+def rate_limited(response: httpx.Response) -> bool:
+    return response.status_code == 429 or (
+        response.status_code == 403 and "rate limit" in reason(response).lower()
+    )
+
+
 def request_payload(method: str, url: str, token: str = "", **kwargs: Any) -> object:
     try:
         response = send(method, url, token, **kwargs)
+        if rate_limited(response):
+            raise GitHubRateLimited(RATE_LIMITED)
         response.raise_for_status()
         return response.json()
+    except GitHubRateLimited:
+        raise
     except (httpx.HTTPError, ValueError, GitHubError) as error:
         raise GitHubError(
             "GitHub access failed. Check the installation and permissions."

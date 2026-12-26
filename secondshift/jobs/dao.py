@@ -105,10 +105,11 @@ def schedulable_jobs() -> QuerySet[Job]:
     )
 
 
-def pull_request_jobs(
-    installation_id: int, repository_id: int, branch: str
-) -> list[Job]:
-    """The active jobs that ask for this repository's pull request events."""
+def active_pull_request_jobs(**repository: Any) -> list[Job]:
+    """The active jobs that review pull requests, with their GitHub repository.
+
+    `repository` narrows them, with lookups that start at `repository__`.
+    """
     jobs = Job.objects.filter(
         enabled=True,
         removed_at__isnull=True,
@@ -116,17 +117,26 @@ def pull_request_jobs(
         repository__source_type=Repository.SourceType.GITHUB,
         repository__removed_at__isnull=True,
         repository__enabled=True,
-        repository__external_id=str(repository_id),
-        repository__default_branch=branch,
         repository__github_connection__provider=Connection.Provider.GITHUB,
         repository__github_connection__kind=Connection.Kind.SOURCE,
-        repository__github_connection__auth_strategy=Connection.AuthStrategy.MANAGED,
         repository__github_connection__status=Connection.Status.CONNECTED,
-        repository__github_connection__external_account_id=str(installation_id),
         repository__github_connection__workspace_id=F("repository__workspace_id"),
-    ).select_related("repository")
+        **repository,
+    ).select_related("repository__github_connection")
     # SQLite cannot search a JSON list.
     return [job for job in jobs if TriggerKind.GITHUB_PULL_REQUEST in job.triggers]
+
+
+def pull_request_jobs(
+    installation_id: int, repository_id: int, branch: str
+) -> list[Job]:
+    """The active jobs that ask for this repository's pull request events."""
+    return active_pull_request_jobs(
+        repository__external_id=str(repository_id),
+        repository__default_branch=branch,
+        repository__github_connection__auth_strategy=Connection.AuthStrategy.MANAGED,
+        repository__github_connection__external_account_id=str(installation_id),
+    )
 
 
 def scheduled_job(job_id: int) -> Job | None:

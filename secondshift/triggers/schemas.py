@@ -24,6 +24,8 @@ class TriggerSchema(Schema):
     declared: bool
     # Why it cannot start runs yet, such as a missing GitHub App.
     problem: str | None
+    # Set when the worker looks for pull requests because no webhook reports them.
+    checked_every_seconds: int | None
     # Webhooks only, once their secret was created.
     url: str | None
     secret_rotated_at: datetime | None

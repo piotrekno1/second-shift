@@ -1,11 +1,12 @@
 """Admit signed GitHub App pull request events as runs of approved jobs."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 
 from secondshift.connections.github_app import github_app
 from secondshift.github.app import AppCredentials
 from secondshift.github.authors import BOT_SUFFIX
 from secondshift.github.webhooks import (
+    GitHubPullRequest,
     GitHubPullRequestEvent,
     InvalidPullRequestEvent,
     InvalidWebhookSignature,
@@ -37,17 +38,29 @@ WITHDRAW_ACTIONS = frozenset({"closed", "converted_to_draft"})
 NO_RUNS_STARTED = "No review runs started."
 
 
+def own_bot(app: AppCredentials, login: str) -> bool:
+    return login.casefold() == f"{app.slug}{BOT_SUFFIX}".casefold()
+
+
+def ready_for_review(
+    pull_request: GitHubPullRequest, repository_id: int, app: AppCredentials | None
+) -> bool:
+    """An open pull request from the repository itself that the App did not open."""
+    return (
+        not pull_request.draft
+        and pull_request.state == "open"
+        and pull_request.base_repository == repository_id
+        and pull_request.head_repository == repository_id
+        and not (app and own_bot(app, pull_request.author))
+    )
+
+
 def should_review(app: AppCredentials, event: GitHubPullRequestEvent) -> bool:
-    """Whether the event makes a same-repository pull request ready for review."""
-    pull_request = event.pull_request
-    own_bot = f"{app.slug}{BOT_SUFFIX}".casefold()
+    """Whether the event makes a pull request ready for review."""
     return (
         event.action in REVIEW_ACTIONS
-        and not pull_request.draft
-        and pull_request.state == "open"
-        and pull_request.base_repository == event.repository_id
-        and pull_request.head_repository == event.repository_id
-        and own_bot not in {event.sender.casefold(), pull_request.author.casefold()}
+        and not own_bot(app, event.sender)
+        and ready_for_review(event.pull_request, event.repository_id, app)
     )
 
 
@@ -57,37 +70,43 @@ def jobs_for(event: GitHubPullRequestEvent) -> list[Job]:
     )
 
 
-def review_key(event: GitHubPullRequestEvent) -> str:
-    """One commit of a pull request, however many events report it."""
-    return f"pull/{event.number}@{event.pull_request.head_sha}"
-
-
-def event_request(event: GitHubPullRequestEvent) -> TriggerRequest:
+def pull_request_request(
+    number: int, pull_request: GitHubPullRequest
+) -> TriggerRequest:
     """What a run gets, and how the queue knows the pull request and its commit."""
-    request = review_request(event.number, event.pull_request)
+    request = review_request(number, pull_request)
     return TriggerRequest(
         request.body,
-        repeat_key=review_key(event),
+        # One commit of a pull request, however many times it is reported.
+        repeat_key=f"{request.subject}@{pull_request.head_sha}",
         subject=request.subject,
         occurred_at=request.occurred_at,
-        name=f"Pull request #{event.number}",
+        name=f"Pull request #{number}",
         replaces_run=True,
     )
 
 
-def withdraw(trigger: JobTrigger, request: TriggerRequest) -> None:
-    """Drop the pull request's waiting review, if it has one."""
-    if waiting := waiting_request(trigger, request.subject):
-        reason = request.describe("Closed or made a draft before its review started.")
-        settle(waiting, TriggerEvent.Outcome.IGNORED, reason)
+def withdraw(waiting: TriggerEvent, number: int) -> None:
+    """Drop a pull request's waiting review."""
+    reason = (
+        f"Pull request #{number}: Closed or made a draft before its review started."
+    )
+    settle(waiting, TriggerEvent.Outcome.IGNORED, reason)
 
 
-def admission(trigger: JobTrigger, event: GitHubPullRequestEvent) -> Callable[[], None]:
+def admission(
+    trigger: JobTrigger,
+    request: TriggerRequest,
+    current_jobs: Callable[[], Iterable[Job]],
+) -> Callable[[], None]:
+    """current_jobs finds the jobs that take the pull request, again on each call."""
+
     def admit() -> None:
         # start_run repeats this after taking the job lock.
-        if earlier := run_for_review(trigger.job, review_key(event)):
+        key = request.repeat_key
+        if key and (earlier := run_for_review(trigger.job, key)):
             raise RepeatedEvent(earlier)
-        if trigger.job not in jobs_for(event):
+        if trigger.job not in current_jobs():
             raise RunRefused("The job no longer takes this pull request's events.")
         trigger.job.refresh_from_db()
         check_hourly_limit(trigger)
@@ -135,13 +154,19 @@ def receive_github(
     if event is None:
         return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
 
-    request = event_request(event)
+    request = pull_request_request(event.number, event.pull_request)
     triggers = [pull_request_trigger(job) for job in jobs_for(event)]
     if event.action in WITHDRAW_ACTIONS:
         for trigger in triggers:
-            withdraw(trigger, request)
+            if waiting := waiting_request(trigger, request.subject):
+                withdraw(waiting, event.number)
     if not should_review(app, event):
         return 200, GitHubWebhookReceivedSchema(detail=NO_RUNS_STARTED)
     return combined_response(
-        [start(trigger, request, admission(trigger, event)) for trigger in triggers]
+        [
+            start(
+                trigger, request, admission(trigger, request, lambda: jobs_for(event))
+            )
+            for trigger in triggers
+        ]
     )

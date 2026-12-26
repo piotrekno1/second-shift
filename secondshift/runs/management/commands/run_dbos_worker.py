@@ -41,6 +41,7 @@ from secondshift.runs.runner_health import (
     refresh_runners,
     stop_sessions_of_stopped_runs,
 )
+from secondshift.triggers.polling import find_pull_requests
 from secondshift.triggers.waiting import start_waiting_requests
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,11 @@ def find_new_commits() -> None:
 def run_syncs() -> None:
     if synced := run_requested_syncs():
         logger.info("synced %s repository(s)", synced)
+
+
+def look_for_pull_requests() -> None:
+    if started := find_pull_requests():
+        logger.info("started %s review(s) of new commits", started)
 
 
 def worker_tasks(client: DBOSClient, every_pass: float) -> list[PeriodicTask]:
@@ -173,6 +179,12 @@ def repository_tasks() -> list[PeriodicTask]:
             "find new commits",
             every=settings.REPOSITORY_SYNC_INTERVAL_SECONDS,
             run=find_new_commits,
+            enabled=server_syncs,
+        ),
+        PeriodicTask(
+            "look for pull requests",
+            every=settings.REPOSITORY_SYNC_INTERVAL_SECONDS,
+            run=look_for_pull_requests,
             enabled=server_syncs,
         ),
         # Resync, adding a repository and new commits all ask for a sync.

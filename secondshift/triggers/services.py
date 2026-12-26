@@ -17,7 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from secondshift.connections.github import usable_source
-from secondshift.connections.github_app import github_app, settings_app
+from secondshift.connections.github_app import github_app
 from secondshift.connections.models import Connection
 from secondshift.jobs.dao import lock_job
 from secondshift.jobs.manifest import TriggerKind, WebhookManifest, duration_seconds
@@ -106,32 +106,29 @@ def new_secret() -> str:
     return SECRET_PREFIX + secrets.token_urlsafe(32)
 
 
+def polls_github(connection: Connection) -> bool:
+    """Whether the worker looks for pull requests, because no webhook reports them."""
+    if connection.auth_strategy == Connection.AuthStrategy.API_KEY:
+        return True
+    app = github_app()
+    return app is not None and not app.webhook_secret
+
+
 def github_trigger_problem(job: Job) -> str | None:
-    """Why GitHub pull request events cannot reach this job, or None if they can."""
+    """Why pull requests cannot start this job, or None if they can."""
     connection = job.repository.github_connection
     if not job.repository.is_github or connection is None:
         return "GitHub pull request triggers need a repository connected to GitHub."
-    if connection.auth_strategy == Connection.AuthStrategy.API_KEY:
-        return (
-            "This repository uses a personal access token. "
-            "GitHub pull request triggers need the GitHub App."
-        )
-    if (
-        connection.auth_strategy != Connection.AuthStrategy.MANAGED
-        or connection.workspace_id != job.workspace_id
-        or not usable_source(connection)
-    ):
-        return "The repository's GitHub App connection is disconnected. Reconnect it."
-    app = github_app()
-    if app is None:
-        return "This server has no GitHub App."
-    if not app.webhook_secret:
-        # One from the environment can get a secret. A created one is replaced.
-        fix = "Add its webhook secret." if settings_app() else "Replace the App."
-        return (
-            f"This server's GitHub App has no webhook, so events cannot arrive. {fix}"
-        )
-    return None
+    if connection.workspace_id != job.workspace_id or not usable_source(connection):
+        return "The repository's GitHub connection is disconnected. Reconnect it."
+    if polls_github(connection):
+        if settings.REPOSITORY_SYNC_INTERVAL_SECONDS <= 0:
+            return (
+                "This server gets no pull request events for the repository, and "
+                "its automatic sync is off."
+            )
+        return None
+    return "This server has no GitHub App." if github_app() is None else None
 
 
 def require_named(job: Job, kind: TriggerKind) -> None:

@@ -93,9 +93,11 @@ def test_the_worker_syncs_repositories_only_when_the_server_does(
     assert tasks["find new commits"].every == 300
     assert tasks["find new commits"].enabled() is True
     assert tasks["run requested syncs"].every == 0
+    assert tasks["look for pull requests"].every == 300
 
     settings.REPOSITORY_SYNC_INTERVAL_SECONDS = 0  # type: ignore[attr-defined]
     assert tasks["find new commits"].enabled() is False
+    assert tasks["look for pull requests"].enabled() is False
 
 
 def test_the_main_loop_leaves_repository_work_to_its_own_thread() -> None:

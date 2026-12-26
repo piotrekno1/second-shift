@@ -506,18 +506,30 @@ jobs:
     triggers: [github_pull_request]
 ```
 
-The repository must be connected through the GitHub App. A personal access token
-does not work. An App [created from the dashboard](github-app.md#create-the-app) is
-ready. For one set up by hand, follow the
-[webhook setup](github-app.md#receive-pull-request-events) once for the server. The job needs no other setup, and its page says if
-something is missing. A signed event can start a run when a same-repository pull request targeting the followed
-branch is opened, reopened, marked ready, or updated with new commits.
-Drafts, forks, and the App's own activity are ignored.
+A run starts when a pull request in the same repository, into the followed branch,
+is opened, reopened, marked ready, or updated with new commits. Drafts, forks, and
+the App's own activity are ignored.
+
+With a GitHub App and its webhook, runs start within seconds. An App
+[created from the dashboard](github-app.md#create-the-app) on a public address is
+ready. With a personal access token, or an App without a webhook, SecondShift
+checks GitHub every few minutes instead. The job page says which one applies and if
+something is missing. See
+[receive pull request events](github-app.md#receive-pull-request-events).
+
+When SecondShift checks GitHub itself:
+
+- Pull requests that were already open at the first check, or while the job was
+  paused, are not reviewed until their next push. Use **Run now** to review one.
+  A pause shorter than the time between two checks may go unnoticed.
+- Several pushes between two checks start one review, of the latest commit.
+- A token posts as its owner, so SecondShift can't recognise the pull requests it
+  opened itself. It opens them as drafts, which are ignored until someone marks them
+  ready.
 
 **Run now** asks for a pull request number and reviews its latest commit. Use it
 to try a job or to repeat a failed review. It takes open pull requests into the
-followed branch, also drafts, but not forks. It works without the App's webhook,
-and with a token that has read access to Pull requests. The report stays in
+followed branch, also drafts, but not forks. The report stays in
 SecondShift unless you choose to post it.
 
 The run uses the synced job, skill, and approvals from the followed
