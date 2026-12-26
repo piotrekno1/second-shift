@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.http import FileResponse, Http404, HttpRequest, JsonResponse
 from django.urls import include, path
+from django.views.decorators.csrf import csrf_exempt
 from health_check.views import HealthCheckView
 
 from secondshift.config.api import api
@@ -25,6 +26,8 @@ def spa(request: HttpRequest, path: str = "") -> FileResponse:
     return FileResponse(index.open("rb"), content_type="text/html")
 
 
+# Exempt, so a client without a CSRF token gets the 404 too. It changes nothing.
+@csrf_exempt
 def unknown_api(request: HttpRequest, path: str) -> JsonResponse:
     """Without this, the dashboard page would answer 200 to API clients."""
     return JsonResponse({"detail": "Not found."}, status=404)

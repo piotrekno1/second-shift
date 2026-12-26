@@ -25,7 +25,8 @@ def test_unknown_api_addresses_do_not_serve_the_app(tmp_path: Path, path: str) -
     (tmp_path / "index.html").write_text("<div id=app></div>")
 
     with override_settings(WEB_DIR=tmp_path):
-        responses = [Client().get(path), Client().post(path)]
+        client = Client(enforce_csrf_checks=True)
+        responses = [client.get(path), client.post(path)]
 
     for response in responses:
         assert response.status_code == 404
