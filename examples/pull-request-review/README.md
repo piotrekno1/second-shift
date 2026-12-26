@@ -46,7 +46,8 @@ added a monthly spend limit:
 
 The job starts active. Once it is synced, new pull requests and pushes start a
 review, also before **GitHub writes** is on. Those reviews stay in SecondShift.
-Drafts and pull requests from forks are skipped.
+Only pull requests into the branch SecondShift follows are reviewed. Drafts and
+pull requests from forks are skipped.
 
 ## What it costs
 
