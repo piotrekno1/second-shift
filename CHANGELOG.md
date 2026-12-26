@@ -145,7 +145,7 @@ Check these after you upgrade:
   it was opened to. Before, it could name another site on the same CDN and reach
   it. If you allow a private package index by IP address, switch both its URL and
   `--allow-host` to its host name before you upgrade. The proxy no longer starts
-  with an address there. ([#732](https://github.com/piotrekno1/second-shift/pull/732))
+  with an address there. ([#732](https://github.com/piotrekno1/second-shift/pull/732), [#736](https://github.com/piotrekno1/second-shift/pull/736))
 
 ## 0.2.0
 
