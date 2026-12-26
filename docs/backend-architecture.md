@@ -312,8 +312,8 @@ redirects and bound the response size.
 
 The control plane and the runner have separate migration graphs and databases.
 Schema migrations are generated, never written by hand. For a data migration,
-run `makemigrations --empty`, then write its function in that file and call it
-with `migrations.RunPython`. The function gets its models from
+run `makemigrations --empty <app>`, then write its function in that file and
+call it with `migrations.RunPython`. The function gets its models from
 `apps.get_model`, as they were at that point, not from the app.
 
 A migration in any release, prereleases included, is final, because people
