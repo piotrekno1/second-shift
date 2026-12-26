@@ -353,11 +353,14 @@ def drop_outdated_request(trigger: JobTrigger, request: TriggerRequest) -> None:
     """Take an older waiting request about the same thing out of the queue.
 
     A pull request can go back to a commit that already has its review. The
-    commit that waits is then no longer the one to review.
+    commit that waits is then no longer the one to review. It stays unless this
+    request is surely newer, so a repeated event never drops a wanted review.
     """
     lock_job(trigger.job)
     waiting = waiting_request(trigger, request.subject)
-    if waiting is None or repeat_or_older(request, None, waiting):
+    if waiting is None or not request.occurred_at or not waiting.occurred_at:
+        return
+    if request.occurred_at <= waiting.occurred_at:
         return
     reason = request.describe("Replaced by a commit that was already reviewed.")
     settle(waiting, TriggerEvent.Outcome.SUPERSEDED, reason)

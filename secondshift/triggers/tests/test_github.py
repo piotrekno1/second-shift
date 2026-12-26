@@ -449,8 +449,10 @@ def test_going_back_to_a_reviewed_commit_drops_the_waiting_one(
     finish_all()
     send(client, revision(event, 7, "2", 2))
 
-    # GitHub sends the first event again. The newer commit still waits.
+    # GitHub sends the first event again, or one from the same second. The newer
+    # commit still waits.
     assert send(client, reviewed).status_code == 200
+    assert send(client, revision(event, 7, "1", 2)).status_code == 200
     waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
     assert waiting.repeat_key == f"pull/7@{'2' * 40}"
 
