@@ -460,7 +460,7 @@ def host_name(value: str) -> str:
     """An --allow-host value. TLS clients never name an address, so allowing one
     would only refuse every connection to it."""
     try:
-        ipaddress.ip_address(value.strip("[]"))
+        ipaddress.ip_address(value.rstrip(".").strip("[]"))
     except ValueError:
         return value
     raise argparse.ArgumentTypeError(f"{value} is an address. Use its host name.")

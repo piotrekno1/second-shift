@@ -489,7 +489,9 @@ def test_the_wait_leaves_no_refusal_in_the_proxy_log(
     assert "malformed" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("address", ["10.0.0.5", "fd00::5", "[fd00::5]"])
+@pytest.mark.parametrize(
+    "address", ["10.0.0.5", "10.0.0.5.", "fd00::5", "[fd00::5]", "[fd00::5]."]
+)
 def test_an_allowed_host_must_be_a_name(
     address: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
