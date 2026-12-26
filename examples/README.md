@@ -14,6 +14,7 @@ than one team.
 
 | Skill | What it does | Data needed |
 | --- | --- | --- |
+| [Pull request review](pull-request-review/README.md) | Reviews each pull request for bugs and broken project rules, in one comment it keeps up to date. | A repository connected to GitHub. Not in Explore, because it needs a pull request. Try it with **Run now**. |
 | [Repository health](repository-health/README.md) | Prioritizes code defects, unsafe configuration, and test gaps. | Repository source, configuration, project guidance, and tests. |
 | [Django performance review](django-perf-review/README.md) | Traces and validates Django ORM performance problems. | Django source, tests, and any available query evidence. |
 | [Django access review](django-access-review/README.md) | Finds endpoints where one user or tenant can reach another's data. | Django source and tests. |
@@ -67,7 +68,7 @@ skill reports the gap instead of treating it as a clean result.
 See [repository jobs](../docs/jobs.md) for setup details and
 [jobs that change service data](../docs/jobs.md#tasks-that-change-service-data).
 
-In this repository, repository health, release readiness, Django performance
+In this repository, pull request review, repository health, release readiness, Django performance
 review, Django access review, attacker review, code simplifier, docs drift,
 implicit state machines, and the engineering briefing are registered in the
 root manifest. The others are there to copy.

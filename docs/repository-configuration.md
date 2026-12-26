@@ -589,6 +589,9 @@ or wording that users will notice. For each one, name the file and line, and say
 what a product owner should decide. If there are none, say so in one sentence.
 ```
 
+To review for bugs, start from the
+[pull request review example](../examples/pull-request-review/README.md).
+
 The configuration only asks. A workspace owner turns on **GitHub writes**
 in the repository's settings, and the GitHub App or token needs
 [write access to Pull requests](github-app.md#pull-request-comments).
