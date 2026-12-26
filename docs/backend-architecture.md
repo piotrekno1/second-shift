@@ -311,18 +311,17 @@ redirects and bound the response size.
 ## Database migrations
 
 The control plane and the runner have separate migration graphs and databases.
-Schema migrations are generated, never written by hand. For a data migration,
-run `makemigrations --empty <app>`, then write its function in that file and
-call it with `migrations.RunPython`. The function gets its models from
-`apps.get_model`, as they were at that point, not from the app.
+These rules cover both:
 
-A migration in any release, prereleases included, is final, because people
-have already applied it. Change the schema with a new one.
-
-0.1.0 squashed the whole beta history into `0001_release_0_1_0` per app.
-`connections` has a second one, because it and `workspaces` refer to each
-other. Each lists the migrations it replaces, so a database from 0.1.0b17
-counts them as applied and a new database runs only these.
+- Generate schema migrations with `makemigrations`. Don't edit them by hand.
+- For a data migration, run `makemigrations --empty <app>`, then write its
+  function in that file and call it with `migrations.RunPython`. The function
+  gets its models from `apps.get_model`, as they were at that point, not from
+  the app.
+- A migration in any release, prereleases included, is final, because people
+  have already applied it. Change the schema with a new one.
+- Test new migrations on PostgreSQL as well as SQLite, which can miss
+  dependency ordering problems.
 
 For a new control-plane database, run `python manage.py migrate`. For a new
 runner database, use the runner's settings:
@@ -330,6 +329,13 @@ runner database, use the runner's settings:
 ```bash
 python manage.py migrate --settings=secondshift.config.settings.runner
 ```
+
+0.1.0 squashed the whole beta history into `0001_release_0_1_0` per app.
+`connections` has a second one, because it and `workspaces` refer to each
+other. Each lists the migrations it replaces, so a database from 0.1.0b17
+counts them as applied and a new database runs only these. A database from an
+earlier beta upgrades to 0.1.0b17 first. One from an alpha can't upgrade, not
+even with `--fake-initial`: back it up and start with a new one.
 
 DBOS workflow names, step names, schedule names and workflow IDs stay stable
 across releases.

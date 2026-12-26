@@ -226,7 +226,8 @@ SECONDSHIFT_ENV=dev uv run python manage.py dev_reset_db --yes
 
 This deliberately drops and recreates the configured development database,
 applies migrations, runs the base bootstrap, and then adds disabled demo jobs
-and representative completed runs. Never use it for normal startup.
+and representative completed runs. Never use it for normal startup. Reset a
+separately configured runner database as well.
 
 The development stack also starts the separate runner API on port 8002. When a
 local-repository run starts, the worker builds a snapshot of the run's commit
@@ -284,23 +285,8 @@ make check            # or make check-backend, make check-frontend
 dashboard code.
 
 Use focused tests while making changes, then run the full checks before
-submitting. Generate Django migrations with `makemigrations`. Do not hand-edit
-them, except to fill in a new
-[data migration](docs/backend-architecture.md#database-migrations).
-
-First-party migrations have been reset to the current app structure. Databases
-from before this reset cannot upgrade in place. Back them up and start with
-fresh control-plane and runner databases; do not use `--fake-initial` to reuse
-the old schema. For development, `dev_reset_db --yes` recreates the configured
-development database. Reset a separately configured runner database as well.
-
-Keep new schema changes incremental with generated migrations. A migration is
-final once a release ships it, prereleases included, because people have
-already applied it. Change the schema with a new migration instead of
-regenerating a released one. Test fresh
-migrations on PostgreSQL as well as SQLite, since SQLite can miss dependency
-ordering problems. See [database migrations](docs/backend-architecture.md#database-migrations)
-for the reset's compatibility boundary.
+submitting. Before you change a model, read
+[the migration rules](docs/backend-architecture.md#database-migrations).
 
 ### Benchmarks
 
@@ -338,11 +324,11 @@ uv tool upgrade secondshift
 Each GitHub release also has the wheel, with installation commands in its
 notes.
 
-Alpha releases can replace their database migrations, so an upgrade between
-alphas may not start on an existing `~/.secondshift`. Back up that folder
-before upgrading. If the new version reports a migration error, stop it, move
-`~/.secondshift` aside, and run `secondshift up` again to start fresh.
-Connections and approvals then need to be set up again.
+Back up `~/.secondshift` before upgrading. If the new version reports a
+migration error, stop it, keep that folder and
+[open an issue](https://github.com/piotrekno1/second-shift/issues). Versions
+before 0.1.0b17
+[can't upgrade directly](docs/backend-architecture.md#database-migrations).
 
 Local mode opens <http://127.0.0.1:8000> and signs you in with a one-time link.
 The link is also printed in the terminal, works once, and expires after 15
