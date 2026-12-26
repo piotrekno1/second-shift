@@ -345,3 +345,22 @@ def test_an_app_without_a_webhook_is_polled_and_shares_commits_with_events(
     )
     assert response.status_code == 200, response.content
     assert reviewed() == [key(7, "1")]
+
+
+def test_a_commit_found_at_the_hourly_cap_is_reviewed_later(
+    watched: Job, github: FakeGitHub
+) -> None:
+    github.open(1, "1")
+    assert find_pull_requests() == 1
+    finish_all()
+    JobTrigger.objects.update(max_runs_per_hour=1)
+
+    github.open(2, "2")
+    assert find_pull_requests() == 0
+    assert find_pull_requests() == 0
+    assert TriggerEvent.objects.filter(outcome="waiting").count() == 1
+    assert start_waiting_requests() == 0
+
+    Run.objects.update(created_at=timezone.now() - timedelta(hours=2))
+    assert start_waiting_requests() == 1
+    assert reviewed() == [key(1, "1"), key(2, "2")]

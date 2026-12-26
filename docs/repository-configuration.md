@@ -553,8 +553,9 @@ A file larger than 1 MiB is left out. So are files past 20 MiB in total.
 its report. The run fails, and says why, when a pull request changes more than
 3,000 files or its commits are no longer on GitHub.
 
-The hourly cap applies. An event that arrives while the job is busy
-[waits](#requests-that-arrive-during-a-run).
+An event that arrives while the job is busy, or after the trigger reached its
+hourly cap, [waits](#requests-that-arrive-during-a-run). Its review starts by
+itself once there is room.
 A new commit stops the review of the commit before it, and takes its place.
 A stopped review still counts toward the hourly cap. If the skill changes
 something in a connected service during the run, a stop can leave that half done.

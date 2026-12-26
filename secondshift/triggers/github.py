@@ -83,6 +83,8 @@ def pull_request_request(
         occurred_at=request.occurred_at,
         name=f"Pull request #{number}",
         replaces_run=True,
+        # GitHub and the worker's own checks report a commit once.
+        waits_at_cap=True,
     )
 
 

@@ -182,7 +182,8 @@ it:
 A webhook trigger starts runs for anyone who holds its secret, so each trigger
 has a cap on runs per hour, 10 by default. Owners and admins set it on the job
 page, up to the server maximum. Requests over the cap are refused and listed
-under **Recent requests**.
+under **Recent requests**. Pull requests have the same cap, but wait for room
+instead.
 
 ![A webhook trigger capped at 6 runs per hour, with a refused request listed under Recent requests](screenshots/control/webhook-runs-per-hour.png)
 

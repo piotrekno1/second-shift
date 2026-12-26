@@ -87,6 +87,9 @@ class TriggerRequest(RunRequest):
     name: str = ""
     # Whether it makes a run about the same subject pointless, so that run stops.
     replaces_run: bool = False
+    # Whether it waits when the trigger is at its hourly cap. For a sender that
+    # would not send a refused request again.
+    waits_at_cap: bool = False
 
     def describe(self, text: str) -> str:
         return f"{self.name}: {text}" if self.name else text
@@ -323,8 +326,10 @@ def stop_replaced_run(run: Run) -> None:
 
 
 @transaction.atomic
-def queue_request(trigger: JobTrigger, request: TriggerRequest) -> Received:
-    """Keep the request until the job is free. See waiting.start_waiting_requests."""
+def queue_request(
+    trigger: JobTrigger, request: TriggerRequest, until: str = "the job is free"
+) -> Received:
+    """Keep the request until it may start. See waiting.start_waiting_requests."""
     lock_job(trigger.job)
     active = active_run_about(trigger.job, request.subject)
     waiting = waiting_request(trigger, request.subject)
@@ -338,16 +343,9 @@ def queue_request(trigger: JobTrigger, request: TriggerRequest) -> Received:
         return refuse(trigger, 409, request.describe(reason))
     if active and request.replaces_run:
         stop_replaced_run(active)
-    reason = request.describe("Waiting until the job is free.")
+    reason = request.describe(f"Waiting until {until}.")
     add_waiting_request(trigger, reason, request)
     return Received(202, reason)
-
-
-def replaces_earlier(trigger: JobTrigger, request: TriggerRequest) -> bool:
-    """Whether the request takes the place of a waiting one or of a run."""
-    if waiting_request(trigger, request.subject):
-        return True
-    return request.replaces_run and bool(active_run_about(trigger.job, request.subject))
 
 
 def start(
@@ -370,9 +368,11 @@ def start(
     except RepeatedEvent as error:
         return ignore(trigger, str(error))
     except HourlyLimitReached as error:
-        # Refusing would leave outdated work to run instead.
-        if replaces_earlier(trigger, request):
-            return queue_request(trigger, request)
+        # Refusing a newer request would leave the outdated one to run instead.
+        if request.waits_at_cap or waiting_request(trigger, request.subject):
+            return queue_request(
+                trigger, request, until="the hourly cap allows another run"
+            )
         return refuse(trigger, 429, str(error))
     except (RunInProgress, RequestsWaiting):
         return queue_request(trigger, request)

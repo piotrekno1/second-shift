@@ -406,9 +406,34 @@ def test_a_newer_revision_replaces_the_waiting_one_at_the_hourly_cap(
     JobTrigger.objects.update(max_runs_per_hour=1)
 
     assert send(client, revision(event, 8, "2", 2)).status_code == 202
-    assert send(client, revision(event, 9, "3", 3)).status_code == 429
     waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
     assert waiting.repeat_key == f"pull/8@{'2' * 40}"
+
+
+def test_a_pull_request_at_the_hourly_cap_waits_and_is_reviewed_later(
+    client: Client,
+    review_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    handed_off: None,
+) -> None:
+    JobTrigger.objects.update(max_runs_per_hour=1)
+    send(client, event)
+    finish_all()
+
+    # The job is free, so only the cap holds this one back.
+    response = send(client, revision(event, 8, "1"))
+    assert response.status_code == 202
+    assert response.json()["run_ids"] == []
+    waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
+    assert waiting.reason == (
+        "Pull request #8: Waiting until the hourly cap allows another run."
+    )
+    assert start_waiting_requests() == 0
+
+    Run.objects.update(created_at=timezone.now() - timedelta(hours=2))
+    assert start_waiting_requests() == 1
+    assert active_keys() == [f"pull/8@{'1' * 40}"]
 
 
 @pytest.mark.parametrize("action", ["closed", "converted_to_draft"])
