@@ -333,9 +333,10 @@ python manage.py migrate --settings=secondshift.config.settings.runner
 0.1.0 squashed the whole beta history into `0001_release_0_1_0` per app.
 `connections` has a second one, because it and `workspaces` refer to each
 other. Each lists the migrations it replaces, so a database from 0.1.0b17
-counts them as applied and a new database runs only these. A database from an
-earlier beta upgrades to 0.1.0b17 first. One from an alpha can't upgrade, not
-even with `--fake-initial`: back it up and start with a new one.
+counts them as applied and a new database runs only these. For an earlier beta,
+follow the
+[0.1.0 upgrade steps](https://github.com/piotrekno1/second-shift/blob/main/CHANGELOG.md#010).
+A database from an alpha can't upgrade.
 
 DBOS workflow names, step names, schedule names and workflow IDs stay stable
 across releases.
