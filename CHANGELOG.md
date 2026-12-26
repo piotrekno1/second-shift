@@ -136,7 +136,7 @@ Check these after you upgrade:
   ([#723](https://github.com/piotrekno1/second-shift/pull/723))
 - A pull request opened or updated after its job reached the hourly cap is now
   reviewed once the cap allows it. Before, it was refused and not reviewed until
-  the next push.
+  the next push. ([#734](https://github.com/piotrekno1/second-shift/pull/734))
 - On a phone, **Deny** no longer covers the approval status in the access review.
   ([#731](https://github.com/piotrekno1/second-shift/pull/731))
 
