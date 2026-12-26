@@ -323,8 +323,8 @@ These rules cover both:
 - Test new migrations on PostgreSQL as well as SQLite, which can miss
   dependency ordering problems.
 
-For a new control-plane database, run `python manage.py migrate`. For a new
-runner database, use the runner's settings:
+To set up a new control-plane database, run `python manage.py migrate`. For the
+runner, add its settings to `migrate` and `makemigrations`:
 
 ```bash
 python manage.py migrate --settings=secondshift.config.settings.runner
