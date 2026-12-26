@@ -436,6 +436,33 @@ def test_a_pull_request_at_the_hourly_cap_waits_and_is_reviewed_later(
     assert active_keys() == [f"pull/8@{'1' * 40}"]
 
 
+def test_going_back_to_a_reviewed_commit_drops_the_waiting_one(
+    client: Client,
+    review_trigger: JobTrigger,
+    event: dict[str, Any],
+    queued: list[int],
+    handed_off: None,
+) -> None:
+    JobTrigger.objects.update(max_runs_per_hour=1)
+    reviewed = revision(event, 7, "1", 1)
+    send(client, reviewed)
+    finish_all()
+    send(client, revision(event, 7, "2", 2))
+
+    # GitHub sends the first event again. The newer commit still waits.
+    assert send(client, reviewed).status_code == 200
+    waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
+    assert waiting.repeat_key == f"pull/7@{'2' * 40}"
+
+    # A force-push goes back to the reviewed commit.
+    assert send(client, revision(event, 7, "1", 3)).status_code == 200
+    waiting.refresh_from_db()
+    assert waiting.outcome == TriggerEvent.Outcome.SUPERSEDED
+    JobTrigger.objects.update(max_runs_per_hour=None)
+    assert start_waiting_requests() == 0
+    assert Run.objects.count() == 1
+
+
 @pytest.mark.parametrize("action", ["closed", "converted_to_draft"])
 def test_closing_a_pull_request_drops_its_waiting_review(
     client: Client,

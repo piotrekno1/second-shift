@@ -348,6 +348,21 @@ def queue_request(
     return Received(202, reason)
 
 
+@transaction.atomic
+def drop_outdated_request(trigger: JobTrigger, request: TriggerRequest) -> None:
+    """Take an older waiting request about the same thing out of the queue.
+
+    A pull request can go back to a commit that already has its review. The
+    commit that waits is then no longer the one to review.
+    """
+    lock_job(trigger.job)
+    waiting = waiting_request(trigger, request.subject)
+    if waiting is None or repeat_or_older(request, None, waiting):
+        return
+    reason = request.describe("Replaced by a commit that was already reviewed.")
+    settle(waiting, TriggerEvent.Outcome.SUPERSEDED, reason)
+
+
 def start(
     trigger: JobTrigger, request: TriggerRequest, admit: Callable[[], None]
 ) -> Received:
@@ -366,6 +381,8 @@ def start(
         admit_in_turn()
         run = start_run(job, run_source(trigger), request, admit=admit_in_turn)
     except RepeatedEvent as error:
+        if request.replaces_run:
+            drop_outdated_request(trigger, request)
         return ignore(trigger, str(error))
     except HourlyLimitReached as error:
         # Refusing a newer request would leave the outdated one to run instead.
