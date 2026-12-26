@@ -10,6 +10,7 @@ import Select from 'primevue/select'
 import AppIcon from './AppIcon.vue'
 import DocsLink from './DocsLink.vue'
 import StatusPill from './StatusPill.vue'
+import ToolName from './ToolName.vue'
 import ToolRulesEditor from './ToolRulesEditor.vue'
 import { errorMessage } from '../services/api'
 import { useReviewGrant } from '../queries/jobs'
@@ -18,8 +19,9 @@ import type { Capability, Connection, Job, ToolRules } from '../types'
 import { DocsPage } from '../utils/docs'
 import { Action } from '../utils/permissions'
 import { approvalPending, connectionSetupQuery } from '../utils/readiness'
+import { writingTools } from '../utils/connectionRow'
 import { sameRules } from '../utils/toolRules'
-import { accessLabel, kindLabel, nameParts, withArticle } from '../utils/format'
+import { accessLabel, kindLabel, withArticle } from '../utils/format'
 
 const props = withDefaults(
   defineProps<{
@@ -54,6 +56,14 @@ function selectedConnection(capability: Capability): number | null {
     matchingConnections(capability)[0]?.id ??
     null
   )
+}
+
+/** Whether the tool may change data on the selected connection. */
+function mayChangeData(capability: Capability, tool: string): boolean {
+  const selected = matchingConnections(capability).find(
+    (connection) => connection.id === selectedConnection(capability),
+  )
+  return selected !== undefined && writingTools(selected, [tool]).length > 0
 }
 
 function chooseConnection(capabilityId: number, connectionId: number): void {
@@ -203,10 +213,7 @@ async function reviewCapability(
       <div class="capability-detail">
         <ul v-if="capability.requested_tools.length" class="capability-tools">
           <li v-for="tool in capability.requested_tools" :key="tool">
-            <code class="capability-tool"
-              ><template v-for="(part, index) in nameParts(tool)" :key="index"
-                >{{ part }}<wbr /></template
-            ></code>
+            <ToolName :name="tool" :may-change-data="mayChangeData(capability, tool)" />
             <ToolRulesEditor
               v-if="
                 capability.tool_inputs?.[tool] &&
