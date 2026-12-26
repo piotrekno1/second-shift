@@ -162,7 +162,8 @@ Raise or remove the limit to continue at once. Otherwise runs start again when
 the next month begins, in the server's time zone.
 
 Runs already going finish, so spend can end a little over the limit. Each of
-them still has its own [limits](#run-limits).
+them still has its own [limits](#run-limits). A Codex run on an API key can go
+further over, because Codex reports its cost only when it finishes.
 
 The limit counts the same estimated spend the page shows. These add nothing to
 it:
@@ -171,6 +172,10 @@ it:
   login has [its own limit](agent-subscriptions.md#limits) on runs per day.
 - Models without a known price. Their runs do stop once other spend reaches the
   limit.
+- Runs the server has deleted. Servers keep runs for 90 days by default. One
+  that keeps them for less than a month
+  ([`SECONDSHIFT_RUN_RETENTION_DAYS`](server-configuration.md)) forgets
+  spend from earlier in the month, so the limit lets through more.
 
 ## Webhook triggers
 

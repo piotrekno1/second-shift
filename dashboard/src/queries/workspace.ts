@@ -1,7 +1,7 @@
-import { defineQueryOptions } from '@pinia/colada'
+import { defineQueryOptions, useQueryCache } from '@pinia/colada'
 
 import { api, data } from '../services/api'
-import { Root } from './changes'
+import { monthlyLimitChanged, Root } from './changes'
 
 /** Server settings, run limits and runners for the current workspace. */
 export const settingsQuery = defineQueryOptions({
@@ -43,3 +43,12 @@ export const spendQuery = defineQueryOptions((scope: SpendScope) => ({
   key: [Root.spend, scope],
   query: () => data(api.GET('/api/spend', { params: { query: scope } })),
 }))
+
+/** Sets the most the workspace spends in a month, in US cents. Null removes the limit. */
+export function useMonthlyLimit(): (cents: number | null) => Promise<void> {
+  const cache = useQueryCache()
+  return async (cents) => {
+    await api.POST('/api/settings/monthly-limit', { body: { monthly_limit_cents: cents } })
+    await monthlyLimitChanged(cache)
+  }
+}

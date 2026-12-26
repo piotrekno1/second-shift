@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import PageNotice from './PageNotice.vue'
 import PanelHeader from './PanelHeader.vue'
-import { useQueryCache } from '@pinia/colada'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { computed, ref, watch } from 'vue'
-import { monthlyLimitChanged } from '../queries/changes'
-import { api, errorMessage } from '../services/api'
+import { useMonthlyLimit } from '../queries/workspace'
+import { errorMessage } from '../services/api'
 import { formatLimit } from '../utils/format'
 import { limitInput, parseLimitDraft } from '../utils/limits'
 
@@ -19,7 +18,7 @@ const props = defineProps<{
 
 // The bounds match MonthlyLimitSchema on the server.
 const field = { unit: 'usd_cents', minimum: 1, maximum: 100_000_000 } as const
-const cache = useQueryCache()
+const setMonthlyLimit = useMonthlyLimit()
 const draft = ref('')
 const saving = ref(false)
 const error = ref<string | null>(null)
@@ -31,17 +30,14 @@ watch(
 )
 const parsed = computed(() => parseLimitDraft(field, draft.value))
 const dirty = computed(() => parsed.value.problem !== null || parsed.value.value !== props.limit)
-const reached = computed(() => props.limit !== null && props.spentUsd * 100 >= props.limit)
+const reached = computed(() => props.limit !== null && props.spentUsd >= props.limit / 100)
 
 async function save(): Promise<void> {
   if (!dirty.value || parsed.value.problem) return
   saving.value = true
   error.value = null
   try {
-    await api.POST('/api/settings/monthly-limit', {
-      body: { monthly_limit_cents: parsed.value.value },
-    })
-    await monthlyLimitChanged(cache)
+    await setMonthlyLimit(parsed.value.value)
   } catch (saveError) {
     error.value = errorMessage(saveError, 'Unable to save the limit')
   } finally {
