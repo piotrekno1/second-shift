@@ -142,8 +142,9 @@ Check these after you upgrade:
 - On a phone, **Deny** no longer covers the approval status in the access review.
   ([#731](https://github.com/piotrekno1/second-shift/pull/731))
 - An API address that doesn't exist now answers 404. Before, it answered 200 with
-  the dashboard page, so a client calling a removed address looked successful.
-  ([#737](https://github.com/piotrekno1/second-shift/pull/737))
+  the dashboard page, so a client calling a removed address looked successful, or
+  403 for a POST without a CSRF token.
+  ([#737](https://github.com/piotrekno1/second-shift/pull/737), [#739](https://github.com/piotrekno1/second-shift/pull/739))
 - A TLS connection through the agent or setup proxy must now name the allowed host
   it was opened to. Before, it could name another site on the same CDN and reach
   it. If you allow a private package index by IP address, switch both its URL and
