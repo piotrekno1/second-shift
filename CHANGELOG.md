@@ -7,6 +7,8 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+## 0.3.0
+
 ### New
 
 - Run jobs with Claude Code on an Anthropic API key, or Codex on an OpenAI one,
