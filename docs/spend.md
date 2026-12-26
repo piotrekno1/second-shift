@@ -153,7 +153,8 @@ Once this month's spend reaches the limit, runs on an API key don't start:
 
 - **Run now**, new tasks and MCP refuse with the reason.
 - A trigger request is refused and listed under **Recent requests**. It is not
-  kept for later, so send it again once the limit is raised.
+  kept for later. Once the limit is raised, send a webhook request again. For a
+  pull request, push a new commit or use **Run now**.
 - A scheduled run fails right away with the reason, and notifies like any other
   failed run.
 - A run still waiting in the queue fails the same way.
