@@ -285,7 +285,8 @@ dashboard code.
 
 Use focused tests while making changes, then run the full checks before
 submitting. Generate Django migrations with `makemigrations`. Do not hand-edit
-them.
+them, except to fill in a new
+[data migration](docs/backend-architecture.md#database-migrations).
 
 First-party migrations have been reset to the current app structure. Databases
 from before this reset cannot upgrade in place. Back them up and start with

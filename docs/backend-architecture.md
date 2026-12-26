@@ -311,10 +311,13 @@ redirects and bound the response size.
 ## Database migrations
 
 The control plane and the runner have separate migration graphs and databases.
-Migrations are generated, never written by hand. The one exception is the
-function of a data migration, in the migration file itself. It gets its models
-from `apps.get_model`, as they were at that point, not from the app. A migration in any release, prereleases included, is final,
-because people have already applied it. Change the schema with a new one.
+Schema migrations are generated, never written by hand. For a data migration,
+run `makemigrations --empty`, then write its function in that file and call it
+with `migrations.RunPython`. The function gets its models from
+`apps.get_model`, as they were at that point, not from the app.
+
+A migration in any release, prereleases included, is final, because people
+have already applied it. Change the schema with a new one.
 
 0.1.0 squashed the whole beta history into `0001_release_0_1_0` per app.
 `connections` has a second one, because it and `workspaces` refer to each
