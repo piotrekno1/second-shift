@@ -50,6 +50,9 @@ also hold the notes for alphas, betas and release candidates.
 - Set a monthly limit on **Spend**. When this month's spend reaches it, runs on an
   API key stop starting until someone raises it or the month ends. Runs on a
   subscription don't count. ([#726](https://github.com/piotrekno1/second-shift/pull/726), [#83](https://github.com/piotrekno1/second-shift/issues/83))
+- The access review marks each tool that may change data, so you see it before
+  you approve a job.
+  ([#731](https://github.com/piotrekno1/second-shift/pull/731))
 
 ### Changed
 
@@ -131,6 +134,8 @@ Check these after you upgrade:
 - When an issue hand-back fails to add its label, the approval label now stays.
   Before, a retry could remove an approval someone had added again.
   ([#723](https://github.com/piotrekno1/second-shift/pull/723))
+- On a phone, **Deny** no longer covers the approval status in the access review.
+  ([#731](https://github.com/piotrekno1/second-shift/pull/731))
 
 ## 0.2.0
 
