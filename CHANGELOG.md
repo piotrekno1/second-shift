@@ -48,8 +48,10 @@ also hold the notes for alphas, betas and release candidates.
   in the workspace you used last.
 
 - Set a monthly limit on **Spend**. When this month's spend reaches it, runs on an
-  API key stop starting until someone raises it or the month ends. Runs on a
-  subscription don't count. ([#726](https://github.com/piotrekno1/second-shift/pull/726), [#83](https://github.com/piotrekno1/second-shift/issues/83))
+  API key stop starting until someone raises it or the month ends. It doesn't
+  count runs on a subscription, models without a known price, or runs the server
+  has already deleted. Runs already going finish, so spend can end a little over.
+  ([#726](https://github.com/piotrekno1/second-shift/pull/726), [#83](https://github.com/piotrekno1/second-shift/issues/83))
 - The access review marks each tool that may change data, so you see it before
   you approve a job.
   ([#731](https://github.com/piotrekno1/second-shift/pull/731))
