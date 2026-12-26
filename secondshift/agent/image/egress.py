@@ -191,7 +191,7 @@ def server_name(hello: bytes) -> str:
 async def read_client_hello(reader: asyncio.StreamReader) -> tuple[bytes, bytes]:
     """The bytes the client sent up to the end of its ClientHello, and the
     message in them. It may span several TLS records."""
-    sent = message = b""
+    sent, message = bytearray(), bytearray()
     while len(message) < 4 or len(message) < 4 + int.from_bytes(message[1:4]):
         header = await reader.readexactly(5)
         size = int.from_bytes(header[3:5])
@@ -202,7 +202,7 @@ async def read_client_hello(reader: asyncio.StreamReader) -> tuple[bytes, bytes]
         message += record
         if message[0] != TLS_CLIENT_HELLO:
             raise Denied(400, "tls")
-    return sent, message[4 : 4 + int.from_bytes(message[1:4])]
+    return bytes(sent), bytes(message[4 : 4 + int.from_bytes(message[1:4])])
 
 
 async def checked_hello(reader: asyncio.StreamReader, host: str) -> bytes:
