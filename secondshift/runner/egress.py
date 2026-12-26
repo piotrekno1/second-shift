@@ -204,8 +204,12 @@ def proxy_lock() -> Iterator[None]:
 
 
 def config_hash(command: list[str]) -> str:
-    """Labels the proxy, so a new image or gateway port replaces it."""
-    return hashlib.sha256(json.dumps(command).encode()).hexdigest()
+    """Labels the proxy, so a new image, gateway port or program replaces it.
+
+    A running proxy keeps the code it started with, whatever its file holds now.
+    """
+    program = hashlib.sha256(PROXY_FILE.read_bytes()).hexdigest()
+    return hashlib.sha256(json.dumps([program, *command]).encode()).hexdigest()
 
 
 def local_proxy_name(gateway_port: int) -> str:

@@ -4,6 +4,7 @@ import asyncio
 import functools
 import json
 import socket
+import ssl
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -61,6 +62,39 @@ def test_only_public_addresses_count(address: str, public: bool) -> None:
     assert is_public(address) is public
 
 
+def client_hello(host: str | None) -> bytes:
+    """What Python's own TLS client sends first when it asks for this host."""
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    outgoing = ssl.MemoryBIO()
+    client = context.wrap_bio(ssl.MemoryBIO(), outgoing, server_hostname=host)
+    with pytest.raises(ssl.SSLWantReadError):
+        client.do_handshake()
+    return outgoing.read()
+
+
+def with_extension(hello: bytes, kind: int, body: bytes) -> bytes:
+    """The same ClientHello with one more extension at its end."""
+    added = kind.to_bytes(2) + len(body).to_bytes(2) + body
+    message = hello[9:]
+    # Version, random, then the session ID, cipher suites and compression.
+    start = 34
+    start += 1 + message[start]
+    start += 2 + int.from_bytes(message[start : start + 2])
+    start += 1 + message[start]
+    extensions = message[start + 2 :] + added
+    message = message[:start] + len(extensions).to_bytes(2) + extensions
+    message = b"\x01" + len(message).to_bytes(3) + message
+    return hello[:3] + len(message).to_bytes(2) + message
+
+
+def in_records(hello: bytes, size: int) -> bytes:
+    """The same message split over TLS records of this size."""
+    message = hello[5:]
+    parts = [message[at : at + size] for at in range(0, len(message), size)]
+    return b"".join(hello[:3] + len(part).to_bytes(2) + part for part in parts)
+
+
 async def exchange(
     handler: Callable[[asyncio.StreamReader, asyncio.StreamWriter], Awaitable[None]],
     request: bytes,
@@ -75,7 +109,7 @@ async def exchange(
     if then:
         writer.write(then)
         await writer.drain()
-        reply += await asyncio.wait_for(reader.read(len(then)), 5)
+        reply += await asyncio.wait_for(reader.read(), 5)
     writer.close()
     server.close()
     return reply
@@ -145,14 +179,19 @@ def test_allowed_hosts_replace_the_providers() -> None:
 
 
 async def echo(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-    writer.write(await reader.read(1024))
+    writer.write(await reader.read(65536))
     await writer.drain()
     writer.close()
 
 
-def test_an_allowed_host_gets_a_tunnel_and_no_headers_are_logged(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
+TUNNEL_OPEN = b"HTTP/1.1 200 Connection established\r\n\r\n"
+HELLO = client_hello("api.anthropic.com")
+
+
+def through_tunnel(monkeypatch: pytest.MonkeyPatch, first: bytes) -> bytes:
+    """Everything the client gets back when it sends this to an allowed host
+    that echoes it."""
+
     async def scenario() -> bytes:
         upstream = await asyncio.start_server(echo, "127.0.0.1", 0)
         port = upstream.sockets[0].getsockname()[1]
@@ -169,16 +208,101 @@ def test_an_allowed_host_gets_a_tunnel_and_no_headers_are_logged(
         monkeypatch.setattr(egress, "open_first", open_first)
         try:
             return await exchange(
-                egress.handle_connect, connect("api.anthropic.com"), b"hello"
+                egress.handle_connect, connect("api.anthropic.com"), first
             )
         finally:
             upstream.close()
 
-    reply = asyncio.run(scenario())
-    assert reply == b"HTTP/1.1 200 Connection established\r\n\r\nhello"
+    return asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "hello",
+    [
+        HELLO,
+        client_hello("API.Anthropic.com"),
+        in_records(HELLO, 1),
+        in_records(HELLO, 100),
+    ],
+    ids=["plain", "case", "one-byte-records", "split-records"],
+)
+def test_an_allowed_host_gets_a_tunnel_and_no_headers_are_logged(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, hello: bytes
+) -> None:
+    assert through_tunnel(monkeypatch, hello) == TUNNEL_OPEN + hello
     output = capsys.readouterr().out
     assert SECRET not in output
     assert json.loads(output)["decision"] == "allowed"
+
+
+@pytest.mark.parametrize(
+    ("first", "reason"),
+    [
+        # Another site on the same CDN.
+        (client_hello("example.com"), "server_name"),
+        (in_records(client_hello("example.com"), 100), "server_name"),
+        (client_hello(None), "server_name"),
+        # A second name after the allowed one.
+        (
+            with_extension(HELLO, 0, b"\x00\x0e\x00\x00\x0bexample.com"),
+            "server_name",
+        ),
+        (with_extension(HELLO, 0xFE0D, b"\x00"), "encrypted_hello"),
+        (b"GET / HTTP/1.1\r\nHost: example.com\r\n\r\n", "tls"),
+        # A server's message, and one whose fields run past its end.
+        (b"\x16\x03\x01\x00\x04\x02\x00\x00\x00", "tls"),
+        (b"\x16\x03\x01\x00\x05\x01\x00\x00\x01\x03", "tls"),
+        (b"\x16\x03\x01\x00\x00", "tls"),
+    ],
+    ids=[
+        "other-host",
+        "other-host-split",
+        "no-name",
+        "two-names",
+        "encrypted-hello",
+        "not-tls",
+        "not-a-client-hello",
+        "cut-short",
+        "empty-record",
+    ],
+)
+def test_a_tunnel_must_ask_for_the_host_it_was_opened_to(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    first: bytes,
+    reason: str,
+) -> None:
+    # The upstream echoes, so only the alert means that nothing reached it.
+    assert through_tunnel(monkeypatch, first) == TUNNEL_OPEN + egress.TLS_REFUSED
+    [entry] = logged(capsys)
+    assert (entry["decision"], entry["reason"]) == ("denied", reason)
+    assert entry["host"] == "api.anthropic.com"
+
+
+def test_an_endless_hello_is_refused() -> None:
+    async def scenario() -> None:
+        reader = asyncio.StreamReader()
+        reader.feed_data(b"\x16\x03\x01\x40\x00" + b"\x01\xff\xff\xff".ljust(16384))
+        for _ in range(4):
+            reader.feed_data(b"\x16\x03\x01\x40\x00" + bytes(16384))
+        with pytest.raises(Denied) as denied:
+            await egress.read_client_hello(reader)
+        assert denied.value.reason == "tls"
+
+    asyncio.run(scenario())
+
+
+def test_a_client_that_never_starts_tls_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(egress, "HEADER_SECONDS", 0.1)
+
+    async def scenario() -> None:
+        with pytest.raises(Denied) as denied:
+            await egress.checked_hello(asyncio.StreamReader(), "api.anthropic.com")
+        assert denied.value.reason == "timeout"
+
+    asyncio.run(scenario())
 
 
 def test_the_forward_port_passes_bytes_to_its_fixed_target() -> None:
@@ -363,3 +487,13 @@ def test_the_wait_leaves_no_refusal_in_the_proxy_log(
     assert capsys.readouterr().out == ""
     asyncio.run(check(b"nonsense"))
     assert "malformed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("address", ["10.0.0.5", "fd00::5", "[fd00::5]"])
+def test_an_allowed_host_must_be_a_name(
+    address: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        egress.main([f"--allow-host={address}"])
+    assert stopped.value.code == 2
+    assert "Use its host name" in capsys.readouterr().err

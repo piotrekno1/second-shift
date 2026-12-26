@@ -3,6 +3,7 @@
 import json
 import os
 import socket
+import ssl
 import sys
 import urllib.parse
 import urllib.request
@@ -32,14 +33,38 @@ def call_tool(config: dict[str, Any], name: str, call_id: int) -> dict[str, Any]
     return result
 
 
+def open_tunnel(proxy: str, host: str) -> tuple[socket.socket, int]:
+    """Ask the egress proxy for host:443. The connection, and its answer's status."""
+    address = urllib.parse.urlsplit(proxy)
+    sock = socket.create_connection((address.hostname, address.port), timeout=20)
+    sock.sendall(f"CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n\r\n".encode())
+    answer = b""
+    while not answer.endswith(b"\r\n\r\n"):
+        part = sock.recv(1024)
+        assert part, answer
+        answer += part
+    return sock, int(answer.split(b" ", 2)[1])
+
+
 def connect_status(proxy: str, host: str) -> int:
     """The status the egress proxy answers a CONNECT to host:443 with."""
-    address = urllib.parse.urlsplit(proxy)
-    with socket.create_connection((address.hostname, address.port), timeout=20) as sock:
-        sock.sendall(
-            f"CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n\r\n".encode()
-        )
-        return int(sock.recv(1024).split(b" ", 2)[1])
+    sock, status = open_tunnel(proxy, host)
+    sock.close()
+    return status
+
+
+def tls_refusal(proxy: str, host: str, name: str) -> str:
+    """Why TLS for name fails in a tunnel to host. Empty when it works."""
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    sock, status = open_tunnel(proxy, host)
+    with sock:
+        assert status == 200, status
+        try:
+            context.wrap_socket(sock, server_hostname=name).close()
+        except ssl.SSLError as error:
+            return error.reason or "unknown"
+    return ""
 
 
 def check_egress() -> None:
@@ -53,6 +78,10 @@ def check_egress() -> None:
     proxy = os.environ["HTTPS_PROXY"]
     assert connect_status(proxy, "api.anthropic.com") == 200
     assert connect_status(proxy, "example.com") == 403
+    # Another site on an allowed host's CDN.
+    assert tls_refusal(proxy, "chatgpt.com", "chatgpt.com") == ""
+    refusal = tls_refusal(proxy, "chatgpt.com", "www.cloudflare.com")
+    assert "UNRECOGNIZED_NAME" in refusal, refusal
 
 
 def check_no_control_plane(broker_url: str) -> None:

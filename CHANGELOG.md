@@ -136,6 +136,11 @@ Check these after you upgrade:
   ([#723](https://github.com/piotrekno1/second-shift/pull/723))
 - On a phone, **Deny** no longer covers the approval status in the access review.
   ([#731](https://github.com/piotrekno1/second-shift/pull/731))
+- A TLS connection through the agent or setup proxy must now name the allowed host
+  it was opened to. Before, it could name another site on the same CDN and reach
+  it. If you allow a private package index by IP address, switch both its URL and
+  `--allow-host` to its host name before you upgrade. The proxy no longer starts
+  with an address there. ([#732](https://github.com/piotrekno1/second-shift/pull/732))
 
 ## 0.2.0
 

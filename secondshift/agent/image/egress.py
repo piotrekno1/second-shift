@@ -2,9 +2,11 @@
 
 Agent containers sit on an internal Docker network with no route out. This
 proxy sits on that network and one that can reach the internet. It opens
-HTTPS tunnels only to the hosts below, and only to public addresses. It can
-also pass one fixed port straight through to the gateway, for local mode,
-where the gateway runs on the Docker host.
+HTTPS tunnels only to the hosts below, and only to public addresses. The TLS
+connection inside must ask for the same host, because one CDN address serves
+many sites. The proxy reads that name and decrypts nothing. It can also pass
+one fixed port straight through to the gateway, for local mode, where the
+gateway runs on the Docker host.
 
 A second instance serves the setup phase, which installs a repository's
 dependencies before the agent starts. It runs with --allow-host for each
@@ -51,6 +53,16 @@ REGISTRY_HOSTS = (
 HEADER_LIMIT = 8192
 HEADER_SECONDS = 10
 CONNECT_SECONDS = 10
+# The first TLS message, with room for post-quantum keys and session tickets.
+HELLO_LIMIT = 65536
+TLS_HANDSHAKE = 22
+TLS_CLIENT_HELLO = 1
+TLS_SERVER_NAME = 0
+TLS_HOST_NAME = 0
+# Encrypted Client Hello. It hides the real name behind the one in the clear.
+TLS_ENCRYPTED_HELLO = 0xFE0D
+# A fatal "unrecognized name" alert, so the client reports why it was refused.
+TLS_REFUSED = bytes([21, 3, 3, 0, 2, 2, 112])
 CHUNK_BYTES = 65536
 # Tunnels and forwards together. Each holds two sockets, so one runaway agent
 # can't use up the proxy's file descriptors and block every other agent.
@@ -123,6 +135,87 @@ def parse_connect(head: bytes) -> tuple[str, int]:
     if not separator or not port.isdigit():
         raise Denied(400, "malformed")
     return host.lower().rstrip("."), int(port)
+
+
+class Fields:
+    """Reads the length-prefixed fields of a TLS message in order."""
+
+    def __init__(self, data: bytes) -> None:
+        self.data = data
+        self.position = 0
+
+    @property
+    def left(self) -> int:
+        return len(self.data) - self.position
+
+    def take(self, size: int) -> bytes:
+        if size > self.left:
+            raise Denied(400, "tls")
+        start = self.position
+        self.position += size
+        return self.data[start : self.position]
+
+    def number(self, size: int) -> int:
+        return int.from_bytes(self.take(size))
+
+    def field(self, prefix: int) -> bytes:
+        """A field that starts with its own length, in this many bytes."""
+        return self.take(self.number(prefix))
+
+
+def server_name(hello: bytes) -> str:
+    """The host a ClientHello asks for. Empty unless it names exactly one."""
+    fields = Fields(hello)
+    fields.take(2 + 32)  # Version and random.
+    fields.field(1)  # Session ID.
+    fields.field(2)  # Cipher suites.
+    fields.field(1)  # Compression methods.
+    extensions = Fields(fields.field(2))
+    names: list[bytes] = []
+    while extensions.left:
+        kind, body = extensions.number(2), extensions.field(2)
+        if kind == TLS_ENCRYPTED_HELLO:
+            raise Denied(403, "encrypted_hello")
+        if kind != TLS_SERVER_NAME:
+            continue
+        entries = Fields(Fields(body).field(2))
+        while entries.left:
+            if entries.number(1) != TLS_HOST_NAME:
+                raise Denied(400, "tls")
+            names.append(entries.field(2))
+    if len(names) != 1:
+        return ""
+    return names[0].decode("ascii", errors="replace").lower().rstrip(".")
+
+
+async def read_client_hello(reader: asyncio.StreamReader) -> tuple[bytes, bytes]:
+    """The bytes the client sent up to the end of its ClientHello, and the
+    message in them. It may span several TLS records."""
+    sent = message = b""
+    while len(message) < 4 or len(message) < 4 + int.from_bytes(message[1:4]):
+        header = await reader.readexactly(5)
+        size = int.from_bytes(header[3:5])
+        if header[0] != TLS_HANDSHAKE or not size or len(sent) + size > HELLO_LIMIT:
+            raise Denied(400, "tls")
+        record = await reader.readexactly(size)
+        sent += header + record
+        message += record
+        if message[0] != TLS_CLIENT_HELLO:
+            raise Denied(400, "tls")
+    return sent, message[4 : 4 + int.from_bytes(message[1:4])]
+
+
+async def checked_hello(reader: asyncio.StreamReader, host: str) -> bytes:
+    """The start of the client's TLS connection, once it asks for this host."""
+    try:
+        sent, hello = await asyncio.wait_for(read_client_hello(reader), HEADER_SECONDS)
+    except (asyncio.IncompleteReadError, OSError) as error:
+        # TimeoutError is an OSError too.
+        reason = "timeout" if isinstance(error, TimeoutError) else "tls"
+        raise Denied(400, reason) from None
+    if server_name(hello) != host:
+        raise Denied(403, "server_name")
+    return sent
 
 
 async def public_addresses(host: str, port: int) -> list[str]:
@@ -200,7 +293,14 @@ def client_address(writer: asyncio.StreamWriter) -> str:
     return str(peer[0]) if peer else ""
 
 
-def refuse(writer: asyncio.StreamWriter, denied: Denied, host: str, port: int) -> None:
+def refuse(
+    writer: asyncio.StreamWriter,
+    denied: Denied,
+    host: str,
+    port: int,
+    reply: bytes = b"",
+) -> None:
+    """Log the refusal and close, with an HTTP status unless given a reply."""
     log(
         "egress",
         decision="denied",
@@ -209,7 +309,7 @@ def refuse(writer: asyncio.StreamWriter, denied: Denied, host: str, port: int) -
         client=client_address(writer),
         reason=denied.reason,
     )
-    writer.write(f"HTTP/1.1 {denied.status} Refused\r\n\r\n".encode())
+    writer.write(reply or f"HTTP/1.1 {denied.status} Refused\r\n\r\n".encode())
     writer.close()
 
 
@@ -258,8 +358,16 @@ async def open_tunnel(
     except Denied as denied:
         refuse(writer, denied, host, port)
         return
-    log("egress", decision="allowed", host=host, port=port, client=client)
+    # The client starts TLS only after this answer.
     writer.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
+    try:
+        hello = await checked_hello(reader, host)
+    except Denied as denied:
+        upstream[1].close()
+        refuse(writer, denied, host, port, TLS_REFUSED)
+        return
+    log("egress", decision="allowed", host=host, port=port, client=client)
+    upstream[1].write(hello)
     await splice((reader, writer), upstream, idle_seconds)
 
 
@@ -348,6 +456,16 @@ def allowed_hosts(names: Sequence[str]) -> frozenset[str]:
     return frozenset(name.lower().rstrip(".") for name in names) or ALLOWED_HOSTS
 
 
+def host_name(value: str) -> str:
+    """An --allow-host value. TLS clients never name an address, so allowing one
+    would only refuse every connection to it."""
+    try:
+        ipaddress.ip_address(value.strip("[]"))
+    except ValueError:
+        return value
+    raise argparse.ArgumentTypeError(f"{value} is an address. Use its host name.")
+
+
 def idle_limit(names: Sequence[str]) -> float:
     """Package hosts get the short limit. The agents' providers stream slowly."""
     return SETUP_IDLE_SECONDS if names else IDLE_SECONDS
@@ -371,6 +489,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument(
         "--allow-host",
+        type=host_name,
         action="append",
         default=[],
         help="Another host to allow in place of the agents' providers, such as "
