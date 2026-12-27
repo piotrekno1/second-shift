@@ -7,6 +7,13 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+### New
+
+- Pull request reviews read what was already said. The agent sees comments,
+  reviews and threads from bots and from people who can push to the repository,
+  and the thumbs up and down on its own earlier review. It is told not to repeat
+  others, and to drop findings someone answered as intended.
+
 ## 0.3.0
 
 ### New

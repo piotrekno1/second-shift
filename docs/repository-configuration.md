@@ -543,10 +543,22 @@ The changes are read-only files in the sandbox, and the prompt says where:
 | `/pull_request/details.json` | The number, title and description, the commits compared, and the list of changed files. A description past 10,000 characters is cut. |
 | `/pull_request/diff.patch` | The diff from the commit the pull request branched off from. |
 | `/pull_request/files/` | The new version of each changed file, under its path in the repository. |
+| `/pull_request/conversation.json` | What was already said on the pull request: comments, reviews, and threads on changed lines. The job's own earlier review is marked, with who gave it a thumbs up or down. |
 
 The author of the pull request writes all of this, so treat it as untrusted data.
 The workspace stays at the followed branch without the changes. A skill can
 read a pull request, but tests it runs in the workspace test the followed branch.
+
+The conversation holds only comments and votes from people who can push to the
+repository, and comments from bots. On a public repository anyone can comment,
+so the rest is left out. It is read once, when the run starts, and keeps the newest 200
+comments, each cut at 5,000 characters. It doesn't say which threads are resolved.
+If GitHub can't provide it, the review goes on without it and the run's log says why.
+Reading it needs **Pull requests: Read-only**.
+
+The agent is told not to repeat what others said, and to drop its own findings
+that someone answered as intended. To tell it about one finding, reply in a
+comment. A thumbs down covers the whole review.
 
 A file larger than 1 MiB is left out. So are files past 20 MiB in total.
 `details.json` marks them `too_large`, and the agent is told to name them in

@@ -19,6 +19,7 @@ from secondshift.repositories.github.access import (
     posting_account,
 )
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
+from secondshift.runs.conversation import comment_marker
 from secondshift.runs.dao import create_delivery, finish_delivery, get_run, run_delivery
 from secondshift.runs.inputs import PullRequestPayload
 from secondshift.runs.links import repository_paths, run_reference
@@ -53,11 +54,6 @@ def skip_reason(run: Run, repository: Repository, review: str) -> str:
     if not review:
         return "The agent submitted no review."
     return ""
-
-
-def comment_marker(run: Run) -> str:
-    """An invisible first line that says which job's comment this is."""
-    return f"<!-- review by job {run.job_id} -->"
 
 
 def comment_body(run: Run, pull_request: PullRequestPayload, review: str) -> str:

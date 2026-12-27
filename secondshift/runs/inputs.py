@@ -70,12 +70,26 @@ class PullRequestFiles(Record):
     left_out: int = 0
 
 
+class Conversation(Record):
+    """What people wrote on the pull request, as the first attempt read it."""
+
+    # The stored file. Empty when it could not be read.
+    path: str = ""
+    comments: int = 0
+    # Comments from people who cannot push to the repository, and the oldest
+    # ones past the limit.
+    left_out: int = 0
+    # Why it could not be read.
+    problem: str = ""
+
+
 class RunInput(Record):
     # The earlier runs whose reports the agent reads, newest first.
     history_run_ids: tuple[int, ...] = ()
     history_files: HistoryFiles | None = None
     payload: Payload | None = None
     pull_request: PullRequestFiles | None = None
+    conversation: Conversation | None = None
     # The sender's key, so a repeated delivery finds this run.
     repeat_key: str | None = None
     # The other fields of the RunRequest. None when no trigger started the run.
