@@ -15,7 +15,7 @@ also hold the notes for alphas, betas and release candidates.
   **Models** and the failed run show when usage resets, and **Run now** still
   tries. Upgrade the runner together with the control plane, because an older
   one can't pass on the reset time.
-  ([#742](https://github.com/piotrekno1/second-shift/pull/742), PR2LINK, [#200](https://github.com/piotrekno1/second-shift/issues/200))
+  ([#742](https://github.com/piotrekno1/second-shift/pull/742), [#745](https://github.com/piotrekno1/second-shift/pull/745), [#200](https://github.com/piotrekno1/second-shift/issues/200))
 
 ## 0.3.0
 
