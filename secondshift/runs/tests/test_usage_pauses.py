@@ -63,7 +63,7 @@ def pause(login: AgentConnection) -> Pause:
 
     def report(resets_in: timedelta | None) -> AgentConnection:
         resets_at = resets_in and int((timezone.now() + resets_in).timestamp())
-        pause_login(login.pk, login.credential_key, resets_at)
+        pause_login(login.pk, login.credential_key, login.default_model, resets_at)
         login.refresh_from_db()
         return login
 
@@ -107,7 +107,7 @@ def test_a_rate_limit_or_missing_credit_does_not_pause(
     login: AgentConnection,
 ) -> None:
     for reason in ("rate_limited", "credit_exhausted", "agent_failed"):
-        record_usage(login, reason, None, timezone.now())
+        record_usage(login, login.default_model, reason, None, timezone.now())
         login.refresh_from_db()
         assert not is_paused(login)
 
@@ -184,7 +184,9 @@ def test_only_work_started_since_ends_the_pause(
     login = pause(timedelta(hours=3))
     assert login.usage_ran_out_at is not None
     offset = timedelta(minutes=1 if started_after else -1)
-    record_usage(login, "completed", None, login.usage_ran_out_at + offset)
+    record_usage(
+        login, login.default_model, "completed", None, login.usage_ran_out_at + offset
+    )
     login.refresh_from_db()
     assert is_paused(login) is paused
 
@@ -223,9 +225,23 @@ def test_a_new_login_or_model_starts_without_the_pause(
     workspace, owner = login.workspace, agent_run[1]
     save_agent_connection(workspace, owner, login.backend, "Personal", TOKEN, login)
     # A run still going on the old login says nothing about the new one.
-    pause_login(login.pk, old_key, None)
+    pause_login(login.pk, old_key, login.default_model, None)
     login.refresh_from_db()
     assert not is_paused(login)
+
+
+def test_a_run_on_the_earlier_model_says_nothing_about_the_new_one(
+    pause: Pause, login: AgentConnection
+) -> None:
+    earlier = login.default_model
+    set_agent_model(login, "sonnet")
+    record_usage(login, earlier, "quota_exhausted", None, timezone.now())
+    login.refresh_from_db()
+    assert not is_paused(login)
+    login = pause(timedelta(hours=3))
+    record_usage(login, earlier, "completed", None, timezone.now())
+    login.refresh_from_db()
+    assert is_paused(login)
 
 
 def test_the_dashboard_hears_about_the_pause_until_it_ends(

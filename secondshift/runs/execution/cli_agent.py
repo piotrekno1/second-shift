@@ -169,7 +169,7 @@ class LoginAccess:
 
     def record_outcome(self, started: datetime, reason: str, resets: int | None) -> str:
         """Pause or resume the login. Returns why it is paused, if it ran out."""
-        record_usage(self.connection, reason, resets, started)
+        record_usage(self.connection, self.model, reason, resets, started)
         if reason != AgentOutcome.QUOTA_EXHAUSTED:
             return ""
         return pause_problem(self.connection.pk)

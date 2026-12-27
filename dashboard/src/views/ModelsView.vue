@@ -446,11 +446,12 @@ watch(
                 title="At the workspace's run limits. A job's own limits can change it."
                 >{{ modelPriceLine(row.connection.run_ceiling) }}</small
               >
+              <!-- A check's notice doesn't say when usage resets. -->
+              <small v-if="row.paused && !row.problem">{{ row.paused }}</small>
               <!-- A fresh notice says the same thing. -->
               <template v-if="!notices[row.key]">
                 <small v-if="row.problem" class="need-detail">{{ row.problem }}</small>
-                <small v-else-if="row.paused">{{ row.paused }}</small>
-                <small v-else-if="row.lastCheck" :title="row.lastCheck.message">
+                <small v-else-if="row.lastCheck && !row.paused" :title="row.lastCheck.message">
                   {{ row.lastCheck.message }} · checked
                   {{ formatRelative(row.lastCheck.checked_at) }}
                 </small>

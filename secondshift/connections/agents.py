@@ -338,7 +338,9 @@ def login_check(
                 "The runner could not check the login now. Try again in a moment."
             ) from None
     reason = result.reason
-    record_usage(connection, reason, result.resets_at, started)
+    record_usage(
+        connection, connection.default_model, reason, result.resets_at, started
+    )
     ok, message = CHECK_RESULTS.get(reason, CHECK_FAILED)
     product = product_name(connection.backend)
     chosen = connection.default_model or product
@@ -358,16 +360,20 @@ def login_check(
 
 
 def record_usage(
-    connection: AgentConnection, reason: str, resets_at: int | None, started: datetime
+    connection: AgentConnection,
+    model: str,
+    reason: str,
+    resets_at: int | None,
+    started: datetime,
 ) -> None:
     """Pause the login when its usage ran out, and end the pause once it works.
 
-    Work that started before usage ran out proves nothing about it.
+    `model` is the one that did the work. It says nothing about another. Work that started before usage ran out proves nothing about it.
     """
     if reason == AgentOutcome.QUOTA_EXHAUSTED:
-        pause_login(connection.pk, connection.credential_key, resets_at)
+        pause_login(connection.pk, connection.credential_key, model, resets_at)
     elif reason == AgentOutcome.COMPLETED:
-        clear_usage_pause(connection.pk, connection.credential_key, started)
+        clear_usage_pause(connection.pk, connection.credential_key, model, started)
 
 
 def is_checking(connection: AgentConnection) -> bool:

@@ -31,7 +31,9 @@ def reset_time(message: str) -> int | None:
 
 def read_error(message: str, outcome: Outcome) -> None:
     outcome.error = message
-    outcome.resets_at = reset_time(message)
+    # A short rate limit can say when to try again too, but nothing resets then.
+    limited = "usage limit" in message.lower()
+    outcome.resets_at = reset_time(message) if limited else None
 
 
 def read(event: dict[str, Any], outcome: Outcome) -> None:

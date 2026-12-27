@@ -43,10 +43,14 @@ def next_wait(connection: AgentConnection) -> timedelta:
 
 @transaction.atomic
 def pause_login(
-    connection_id: int, credential_key: uuid.UUID, resets_at: int | None
+    connection_id: int, credential_key: uuid.UUID, model: str, resets_at: int | None
 ) -> None:
-    """Hold the login's runs until its usage resets. A replaced login is left alone."""
-    connection = lock_login(connection_id, credential_key)
+    """Hold the login's runs until its usage resets.
+
+    A login or model replaced since is left alone, because some limits cover
+    one model.
+    """
+    connection = lock_login(connection_id, credential_key, model)
     if connection is None:
         return
     now = timezone.now()

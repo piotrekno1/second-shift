@@ -657,3 +657,11 @@ def test_codex_names_a_later_day_or_only_the_time_today() -> None:
     )
     assert codex_limit(" Try again later.")["resets_at"] is None
     assert codex_limit(" Try again at Feb 31st, 2027 3:36 PM.")["resets_at"] is None
+
+
+def test_a_codex_rate_limit_that_says_when_to_retry_is_not_used_up_usage() -> None:
+    message = "Rate limit reached. Try again at 3:36 PM."
+    failed = outcome_of(
+        codex_events.read, [{"type": "turn.failed", "error": {"message": message}}]
+    )
+    assert (failed["reason"], failed["resets_at"]) == ("rate_limited", None)
