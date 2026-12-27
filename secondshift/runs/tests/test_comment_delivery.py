@@ -10,6 +10,7 @@ from secondshift.connections.models import Connection
 from secondshift.connections.tests.factories import connect_model
 from secondshift.github.authors import GitAuthor
 from secondshift.github.errors import GitHubError
+from secondshift.github.reviews import CommentsRefused, NewLineComment
 from secondshift.github.tests.factories import configure_app
 from secondshift.github.webhooks import GitHubPullRequest
 from secondshift.jobs.models import Job
@@ -58,6 +59,8 @@ class GitHub:
         self.account = "secondshift-test[bot]"
         self.permissions: list[dict[str, str]] = []
         self.lose_reply = False
+        self.reviews: list[tuple[str, str, list[NewLineComment]]] = []
+        self.refuse_lines = False
 
     def access(self, repository: Repository, permissions: dict[str, str]) -> Any:
         self.permissions.append(permissions)
@@ -81,6 +84,27 @@ class GitHub:
             raise GitHubError("GitHub could not be reached.")
         return url(key)
 
+    def reviewed(
+        self, token: str, full_name: str, number: int, login: str, marker: str
+    ) -> bool:
+        assert (number, login) == (7, self.account)
+        return any(body.startswith(marker) for _, body, _ in self.reviews)
+
+    def review(
+        self,
+        token: str,
+        full_name: str,
+        number: int,
+        commit_sha: str,
+        body: str,
+        comments: list[NewLineComment],
+    ) -> None:
+        if self.refuse_lines:
+            raise CommentsRefused("GitHub refused the line comments: No.")
+        self.reviews.append((commit_sha, body, comments))
+        if self.lose_reply:
+            raise GitHubError("GitHub could not be reached.")
+
     def edit(self, token: str, full_name: str, comment_id: int, body: str) -> str:
         self.comments[comment_id] = body
         return url(comment_id)
@@ -103,6 +127,8 @@ def github(monkeypatch: pytest.MonkeyPatch, settings: Any) -> GitHub:
     monkeypatch.setattr(comment_delivery, "own_comment", fake.find)
     monkeypatch.setattr(comment_delivery, "comment_on_issue", fake.add)
     monkeypatch.setattr(comment_delivery, "edit_comment", fake.edit)
+    monkeypatch.setattr(comment_delivery, "has_own_review", fake.reviewed)
+    monkeypatch.setattr(comment_delivery, "post_review", fake.review)
     return fake
 
 
@@ -351,3 +377,82 @@ def test_the_job_and_run_pages_show_the_comment(
     assert page["github_writes_allowed"] is True
     [shown] = [item for item in detail["deliveries"] if item["kind"] == "comment"]
     assert (shown["status"], shown["url"]) == ("delivered", url(1))
+
+
+LINES = [
+    {"path": "a.py", "line": 3, "body": "See [b.py](/workspace/b.py:4)."},
+    {"path": "a.py", "line": 9, "start_line": 7, "removed": True, "body": "Needed."},
+]
+
+
+def line_review(job: Job, head_sha: str = FIRST_SHA) -> Run:
+    run = finished_review(job, head_sha)
+    save_submitted_review(run.pk, "Two bugs.", LINES)
+    return run
+
+
+def test_line_comments_are_one_review_beside_the_comment(
+    job: Job, github: GitHub
+) -> None:
+    run = line_review(job)
+
+    workflows.comment_step(run.pk)
+
+    [(commit_sha, body, [first, second])] = github.reviews
+    assert commit_sha == FIRST_SHA
+    assert body.endswith("Product review: 2 line comments.")
+    assert (first.line, first.side, first.start_line) == (3, "RIGHT", None)
+    assert (second.line, second.side, second.start_line) == (9, "LEFT", 7)
+    # The next review recognises its own threads by this.
+    assert first.body.startswith(comment_delivery.comment_marker(run))
+    assert "`b.py:4`" in first.body
+    [comment] = github.comments.values()
+    assert "Two bugs." in comment
+    assert "Needed." not in comment
+    assert delivery(run).message == "Commented on #7. Added 2 line comments."
+
+
+def test_a_lost_reply_does_not_post_line_comments_twice(
+    job: Job,
+    github: GitHub,
+    queue: Any,  # noqa: F811
+) -> None:
+    github.lose_reply = True
+    run = line_review(job)
+    workflows.comment_step(run.pk)
+    failed = delivery(run)
+    assert failed.status == RunDelivery.Status.FAILED
+
+    github.lose_reply = False
+    deliveries.retry_delivery(run, failed.pk)
+    workflows.comment_step(run.pk)
+
+    assert len(github.reviews) == 1
+    assert len(github.comments) == 1
+    assert delivery(run).status == RunDelivery.Status.DELIVERED
+
+
+def test_the_next_review_adds_its_own_line_comments(job: Job, github: GitHub) -> None:
+    workflows.comment_step(line_review(job).pk)
+    github.state = pull_request(SECOND_SHA)
+
+    workflows.comment_step(line_review(job, SECOND_SHA).pk)
+
+    assert [commit_sha for commit_sha, _, _ in github.reviews] == [
+        FIRST_SHA,
+        SECOND_SHA,
+    ]
+    assert len(github.comments) == 1
+
+
+def test_refused_line_comments_go_into_the_comment(job: Job, github: GitHub) -> None:
+    github.refuse_lines = True
+    run = line_review(job)
+
+    workflows.comment_step(run.pk)
+
+    [comment] = github.comments.values()
+    assert "- `a.py:3`: See `b.py:4`." in comment
+    assert "- `a.py:7-9`: Needed." in comment
+    assert delivery(run).status == RunDelivery.Status.DELIVERED
+    assert "It holds every finding." in delivery(run).message

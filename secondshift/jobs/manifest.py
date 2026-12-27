@@ -182,6 +182,15 @@ class OpenIssuesManifest(BaseModel):
         return value
 
 
+class PullRequestCommentManifest(BaseModel):
+    """How a job's review is posted on its pull request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Also comment on the changed lines, not only on the pull request.
+    inline: bool = False
+
+
 class ApprovedIssuesManifest(BaseModel):
     """The issues a maintainer approved for the job, by label.
 
@@ -249,8 +258,14 @@ class JobManifest(BaseModel):
     # repository.
     approved_issues: ApprovedIssuesManifest | None = None
     # Post each review's report as one comment on the pull request that
-    # started it. An owner still allows comments for the repository.
-    comment_on_pull_request: bool = False
+    # started it, or with inline, also as comments on the changed lines. An
+    # owner still allows comments for the repository.
+    comment_on_pull_request: bool | PullRequestCommentManifest = False
+
+    @property
+    def comments_on_lines(self) -> bool:
+        setting = self.comment_on_pull_request
+        return isinstance(setting, PullRequestCommentManifest) and setting.inline
 
     @field_validator("open_issues", mode="before")
     @classmethod

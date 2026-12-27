@@ -20,7 +20,7 @@ from secondshift.repositories.github.access import (
     github_access,
     posting_account,
 )
-from secondshift.runs.artifacts import read_conversation, store_conversation
+from secondshift.runs.artifacts import read_stored, store_conversation
 from secondshift.runs.dao import update_run
 from secondshift.runs.inputs import Conversation
 from secondshift.runs.models import Run
@@ -42,6 +42,16 @@ REVIEW_STATES = {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
 def comment_marker(run: Run) -> str:
     """An invisible first line that says which job's comment this is."""
     return f"<!-- review by job {run.job_id} -->"
+
+
+def own(entry: Comment | Review, account: str, marker: str) -> bool:
+    """Whether the job posted it. Anyone can write the marker, so the account
+    decides too."""
+    return (
+        entry.user is not None
+        and entry.user.login == account
+        and (entry.body or "").startswith(marker)
+    )
 
 
 class Writers:
@@ -71,7 +81,7 @@ def run_conversation(run: Run, number: int) -> tuple[Conversation, bytes]:
     so a failure is kept too and never fails the run.
     """
     if stored := run.inputs.conversation:
-        return stored, read_conversation(stored.path) if stored.path else b""
+        return stored, read_stored(stored.path) if stored.path else b""
     content = b""
     try:
         access = github_access(run.repository, credentials.PULL_REQUESTS_READ)
@@ -112,7 +122,10 @@ def read_from_github(run: Run, number: int, access: GitHubAccess) -> dict[str, A
         *(
             review
             for review in github.reviews(token, full_name, number)
-            if review.submitted_at and (review.body or review.state in REVIEW_STATES)
+            if review.submitted_at
+            and (review.body or review.state in REVIEW_STATES)
+            # It only introduces the job's line comments, which are read above.
+            and not own(review, account, comment_marker(run))
         ),
     ]
     # Strangers must not use up the checks before people from the repository.
@@ -210,8 +223,7 @@ def comment_details(
         **author_details(comment.user),
         "written_at": comment.created_at.isoformat(),
     }
-    # Anyone can write the marker, so the account decides too.
-    if comment.user and comment.user.login == account and text.startswith(marker):
+    if own(comment, account, marker):
         text = text.removeprefix(marker).lstrip()
         details["yours"] = True
         details["updated_at"] = comment.updated_at.isoformat()

@@ -176,6 +176,7 @@ def serialize_job_detail(job: Job, can_edit_limits: bool) -> JobDetailSchema:
         environment=job.environment or DEFAULT_ENVIRONMENT,
         setup=list(job.setup),
         open_pull_request=job.open_pull_request,
+        comments_on_lines=job.comments_on_lines,
         open_issues=OpenIssuesSchema(**issues.model_dump())
         if (issues := job.issue_settings)
         else None,

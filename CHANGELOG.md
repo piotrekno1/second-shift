@@ -14,6 +14,9 @@ also hold the notes for alphas, betas and release candidates.
   and the thumbs up and down on its own earlier review. It is told not to repeat
   others, and to drop findings someone answered as intended.
   ([#743](https://github.com/piotrekno1/second-shift/pull/743))
+- Pull request reviews can comment on the changed lines. Set
+  `comment_on_pull_request: {inline: true}` in the job. A summary stays in the job's
+  one comment, and `true` works as before.
 
 ## 0.3.0
 

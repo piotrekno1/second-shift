@@ -103,7 +103,8 @@ def job_fields(
         "approved_issues": (
             item.approved_issues.model_dump() if item.approved_issues else None
         ),
-        "comment_on_pull_request": item.comment_on_pull_request,
+        "comment_on_pull_request": bool(item.comment_on_pull_request),
+        "comments_on_lines": item.comments_on_lines,
         "config_hash": manifest_hash(item),
         "removed_at": None,
     }

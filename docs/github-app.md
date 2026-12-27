@@ -258,7 +258,7 @@ It is used after the run and never reaches the sandbox or the model.
 
 Jobs that set
 [`comment_on_pull_request`](repository-configuration.md#comment-on-the-pull-request)
-can post their review on the pull request, when an owner turns on **GitHub writes**
+can post their review on the pull request and its changed lines, when an owner turns on **GitHub writes**
 for the repository. For this, the App needs **Pull requests: Read and write**.
 
 Commenting asks for a token limited to the run's repository and to pull requests,

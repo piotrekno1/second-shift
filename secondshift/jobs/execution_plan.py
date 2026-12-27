@@ -192,6 +192,8 @@ class ExecutionPlan(Frozen):
     approved_issues: ApprovedIssuesPlan | None = None
     # Whether to post the report on the pull request that started the run.
     comment_on_pull_request: bool = False
+    # Whether that review may also comment on changed lines.
+    comments_on_lines: bool = False
 
     def limit(self, limit: RunLimit) -> int:
         return self.agent.limits.value(limit)

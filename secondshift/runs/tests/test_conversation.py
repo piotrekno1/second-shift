@@ -145,7 +145,23 @@ def test_its_own_review_shows_what_people_who_can_push_voted(fake: GitHub) -> No
         )
     ]
 
-    own, copied = read(run)["comments"]
+    fake.lines = [entry(3, BOT, f"{marker}\n\nNull.", path="a.py", line=4)]
+    # The review around the job's line comments says nothing by itself.
+    fake.reviews = [
+        {
+            "user": {"login": BOT, "type": "Bot"},
+            "state": "COMMENTED",
+            "body": f"{marker}<!-- run 1 -->\n\n1 line comment.",
+            "submitted_at": "2026-12-21T10:03:00Z",
+        }
+    ]
+
+    found = read(run)
+    own, copied = found["comments"]
+    [thread] = found["threads"]
+    assert thread["comments"][0]["yours"] is True
+    assert thread["comments"][0]["text"] == "Null."
+    assert found["reviews"] == []
 
     assert own["yours"] is True
     assert own["text"] == "- Rename it."

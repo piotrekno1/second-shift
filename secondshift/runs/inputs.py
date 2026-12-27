@@ -68,6 +68,8 @@ class PullRequestFiles(Record):
     changed: int
     # How many changed files the size limits left out.
     left_out: int = 0
+    # The stored list of lines a comment may be on, for runs that comment there.
+    diff_lines_path: str = ""
 
 
 class Conversation(Record):

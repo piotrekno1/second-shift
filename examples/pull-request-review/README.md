@@ -48,6 +48,10 @@ added a monthly spend limit:
    repository's settings, or you add `comment_on_pull_request` back. From then
    on, reviews are posted as comments.
 
+To put each finding on the line it is about, set `comment_on_pull_request` to
+`{inline: true}`. See
+[comment on the changed lines](../../docs/repository-configuration.md#comment-on-the-changed-lines).
+
 The job starts active. Once it is synced, new pull requests and pushes start a
 review, also before **GitHub writes** is on. Those reviews stay in SecondShift.
 Only pull requests into the branch SecondShift follows are reviewed. Drafts and
