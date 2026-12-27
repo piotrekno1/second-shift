@@ -135,6 +135,9 @@ class Run(models.Model):
     # changes and the files it saved. See artifacts.store_collection.
     outputs = models.JSONField(default=dict, blank=True, db_default={})
     dbos_workflow_id = models.CharField(max_length=200, blank=True, db_index=True)
+    # How many times it left the queue to wait for its login's usage. Each
+    # return needs a new workflow, because DBOS runs one ID only once.
+    usage_waits = models.PositiveSmallIntegerField(default=0, db_default=0)
     # Sent to the runner so its session can never match one from an older run
     # that had the same ID, for example after a database reset or restore.
     runner_session_key = models.UUIDField(default=uuid.uuid4, editable=False)
@@ -185,6 +188,12 @@ class Run(models.Model):
     def job_key(self) -> str:
         """The job's key, or "" for an ad hoc task."""
         return self.plan.job.key if self.job_id is not None else ""
+
+    @property
+    def queue_workflow_id(self) -> str:
+        """The ID the execution queue knows the run by. Stable across retries."""
+        workflow_id = f"secondshift-run-{self.pk}"
+        return f"{workflow_id}-{self.usage_waits}" if self.usage_waits else workflow_id
 
     @property
     def has_output(self) -> bool:

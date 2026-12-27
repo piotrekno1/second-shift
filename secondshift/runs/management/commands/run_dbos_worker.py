@@ -21,6 +21,7 @@ from secondshift.jobs.repository_sync import run_requested_syncs
 from secondshift.mcp_server.audit import prune_tool_calls
 from secondshift.repositories.github.check import check_due_sources
 from secondshift.repositories.sources import prune_source_cache
+from secondshift.runs.orchestration.catch_up import start_catch_up_runs
 from secondshift.runs.orchestration.dbos_runtime import (
     launch_dbos_worker,
     new_dbos_client,
@@ -147,6 +148,7 @@ def worker_tasks(client: DBOSClient, every_pass: float) -> list[PeriodicTask]:
             every=every_pass,
             run=start_waiting_requests,
         ),
+        PeriodicTask("start catch-up runs", every=every_pass, run=start_catch_up_runs),
         PeriodicTask("sync schedules", every=every_pass, run=schedules),
         PeriodicTask("prune runs", every=PRUNE_INTERVAL_SECONDS, run=prune),
         PeriodicTask(

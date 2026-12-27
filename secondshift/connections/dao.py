@@ -319,6 +319,15 @@ def lock_login(
     )
 
 
+def logins_out_of_usage() -> list[AgentConnection]:
+    """Logins whose usage ran out and has not been seen to work since."""
+    return list(
+        AgentConnection.objects.filter(usage_ran_out_at__isnull=False).only(
+            "usage_paused_until", "usage_reset_known"
+        )
+    )
+
+
 def clear_usage_pause(
     connection_id: int, credential_key: uuid.UUID, model: str, worked_since: datetime
 ) -> None:

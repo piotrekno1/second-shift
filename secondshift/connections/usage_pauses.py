@@ -1,4 +1,4 @@
-"""Pause a login while its plan has no usage left, so its runs don't start and fail."""
+"""Pause a login while its plan has no usage left. runs.usage_waits holds its runs."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -15,6 +15,7 @@ FIRST_WAIT = timedelta(hours=1)
 LONGEST_WAIT = timedelta(hours=6)
 # The longest plan window is a month. A later time is a misread one.
 LONGEST_RESET = timedelta(days=35)
+PAUSE_FIELDS = ["usage_ran_out_at", "usage_paused_until", "usage_reset_known"]
 
 
 def is_paused(connection: AgentConnection) -> bool:
@@ -64,9 +65,7 @@ def pause_login(
     connection.usage_paused_until = reset or now + next_wait(connection)
     connection.usage_ran_out_at = now
     connection.usage_reset_known = reset is not None
-    connection.save(
-        update_fields=["usage_ran_out_at", "usage_paused_until", "usage_reset_known"]
-    )
+    connection.save(update_fields=PAUSE_FIELDS)
 
 
 def forget_pause(connection: AgentConnection) -> None:
@@ -79,8 +78,16 @@ def forget_pause(connection: AgentConnection) -> None:
     connection.usage_reset_known = False
 
 
+def paused_until(connection_id: int | None) -> datetime | None:
+    """When runs on this login may start again, or None when they can now."""
+    connection = None if connection_id is None else find_login(connection_id)
+    if connection is None or not is_paused(connection):
+        return None
+    return connection.usage_paused_until
+
+
 def pause_problem(connection_id: int | None) -> str:
-    """Why runs should not start on this login now, or empty when they can."""
+    """Why runs on this login wait, in words, or empty when they can start."""
     connection = None if connection_id is None else find_login(connection_id)
     if connection is None or not is_paused(connection):
         return ""

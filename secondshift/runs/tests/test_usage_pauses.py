@@ -14,6 +14,7 @@ from django.utils import timezone
 from secondshift.connections import agents as agent_logins
 from secondshift.connections.agents import (
     check_agent_connection,
+    disconnect_agent_connection,
     record_usage,
     save_agent_connection,
     set_agent_model,
@@ -27,14 +28,8 @@ from secondshift.connections.usage_pauses import (
     pause_login,
 )
 from secondshift.runner.tests.fakes import agent_runner
-from secondshift.runs.constants import RunStart
 from secondshift.runs.execution.cli_agent import execute_cli_step
 from secondshift.runs.models import Run
-from secondshift.runs.orchestration.workflows import (
-    RunNotReadyError,
-    mark_run_started_step,
-)
-from secondshift.runs.services import create_scheduled_run, start_manual_run
 from secondshift.runs.tests.test_cli_execution import fake_runner
 
 pytestmark = pytest.mark.django_db
@@ -45,11 +40,6 @@ Pause = Callable[[timedelta | None], AgentConnection]
 @pytest.fixture(autouse=True)
 def runner_settings(settings: Any, tmp_path: Path) -> None:
     settings.AGENT_AUTH_ROOT = tmp_path / "agent-auth"
-
-
-@pytest.fixture(autouse=True)
-def no_queue(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("secondshift.runs.services.enqueue_run", lambda run: None)
 
 
 @pytest.fixture
@@ -68,10 +58,6 @@ def pause(login: AgentConnection) -> Pause:
         return login
 
     return report
-
-
-def finish(run: Run) -> None:
-    Run.objects.filter(pk=run.pk).update(status=Run.Status.FAILED)
 
 
 def waiting_time(login: AgentConnection) -> timedelta:
@@ -110,32 +96,6 @@ def test_a_rate_limit_or_missing_credit_does_not_pause(
         record_usage(login, login.default_model, reason, None, timezone.now())
         login.refresh_from_db()
         assert not is_paused(login)
-
-
-def test_only_a_person_starts_runs_while_paused(
-    agent_run: tuple[Run, User], pause: Pause
-) -> None:
-    run, _ = agent_run
-    run.job.repository.enabled = True
-    run.job.repository.save(update_fields=["enabled"])
-    finish(run)
-    login = pause(timedelta(hours=3))
-    scheduled = create_scheduled_run(run.job, timezone.now())
-    assert scheduled is not None
-    with pytest.raises(RunNotReadyError, match=r"no usage left\. It resets on"):
-        mark_run_started_step(scheduled.pk)
-    for started_by in (RunStart.WEBHOOK, RunStart.GITHUB_PULL_REQUEST, RunStart.MCP):
-        Run.objects.filter(pk=scheduled.pk).update(started_by=started_by)
-        with pytest.raises(RunNotReadyError):
-            mark_run_started_step(scheduled.pk)
-    finish(scheduled)
-    manual = start_manual_run(run.job)
-    assert mark_run_started_step(manual.pk) is True
-    finish(manual)
-    end_pause(login)
-    later = create_scheduled_run(run.job, timezone.now())
-    assert later is not None
-    assert mark_run_started_step(later.pk) is True
 
 
 def test_waits_grow_while_the_provider_gives_no_reset_time(pause: Pause) -> None:
@@ -242,6 +202,16 @@ def test_a_run_on_the_earlier_model_says_nothing_about_the_new_one(
     record_usage(login, earlier, "completed", None, timezone.now())
     login.refresh_from_db()
     assert is_paused(login)
+
+
+def test_a_disconnected_login_has_nothing_to_wait_for(
+    pause: Pause, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    login = pause(timedelta(hours=3))
+    monkeypatch.setattr(agent_logins, "remove_cached_credentials", lambda cleanup: True)
+    disconnect_agent_connection(login)
+    login.refresh_from_db()
+    assert not is_paused(login)
 
 
 def test_the_dashboard_hears_about_the_pause_until_it_ends(

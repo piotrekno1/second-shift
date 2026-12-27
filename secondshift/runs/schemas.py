@@ -167,6 +167,10 @@ class RunAccessNeedSchema(Schema):
 
 
 class RunDetailSchema(RunSchema):
+    # It is queued until its subscription has usage again, and until when that
+    # should take. The time is None while another run tries the subscription.
+    waits_for_usage: bool
+    usage_paused_until: datetime | None
     # The person who pressed Run now or whose MCP client started it.
     started_by_person: str | None
     submission_input: str

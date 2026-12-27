@@ -150,6 +150,25 @@ def scheduled_job(job_id: int) -> Job | None:
     )
 
 
+def save_catch_up(job: Job, missed: datetime | None) -> None:
+    """Remember the scheduled time to make up for, or None once it is done."""
+    job.catch_up_for = missed
+    job.save(update_fields=["catch_up_for"])
+
+
+def jobs_to_catch_up() -> list[int]:
+    """Scheduled jobs that missed a run, the longest wait first."""
+    missed = schedulable_jobs().filter(catch_up_for__isnull=False)
+    return list(missed.order_by("catch_up_for", "pk").values_list("pk", flat=True))
+
+
+def forget_unscheduled_catch_ups() -> None:
+    """Drop the catch-up of each job that no longer runs on a schedule."""
+    Job.objects.filter(catch_up_for__isnull=False).exclude(
+        pk__in=schedulable_jobs().order_by().values("pk")
+    ).update(catch_up_for=None)
+
+
 def save_next_runs(jobs: list[Job]) -> None:
     Job.objects.bulk_update(jobs, ["next_run_at"])
 

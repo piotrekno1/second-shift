@@ -2035,6 +2035,8 @@ export interface components {
       enabled: boolean
       /** Next Run At */
       next_run_at: string | null
+      /** Catch Up For */
+      catch_up_for: string | null
       /** Removed At */
       removed_at: string | null
       /** Requested Capabilities */
@@ -2120,6 +2122,8 @@ export interface components {
       enabled: boolean
       /** Next Run At */
       next_run_at: string | null
+      /** Catch Up For */
+      catch_up_for: string | null
       /** Removed At */
       removed_at: string | null
       /** Requested Capabilities */
@@ -2645,6 +2649,10 @@ export interface components {
       model_cost_usd: number | null
       /** Model Cost Partial */
       model_cost_partial: boolean
+      /** Waits For Usage */
+      waits_for_usage: boolean
+      /** Usage Paused Until */
+      usage_paused_until: string | null
       /** Started By Person */
       started_by_person: string | null
       /** Submission Input */

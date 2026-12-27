@@ -143,6 +143,9 @@ for another task or worker capacity:
   A future task does not block one that is already eligible.
 - Server concurrency limits and the run's execution limits still apply. Timing a
   task does not reserve subscription quota or guarantee available provider quota.
+- A task started over MCP also waits while the subscription that runs it
+  [has no usage left](agent-subscriptions.md#when-usage-runs-out). It does not
+  hold back a task started in the dashboard.
 - By default, a repository can have 100 unfinished ad hoc tasks, counting both
   queued and running tasks. A full queue refuses new submissions until a task
   finishes or is stopped.

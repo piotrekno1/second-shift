@@ -134,6 +134,9 @@ class JobSchema(Schema):
     timezone: str
     enabled: bool
     next_run_at: datetime | None
+    # A scheduled time it missed while the subscription had no usage left. One
+    # run makes up for it once usage is back.
+    catch_up_for: datetime | None
     # When a sync stopped finding the job in the manifest. It cannot run then.
     removed_at: datetime | None
     requested_capabilities: int

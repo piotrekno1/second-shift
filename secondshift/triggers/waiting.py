@@ -9,6 +9,7 @@ from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration.dispatch import hand_off
 from secondshift.runs.services import RunInProgress, RunRefused, admit_run
+from secondshift.runs.usage_waits import job_is_held
 from secondshift.triggers.dao import lock_waiting_request, requests_for_free_jobs
 from secondshift.triggers.models import TriggerEvent
 from secondshift.triggers.services import (
@@ -62,9 +63,13 @@ def admit_waiting_request(waiting: TriggerEvent) -> Run | None:
 
 
 def start_waiting_requests() -> int:
-    """Start waiting requests, oldest first, as far as each job has room."""
+    """Start waiting requests, oldest first, as far as each job has room and its
+    subscription has usage."""
     started = 0
     for waiting in requests_for_free_jobs():
+        # Asked each time, because the request before may be trying the same login.
+        if job_is_held(waiting.trigger.job):
+            continue
         try:
             run = admit_waiting_request(waiting)
         except Exception:
