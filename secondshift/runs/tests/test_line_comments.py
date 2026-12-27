@@ -87,7 +87,12 @@ def line_run(job: Job) -> Run:  # noqa: F811
 
 
 def comment(line: int, **fields: Any) -> LineComment:
-    return LineComment(path=fields.pop("path", "a.py"), line=line, body="Bug", **fields)
+    return LineComment(
+        path=fields.pop("path", "a.py"),
+        line=line,
+        body=fields.pop("body", "Bug"),
+        **fields,
+    )
 
 
 def test_the_diff_says_which_lines_can_have_a_comment() -> None:
@@ -162,6 +167,23 @@ def test_a_submitted_review_and_its_comments_are_the_report(
     assert AgentResult.success(run, "Done.").summary == report
 
 
+def test_two_problems_on_one_line_are_two_comments(
+    job: Job,  # noqa: F811
+    artifact_root: Path,  # noqa: F811
+) -> None:
+    result = submit_line_review(
+        context(line_run(job)), "Two bugs.", [comment(5), comment(5, body="Slow")]
+    )
+    assert result["submitted"] is True
+
+
+def test_backticks_in_a_replacement_stay_inside_its_block() -> None:
+    found = comment(1, replacement="```sh\nls\n```\n")
+    assert found.suggestion == "````suggestion\n```sh\nls\n```\n````"
+    assert found.plain_text.endswith("Replace it with:\n\n````\n```sh\nls\n```\n````")
+    assert comment(1).suggestion == ""
+
+
 @pytest.mark.parametrize(
     ("bad", "problem"),
     [
@@ -171,7 +193,8 @@ def test_a_submitted_review_and_its_comments_are_the_report(
         (comment(4, removed=True), "Its removed lines there: 2-3, 20-20"),
         (comment(2, start_line=3), "start_line is after line"),
         (comment(6), "already have a comment"),
-        (comment(5), "already have a comment"),
+        (comment(3, removed=True, replacement="x"), "can't have a replacement"),
+        (comment(1, body="Bug\n```suggestion\nx\n```"), "in replacement"),
     ],
 )
 def test_one_misplaced_comment_submits_nothing(

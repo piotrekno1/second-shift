@@ -145,13 +145,15 @@ def test_its_own_review_shows_what_people_who_can_push_voted(fake: GitHub) -> No
         )
     ]
 
-    fake.lines = [entry(3, BOT, f"{marker}\n\nNull.", path="a.py", line=4)]
-    # The review around the job's line comments says nothing by itself.
+    fake.lines = [
+        entry(3, BOT, f"{marker}<!-- run 1 -->\n\nNull.", path="a.py", line=4)
+    ]
+    # The review around the job's line comments has no text.
     fake.reviews = [
         {
             "user": {"login": BOT, "type": "Bot"},
             "state": "COMMENTED",
-            "body": f"{marker}<!-- run 1 -->\n\n1 line comment.",
+            "body": "",
             "submitted_at": "2026-12-21T10:03:00Z",
         }
     ]

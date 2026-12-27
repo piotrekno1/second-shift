@@ -636,6 +636,9 @@ job's one comment.
 
 - A review has at most 20 line comments. Each must be on a line the diff shows.
   SecondShift checks this when the agent submits, so the agent can fix a wrong line.
+- When new code for the commented lines is the whole fix, the comment can offer it as a
+  suggested change. Read it before you choose **Commit suggestion** on GitHub, because
+  SecondShift doesn't test it.
 - Line comments stay after the next push, unlike the text of the one comment. The
   agent sees its earlier ones and can't comment twice on the same line while that
   comment still fits the code. It may still repeat a finding whose line changed.

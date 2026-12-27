@@ -8,6 +8,7 @@ and from bots, is included.
 
 import json
 import logging
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -37,6 +38,7 @@ MAX_PEOPLE_CHECKED = 50
 # who can push, so it only decides who is checked first.
 KNOWN_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 REVIEW_STATES = {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
+RUN_MARKER = re.compile(r"<!-- run \d+ -->")
 
 
 def comment_marker(run: Run) -> str:
@@ -44,7 +46,19 @@ def comment_marker(run: Run) -> str:
     return f"<!-- review by job {run.job_id} -->"
 
 
-def own(entry: Comment | Review, account: str, marker: str) -> bool:
+def line_comment_marker(run: Run) -> str:
+    """Also says which run's it is, so a retry finds the ones already posted."""
+    return f"{comment_marker(run)}<!-- run {run.pk} -->"
+
+
+def without_marker(text: str, marker: str) -> str:
+    text = text.removeprefix(marker)
+    if found := RUN_MARKER.match(text):
+        text = text[found.end() :]
+    return text.lstrip()
+
+
+def own(entry: Comment, account: str, marker: str) -> bool:
     """Whether the job posted it. Anyone can write the marker, so the account
     decides too."""
     return (
@@ -122,10 +136,7 @@ def read_from_github(run: Run, number: int, access: GitHubAccess) -> dict[str, A
         *(
             review
             for review in github.reviews(token, full_name, number)
-            if review.submitted_at
-            and (review.body or review.state in REVIEW_STATES)
-            # It only introduces the job's line comments, which are read above.
-            and not own(review, account, comment_marker(run))
+            if review.submitted_at and (review.body or review.state in REVIEW_STATES)
         ),
     ]
     # Strangers must not use up the checks before people from the repository.
@@ -224,7 +235,7 @@ def comment_details(
         "written_at": comment.created_at.isoformat(),
     }
     if own(comment, account, marker):
-        text = text.removeprefix(marker).lstrip()
+        text = without_marker(text, marker)
         details["yours"] = True
         details["updated_at"] = comment.updated_at.isoformat()
         details["votes"] = [

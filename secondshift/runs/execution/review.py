@@ -43,16 +43,28 @@ SecondShift posts each of its comments on the line it names, and the review text
 one comment on the pull request with the commit and the run. Nothing else you write is
 posted, so what these instructions ask you to say in the report belongs there. Write
 it for the author:
-- Give each problem on a line the diff shows one comment, at most {MAX_LINE_COMMENTS}: what goes
-  wrong and how to fix it, in a few sentences. Take the line number from the new
-  version of the file. For a removed line, set removed and use its old number.
+- Give each problem on a line the diff shows its own comment, at most {MAX_LINE_COMMENTS}. Two
+  problems on one line are two comments, unless one fix solves both. Take the line
+  number from the new version of the file. For a removed line, set removed and use
+  its old number.
+- Start each comment with the problem in one short bold sentence. Then say when it
+  goes wrong, in one or two short sentences.
+- When new code for exactly the commented lines is the whole fix, and you are sure
+  of it, put that code in replacement. Set start_line and line to cover every line
+  it replaces. The author sees it right below the comment, so the comment itself
+  doesn't give the fix, in words or in code.
+- Without a replacement, end the comment with how to fix it. Put code longer than
+  one line in a code block.
 - Start the review text with one or two sentences that sum up the result. Don't
   repeat the comments there.
 - Then list problems that fit no shown line, in one short bullet each with the file
   and line, such as src/app.py:12. Put those in code the pull request does not
   change last, under "Already in the code".
 - Your comments from earlier reviews stay on the pull request. Don't comment again
-  on a problem that has one. If it is still there, say so in the review text.
+  on a problem that has one. In the review text, say in a few words each what is
+  fixed since then and what is still open, without explaining the fix again.
+- Write about the code, not about your comments. Say nothing about a finding you
+  drop, not even that you drop it.
 - Include only what the author should act on or decide. If there is nothing, say so
   in one sentence and send no comments.
 - Use no title, headings or horizontal rules."""

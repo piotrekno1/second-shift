@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from secondshift.github.conversation import reviews
+from secondshift.github.conversation import line_comments
 from secondshift.github.errors import GitHubError
 from secondshift.github.rest import GITHUB_API_URL, reason, send
 
@@ -45,12 +45,12 @@ def post_review(
     full_name: str,
     number: int,
     commit_sha: str,
-    body: str,
     comments: list[NewLineComment],
 ) -> None:
     """Post every comment as one review, so people get one notification.
 
-    GitHub posts all of them or none.
+    GitHub posts all of them or none. The review has no text of its own, which
+    would be one more box on the pull request.
     """
     created = send(
         "POST",
@@ -59,7 +59,6 @@ def post_review(
         json={
             "commit_id": commit_sha,
             "event": COMMENT_EVENT,
-            "body": body,
             "comments": [comment.payload() for comment in comments],
         },
     )
@@ -69,13 +68,13 @@ def post_review(
         raise GitHubError(f"GitHub did not add the line comments: {reason(created)}")
 
 
-def has_own_review(
+def has_own_line_comment(
     token: str, full_name: str, number: int, login: str, marker: str
 ) -> bool:
-    """Whether this account already posted a review that starts with the marker."""
+    """Whether this account already posted a line comment that starts with the marker."""
     return any(
-        review.user is not None
-        and review.user.login == login
-        and (review.body or "").startswith(marker)
-        for review in reviews(token, full_name, number)
+        comment.user is not None
+        and comment.user.login == login
+        and (comment.body or "").startswith(marker)
+        for comment in line_comments(token, full_name, number)
     )

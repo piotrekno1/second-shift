@@ -20,6 +20,10 @@ from secondshift.runs.models import Run, RunDelivery
 
 MAX_LINE_COMMENTS = 20
 MAX_LINE_COMMENT_CHARS = 5_000
+MAX_REPLACEMENT_CHARS = 5_000
+# How GitHub marks code it offers to commit in place of the commented lines.
+SUGGESTION = "suggestion"
+BACKTICKS = re.compile(r"`{3,}")
 HUNK = re.compile(rb"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 LineNumber = Annotated[int, Field(ge=1)]
@@ -47,7 +51,20 @@ class LineComment(BaseModel):
     body: str = Field(
         min_length=1,
         max_length=MAX_LINE_COMMENT_CHARS,
-        description="What goes wrong and how to fix it, in Markdown.",
+        description=(
+            "What goes wrong, in Markdown. How to fix it too, unless replacement "
+            "shows it."
+        ),
+    )
+    replacement: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=MAX_REPLACEMENT_CHARS,
+        description=(
+            "The exact code to put in place of all the lines from start_line to "
+            "line, with its indentation and no fence. The author can commit it "
+            "with one click. Leave it out if the fix needs changes anywhere else."
+        ),
     )
 
     @property
@@ -66,6 +83,25 @@ class LineComment(BaseModel):
             else f"{self.first_line}-{self.line}"
         )
         return f"{self.path}:{lines}"
+
+    @property
+    def suggestion(self) -> str:
+        """The replacement as a change GitHub offers to commit, or an empty string."""
+        return "" if self.replacement is None else fenced(self.replacement, SUGGESTION)
+
+    @property
+    def plain_text(self) -> str:
+        """The comment where nothing can be committed, such as in the run's report."""
+        if self.replacement is None:
+            return self.body
+        return f"{self.body}\n\nReplace it with:\n\n{fenced(self.replacement)}"
+
+
+def fenced(code: str, language: str = "") -> str:
+    """The code as a Markdown block. Backticks in it can't end the block early."""
+    longest = max((len(run) for run in BACKTICKS.findall(code)), default=2)
+    fence = "`" * (longest + 1)
+    return f"{fence}{language}\n{code.rstrip('\n')}\n{fence}"
 
 
 # Path, then side, then the lines a comment may be on.
@@ -147,7 +183,6 @@ def placement_problems(run: Run, comments: list[LineComment]) -> list[str]:
     for comment in comments:
         if problem := placement_problem(comment, shown, taken):
             problems.append(f"{comment.place}: {problem}")
-        taken.add((comment.path, comment.line, comment.removed))
     return problems
 
 
@@ -173,6 +208,10 @@ def placement_problem(
             "you already have a comment on this line. Leave this one out if it "
             "is the same problem, or put it in the review text."
         )
+    if comment.removed and comment.replacement is not None:
+        return "a removed line can't have a replacement. Say how to fix it instead."
+    if f"```{SUGGESTION}" in comment.body:
+        return "put the suggested code in replacement, not in the body."
     return ""
 
 
@@ -180,7 +219,7 @@ def full_review(review: str, comments: list[LineComment]) -> str:
     """The review with its line comments as a list, for readers of plain text."""
     # Later lines of a comment stay inside its bullet.
     listed = [
-        f"- `{comment.place}`: " + comment.body.replace("\n", "\n  ")
+        f"- `{comment.place}`: " + comment.plain_text.replace("\n", "\n  ")
         for comment in comments
     ]
     return "\n\n".join((review, "\n".join(listed))) if listed else review

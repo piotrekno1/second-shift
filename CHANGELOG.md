@@ -15,8 +15,9 @@ also hold the notes for alphas, betas and release candidates.
   others, and to drop findings someone answered as intended.
   ([#743](https://github.com/piotrekno1/second-shift/pull/743))
 - Pull request reviews can comment on the changed lines. Set
-  `comment_on_pull_request: {inline: true}` in the job. A summary stays in the job's
-  one comment, and `true` works as before.
+  `comment_on_pull_request: {inline: true}` in the job. A comment can offer its fix as
+  a suggested change to commit on GitHub. A summary stays in the job's one comment,
+  and `true` works as before.
   ([#744](https://github.com/piotrekno1/second-shift/pull/744))
 
 ## 0.3.0

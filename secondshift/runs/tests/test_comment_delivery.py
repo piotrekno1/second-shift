@@ -59,7 +59,7 @@ class GitHub:
         self.account = "secondshift-test[bot]"
         self.permissions: list[dict[str, str]] = []
         self.lose_reply = False
-        self.reviews: list[tuple[str, str, list[NewLineComment]]] = []
+        self.reviews: list[tuple[str, list[NewLineComment]]] = []
         self.refuse_lines = False
 
     def access(self, repository: Repository, permissions: dict[str, str]) -> Any:
@@ -88,7 +88,11 @@ class GitHub:
         self, token: str, full_name: str, number: int, login: str, marker: str
     ) -> bool:
         assert (number, login) == (7, self.account)
-        return any(body.startswith(marker) for _, body, _ in self.reviews)
+        return any(
+            comment.body.startswith(marker)
+            for _, comments in self.reviews
+            for comment in comments
+        )
 
     def review(
         self,
@@ -96,12 +100,11 @@ class GitHub:
         full_name: str,
         number: int,
         commit_sha: str,
-        body: str,
         comments: list[NewLineComment],
     ) -> None:
         if self.refuse_lines:
             raise CommentsRefused("GitHub refused the line comments: No.")
-        self.reviews.append((commit_sha, body, comments))
+        self.reviews.append((commit_sha, comments))
         if self.lose_reply:
             raise GitHubError("GitHub could not be reached.")
 
@@ -127,7 +130,7 @@ def github(monkeypatch: pytest.MonkeyPatch, settings: Any) -> GitHub:
     monkeypatch.setattr(comment_delivery, "own_comment", fake.find)
     monkeypatch.setattr(comment_delivery, "comment_on_issue", fake.add)
     monkeypatch.setattr(comment_delivery, "edit_comment", fake.edit)
-    monkeypatch.setattr(comment_delivery, "has_own_review", fake.reviewed)
+    monkeypatch.setattr(comment_delivery, "has_own_line_comment", fake.reviewed)
     monkeypatch.setattr(comment_delivery, "post_review", fake.review)
     return fake
 
@@ -380,7 +383,12 @@ def test_the_job_and_run_pages_show_the_comment(
 
 
 LINES = [
-    {"path": "a.py", "line": 3, "body": "See [b.py](/workspace/b.py:4)."},
+    {
+        "path": "a.py",
+        "line": 3,
+        "body": "See [b.py](/workspace/b.py:4).",
+        "replacement": "    price = 2\n",
+    },
     {"path": "a.py", "line": 9, "start_line": 7, "removed": True, "body": "Needed."},
 ]
 
@@ -398,14 +406,14 @@ def test_line_comments_are_one_review_beside_the_comment(
 
     workflows.comment_step(run.pk)
 
-    [(commit_sha, body, [first, second])] = github.reviews
+    [(commit_sha, [first, second])] = github.reviews
     assert commit_sha == FIRST_SHA
-    assert body.endswith("Product review: 2 line comments.")
     assert (first.line, first.side, first.start_line) == (3, "RIGHT", None)
     assert (second.line, second.side, second.start_line) == (9, "LEFT", 7)
     # The next review recognises its own threads by this.
     assert first.body.startswith(comment_delivery.comment_marker(run))
-    assert "`b.py:4`" in first.body
+    assert first.body.endswith("See `b.py:4`.\n\n```suggestion\n    price = 2\n```")
+    assert second.body.endswith("\n\nNeeded.")
     [comment] = github.comments.values()
     assert "Two bugs." in comment
     assert "Needed." not in comment
@@ -438,7 +446,7 @@ def test_the_next_review_adds_its_own_line_comments(job: Job, github: GitHub) ->
 
     workflows.comment_step(line_review(job, SECOND_SHA).pk)
 
-    assert [commit_sha for commit_sha, _, _ in github.reviews] == [
+    assert [commit_sha for commit_sha, _ in github.reviews] == [
         FIRST_SHA,
         SECOND_SHA,
     ]
@@ -453,6 +461,9 @@ def test_refused_line_comments_go_into_the_comment(job: Job, github: GitHub) -> 
 
     [comment] = github.comments.values()
     assert "- `a.py:3`: See `b.py:4`." in comment
+    # Only a line comment can offer a change to commit.
+    assert "suggestion" not in comment
+    assert "  ```\n      price = 2\n  ```" in comment
     assert "- `a.py:7-9`: Needed." in comment
     assert delivery(run).status == RunDelivery.Status.DELIVERED
     assert "It holds every finding." in delivery(run).message

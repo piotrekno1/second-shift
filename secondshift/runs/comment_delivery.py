@@ -17,7 +17,7 @@ from secondshift.github.pulls import read_pull_request
 from secondshift.github.reviews import (
     CommentsRefused,
     NewLineComment,
-    has_own_review,
+    has_own_line_comment,
     post_review,
 )
 from secondshift.repositories.github.access import (
@@ -26,7 +26,7 @@ from secondshift.repositories.github.access import (
     posting_account,
 )
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
-from secondshift.runs.conversation import comment_marker
+from secondshift.runs.conversation import comment_marker, line_comment_marker
 from secondshift.runs.dao import create_delivery, finish_delivery, get_run, run_delivery
 from secondshift.runs.inputs import PullRequestPayload
 from secondshift.runs.line_comments import (
@@ -109,11 +109,6 @@ def post_comment(
     return url, f"Commented on #{number}."
 
 
-def line_review_marker(run: Run) -> str:
-    """An invisible start that says which run's line comments these are."""
-    return f"{comment_marker(run)}<!-- run {run.pk} -->"
-
-
 def post_line_comments(
     access: GitHubAccess,
     run: Run,
@@ -123,22 +118,26 @@ def post_line_comments(
     """Add the comments as one review. A retry finds the ones already there."""
     token, full_name, number = access.token, access.full_name, pull_request.number
     account = posting_account(run.repository, token)
-    marker = line_review_marker(run)
-    if has_own_review(token, full_name, number, account.name, marker):
+    marker = line_comment_marker(run)
+    if has_own_line_comment(token, full_name, number, account.name, marker):
         return
-    introduction = f"{run.display_name}: {plural(len(comments), 'line comment')}."
     post_review(
         token,
         full_name,
         number,
         pull_request.head_sha,
-        f"{marker}\n\n{introduction}",
         [
             NewLineComment(
                 path=comment.path,
                 line=comment.line,
                 side=comment.side,
-                body=f"{comment_marker(run)}\n\n{repository_paths(comment.body)}",
+                body="\n\n".join(
+                    (
+                        marker,
+                        repository_paths(comment.body),
+                        *([comment.suggestion] if comment.suggestion else []),
+                    )
+                ),
                 start_line=(
                     comment.first_line if comment.first_line < comment.line else None
                 ),

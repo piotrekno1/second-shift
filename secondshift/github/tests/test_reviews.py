@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from secondshift.github import reviews
-from secondshift.github.conversation import Review
+from secondshift.github.conversation import LineComment
 from secondshift.github.errors import GitHubError
 from secondshift.github.reviews import CommentsRefused, NewLineComment
 
@@ -15,7 +15,7 @@ COMMENTS = [
 
 
 def post() -> None:
-    reviews.post_review("token", "owner/project", 7, "b" * 40, "Two", COMMENTS)
+    reviews.post_review("token", "owner/project", 7, "b" * 40, COMMENTS)
 
 
 def test_all_comments_go_out_as_one_review(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -28,7 +28,6 @@ def test_all_comments_go_out_as_one_review(monkeypatch: pytest.MonkeyPatch) -> N
     assert send.call_args.kwargs["json"] == {
         "commit_id": "b" * 40,
         "event": "COMMENT",
-        "body": "Two",
         "comments": [
             {"path": "a.py", "line": 3, "side": "RIGHT", "body": "Null here."},
             {
@@ -58,12 +57,19 @@ def test_refused_lines_are_told_apart_from_other_errors(
     ("login", "body", "expected"),
     [("bot", "<m> x", True), ("ada", "<m> x", False), ("bot", "x <m>", False)],
 )
-def test_only_this_accounts_marked_review_counts(
+def test_only_this_accounts_marked_comment_counts(
     login: str, body: str, expected: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    review = Review.model_validate(
-        {"user": {"login": login}, "body": body, "state": "COMMENTED"}
+    comment = LineComment.model_validate(
+        {
+            "id": 1,
+            "user": {"login": login},
+            "body": body,
+            "path": "a.py",
+            "created_at": "2026-12-21T10:00:00Z",
+            "updated_at": "2026-12-21T10:00:00Z",
+        }
     )
-    monkeypatch.setattr(reviews, "reviews", lambda *args: [review])
-    found = reviews.has_own_review("token", "owner/project", 7, "bot", "<m>")
+    monkeypatch.setattr(reviews, "line_comments", lambda *args: [comment])
+    found = reviews.has_own_line_comment("token", "owner/project", 7, "bot", "<m>")
     assert found is expected
