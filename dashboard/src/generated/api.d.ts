@@ -1470,6 +1470,10 @@ export interface components {
       fix_connection_id: number | null
       /** Monthly Limit Reached */
       monthly_limit_reached: boolean
+      /** Paused Until */
+      paused_until: string | null
+      /** Reset Known */
+      reset_known: boolean
     }
     /** FailingJobSchema */
     FailingJobSchema: {
@@ -3823,6 +3827,10 @@ export interface components {
        * @default false
        */
       checking: boolean
+      /** Usage Paused Until */
+      usage_paused_until: string | null
+      /** Usage Reset Known */
+      usage_reset_known: boolean
     }
     /** AgentModelChoiceSchema */
     AgentModelChoiceSchema: {

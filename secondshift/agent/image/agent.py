@@ -10,6 +10,7 @@ and its config files.
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -54,8 +55,21 @@ SIGN_IN_WORDS = (
     "sign in again",
     "invalid api key",
 )
-# How they say the account has no allowance or credit left for now.
-QUOTA_WORDS = ("rate limit", "usage limit", "quota", "credit balance")
+# How they say the account needs credit or a higher spend cap.
+CREDIT_WORDS = (
+    "credit balance",
+    "out of credits",
+    "out of usage",
+    "spend cap",
+    "spend limit",
+    "quota",
+)
+# How they say too many requests came at once. Claude Code adds "not your usage
+# limit", so these are checked before the usage limit.
+RATE_WORDS = ("rate limit", "too many requests", "temporarily limiting requests")
+# How they say the plan's usage ran out until it resets. Claude Code names the
+# limit, as in "You've hit your 5-hour limit".
+USAGE_LIMIT = re.compile(r"usage limit|hit your [\w' -]{0,40}limit")
 
 
 # How Claude Code and Codex say the login cannot use the chosen model.
@@ -70,13 +84,29 @@ MODEL_WORDS = (
 def failure_reason(error: str) -> str:
     """A reason the control plane can explain, from the CLI's last error."""
     text = error.lower()
-    if any(word in text for word in QUOTA_WORDS):
+    if any(word in text for word in CREDIT_WORDS):
+        return AgentOutcome.CREDIT_EXHAUSTED
+    if any(word in text for word in RATE_WORDS):
+        return AgentOutcome.RATE_LIMITED
+    if USAGE_LIMIT.search(text):
         return AgentOutcome.QUOTA_EXHAUSTED
     if any(word in text for word in MODEL_WORDS):
         return AgentOutcome.MODEL_UNAVAILABLE
     if any(word in text for word in SIGN_IN_WORDS):
         return AgentOutcome.RECONNECT_REQUIRED
     return AgentOutcome.AGENT_FAILED
+
+
+def refused_reason(outcome: Outcome) -> str:
+    """Why the CLI failed. A reset time it gave beats the error's wording,
+    unless the error is about the sign-in or the model."""
+    reason = failure_reason(outcome.error)
+    if outcome.resets_at is not None and reason not in (
+        AgentOutcome.RECONNECT_REQUIRED,
+        AgentOutcome.MODEL_UNAVAILABLE,
+    ):
+        return AgentOutcome.QUOTA_EXHAUSTED
+    return reason
 
 
 def turns(config: AgentConfig, outcome: Outcome) -> int | None:
@@ -90,13 +120,16 @@ def result(outcome: Outcome, exit_code: int) -> dict[str, Any]:
     elif outcome.finished and exit_code == 0:
         reason = AgentOutcome.COMPLETED
     else:
-        reason = failure_reason(outcome.error)
+        reason = refused_reason(outcome)
     succeeded = reason == AgentOutcome.COMPLETED
     return {
         # A failed CLI's text is an error message, never the run's report.
         "report": outcome.report if succeeded else "",
         "succeeded": succeeded,
         "reason": reason,
+        "resets_at": outcome.resets_at
+        if reason == AgentOutcome.QUOTA_EXHAUSTED
+        else None,
         "usage": outcome.usage,
         # Only counts, in the order the sub-agents started.
         "subagents": list(outcome.subagents.values()),

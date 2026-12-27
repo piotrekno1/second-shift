@@ -2,6 +2,7 @@
 
 import sys
 import time
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -37,6 +38,7 @@ def test_agent_events_keep_only_final_report_and_numeric_usage() -> None:
         "report": "Done",
         "succeeded": True,
         "reason": "completed",
+        "resets_at": None,
         "usage": {"input_tokens": 20},
         "subagents": [],
         "models": [],
@@ -571,3 +573,87 @@ def test_streamed_counts_replace_what_a_reply_started_with() -> None:
 
     assert outcome.usage == {"input_tokens": 200, "output_tokens": 950}
     assert len(outcome.replies) == 2
+
+
+RESETS_AT = 1_800_000_000
+
+
+def limit_event(status: str, **info: Any) -> dict[str, Any]:
+    return {"type": "rate_limit_event", "rate_limit_info": {"status": status, **info}}
+
+
+def test_claude_codes_rejected_limit_gives_the_reset_time() -> None:
+    failed = outcome_of(
+        claude_events.read,
+        [
+            limit_event("allowed_warning", resetsAt=1),
+            limit_event("rejected", resetsAt=RESETS_AT),
+            {"type": "result", "is_error": True, "result": "Something new"},
+        ],
+    )
+    assert (failed["reason"], failed["resets_at"]) == ("quota_exhausted", RESETS_AT)
+
+
+@pytest.mark.parametrize("resets_at", [None, "soon", True, -5])
+def test_a_rejection_without_a_reset_time_is_only_a_rate_limit(resets_at: Any) -> None:
+    failed = outcome_of(
+        claude_events.read,
+        [
+            limit_event("rejected", resetsAt=resets_at),
+            {
+                "type": "result",
+                "is_error": True,
+                "result": "API Error: This request would exceed your account's "
+                "rate limit. Please try again later.",
+            },
+        ],
+    )
+    assert (failed["reason"], failed["resets_at"]) == ("rate_limited", None)
+
+
+@pytest.mark.parametrize(
+    ("events", "reason"),
+    [
+        # Usage came back, or was never out, so the failure is another one.
+        (
+            [
+                limit_event("rejected", resetsAt=RESETS_AT),
+                limit_event("allowed", resetsAt=RESETS_AT),
+                {"type": "result", "is_error": True, "result": "It broke"},
+            ],
+            "agent_failed",
+        ),
+        (
+            [
+                limit_event("rejected", resetsAt=RESETS_AT),
+                {"type": "result", "is_error": True, "result": "401 Unauthorized"},
+            ],
+            "reconnect_required",
+        ),
+    ],
+)
+def test_only_a_limit_that_stopped_the_run_is_reported(
+    events: list[dict[str, Any]], reason: str
+) -> None:
+    failed = outcome_of(claude_events.read, events)
+    assert (failed["reason"], failed["resets_at"]) == (reason, None)
+
+
+def codex_limit(when: str) -> dict[str, Any]:
+    message = f"You\u2019ve hit your usage limit.{when}"
+    return outcome_of(
+        codex_events.read, [{"type": "turn.failed", "error": {"message": message}}]
+    )
+
+
+def test_codex_names_a_later_day_or_only_the_time_today() -> None:
+    later = datetime(2027, 3, 21, 15, 36).astimezone()
+    failed = codex_limit(" Try again at Mar 21st, 2027 3:36 PM.")
+    assert failed["reason"] == "quota_exhausted"
+    assert failed["resets_at"] == int(later.timestamp())
+    today = datetime.now().astimezone().replace(hour=0, minute=5, second=0)
+    assert codex_limit(" or try again at 12:05 AM.")["resets_at"] == int(
+        today.timestamp()
+    )
+    assert codex_limit(" Try again later.")["resets_at"] is None
+    assert codex_limit(" Try again at Feb 31st, 2027 3:36 PM.")["resets_at"] is None

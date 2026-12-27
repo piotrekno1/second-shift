@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from secondshift.connections.agents import run_login_check
 from secondshift.connections.dao import connection_binding, get_connection
+from secondshift.connections.usage_pauses import pause_problem
 from secondshift.connections.webhooks import deliver_webhook
 from secondshift.jobs.dao import scheduled_job
 from secondshift.jobs.readiness import execution_problems
@@ -35,6 +36,7 @@ from secondshift.runs.constants import (
     SCHEDULED_JOB_WORKFLOW,
     RunPhase,
     RunSandbox,
+    RunStart,
 )
 from secondshift.runs.dao import (
     add_event,
@@ -111,7 +113,7 @@ def create_scheduled_run_step(scheduled_time: datetime, context: Any) -> int | N
 
 
 class RunNotReadyError(RuntimeError):
-    """The run's access plan was not ready, or the monthly limit was reached.
+    """The run's access plan was not ready, or a limit was reached.
 
     A RuntimeError, so its message, which SecondShift writes, shows in the summary.
     """
@@ -149,6 +151,13 @@ def mark_run_started_step(run_id: int) -> bool:
         and (problem := monthly_limit_problem(run.repository.workspace))
     ):
         # The limit was reached while the run waited in the queue.
+        raise RunNotReadyError(problem)
+    if (
+        run.status == Run.Status.QUEUED
+        and run.started_by != RunStart.MANUAL
+        and (problem := pause_problem(plan.execution.connection_id))
+    ):
+        # A person may know the plan has usage again, so Run now still tries.
         raise RunNotReadyError(problem)
     started = mark_running(run_id, DBOS.workflow_id or run.dbos_workflow_id)
     if started:

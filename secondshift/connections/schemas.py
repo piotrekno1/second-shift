@@ -9,6 +9,7 @@ from secondshift.connections.dao import has_pending_cleanup
 from secondshift.connections.execution import recent_login_runs
 from secondshift.connections.mcp.base import SOURCE_AUTH
 from secondshift.connections.models import AgentConnection, Connection
+from secondshift.connections.usage_pauses import is_paused
 from secondshift.gateway.schemas import SpendCeilingSchema
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.workspaces.access import Action, allows
@@ -307,6 +308,14 @@ class AgentConnectionSchema(Schema):
     runner_cleanup_pending: bool = False
     # A check runs now. Its result replaces last_check when it ends.
     checking: bool = False
+    # The plan has no usage left. Empty once this time has passed.
+    usage_paused_until: datetime | None
+    # The plan resets then. False when that is only when to try again.
+    usage_reset_known: bool
+
+    @staticmethod
+    def resolve_usage_paused_until(obj: AgentConnection) -> datetime | None:
+        return obj.usage_paused_until if is_paused(obj) else None
 
     @staticmethod
     def resolve_recent_runs(obj: AgentConnection) -> int:
@@ -370,6 +379,10 @@ class ExecutionStatusSchema(Schema):
     needs_setup: bool
     fix_connection_id: int | None
     monthly_limit_reached: bool
+    # The chosen login's plan has no usage left. Until then only Run now starts.
+    paused_until: datetime | None
+    # The plan resets then. False when that is only when to try again.
+    reset_known: bool
 
 
 class ExecutionConfigurationSchema(Schema):

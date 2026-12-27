@@ -449,6 +449,7 @@ watch(
               <!-- A fresh notice says the same thing. -->
               <template v-if="!notices[row.key]">
                 <small v-if="row.problem" class="need-detail">{{ row.problem }}</small>
+                <small v-else-if="row.paused">{{ row.paused }}</small>
                 <small v-else-if="row.lastCheck" :title="row.lastCheck.message">
                   {{ row.lastCheck.message }} · checked
                   {{ formatRelative(row.lastCheck.checked_at) }}
@@ -475,6 +476,12 @@ watch(
                 status="error"
                 label="Check failed"
                 :title="row.lastCheck.message"
+              />
+              <StatusPill
+                v-else-if="row.paused"
+                status="pending"
+                label="No usage left"
+                title="Use Check to see if the plan has usage again"
               />
               <StatusPill v-else-if="row.lastCheck" status="connected" label="Signed in" />
               <StatusPill

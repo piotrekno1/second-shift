@@ -308,6 +308,26 @@ def clear_login_check(connection_id: int) -> None:
     AgentConnection.objects.filter(pk=connection_id).update(check_started_at=None)
 
 
+def lock_login(connection_id: int, credential_key: uuid.UUID) -> AgentConnection | None:
+    """Lock the login for this transaction, unless it was replaced since."""
+    return (
+        AgentConnection.objects.select_for_update()
+        .filter(pk=connection_id, credential_key=credential_key)
+        .first()
+    )
+
+
+def clear_usage_pause(
+    connection_id: int, credential_key: uuid.UUID, worked_since: datetime
+) -> None:
+    """Forget that usage ran out, if it did before `worked_since`."""
+    AgentConnection.objects.filter(
+        pk=connection_id,
+        credential_key=credential_key,
+        usage_ran_out_at__lt=worked_since,
+    ).update(usage_ran_out_at=None, usage_paused_until=None, usage_reset_known=False)
+
+
 def queue_cleanup(connection: AgentConnection) -> AgentCredentialCleanup:
     """Ask the runners to forget the login's cached credentials."""
     cleanup, _ = AgentCredentialCleanup.objects.get_or_create(

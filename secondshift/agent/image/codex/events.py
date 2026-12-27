@@ -1,8 +1,37 @@
 """How to read Codex's JSON events into a run's outcome."""
 
+import re
+from datetime import datetime
 from typing import Any
 
 from secondshift.agent.image.outcomes import MAX_REPORT_CHARS, Outcome, numbers
+
+# How Codex ends a usage limit error: "Try again at 3:36 PM." for a reset today,
+# "or try again at Mar 20th, 2027 3:36 PM." for a later one.
+RESET = re.compile(
+    r"try again at (?:([A-Z][a-z]{2} \d{1,2})(?:st|nd|rd|th), (\d{4}) )?"
+    r"(\d{1,2}:\d{2} [AP]M)",
+    re.IGNORECASE,
+)
+
+
+def reset_time(message: str) -> int | None:
+    """When usage resets, in Unix seconds. Codex writes it in the container's
+    local time, which this process shares."""
+    if not (found := RESET.search(message)):
+        return None
+    day, year, clock = found.groups()
+    date = f"{day} {year}" if day else f"{datetime.now().astimezone():%b %d %Y}"
+    try:
+        reset = datetime.strptime(f"{date} {clock}", "%b %d %Y %I:%M %p").astimezone()
+    except ValueError:
+        return None
+    return int(reset.timestamp())
+
+
+def read_error(message: str, outcome: Outcome) -> None:
+    outcome.error = message
+    outcome.resets_at = reset_time(message)
 
 
 def read(event: dict[str, Any], outcome: Outcome) -> None:
@@ -13,6 +42,6 @@ def read(event: dict[str, Any], outcome: Outcome) -> None:
             outcome.usage = numbers(event.get("usage") or {})
             outcome.finished = bool(outcome.report.strip())
         case {"type": "error"}:
-            outcome.error = str(event.get("message", ""))
+            read_error(str(event.get("message", "")), outcome)
         case {"type": "turn.failed"}:
-            outcome.error = str((event.get("error") or {}).get("message", ""))
+            read_error(str((event.get("error") or {}).get("message", "")), outcome)

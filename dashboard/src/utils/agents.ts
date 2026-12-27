@@ -1,4 +1,4 @@
-import { countLabel } from './format'
+import { countLabel, formatDate } from './format'
 
 const MAX_RUN_CAP = 1000
 
@@ -63,4 +63,13 @@ export async function waitForCheck<T extends CheckedLogin>(
     login = found
   }
   return login
+}
+
+/** What a login without usage left means for runs, and until when. */
+export function usagePauseText(until: string, resetKnown: boolean): string {
+  const when = formatDate(until)
+  const runs = 'Scheduled and triggered runs fail until then. Run now still tries.'
+  return resetKnown
+    ? `No usage left on the plan until it resets on ${when}. ${runs}`
+    : `No usage left on the plan. The provider gave no reset time, so runs try again after ${when}. ${runs}`
 }

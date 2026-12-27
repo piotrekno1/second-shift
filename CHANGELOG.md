@@ -7,6 +7,15 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+### New
+
+- When a Claude Code or Codex subscription runs out of usage, **Models** and the
+  failed run show when it resets. Until then scheduled and triggered runs stop
+  right away with that reason, without starting a container. **Run now** still
+  tries. Upgrade the runner together with the control plane, because an older
+  one can't pass on the reset time.
+  ([#742](https://github.com/piotrekno1/second-shift/pull/742), [#200](https://github.com/piotrekno1/second-shift/issues/200))
+
 ## 0.3.0
 
 ### New

@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import { useAppStore } from '../stores/app'
 import { executionFix } from '../utils/readiness'
 
-// Shown wherever a run can start, while every run would fail. The server decides why.
+// Shown wherever a run can start, while runs would fail. The server decides why.
 const app = useAppStore()
 const fix = computed(() => executionFix(app.overview?.execution))
 </script>

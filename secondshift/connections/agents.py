@@ -5,7 +5,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from dbos import EnqueueOptions
 from django.conf import settings
@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from secondshift.agent.image.outcomes import MODEL_NAME, AgentOutcome
 from secondshift.connections.dao import (
     clear_login_check,
+    clear_usage_pause,
     count_cleanup_attempt,
     find_login,
     finish_login_check,
@@ -24,6 +25,7 @@ from secondshift.connections.dao import (
     queue_cleanup,
 )
 from secondshift.connections.models import AgentConnection, AgentCredentialCleanup
+from secondshift.connections.usage_pauses import forget_pause, pause_login
 from secondshift.fleet.models import Runner
 from secondshift.fleet.registry import agents_offered, registered_runners, runner_client
 from secondshift.runner_protocol.agents import AgentBackend
@@ -145,6 +147,7 @@ def save_agent_connection(
     # A check described the old login.
     connection.last_check = None
     connection.check_started_at = None
+    forget_pause(connection)
     connection.full_clean()
     connection.save()
     return connection
@@ -158,8 +161,12 @@ def set_agent_model(connection: AgentConnection, model: str) -> AgentConnection:
             "Use a model name such as sonnet or claude-sonnet-5-5, "
             "with letters, digits and . _ - : / only."
         )
-    connection.default_model = model
     update = ["default_model", "updated_at"]
+    if model != connection.default_model:
+        # Some limits cover one model, so the new one may still have usage.
+        forget_pause(connection)
+        update += ["usage_ran_out_at", "usage_paused_until", "usage_reset_known"]
+    connection.default_model = model
     if (connection.last_check or {}).get("ok"):
         # A passed check proved another model. A refused sign-in still holds.
         connection.last_check = None
@@ -243,13 +250,22 @@ def retry_credential_cleanups() -> int:
     return sum(remove_cached_credentials(cleanup) for cleanup in pending_cleanups(100))
 
 
-# What a check's outcome means for the login. Only a finished check and a
-# used-up allowance prove the sign-in works.
+# What a check's outcome means for the login: whether it is fine, and what to say.
 CHECK_RESULTS: dict[str, tuple[bool, str]] = {
     AgentOutcome.COMPLETED: (True, "Signed in. {answered} answered a test message."),
     AgentOutcome.QUOTA_EXHAUSTED: (
         True,
         "Signed in, but the plan's usage allowance is used up for now.",
+    ),
+    AgentOutcome.RATE_LIMITED: (
+        True,
+        "Signed in, but {product} is limiting requests right now. Check again "
+        "in a few minutes.",
+    ),
+    AgentOutcome.CREDIT_EXHAUSTED: (
+        False,
+        "Signed in, but the account is out of credit or at its spend cap. Add "
+        "credit or raise the cap with the provider.",
     ),
     AgentOutcome.RECONNECT_REQUIRED: (
         False,
@@ -291,7 +307,10 @@ def check_agent_connection(
 def login_check(
     connection: AgentConnection, runner_for_login: RunnerForLogin
 ) -> dict[str, object]:
-    """The check's result, as last_check keeps it. Saves nothing."""
+    """The check's result, as last_check keeps it. The caller saves it.
+
+    Whether the plan has usage left is saved here, on the login that was checked.
+    """
     if not connection.connected:
         raise AgentConnectionError("Reconnect this login before checking it.")
     runner = runner_for_login(str(connection.credential_key))
@@ -299,6 +318,7 @@ def login_check(
         raise AgentConnectionError(
             "No runner can check the login now. Try again in a moment."
         )
+    started = timezone.now()
     with runner_client(runner) as client:
         try:
             check_input = AgentCheckInput(
@@ -318,6 +338,7 @@ def login_check(
                 "The runner could not check the login now. Try again in a moment."
             ) from None
     reason = result.reason
+    record_usage(connection, reason, result.resets_at, started)
     ok, message = CHECK_RESULTS.get(reason, CHECK_FAILED)
     product = product_name(connection.backend)
     chosen = connection.default_model or product
@@ -334,6 +355,19 @@ def login_check(
         "models": result.models,
         "checked_at": timezone.now().isoformat(),
     }
+
+
+def record_usage(
+    connection: AgentConnection, reason: str, resets_at: int | None, started: datetime
+) -> None:
+    """Pause the login when its usage ran out, and end the pause once it works.
+
+    Work that started before usage ran out proves nothing about it.
+    """
+    if reason == AgentOutcome.QUOTA_EXHAUSTED:
+        pause_login(connection.pk, connection.credential_key, resets_at)
+    elif reason == AgentOutcome.COMPLETED:
+        clear_usage_pause(connection.pk, connection.credential_key, started)
 
 
 def is_checking(connection: AgentConnection) -> bool:
