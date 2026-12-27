@@ -13,6 +13,7 @@ also hold the notes for alphas, betas and release candidates.
   reviews and threads from bots and from people who can push to the repository,
   and the thumbs up and down on its own earlier review. It is told not to repeat
   others, and to drop findings someone answered as intended.
+  ([#743](https://github.com/piotrekno1/second-shift/pull/743))
 
 ## 0.3.0
 
