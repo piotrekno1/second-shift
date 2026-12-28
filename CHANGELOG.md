@@ -31,6 +31,10 @@ also hold the notes for alphas, betas and release candidates.
   with this release's, also on separate runner hosts. With an old file, keep
   running the migrations by hand.
   ([#752](https://github.com/piotrekno1/second-shift/pull/752))
+- Back up and restore a Docker Compose server with `deploy/backup.sh` and
+  `deploy/restore.sh`. They check the backup, and a restore refuses to run over
+  existing data. Backups made with the earlier commands restore too.
+  ([#753](https://github.com/piotrekno1/second-shift/pull/753))
 
 ### Fixed
 
