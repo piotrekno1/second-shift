@@ -52,7 +52,7 @@ changes:
 - Use this shortcut:
 
   ```bash
-  dc() { docker compose --env-file deploy/hosted/compose.env -f compose.hosted.yaml "$@"; }
+  dc() { docker compose -p secondshift --env-file deploy/hosted/compose.env -f compose.hosted.yaml "$@"; }
   ```
 
 - After generating the env files, add the backend's credential to
