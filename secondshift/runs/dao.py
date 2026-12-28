@@ -329,7 +329,6 @@ def run_for_review(job: Job, key: str) -> Run | None:
     """
     return (
         runs_with_repeat_key(job, key)
-        .filter(started_by=RunStart.GITHUB_PULL_REQUEST)
         .exclude(status__in=(Run.Status.FAILED, Run.Status.CANCELED))
         .first()
     )

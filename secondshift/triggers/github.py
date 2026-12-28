@@ -77,8 +77,7 @@ def pull_request_request(
     request = review_request(number, pull_request)
     return TriggerRequest(
         request.body,
-        # One commit of a pull request, however many times it is reported.
-        repeat_key=f"{request.subject}@{pull_request.head_sha}",
+        repeat_key=request.repeat_key,
         subject=request.subject,
         occurred_at=request.occurred_at,
         name=f"Pull request #{number}",
