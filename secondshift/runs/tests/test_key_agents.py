@@ -183,6 +183,8 @@ def test_a_model_without_a_known_price_runs_without_a_spend_limit(
     ("reason", "failure", "words"),
     [
         ("quota_exhausted", RunFailure.MODEL_PROVIDER, "limits and billing"),
+        ("rate_limited", RunFailure.MODEL_PROVIDER, "limits and billing"),
+        ("credit_exhausted", RunFailure.MODEL_PROVIDER, "limits and billing"),
         ("model_unavailable", RunFailure.MODEL_PROVIDER, "Choose another model"),
         ("spend_limit_reached", RunFailure.BUDGET, "model spend"),
         ("agent_failed", RunFailure.SKILL, "Check the API key"),

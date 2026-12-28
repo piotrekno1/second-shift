@@ -22,7 +22,7 @@ from secondshift.runs import pull_request
 from secondshift.runs.artifacts import store_run_payload
 from secondshift.runs.constants import RunStart
 from secondshift.runs.execution.run import run_prompt
-from secondshift.runs.inputs import PullRequestPayload
+from secondshift.runs.inputs import Conversation, PullRequestPayload
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration import workflows
 from secondshift.runs.pull_request import pack_pull_request
@@ -53,6 +53,14 @@ def artifact_root(settings, tmp_path: Path) -> None:
             "OPTIONS": {"location": tmp_path / "artifacts", "base_url": None},
         },
     }
+
+
+@pytest.fixture(autouse=True)
+def conversation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the changes, so nobody commented."""
+    monkeypatch.setattr(
+        pull_request, "run_conversation", lambda run, number: (Conversation(), b"")
+    )
 
 
 def make_run(started_by: RunStart = RunStart.GITHUB_PULL_REQUEST) -> Run:

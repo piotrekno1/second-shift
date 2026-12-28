@@ -85,7 +85,7 @@ def test_cli_run_explains_an_exhausted_subscription(
 
     assert result["succeeded"] is False
     assert result["output"] is None
-    assert result["summary"].startswith("Subscription usage exhausted.")
+    assert result["summary"].startswith("Personal has no usage left")
 
 
 def test_cli_run_is_never_repeated(
@@ -118,7 +118,13 @@ def test_cli_run_explains_a_stopped_sandbox_without_blaming_the_login(
         ("timed_out", RunFailure.TIMEOUT, "Timed out: Stopped after"),
         ("token_budget_exhausted", RunFailure.BUDGET, "Budget used up: Stopped at"),
         ("turn_budget_exhausted", RunFailure.BUDGET, "Budget used up: Stopped at"),
-        ("quota_exhausted", RunFailure.MODEL_PROVIDER, "Subscription usage"),
+        ("quota_exhausted", RunFailure.MODEL_PROVIDER, "Personal has no usage"),
+        ("rate_limited", RunFailure.MODEL_PROVIDER, "The provider limited"),
+        (
+            "credit_exhausted",
+            RunFailure.MODEL_PROVIDER,
+            "The subscription's account is",
+        ),
         ("tools_unavailable", RunFailure.RUNNER, "The agent started without its"),
     ],
 )
@@ -324,7 +330,7 @@ def test_a_login_run_without_reported_models_shows_none(
     [
         ("reconnect_required", "Agent sign-in expired.", True),
         ("completed", "The agent could not finish.", False),
-        ("quota_exhausted", "Subscription usage exhausted.", False),
+        ("quota_exhausted", "Personal has no usage left", False),
         (None, "Agent sign-in expired.", False),
     ],
 )

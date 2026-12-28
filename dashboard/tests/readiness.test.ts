@@ -46,6 +46,8 @@ function status(overrides: Partial<ExecutionStatus> = {}): ExecutionStatus {
     needs_setup: false,
     fix_connection_id: null,
     monthly_limit_reached: false,
+    paused_until: null,
+    reset_known: false,
     ...overrides,
   }
 }
@@ -55,6 +57,17 @@ test('executionFix sends a workspace at its monthly limit to Spend', () => {
   const fix = executionFix(status({ problem, monthly_limit_reached: true }))
   assert.equal(fix?.text, problem)
   assert.equal(fix?.action, 'Open Spend')
+})
+
+test('executionFix says when a plan without usage resets, and Run now stays on offer', () => {
+  const paused = status({ paused_until: '2027-01-04T15:00:00Z', reset_known: true })
+  const fix = executionFix(paused)
+  assert.match(fix?.text ?? '', /No usage left on the plan until it resets on 4 Jan 2027/)
+  assert.equal(fix?.action, 'Open models')
+  assert.equal(runWarning(paused), '')
+  // A problem that stops every run comes first.
+  const broken = executionFix({ ...paused, problem: 'Reconnect it.' })
+  assert.equal(broken?.text, 'Runs will fail. Reconnect it.')
 })
 
 test('executionFix asks a new workspace to choose what runs jobs', () => {

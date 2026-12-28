@@ -303,8 +303,31 @@ def test_a_finished_report_over_the_spend_limit_is_kept() -> None:
             "unexpected status 401 Unauthorized: Incorrect API key provided",
             "reconnect_required",
         ),
-        ("Credit balance is too low", "quota_exhausted"),
-        ("You exceeded your current quota", "quota_exhausted"),
+        ("Credit balance is too low", "credit_exhausted"),
+        ("You exceeded your current quota", "credit_exhausted"),
+        ("Your workspace is out of credits. Add credits", "credit_exhausted"),
+        ("You hit your spend cap set in your workspace.", "credit_exhausted"),
+        ("You've hit your monthly spend limit", "credit_exhausted"),
+        ("API Error: Rate limit reached", "rate_limited"),
+        (
+            "API Error: Server is temporarily limiting requests (not your usage limit)",
+            "rate_limited",
+        ),
+        ("You've hit your 5-hour limit · resets 4:37pm (UTC)", "quota_exhausted"),
+        (
+            "exceeded retry limit, last status: 429 Too Many Requests",
+            "rate_limited",
+        ),
+        ("You've hit your session limit · resets 3pm (UTC)", "quota_exhausted"),
+        ("You've hit your Opus weekly limit", "quota_exhausted"),
+        ("You've hit your context limit", "agent_failed"),
+        ("You've hit your maximum output token limit", "agent_failed"),
+        # Codex writes a curly apostrophe, and offers credits as a way on.
+        (
+            "You\u2019ve hit your usage limit. Visit https://chatgpt.com/settings/usage "
+            "to purchase more credits or try again at 3:36 PM.",
+            "quota_exhausted",
+        ),
     ],
 )
 def test_key_errors_become_reasons(error: str, reason: str) -> None:

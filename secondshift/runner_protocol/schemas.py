@@ -72,6 +72,9 @@ class AgentOutput(Schema):
     report: str = ""
     succeeded: bool = False
     reason: str = AgentOutcome.AGENT_FAILED
+    # When the plan's usage resets, in Unix seconds, if the CLI said. Older
+    # runners send none.
+    resets_at: int | None = None
     usage: dict[str, int] = Field(default_factory=dict)
     # Each sub-agent's model requests and tool calls, in the order they started.
     subagents: list[dict[str, int]] = Field(default_factory=list, max_length=100)

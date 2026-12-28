@@ -1470,6 +1470,10 @@ export interface components {
       fix_connection_id: number | null
       /** Monthly Limit Reached */
       monthly_limit_reached: boolean
+      /** Paused Until */
+      paused_until: string | null
+      /** Reset Known */
+      reset_known: boolean
     }
     /** FailingJobSchema */
     FailingJobSchema: {
@@ -2147,6 +2151,8 @@ export interface components {
       setup: string[]
       /** Open Pull Request */
       open_pull_request: boolean
+      /** Comments On Lines */
+      comments_on_lines: boolean
       open_issues: components['schemas']['OpenIssuesSchema'] | null
       /** On Github */
       on_github: boolean
@@ -2866,6 +2872,14 @@ export interface components {
       /** Max */
       max?: number
     }
+    /**
+     * PullRequestCommentManifest
+     * @description How a job's review is posted on its pull request.
+     */
+    PullRequestCommentManifest: {
+      /** Inline */
+      inline?: boolean
+    }
     /** RequirementsManifest */
     RequirementsManifest: {
       /** Mcps */
@@ -2940,7 +2954,7 @@ export interface components {
       open_issues?: components['schemas']['OpenIssuesManifest'] | null
       approved_issues?: components['schemas']['ApprovedIssuesManifest'] | null
       /** Comment On Pull Request */
-      comment_on_pull_request?: boolean
+      comment_on_pull_request?: boolean | components['schemas']['PullRequestCommentManifest']
     }
     /**
      * WebhookManifest
@@ -3823,6 +3837,10 @@ export interface components {
        * @default false
        */
       checking: boolean
+      /** Usage Paused Until */
+      usage_paused_until: string | null
+      /** Usage Reset Known */
+      usage_reset_known: boolean
     }
     /** AgentModelChoiceSchema */
     AgentModelChoiceSchema: {

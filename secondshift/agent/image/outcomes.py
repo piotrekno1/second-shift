@@ -72,7 +72,12 @@ class AgentConfig(TypedDict):
 class AgentOutcome(StrEnum):
     COMPLETED = "completed"
     RECONNECT_REQUIRED = "reconnect_required"
+    # The plan's usage ran out. It comes back at the next reset.
     QUOTA_EXHAUSTED = "quota_exhausted"
+    # Too many requests at once. It passes within minutes.
+    RATE_LIMITED = "rate_limited"
+    # No credit left, or a spend cap reached. Someone has to act.
+    CREDIT_EXHAUSTED = "credit_exhausted"
     MODEL_UNAVAILABLE = "model_unavailable"
     TIMED_OUT = "timed_out"
     TOKEN_BUDGET_EXHAUSTED = "token_budget_exhausted"
@@ -99,6 +104,9 @@ class Outcome:
     reason: str = ""
     # The last error the CLI reported, used to explain a failure.
     error: str = ""
+    # When the plan's usage resets, in Unix seconds. Set only while the CLI says
+    # that usage ran out.
+    resets_at: int | None = None
     # Token usage of each model reply so far, by message ID.
     replies: dict[str, dict[str, int]] = field(default_factory=dict)
     # The message streaming now, by the sub-agent it belongs to. None is the agent.

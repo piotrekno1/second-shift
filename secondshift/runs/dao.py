@@ -726,16 +726,12 @@ def run_delivery(run: Run, kind: str, delivered: bool = False) -> RunDelivery | 
     return deliveries.first()
 
 
-def save_submitted_review(run_id: int, review: str) -> None:
+def save_submitted_review(
+    run_id: int, review: str, line_comments: list[dict[str, Any]] | None = None
+) -> None:
     RunDelivery.objects.filter(run_id=run_id, kind=RunDelivery.Kind.COMMENT).update(
-        body=review
+        body=review, line_comments=line_comments or []
     )
-
-
-def submitted_review(run: Run) -> str:
-    """The review the agent submitted, or an empty string."""
-    delivery = run_delivery(run, RunDelivery.Kind.COMMENT)
-    return delivery.body if delivery else ""
 
 
 def lock_delivery(run: Run, delivery_id: int) -> RunDelivery:

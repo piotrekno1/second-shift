@@ -61,6 +61,8 @@ def test_a_check_sends_only_the_sealed_login_and_keeps_no_cli_text(
     ("reason", "ok", "blocks"),
     [
         ("quota_exhausted", True, False),
+        ("rate_limited", True, False),
+        ("credit_exhausted", False, False),
         ("reconnect_required", False, True),
         ("timed_out", False, False),
         ("something_new", False, False),

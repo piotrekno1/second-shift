@@ -53,7 +53,7 @@ This page is the reference for every field.
 | `jobs.<key>.open_pull_request` | No | Set to `true` to open a draft pull request with each run's changes. An owner must turn on **GitHub writes** for the repository. See [draft pull requests](#draft-pull-requests). |
 | `jobs.<key>.open_issues` | No | Set to `true`, or to `labels` and `max`, to let the agent propose GitHub issues. They open after each successful run. An owner must turn on **GitHub writes** for the repository. See [GitHub issues](#github-issues). |
 | `jobs.<key>.approved_issues` | No | The `label` that approves an issue for the job, and the `hand_back` label an issue gets when the agent hands it back to a person. An owner must turn on **GitHub writes** for the repository. See [Approved issues](#approved-issues). |
-| `jobs.<key>.comment_on_pull_request` | No | Set to `true` to post each review as a comment on its pull request. Needs `triggers: [github_pull_request]`. An owner must turn on **GitHub writes** for the repository. See [comment on the pull request](#comment-on-the-pull-request). |
+| `jobs.<key>.comment_on_pull_request` | No | Set to `true` to post each review as a comment on its pull request, or to `{inline: true}` to also comment on the changed lines. Needs `triggers: [github_pull_request]`. An owner must turn on **GitHub writes** for the repository. See [comment on the pull request](#comment-on-the-pull-request). |
 | `jobs.<key>.requires` | No | MCP tools and HTTP API operations the job needs. See below. |
 
 Skill paths must stay inside the repository. Unknown fields are rejected.
@@ -543,10 +543,23 @@ The changes are read-only files in the sandbox, and the prompt says where:
 | `/pull_request/details.json` | The number, title and description, the commits compared, and the list of changed files. A description past 10,000 characters is cut. |
 | `/pull_request/diff.patch` | The diff from the commit the pull request branched off from. |
 | `/pull_request/files/` | The new version of each changed file, under its path in the repository. |
+| `/pull_request/conversation.json` | What was already said on the pull request: comments, reviews, and threads on changed lines. The job's own earlier review is marked, with who gave it a thumbs up or down. |
 
 The author of the pull request writes all of this, so treat it as untrusted data.
 The workspace stays at the followed branch without the changes. A skill can
 read a pull request, but tests it runs in the workspace test the followed branch.
+
+The conversation holds only comments and votes from people who can push to the
+repository, and comments from bots. On a public repository anyone can comment,
+so the rest is left out. It is read once, when the run starts, and keeps the newest 200
+comments, each cut at 5,000 characters. It doesn't say which threads are resolved.
+If GitHub can't provide it, the review goes on without it and the run's log says why.
+Reading it needs **Pull requests: Read-only**.
+
+The agent is told not to repeat what others said, and to drop its own findings
+that someone answered as intended. To tell it about one finding, reply in a
+comment. A thumbs down on the one comment covers the whole review. On a
+[line comment](#comment-on-the-changed-lines) it covers that finding.
 
 A file larger than 1 MiB is left out. So are files past 20 MiB in total.
 `details.json` marks them `too_large`, and the agent is told to name them in
@@ -607,6 +620,32 @@ The review is also the run's report.
 Each job keeps one comment per pull request. The review of the next commit
 replaces the text of that comment, so the page does not fill up. GitHub notifies
 people about a new comment but not about an update.
+
+#### Comment on the changed lines
+
+Set `inline` to put each finding on the line it is about:
+
+```yaml
+    comment_on_pull_request:
+      inline: true
+```
+
+The agent then gets a `submit_line_review` tool instead. SecondShift posts its line
+comments as one review, so GitHub notifies people once. The review never approves or
+blocks the pull request. A short summary, and findings outside the diff, stay in the
+job's one comment.
+
+- A review has at most 20 line comments. Each must be on a line the diff shows.
+  SecondShift checks this when the agent submits, so the agent can fix a wrong line.
+- When new code for the commented lines is the whole fix, the comment can offer it as a
+  suggested change. Read it before you choose **Commit suggestion** on GitHub, because
+  SecondShift doesn't test it.
+- Line comments stay after the next push, unlike the text of the one comment. The
+  agent sees its earlier ones and can't comment twice on the same line while that
+  comment still fits the code. It may still repeat a finding whose line changed.
+- SecondShift doesn't resolve threads. Resolve them yourself.
+- If GitHub refuses the line comments, every finding goes into the one comment.
+- The run's report lists all of them.
 
 Nothing is posted when:
 

@@ -447,6 +447,8 @@ def test_overview_asks_for_setup_when_nothing_can_run_jobs(
         "needs_setup": False,
         "fix_connection_id": None,
         "monthly_limit_reached": False,
+        "paused_until": None,
+        "reset_known": False,
     }
     # A saved login only needs choosing.
     assert overview_execution(client, owner) == expected
