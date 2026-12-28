@@ -8,9 +8,9 @@
 #   host.sh drive after-restart
 #   host.sh deployment-checks  database isolation and missing credentials
 #   host.sh restart            full compose down / up, volumes kept
-#   host.sh backup             the guide's backup commands
+#   host.sh backup             deploy/backup.sh, and a copy of the bucket
 #   host.sh wipe               lose the server: volumes, config and runner data
-#   host.sh restore            the guide's restore commands, latest backup
+#   host.sh restore            deploy/restore.sh, latest backup
 #   host.sh upgrade IMAGE      the guide's update commands
 #   host.sh runner-host IMAGE  on the second host: compose.runner.yaml, as in the guide
 #   host.sh second-runner      register it, run there, relay agent calls, remove it
@@ -101,10 +101,6 @@ run_doc() {
     printing && /^```$/ { exit }
     printing' docs/production-deployment.md > "$STATE/doc-block.sh"
   [ -s "$STATE/doc-block.sh" ] || { echo "No block $1 in the guide" >&2; exit 1; }
-  if [ -n "${BACKUP_OVERRIDE:-}" ]; then
-    sed -i "s#^backup=.*#backup=$BACKUP_OVERRIDE#
-s#^secrets=.*#secrets=$SECRETS_OVERRIDE#" "$STATE/doc-block.sh"
-  fi
   echo "--- guide block $1:"; cat "$STATE/doc-block.sh"; echo "---"
   # shellcheck disable=SC1091
   . "$STATE/doc-block.sh"
@@ -234,11 +230,11 @@ restart)
   ;;
 backup)
   load_env
-  step "Back up, with the guide's commands"
-  run_doc 1
+  step "Back up, leaving SecondShift stopped to copy the bucket"
+  deploy/backup.sh -f "$E/compose.e2e.yaml" --no-start
   backup=$(find /srv/secondshift-backups -mindepth 1 -maxdepth 1 | sort | tail -1)
   s3_copy download "$backup/s3"
-  run_doc 2
+  dc up -d
   if [ -e "$backup/config.tgz" ]; then
     echo "The data backup must not contain the server secrets." >&2
     exit 1
@@ -248,14 +244,13 @@ backup)
   ;;
 wipe)
   load_env
-  step "The guide's restore refuses to run over a live server"
+  step "The restore refuses to run over a live server"
   backup=$(cat "$STATE/last-backup")
-  if out=$(BACKUP_OVERRIDE=$backup \
-    SECRETS_OVERRIDE=/srv/secondshift-secrets/$(basename "$backup") run_doc 3 2>&1); then
+  if out=$(deploy/restore.sh -f "$E/compose.e2e.yaml" "$backup" 2>&1); then
     echo "The restore ran over existing data." >&2
     exit 1
   fi
-  echo "$out" | grep "^secondshift_postgres_data already exists"
+  echo "$out" | grep "secondshift_postgres_data already exists"
   step "Lose the server (the fake GitHub's volume is kept: GitHub is external)"
   dc down
   for volume in postgres_data artifacts caddy_data caddy_config rustfs_data; do
@@ -267,15 +262,14 @@ wipe)
 restore)
   backup=$(cat "$STATE/last-backup")
   secrets=/srv/secondshift-secrets/$(basename "$backup")
-  step "Restore $backup, with the guide's commands"
+  step "Restore $backup"
   # The provider's bucket restore comes first, as the guide says.
   tar -xzf "$secrets/config.tgz" deploy/production/compose.env
   load_env
   dc up -d --wait rustfs
   s3_copy create-bucket /tmp
   s3_copy upload "$backup/s3"
-  mkdir -p "$RUNNER_ROOT"
-  BACKUP_OVERRIDE=$backup SECRETS_OVERRIDE=$secrets run_doc 3
+  deploy/restore.sh -f "$E/compose.e2e.yaml" "$backup"
   dc ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}'
   record_image restored
   ;;
@@ -284,7 +278,7 @@ upgrade)
   step "Update from $SECONDSHIFT_IMAGE to $2, with the guide's commands"
   sed -i "s#^SECONDSHIFT_IMAGE=.*#SECONDSHIFT_IMAGE=$2#" deploy/production/compose.env
   load_env
-  run_doc 4
+  run_doc 3
   dc ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}'
   record_image upgraded
   ;;

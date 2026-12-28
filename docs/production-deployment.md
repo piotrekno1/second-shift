@@ -317,117 +317,57 @@ The database dumps hold saved credentials encrypted with
 `config.tgz` holds that key and the other server secrets unencrypted.
 The runner archive can contain subscription logins and is also a secret backup.
 Anyone with the database dumps and encryption key can read saved credentials,
-so the commands below write both secret archives to their own folder. Store
+so the backup keeps both secret archives in their own folder. Store
 them separately from the data backups, for
 example in your password manager or secret store. Without it, saved credentials
 can't be restored. Keep the data backups private and off the server too: they
 hold repository contents, run history and Caddy's TLS keys.
 
-With `compose.hosted.yaml`, use
-[its own backup and restore commands](sandbox-backends.md#back-up-and-restore)
-instead of the ones below.
-
-Stop the application services so the databases, runner directory and bucket
-match, then run from the checkout:
+Run the backup from the checkout, as root:
 
 ```bash
-RUNNER_ROOT=$(sed -n 's/^RUNNER_ROOT=//p' deploy/production/compose.env)
-stamp=$(date +%Y%m%d-%H%M%S)
-backup=/srv/secondshift-backups/$stamp
-secrets=/srv/secondshift-secrets/$stamp  # store apart from the data backups
-mkdir -p "$backup" "$secrets" && chmod 700 "$backup" "$secrets"
-dc stop caddy web gateway worker runner
-dc exec -T postgres pg_dump -U postgres -Fc secondshift > "$backup/secondshift.dump"
-dc exec -T postgres pg_dump -U postgres -Fc secondshift_runner > "$backup/secondshift_runner.dump"
-tar -czf "$secrets/config.tgz" deploy/production
-tar -czf "$secrets/runner.tgz" -C "$RUNNER_ROOT" --exclude=./sessions .
-for volume in artifacts caddy_data caddy_config; do
-  docker run --rm -v "secondshift_$volume:/volume:ro" -v "$backup:/backup" \
-    alpine:3.22 tar -czf "/backup/$volume.tgz" -C /volume .
-done
+deploy/backup.sh
 ```
 
-For S3 storage, copy the bucket while the services are stopped, with your
-provider's tools (for
-example `aws s3 sync s3://your-bucket "$backup/s3"`), or rely on its versioning
-or replication. Then start the services again:
+It stops SecondShift, backs it up, checks that the backup is readable and
+starts SecondShift again. PostgreSQL has to be running. Data goes to
+`/srv/secondshift-backups/<date>-<time>` and secrets to
+`/srv/secondshift-secrets/<date>-<time>`. Change the folders with `--to` and
+`--secrets-to`. A folder that ends in `.partial` is from a backup that failed.
+Don't restore it. The script works with `compose.production.yaml` and
+`compose.hosted.yaml`.
+
+The backup doesn't include an S3 bucket. Rely on your provider's versioning or
+replication, or copy it while SecondShift is stopped. Run
+`deploy/backup.sh --no-start`, copy the bucket with your provider's tools (for
+example `aws s3 sync s3://your-bucket /srv/secondshift-backups/s3`), then run
+`dc up -d`.
+
+To restore, use a new server if you can, and keep the old one until you have
+checked the result. Install what [Prepare](#prepare) lists and get a checkout of
+the release that made the backup. If that release has no `deploy/restore.sh`,
+use the first one that does. The backup's own `compose.env` still picks the
+version that runs. Copy the data and secrets folders to the server, and restore
+the bucket first if it was lost. Then run, as root:
 
 ```bash
-dc up -d
+deploy/restore.sh /srv/secondshift-backups/20261027-082400 /srv/secondshift-secrets/20261027-082400
 ```
 
-To restore, prepare a server as in [Prepare](#prepare) with a checkout of the
-release that made the backup, copy the backup and its secrets folder to it, and
-restore the bucket if it was lost. Create the backup's `RUNNER_ROOT` folder if
-it doesn't exist. PostgreSQL's first start creates the roles and empty databases
-from the restored passwords.
+It checks the whole backup before it changes anything, and starts SecondShift
+when the data is back. If it stops, it says what state the server is in and
+what to do next.
 
-Restore onto a new server if you can, and keep the old one until you have
-checked the result. The commands refuse to run if SecondShift's volumes exist
-or `RUNNER_ROOT` has files, because newer data, such as subscription logins,
-would survive the restore. To reuse a server, first copy its volumes,
-`RUNNER_ROOT` and `deploy/production` somewhere safe. Then run `dc down -v`,
+It refuses to run if SecondShift's volumes exist or `RUNNER_ROOT` has files,
+because they may hold live data. To reuse a server, first copy its volumes,
+`RUNNER_ROOT` and the private env files somewhere safe. Then run `dc down -v`,
 which deletes the volumes, and empty `RUNNER_ROOT`.
-
-```bash
-backup=/srv/secondshift-backups/20261027-082400   # the backup to restore
-secrets=/srv/secondshift-secrets/20261027-082400  # its config.tgz and runner.tgz
-(
-  set -e  # stop at the first error
-  for volume in postgres_data artifacts caddy_data caddy_config; do
-    found=$(docker volume ls -q --filter "name=^secondshift_$volume\$")
-    if [ -n "$found" ]; then
-      echo "secondshift_$volume already exists. Nothing was restored." >&2
-      exit 1
-    fi
-  done
-  config=$(tar -xzOf "$secrets/config.tgz" deploy/production/compose.env)
-  RUNNER_ROOT=$(echo "$config" | sed -n 's/^RUNNER_ROOT=//p')
-  case "$RUNNER_ROOT" in
-    /*) ;;
-    *) echo "The backup has no absolute RUNNER_ROOT. Nothing was restored." >&2; exit 1 ;;
-  esac
-  contents=$(ls -A "$RUNNER_ROOT")  # stops here if the folder doesn't exist
-  if [ -n "$contents" ]; then
-    echo "$RUNNER_ROOT is not empty. Nothing was restored." >&2
-    exit 1
-  fi
-  echo "Checks passed. Restoring. Runner folder: $RUNNER_ROOT"
-  tar -xzf "$secrets/config.tgz"
-  runner_archive="$secrets/runner.tgz"
-  # Backups made before subscription support kept this archive with the data.
-  if [ ! -f "$runner_archive" ]; then runner_archive="$backup/runner.tgz"; fi
-  tar -xzf "$runner_archive" -C "$RUNNER_ROOT"
-  dc up -d --wait postgres
-  dc exec -T postgres pg_restore -U postgres -d secondshift --no-owner \
-    --role=secondshift --exit-on-error < "$backup/secondshift.dump"
-  dc exec -T postgres pg_restore -U postgres -d secondshift_runner --no-owner \
-    --role=secondshift_runner --exit-on-error < "$backup/secondshift_runner.dump"
-  dc create web caddy
-  for volume in artifacts caddy_data caddy_config; do
-    docker run --rm -v "secondshift_$volume:/volume" -v "$backup:/backup:ro" \
-      alpine:3.22 tar -xzf "/backup/$volume.tgz" -C /volume
-  done
-  echo "Data restored. Starting SecondShift."
-  dc up -d
-)
-```
-
-If a command fails, the restore stops there. What to do depends on the last of
-these lines it printed:
-
-- **Neither.** Nothing was changed. Don't delete anything to get past the
-  check, because the volumes and `RUNNER_ROOT` may hold live data.
-- **`Checks passed. Restoring.`** The volumes and the runner folder were empty
-  before, so they hold only the partial restore. Fix the cause, run
-  `dc down -v`, empty the folder named on that line and start again. Don't rely
-  on `$RUNNER_ROOT` in your shell, which may still name another folder.
-- **`Data restored. Starting SecondShift.`** Keep the data. SecondShift may
-  already be running jobs, and restoring again could repeat what they did. Fix
-  the cause and run `dc up -d` again.
 
 Sign in and open an earlier run's report to confirm the restore. Update to a
 newer release only after it works.
+
+If you start SecondShift with a Compose file of your own on top, pass it to
+both scripts with `-f`.
 
 Before upgrading an existing GitHub App installation to use new GitHub tools
 or draft pull requests, update its permissions:
