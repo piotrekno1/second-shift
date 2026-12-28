@@ -234,6 +234,12 @@ class AgentConnection(models.Model):
     last_check = models.JSONField(null=True, blank=True)
     # When the check running now started. Empty when none runs.
     check_started_at = models.DateTimeField(null=True, blank=True)
+    # When the plan's usage ran out, and when runs may use it again. Both are
+    # cleared once the login works, so an old pause that ended still shows here.
+    usage_ran_out_at = models.DateTimeField(null=True, blank=True)
+    usage_paused_until = models.DateTimeField(null=True, blank=True)
+    # The provider gave the time above. Otherwise it is only when to try again.
+    usage_reset_known = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

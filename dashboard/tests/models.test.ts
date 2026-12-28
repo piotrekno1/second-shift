@@ -50,6 +50,8 @@ function login(id: number, overrides: Partial<AgentConnection> = {}): AgentConne
     last_check: null,
     runner_cleanup_pending: false,
     checking: false,
+    usage_paused_until: null,
+    usage_reset_known: false,
     ...overrides,
   }
 }
@@ -124,6 +126,27 @@ test('modelRows says why a login cannot be picked', () => {
       ['agent:5', false, 'Only the person who saved this login can choose it.'],
       ['agent:6', false, 'Disconnected. Reconnect it to use it.'],
     ],
+  )
+})
+
+test('modelRows says until when a login has no usage left', () => {
+  const until = '2027-01-04T15:00:00Z'
+  const rows = modelRows(
+    [],
+    [
+      login(5, { usage_paused_until: until, usage_reset_known: true }),
+      login(6, { usage_paused_until: until }),
+      login(7),
+    ],
+    configuration('', []),
+  )
+  assert.match(rows[0].paused, /until it resets on 4 Jan 2027, .*Run now still tries/)
+  assert.match(rows[1].paused, /gave no reset time, so runs try again after 4 Jan 2027/)
+  assert.equal(rows[2].paused, '')
+  // It can still be chosen, and Run now still works.
+  assert.deepEqual(
+    rows.map((row) => row.problem),
+    ['', '', ''],
   )
 })
 

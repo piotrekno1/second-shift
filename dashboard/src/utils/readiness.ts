@@ -1,3 +1,4 @@
+import { usagePauseText } from './agents'
 import { workspacePath } from '../services/workspace'
 import type { RouteLocationRaw } from 'vue-router'
 import type { Capability, Connection, ExecutionStatus, Job, OnboardingRun } from '../types'
@@ -96,7 +97,7 @@ export function runBlocker(
   )
 }
 
-/** What to show while every run would fail, and where to fix it. */
+/** What to show while runs would fail, and where to fix it. */
 export interface ExecutionFix {
   text: string
   action: string
@@ -104,7 +105,15 @@ export interface ExecutionFix {
 }
 
 export function executionFix(execution: ExecutionStatus | null | undefined): ExecutionFix | null {
-  if (!execution?.problem) return null
+  if (!execution) return null
+  if (!execution.problem && execution.paused_until) {
+    return {
+      text: usagePauseText(execution.paused_until, execution.reset_known),
+      action: 'Open models',
+      to: { path: workspacePath('/models') },
+    }
+  }
+  if (!execution.problem) return null
   if (execution.needs_setup) {
     return {
       text: 'Nothing can run jobs yet. Add a model API key or connect a Claude Code or Codex subscription.',

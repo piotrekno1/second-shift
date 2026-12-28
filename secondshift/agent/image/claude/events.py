@@ -198,6 +198,22 @@ def read_result(event: dict[str, Any], outcome: Outcome) -> None:
         outcome.finished = bool(outcome.report.strip())
 
 
+def read_limit(info: dict[str, Any], outcome: Outcome) -> None:
+    """Until when the plan's usage limit refuses requests, if it does.
+
+    A short rate limit is rejected too, but without a reset time.
+    """
+    resets_at = info.get("resetsAt")
+    outcome.resets_at = (
+        int(resets_at)
+        if info.get("status") == "rejected"
+        and isinstance(resets_at, int | float)
+        and not isinstance(resets_at, bool)
+        and resets_at > 0
+        else None
+    )
+
+
 def read(event: dict[str, Any], outcome: Outcome) -> None:
     """Claude Code reports usage on each reply, sub-agents' replies included.
 
@@ -216,5 +232,7 @@ def read(event: dict[str, Any], outcome: Outcome) -> None:
             read_stream(event, outcome)
         case {"type": "user"}:
             read_handbacks(event, outcome)
+        case {"type": "rate_limit_event", "rate_limit_info": dict() as info}:
+            read_limit(info, outcome)
         case {"type": "result"}:
             read_result(event, outcome)

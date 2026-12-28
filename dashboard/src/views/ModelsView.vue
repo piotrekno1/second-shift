@@ -19,6 +19,7 @@ import StatusPill from '../components/StatusPill.vue'
 import SubscriptionForm from '../components/SubscriptionForm.vue'
 import { deleteConnection, revokeConnection, testConnection } from '../queries/connections'
 import { agentConfigurationQuery, agentLoginsQuery, useAgentActions } from '../queries/agents'
+import { useRefreshAt } from '../composables/useRefreshAt'
 import { useAppStore } from '../stores/app'
 import type { Notice } from '../types'
 import { parseRunCap } from '../utils/agents'
@@ -96,6 +97,15 @@ function toggle(form: OpenForm): void {
 function refresh(): Promise<unknown> {
   return agentsChanged(cache)
 }
+
+// The first login to have usage again. The next one follows after the refresh.
+useRefreshAt(
+  () =>
+    logins.value
+      .flatMap((login) => login.usage_paused_until ?? [])
+      .sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null,
+  refresh,
+)
 
 async function act(key: string, action: () => Promise<string>, fallback: string): Promise<void> {
   busy.value = key
@@ -446,10 +456,12 @@ watch(
                 title="At the workspace's run limits. A job's own limits can change it."
                 >{{ modelPriceLine(row.connection.run_ceiling) }}</small
               >
+              <!-- A check's notice doesn't say when usage resets. -->
+              <small v-if="row.paused">{{ row.paused }}</small>
               <!-- A fresh notice says the same thing. -->
               <template v-if="!notices[row.key]">
                 <small v-if="row.problem" class="need-detail">{{ row.problem }}</small>
-                <small v-else-if="row.lastCheck" :title="row.lastCheck.message">
+                <small v-else-if="row.lastCheck && !row.paused" :title="row.lastCheck.message">
                   {{ row.lastCheck.message }} · checked
                   {{ formatRelative(row.lastCheck.checked_at) }}
                 </small>
@@ -475,6 +487,12 @@ watch(
                 status="error"
                 label="Check failed"
                 :title="row.lastCheck.message"
+              />
+              <StatusPill
+                v-else-if="row.paused"
+                status="pending"
+                label="No usage left"
+                title="Use Check to see if the plan has usage again"
               />
               <StatusPill v-else-if="row.lastCheck" status="connected" label="Signed in" />
               <StatusPill

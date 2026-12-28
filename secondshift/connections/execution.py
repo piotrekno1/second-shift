@@ -21,6 +21,7 @@ from secondshift.connections.dao import (
     usable_models,
 )
 from secondshift.connections.models import AgentConnection, Connection
+from secondshift.connections.usage_pauses import is_paused
 from secondshift.fleet.registry import agents_offered
 from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.workspaces.models import Workspace
@@ -206,6 +207,8 @@ def execution_status(workspace: Workspace) -> dict[str, Any]:
     """What runs the jobs, why runs would fail, and where to fix it."""
     selected = workspace_execution(workspace)
     nothing_chosen = not selected.key
+    login = selected.connection
+    paused = login is not None and is_paused(login)
     return {
         "label": selected.label,
         "backend": selected.backend,
@@ -220,6 +223,8 @@ def execution_status(workspace: Workspace) -> dict[str, Any]:
         and not selected.monthly_limit_reached
         else None,
         "monthly_limit_reached": selected.monthly_limit_reached,
+        "paused_until": login.usage_paused_until if paused else None,
+        "reset_known": paused and login.usage_reset_known,
     }
 
 

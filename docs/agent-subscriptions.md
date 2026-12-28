@@ -143,7 +143,8 @@ background and usually takes a few seconds. Only the result is kept:
 menu tries again.
 
 - A refused sign-in stops runs until you reconnect the login.
-- A used-up allowance, or a check that did not finish, does not stop runs.
+- A used-up allowance [pauses the login](#when-usage-runs-out) until it resets.
+- A check that did not finish does not stop runs.
 - A run that fails as if signed out checks the login too. Only that check marks
   it refused. If the check signs in, the run reports a general failure instead,
   because the words came from somewhere else, such as a tool's error.
@@ -200,8 +201,25 @@ choice.
   with. Repository sync never changes it.
 
 An expired or exhausted subscription fails the run. It never falls back to the
-model API. Reconnect or wait for the allowance to reset, then start a new run.
-Scheduled runs use the same choice.
+model API. Scheduled runs use the same choice.
+
+### When usage runs out
+
+The run that uses up the plan's allowance fails, and SecondShift pauses the
+login until the allowance resets. **Models** and the run's page show when.
+
+- While the login is paused, scheduled runs, triggered runs and runs started
+  over MCP fail with that reason before anything starts, so no container runs.
+- **Run now** still tries, in case the plan has usage again.
+- The pause ends at the reset. It ends sooner when a run or **Check** succeeds,
+  or when the owner reconnects the login or changes its model.
+- Claude Code and Codex usually say when the allowance resets. If they don't,
+  runs try again after an hour, then after longer waits of up to 6 hours while
+  usage is still out.
+
+A short rate limit fails only its own run. An account out of credit or at its
+spend cap doesn't reset by itself, so the run asks you to act and the login
+isn't paused.
 
 ## Isolation
 

@@ -8,6 +8,7 @@ import contextlib
 import hashlib
 import secrets
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -21,11 +22,16 @@ from secondshift.agent.image.outcomes import (
     fresh_input,
     usage_cost,
 )
-from secondshift.connections.agents import AgentConnectionError, check_agent_connection
+from secondshift.connections.agents import (
+    AgentConnectionError,
+    check_agent_connection,
+    record_usage,
+)
 from secondshift.connections.credential_store import Secret, read_secret
 from secondshift.connections.dao import get_connection
 from secondshift.connections.model_providers import key_rejected
 from secondshift.connections.models import AgentConnection, Connection
+from secondshift.connections.usage_pauses import pause_problem
 from secondshift.gateway.dao import record_agent_usage
 from secondshift.gateway.pricing import agent_spend_limit
 from secondshift.runner_protocol.client import HttpRunnerClient
@@ -53,8 +59,11 @@ from secondshift.runs.orchestration import durable
 from secondshift.runs.reporting.failures import StageFailure
 from secondshift.runs.runners import runner_client_for, runner_for_login
 
+RUN_NOW_HINT = "Scheduled and triggered runs fail until then. Run now still tries."
 FAILURE_SUMMARIES = {
     AgentOutcome.QUOTA_EXHAUSTED: "Subscription usage exhausted. Wait for your provider's allowance to reset, then start a new run.",
+    AgentOutcome.RATE_LIMITED: "The provider limited requests for a moment. Start a new run in a few minutes.",
+    AgentOutcome.CREDIT_EXHAUSTED: "The subscription's account is out of credit or at its spend cap. Add credit or raise the cap with the provider, then start a new run.",
     AgentOutcome.RECONNECT_REQUIRED: "Agent sign-in expired. Reconnect the subscription on Models, then start a new run.",
     AgentOutcome.MODEL_UNAVAILABLE: "The subscription cannot use the model chosen for it. Choose another model on Models, then start a new run.",
     AgentOutcome.SUBAGENT_REFUSED: "The agent ran a sub-agent this run does not allow, so it was stopped.",
@@ -63,14 +72,19 @@ FAILURE_SUMMARIES = {
 }
 FAILURE_KINDS = {
     AgentOutcome.QUOTA_EXHAUSTED: RunFailure.MODEL_PROVIDER,
+    AgentOutcome.RATE_LIMITED: RunFailure.MODEL_PROVIDER,
+    AgentOutcome.CREDIT_EXHAUSTED: RunFailure.MODEL_PROVIDER,
     AgentOutcome.RECONNECT_REQUIRED: RunFailure.MODEL_PROVIDER,
     AgentOutcome.MODEL_UNAVAILABLE: RunFailure.MODEL_PROVIDER,
     AgentOutcome.TOOLS_UNAVAILABLE: RunFailure.RUNNER,
     AgentOutcome.AGENT_STOPPED: RunFailure.SANDBOX,
 }
+KEY_LIMITED = "The provider refused the API key because of its rate limit or credit. Check its limits and billing, then start a new run."
 # The same stops, for a run on an API key.
 KEY_FAILURE_SUMMARIES = {
-    AgentOutcome.QUOTA_EXHAUSTED: "The provider refused the API key because of its rate limit or credit. Check its limits and billing, then start a new run.",
+    AgentOutcome.QUOTA_EXHAUSTED: KEY_LIMITED,
+    AgentOutcome.RATE_LIMITED: KEY_LIMITED,
+    AgentOutcome.CREDIT_EXHAUSTED: KEY_LIMITED,
     AgentOutcome.RECONNECT_REQUIRED: "The provider refused the API key. Update it on Models, then start a new run.",
     AgentOutcome.MODEL_UNAVAILABLE: "The API key cannot use the model chosen for it. Choose another model on Models, then start a new run.",
 }
@@ -101,7 +115,12 @@ def confirm_sign_in(run: Run, connection: AgentConnection) -> str:
     found = check.get("reason")
     if found == AgentOutcome.COMPLETED:
         return AgentOutcome.AGENT_FAILED
-    if found in (AgentOutcome.QUOTA_EXHAUSTED, AgentOutcome.MODEL_UNAVAILABLE):
+    if found in (
+        AgentOutcome.QUOTA_EXHAUSTED,
+        AgentOutcome.RATE_LIMITED,
+        AgentOutcome.CREDIT_EXHAUSTED,
+        AgentOutcome.MODEL_UNAVAILABLE,
+    ):
         return found
     # Refused, or a check that did not finish and so proves nothing.
     return AgentOutcome.RECONNECT_REQUIRED
@@ -148,6 +167,13 @@ class LoginAccess:
     def record_spend(self, run: Run) -> None:
         """A login spends its plan's allowance, not dollars."""
 
+    def record_outcome(self, started: datetime, reason: str, resets: int | None) -> str:
+        """Pause or resume the login. Returns why it is paused, if it ran out."""
+        record_usage(self.connection, self.model, reason, resets, started)
+        if reason != AgentOutcome.QUOTA_EXHAUSTED:
+            return ""
+        return pause_problem(self.connection.pk, self.model)
+
 
 @dataclass(frozen=True)
 class KeyAccess:
@@ -190,6 +216,10 @@ class KeyAccess:
             None if cost is None else Decimal(str(round(cost, 8))),
         )
 
+    def record_outcome(self, started: datetime, reason: str, resets: int | None) -> str:
+        """A key has no plan that runs out and resets."""
+        return ""
+
 
 def key_access(run: Run, connection: Connection) -> KeyAccess:
     model = run.plan.model.default_model if run.plan.model else ""
@@ -222,8 +252,11 @@ def record_interrupted_spend(run: Run) -> None:
         key_access(run, connection).record_spend(run)
 
 
-def outcome_failure(run: Run, outcome: str) -> StageFailure:
-    """The same failure the built-in agent records for the same stop."""
+def outcome_failure(run: Run, outcome: str, paused: str = "") -> StageFailure:
+    """The same failure the built-in agent records for the same stop.
+
+    `paused` says until when the login is paused, if the run used its usage up.
+    """
     if outcome == AgentOutcome.TIMED_OUT:
         return timeout_failure(run)
     limits = run.plan.agent.limits
@@ -238,6 +271,8 @@ def outcome_failure(run: Run, outcome: str) -> StageFailure:
         summary = KEY_FAILURE_SUMMARIES.get(
             outcome, FAILURE_SUMMARIES.get(outcome, KEY_DEFAULT_FAILURE)
         )
+    if paused:
+        summary = f"{paused} {RUN_NOW_HINT}"
     return StageFailure(FAILURE_KINDS.get(outcome, RunFailure.SKILL), summary, summary)
 
 
@@ -276,6 +311,7 @@ def execute_cli_step(run_id: int, session_id: str, prompt: str) -> dict[str, Any
     remaining = int((run_deadline(run) - timezone.now()).total_seconds())
     if remaining < 1:
         raise RuntimeError("The run reached its time limit.")
+    started = timezone.now()
     token = secrets.token_urlsafe(40)
     lease = create_lease(run, hashlib.sha256(token.encode()).hexdigest(), session_id)
     backend = run.plan.execution.backend
@@ -312,6 +348,7 @@ def execute_cli_step(run_id: int, session_id: str, prompt: str) -> dict[str, Any
     reason = result.reason
     if reason == AgentOutcome.RECONNECT_REQUIRED:
         reason = access.confirm_refused(run)
+    paused = access.record_outcome(started, reason, result.resets_at)
     record_subagents(run, result.subagents)
     # A count the CLI didn't report is left out, so the run keeps the last
     # one its progress sent before the agent stopped.
@@ -340,6 +377,6 @@ def execute_cli_step(run_id: int, session_id: str, prompt: str) -> dict[str, Any
         agent_result = AgentResult.success(run, report, details)
     else:
         agent_result = AgentResult.stopped(
-            run, outcome_failure(run, reason), details=details
+            run, outcome_failure(run, reason, paused), details=details
         )
     return agent_result.model_dump(mode="json")

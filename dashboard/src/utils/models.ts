@@ -1,5 +1,5 @@
 import type { AgentConfiguration, AgentConnection, Connection, ModelProvider, Run } from '../types'
-import { runUsageLabel } from './agents'
+import { runUsageLabel, usagePauseText } from './agents'
 import { providerLabel } from './format'
 
 /** The check outcome that means the login must be connected again. */
@@ -20,6 +20,8 @@ export interface ModelRow {
   choosable: boolean
   /** Why it cannot run jobs, or who may choose it. '' when nothing is wrong. */
   problem: string
+  /** The login's plan has no usage left, and until when. '' otherwise. */
+  paused: string
   /** The last check, for a provider or a login. */
   lastCheck: { ok: boolean; message: string; checked_at: string } | null
   connection?: Connection
@@ -139,6 +141,7 @@ export function modelRows(
       chosen: key === selected,
       choosable: Boolean(choice && !choice.disabled),
       problem,
+      paused: '',
       lastCheck: connection.last_check,
       connection,
     })
@@ -163,6 +166,10 @@ export function modelRows(
       chosen: key === selected,
       choosable: Boolean(choice && !choice.disabled),
       problem,
+      paused:
+        login.connected && login.usage_paused_until
+          ? usagePauseText(login.usage_paused_until, login.usage_reset_known)
+          : '',
       lastCheck: login.last_check,
       login,
     })
