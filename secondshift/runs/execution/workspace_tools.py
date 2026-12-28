@@ -101,6 +101,8 @@ class WorkspaceToolDeps:
     hand_back: bool = False
     # Whether the agent submits a review to post. False hides the tool.
     review: bool = False
+    # Whether that review may also comment on changed lines.
+    line_comments: bool = False
     # How many sub-agents the run may start. Zero hides the tool.
     subagent_limit: int = 0
 

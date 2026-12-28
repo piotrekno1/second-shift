@@ -416,8 +416,16 @@ jobs:
     )
 
     job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)
-    assert build_execution_plan(job).comment_on_pull_request is True
+    plan = build_execution_plan(job)
+    assert (plan.comment_on_pull_request, plan.comments_on_lines) == (True, False)
 
-    path.write_text(path.read_text().replace("\n    comment_on_pull_request: true", ""))
+    path.write_text(path.read_text().replace(": true", ": {inline: true}"))
+    job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)
+    plan = build_execution_plan(job)
+    assert (plan.comment_on_pull_request, plan.comments_on_lines) == (True, True)
+
+    path.write_text(
+        path.read_text().replace("\n    comment_on_pull_request: {inline: true}", "")
+    )
     job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)
     assert build_execution_plan(job).comment_on_pull_request is False

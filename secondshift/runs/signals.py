@@ -16,11 +16,13 @@ def delete_run_output(sender: type[Run], instance: Run, **kwargs: object) -> Non
     # logged rather than failing an already-committed delete.
     conversation = instance.inputs.conversation
     payload = run_payload(instance)
+    pull_request = instance.inputs.pull_request
     for path in (
         instance.output_path,
         instance.input_path,
         payload.path if payload else "",
         conversation.path if conversation else "",
+        pull_request.diff_lines_path if pull_request else "",
         *run_output_paths(instance),
     ):
         if path:

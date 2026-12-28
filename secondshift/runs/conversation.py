@@ -8,6 +8,7 @@ and from bots, is included.
 
 import json
 import logging
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -26,7 +27,7 @@ from secondshift.repositories.github.access import (
     github_access,
     posting_account,
 )
-from secondshift.runs.artifacts import read_conversation, store_conversation
+from secondshift.runs.artifacts import read_stored, store_conversation
 from secondshift.runs.dao import update_run
 from secondshift.runs.inputs import Conversation
 from secondshift.runs.models import Run
@@ -43,11 +44,24 @@ MAX_PEOPLE_CHECKED = 50
 # who can push, so it only decides who is checked first.
 KNOWN_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 REVIEW_STATES = {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
+RUN_MARKER = re.compile(r"<!-- run \d+ -->")
 
 
 def comment_marker(run: Run) -> str:
     """An invisible first line that says which job's comment this is."""
     return f"<!-- review by job {run.job_id} -->"
+
+
+def line_comment_marker(run: Run) -> str:
+    """Also says which run's it is, so a retry finds the ones already posted."""
+    return f"{comment_marker(run)}<!-- run {run.pk} -->"
+
+
+def without_marker(text: str, marker: str) -> str:
+    text = text.removeprefix(marker)
+    if found := RUN_MARKER.match(text):
+        text = text[found.end() :]
+    return text.lstrip()
 
 
 def own(entry: Comment | Review, account: str, marker: str) -> bool:
@@ -87,7 +101,7 @@ def run_conversation(run: Run, number: int) -> tuple[Conversation, bytes]:
     so a failure is kept too and never fails the run.
     """
     if stored := run.inputs.conversation:
-        return stored, read_conversation(stored.path) if stored.path else b""
+        return stored, read_stored(stored.path) if stored.path else b""
     content = b""
     try:
         access = github_access(run.repository, credentials.PULL_REQUESTS_READ)
@@ -269,5 +283,5 @@ def own_details(
             for vote in votes
             if vote.user and writers.include(vote.user)
         ],
-        "text": shortened((comment.body or "").removeprefix(marker).lstrip()),
+        "text": shortened(without_marker(comment.body or "", marker)),
     }
