@@ -53,8 +53,33 @@ elif [ -f deploy/hosted/compose.env ]; then
 else
   die "No compose.env in deploy/production or deploy/hosted."
 fi
-ignore_shell_settings
+ignore_shell_settings "$ENV_FILE"
 
+backup=
+stopped=no
+finish() {
+  code=$?
+  trap - EXIT
+  if [ "$code" != 0 ] && [ -n "$backup" ]; then
+    echo "The backup failed. Don't use $backup or $secrets." >&2
+  fi
+  if [ "$stopped" = yes ] && [ -n "$running" ] && { [ "$start" = yes ] || [ "$code" != 0 ]; }; then
+    echo "Starting SecondShift again."
+    # Starts the same containers. `up` could apply an edited compose.env.
+    # shellcheck disable=SC2086
+    dc start $running || { echo "SecondShift didn't start. Run docker compose up -d." >&2 && code=1; }
+  fi
+  release_lock
+  exit "$code"
+}
+trap finish EXIT
+trap 'exit 130' INT TERM
+
+take_lock
+check_storage "$PWD"
+for volume in $ALL_VOLUMES; do
+  volume_exists "$volume" || die "The volume secondshift_$volume doesn't exist, so it can't be backed up."
+done
 up=$(dc ps --status running --services)
 running=
 for service in $SERVICES; do
@@ -70,24 +95,6 @@ backup=$data_root/$stamp.partial
 secrets=$secrets_root/$stamp.partial
 mkdir -p "$data_root" "$secrets_root"
 mkdir "$backup" "$secrets"
-
-stopped=no
-finish() {
-  code=$?
-  trap - EXIT
-  if [ "$code" != 0 ]; then
-    echo "The backup failed. Don't use $backup or $secrets." >&2
-  fi
-  if [ "$stopped" = yes ] && [ -n "$running" ] && { [ "$start" = yes ] || [ "$code" != 0 ]; }; then
-    echo "Starting SecondShift again."
-    # Starts the same containers. `up` could apply an edited compose.env.
-    # shellcheck disable=SC2086
-    dc start $running || { echo "SecondShift didn't start. Run docker compose up -d." >&2 && code=1; }
-  fi
-  exit "$code"
-}
-trap finish EXIT
-trap 'exit 130' INT TERM
 
 echo "Stopping SecondShift."
 stopped=yes

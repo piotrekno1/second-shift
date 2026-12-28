@@ -23,6 +23,48 @@ use_setup() {
   SETUP=$1
   ENV_FILE=deploy/$SETUP/compose.env
   DATA_VOLUMES="artifacts caddy_data caddy_config"
+  ALL_VOLUMES="postgres_data $DATA_VOLUMES"
+  if [ "$SETUP" = hosted ]; then ALL_VOLUMES="$ALL_VOLUMES runner_data"; fi
+}
+
+# One backup or restore at a time. A second one would start or stop services
+# under the first.
+LOCK=deploy/.backup-lock
+locked=no
+take_lock() {
+  mkdir "$LOCK" 2>/dev/null ||
+    die "Another backup or restore is running. If none is, remove $PWD/$LOCK."
+  locked=yes
+}
+
+release_lock() {
+  if [ "$locked" = yes ]; then rmdir "$LOCK"; fi
+}
+
+volume_exists() {
+  found=$(docker volume ls -q --filter "name=^secondshift_$1\$") || exit 1
+  [ -n "$found" ]
+}
+
+# Where Compose keeps our volumes, with the settings in folder $1.
+storage_of() {
+  folder=$1
+  shift
+  rendered=$(docker compose -p secondshift --project-directory "$folder" \
+    --env-file "$folder/$ENV_FILE" -f "compose.$SETUP.yaml" "$@" config) || exit 1
+  names=$(echo "$ALL_VOLUMES" | tr ' ' '|')
+  echo "$rendered" | grep -E "^ +(source: ($names)|name: secondshift_($names))\$" | sort
+}
+
+# The scripts read and write the volumes by name, so a Compose file on top must
+# not rename or replace them.
+check_storage() {
+  [ -n "$EXTRA_FILE" ] || return 0
+  ours=$(storage_of "$1")
+  merged=$(storage_of "$1" -f "$EXTRA_FILE")
+  [ -n "$ours" ] || die "Couldn't read the volumes from docker compose config."
+  [ "$ours" = "$merged" ] ||
+    die "$EXTRA_FILE changes where SecondShift stores its data. These scripts can't back it up or restore it."
 }
 
 dc() {
@@ -33,7 +75,7 @@ dc() {
 # Compose prefers the shell's variables to the env file. Drop the ones the file
 # sets, so an exported RUNNER_ROOT or password can't replace the real one.
 ignore_shell_settings() {
-  for name in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$ENV_FILE"); do
+  for name in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$1"); do
     unset "$name"
   done
 }

@@ -42,8 +42,11 @@ def run_container(args: list[str]) -> int:
 
 
 def run_compose(args: list[str]) -> int:
+    extra = args.count("-f") > 1
     while args[0].startswith("-"):
         del args[:2]
+    if args[0] == "config":
+        print(os.environ["FAKE_DOCKER_EXTRA" if extra else "FAKE_DOCKER_BASE"])
     if args[0] == "ps":
         print("\n".join(os.environ["FAKE_DOCKER_RUNNING"].split()))
     if "pg_dump" in args:

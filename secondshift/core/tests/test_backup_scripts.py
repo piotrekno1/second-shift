@@ -14,6 +14,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 SERVICES = "caddy web gateway worker runner"
 SETUPS = ["production", "hosted"]
+# The lines of `docker compose config` that say where a volume is.
+STORAGE = "        source: artifacts\n    name: secondshift_artifacts"
 
 
 @dataclass
@@ -62,6 +64,8 @@ class Server:
                 "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}",
                 "FAKE_DOCKER": str(self.root / "docker"),
                 "FAKE_DOCKER_RUNNING": f"postgres {SERVICES}",
+                "FAKE_DOCKER_BASE": STORAGE,
+                "FAKE_DOCKER_EXTRA": STORAGE,
                 **env,
             },
             capture_output=True,
@@ -192,6 +196,72 @@ def test_a_damaged_dump_fails_the_backup(server: Server) -> None:
     assert result.returncode != 0
     assert "is damaged" in result.stderr
     assert server.data.name.endswith(".partial")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "        source: artifacts\n    name: my_artifacts",
+        "        source: mine\n    name: secondshift_artifacts",
+    ],
+)
+def test_a_compose_file_that_moves_the_data_is_refused(
+    lost: Server, change: str
+) -> None:
+    result = lost.run(
+        "restore.sh",
+        "-f",
+        "extra.yaml",
+        str(lost.data),
+        str(lost.secrets),
+        FAKE_DOCKER_EXTRA=change,
+    )
+    assert result.returncode != 0
+    assert "changes where SecondShift stores its data" in result.stderr
+    assert "Nothing was restored" in result.stderr
+    assert not lost.env_file.exists()
+
+    assert lost.restore().returncode == 0
+    result = lost.run("backup.sh", "-f", "extra.yaml", FAKE_DOCKER_EXTRA=change)
+    assert result.returncode != 0
+    assert "changes where SecondShift stores its data" in result.stderr
+    assert not any(" stop " in call for call in lost.calls())
+
+
+def test_a_compose_file_that_keeps_the_data_is_fine(server: Server) -> None:
+    result = server.back_up(
+        "-f", "extra.yaml", FAKE_DOCKER_EXTRA=f"{STORAGE}\n        source: other"
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_a_missing_volume_stops_the_backup(server: Server) -> None:
+    shutil.rmtree(server.volume("caddy_data"))
+    result = server.back_up()
+    assert result.returncode != 0
+    assert "secondshift_caddy_data doesn't exist" in result.stderr
+    assert not server.volume("caddy_data").exists()
+    assert not any(" stop " in call for call in server.calls())
+
+
+def test_only_one_backup_or_restore_runs_at_a_time(backed_up: Server) -> None:
+    lock = backed_up.checkout / "deploy" / ".backup-lock"
+    assert not lock.exists()
+    lock.mkdir()
+    for result in (
+        backed_up.run("backup.sh", "--to", "x", "--secrets-to", "y"),
+        backed_up.restore(),
+    ):
+        assert result.returncode != 0
+        assert "Another backup or restore is running" in result.stderr
+        # The other run still holds it.
+        assert lock.exists()
+        assert backed_up.calls() == []
+
+
+def test_a_failure_releases_the_lock(server: Server) -> None:
+    assert server.back_up(FAKE_DOCKER_FAIL="pg_dump").returncode != 0
+    assert not (server.checkout / "deploy" / ".backup-lock").exists()
 
 
 def test_a_backup_needs_postgres(server: Server) -> None:

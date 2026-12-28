@@ -36,10 +36,13 @@ backup=$(absolute "${1%/}")
 secrets=$(absolute "${2:-/srv/secondshift-secrets/$(basename "$backup")}")
 
 RUNNER_FOLDER=
+settings=
 stage=checking
 finish() {
   code=$?
   trap - EXIT
+  [ -z "$settings" ] || rm -rf "$settings"
+  release_lock
   [ "$code" != 0 ] || exit 0
   echo >&2
   case "$stage" in
@@ -66,6 +69,8 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT TERM
 
+take_lock
+
 # Check everything before changing anything.
 check_archive "$secrets/config.tgz"
 contents=$(tar -tzf "$secrets/config.tgz")
@@ -77,11 +82,17 @@ else
   die "$secrets/config.tgz has no compose.env."
 fi
 
-volumes="postgres_data $DATA_VOLUMES"
-if [ "$SETUP" = hosted ]; then volumes="$volumes runner_data"; fi
-for volume in $volumes; do
-  found=$(docker volume ls -q --filter "name=^secondshift_$volume\$")
-  [ -z "$found" ] || die "The volume secondshift_$volume already exists and may hold live data."
+# Compose needs the backup's settings to say where the data goes. Read them from
+# a private copy, because the checkout isn't touched yet.
+umask 077
+settings=$(mktemp -d)
+tar -xzf "$secrets/config.tgz" -C "$settings"
+ignore_shell_settings "$settings/$ENV_FILE"
+check_storage "$settings"
+for volume in $ALL_VOLUMES; do
+  if volume_exists "$volume"; then
+    die "The volume secondshift_$volume already exists and may hold live data."
+  fi
 done
 
 if [ "$SETUP" = production ]; then
@@ -105,7 +116,6 @@ for database in secondshift secondshift_runner; do check_dump "$backup" "$databa
 echo "The backup is complete. Restoring."
 stage=restoring
 tar -xzf "$secrets/config.tgz"
-ignore_shell_settings
 if [ "$SETUP" = production ]; then tar -xzf "$runner_archive" -C "$RUNNER_FOLDER"; fi
 dc up -d --wait postgres
 for database in secondshift secondshift_runner; do
