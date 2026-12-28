@@ -139,17 +139,21 @@ secrets=/srv/secondshift-secrets/20261027-082400  # its secrets
   dc run --rm --no-deps web python manage.py migrate --noinput
   dc run --rm --no-deps runner python manage.py migrate --noinput \
     --settings=secondshift.config.settings.runner
+  echo "Data restored. Starting SecondShift."
   dc up -d
 )
 ```
 
-If a command fails, the restore stops there. What to do depends on whether it
-printed `Checks passed. Restoring.`:
+If a command fails, the restore stops there. What to do depends on the last of
+these lines it printed:
 
-- **It didn't.** Nothing was changed. Don't delete anything to get past the
+- **Neither.** Nothing was changed. Don't delete anything to get past the
   check, because the volumes may hold live data.
-- **It did.** The volumes didn't exist before, so they hold only the partial
+- **`Checks passed. Restoring.`** The volumes didn't exist before, so they hold only the partial
   restore. Fix the cause, run `dc down -v` and start again.
+- **`Data restored. Starting SecondShift.`** Keep the data. SecondShift may
+  already be running jobs, and restoring again could repeat what they did. Fix
+  the cause and run `dc up -d` again.
 
 Before you delete the old server or its data, sign in and open an earlier run's
 report.
