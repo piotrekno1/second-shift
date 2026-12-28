@@ -69,7 +69,11 @@ from secondshift.runs.orchestration.reconciliation import (
     mark_run_terminal,
 )
 from secondshift.runs.publishing import publish_run
-from secondshift.runs.pull_request import pack_pull_request, packed_message
+from secondshift.runs.pull_request import (
+    conversation_message,
+    pack_pull_request,
+    packed_message,
+)
 from secondshift.runs.reporting.collection import collection_summary
 from secondshift.runs.reporting.failures import (
     StageFailure,
@@ -231,6 +235,12 @@ def start_runner_session_step(run_id: int) -> str:
             update_run(run.pk, input_snapshot=inputs.stored())
         if pull_request is not None:
             add_event(run.pk, packed_message(pull_request.files))
+        if conversation := run.inputs.conversation:
+            add_event(
+                run.pk,
+                conversation_message(conversation),
+                level="warning" if conversation.problem else "info",
+            )
         skill_sha256 = ""
         if source := plan.job.skill_source:
             skill = skill_snapshot(

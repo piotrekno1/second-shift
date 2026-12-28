@@ -370,6 +370,9 @@ requests and issues use short-lived tokens.
   code can try to steer the agent, such as asking it to report no problems. The
   skill, setup commands and approvals come from the followed branch, so a pull
   request cannot change them. Give a review job only the tools it needs.
+  Comments on the pull request reach the agent too, but only from bots and from
+  people who can push to the repository. A bot that quotes strangers passes
+  their text on.
 - **A review comment is model output that others can read.** Text in a pull
   request can steer the report, including to repeat what the job's tools
   returned. Anyone who can read the pull request can read the comment. Do not
