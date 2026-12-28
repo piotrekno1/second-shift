@@ -7,6 +7,8 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+## 0.3.1
+
 ### New
 
 - When a Claude Code or Codex subscription runs out of usage, its runs wait for
