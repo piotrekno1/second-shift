@@ -36,6 +36,10 @@ also hold the notes for alphas, betas and release candidates.
   ones they pointed to didn't fit it and left out the runner's data. If you run
   that setup, take a new backup with them.
   ([#749](https://github.com/piotrekno1/second-shift/pull/749))
+- The restore commands in the docs now stop when a step fails, instead of
+  starting the server with a partial database. They also refuse to run over
+  existing data.
+  ([#750](https://github.com/piotrekno1/second-shift/pull/750))
 
 ## 0.3.0
 

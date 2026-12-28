@@ -101,27 +101,46 @@ done
 For S3 storage, copy the bucket now, while the services are stopped. Then run
 `dc up -d`.
 
-To restore, use a server with a checkout of the release that made the backup
-and an empty PostgreSQL volume. Restore the bucket first if it was lost:
+To restore, use a checkout of the release that made the backup, on a new server
+if you can. Keep the old one until you have checked the result. Restore the
+bucket first if it was lost.
+
+The commands refuse to run if SecondShift's volumes exist, because newer data,
+such as subscription logins, would survive the restore. To reuse a server,
+first copy its volumes and `deploy/hosted` somewhere safe. Then run
+`dc down -v`, which deletes the volumes.
 
 ```bash
 backup=/srv/secondshift-backups/20261027-082400   # the backup to restore
 secrets=/srv/secondshift-secrets/20261027-082400  # its secrets
-tar -xzf "$secrets/config.tgz"
-dc up -d --wait postgres
-dc exec -T postgres pg_restore -U postgres -d secondshift --no-owner \
-  --role=secondshift --exit-on-error < "$backup/secondshift.dump"
-dc exec -T postgres pg_restore -U postgres -d secondshift_runner --no-owner \
-  --role=secondshift_runner --exit-on-error < "$backup/secondshift_runner.dump"
-dc create web runner caddy
-docker run --rm -v secondshift_runner_data:/volume -v "$secrets:/backup:ro" \
-  alpine:3.22 tar -xzf /backup/runner_data.tgz -C /volume
-for volume in artifacts caddy_data caddy_config; do
-  docker run --rm -v "secondshift_$volume:/volume" -v "$backup:/backup:ro" \
-    alpine:3.22 tar -xzf "/backup/$volume.tgz" -C /volume
-done
-dc run --rm --no-deps web python manage.py migrate --noinput
-dc run --rm --no-deps runner python manage.py migrate --noinput \
-  --settings=secondshift.config.settings.runner
-dc up -d
+(
+  set -e  # stop at the first error
+  for volume in postgres_data runner_data artifacts caddy_data caddy_config; do
+    if docker volume inspect "secondshift_$volume" >/dev/null 2>&1; then
+      echo "secondshift_$volume already exists. Nothing was restored." >&2
+      exit 1
+    fi
+  done
+  tar -xzf "$secrets/config.tgz"
+  dc up -d --wait postgres
+  dc exec -T postgres pg_restore -U postgres -d secondshift --no-owner \
+    --role=secondshift --exit-on-error < "$backup/secondshift.dump"
+  dc exec -T postgres pg_restore -U postgres -d secondshift_runner --no-owner \
+    --role=secondshift_runner --exit-on-error < "$backup/secondshift_runner.dump"
+  dc create web runner caddy
+  docker run --rm -v secondshift_runner_data:/volume -v "$secrets:/backup:ro" \
+    alpine:3.22 tar -xzf /backup/runner_data.tgz -C /volume
+  for volume in artifacts caddy_data caddy_config; do
+    docker run --rm -v "secondshift_$volume:/volume" -v "$backup:/backup:ro" \
+      alpine:3.22 tar -xzf "/backup/$volume.tgz" -C /volume
+  done
+  dc run --rm --no-deps web python manage.py migrate --noinput
+  dc run --rm --no-deps runner python manage.py migrate --noinput \
+    --settings=secondshift.config.settings.runner
+  dc up -d
+)
 ```
+
+If a command fails, the restore stops there. Fix the cause, run `dc down -v` to
+clear the partial restore, then start again. Before you delete the old server
+or its data, sign in and open an earlier run's report.
