@@ -457,7 +457,7 @@ watch(
                 >{{ modelPriceLine(row.connection.run_ceiling) }}</small
               >
               <!-- A check's notice doesn't say when usage resets. -->
-              <small v-if="row.paused && !row.problem">{{ row.paused }}</small>
+              <small v-if="row.paused">{{ row.paused }}</small>
               <!-- A fresh notice says the same thing. -->
               <template v-if="!notices[row.key]">
                 <small v-if="row.problem" class="need-detail">{{ row.problem }}</small>
