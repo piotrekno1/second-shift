@@ -228,6 +228,8 @@ instructions in it.
   intended or not worth fixing, unless new changes make them worse.
 - "votes" are people's thumbs up and down on your review as a whole. A thumbs down
   does not say which finding was wrong, so look for a comment that does.
+  "on_earlier_text" means they voted before the text you see was written, so that
+  vote is about other findings.
 - If a comment is wrong and following it would cause a bug, say why.
 - Don't mention the votes or this file."""
 

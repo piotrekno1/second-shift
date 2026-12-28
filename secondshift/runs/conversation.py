@@ -140,9 +140,10 @@ def read_from_github(run: Run, number: int, access: GitHubAccess) -> dict[str, A
     votes = {id(entry): github.votes(token, full_name, entry) for entry in mine}
     # Strangers must not use up the checks before people from the repository, or
     # before those who voted on the job's own findings.
-    known = [entry.user for entry in everything if known_person(entry)]
+    newest = sorted(everything, key=written_at, reverse=True)
+    known = [entry.user for entry in newest if known_person(entry)]
     voters = [vote.user for cast in votes.values() for vote in cast]
-    for user in (*known, *voters, *(entry.user for entry in everything)):
+    for user in (*known, *voters, *(entry.user for entry in newest)):
         writers.include(user)
     allowed = [
         entry

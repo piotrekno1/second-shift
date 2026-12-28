@@ -204,6 +204,21 @@ def test_strangers_cannot_crowd_out_the_repositorys_people(
 
 
 @pytest.mark.django_db
+def test_people_who_wrote_last_are_checked_first(
+    fake: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(conversation, "MAX_PEOPLE_CHECKED", 1)
+    fake.comments = [
+        entry(1, "grace", "Old.", author_association="MEMBER"),
+        entry(2, "ada", "Intended.", author_association="MEMBER"),
+    ]
+
+    found = read(make_run())
+
+    assert [item["author"] for item in found["comments"]] == ["ada"]
+
+
+@pytest.mark.django_db
 def test_strangers_cannot_crowd_out_people_who_only_voted(
     fake: GitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
