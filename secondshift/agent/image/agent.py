@@ -68,8 +68,12 @@ CREDIT_WORDS = (
 # limit", so these are checked before the usage limit.
 RATE_WORDS = ("rate limit", "too many requests", "temporarily limiting requests")
 # How they say the plan's usage ran out until it resets. Claude Code names the
-# limit, as in "You've hit your 5-hour limit".
-USAGE_LIMIT = re.compile(r"usage limit|hit your [\w' -]{0,40}limit")
+# limit, as in "You've hit your 5-hour limit". Only a plan's limits are listed: a
+# context limit says nothing about the login's other runs.
+USAGE_LIMIT = re.compile(
+    r"usage limit|hit your (?:[\w.-]+ ){0,3}"
+    r"(?:5-hour|session|daily|weekly|monthly|opus|sonnet|haiku|fable) limit"
+)
 
 
 # How Claude Code and Codex say the login cannot use the chosen model.

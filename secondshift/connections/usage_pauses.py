@@ -59,7 +59,12 @@ def pause_login(
         reset is None
         or (connection.usage_reset_known and reset <= connection.usage_paused_until)
     ):
-        # Runs that were already going fail one after another. None knows more.
+        # Runs that were already going fail one after another. None knows more,
+        # but one that started before this failure no longer ends the pause.
+        # A guessed pause measures its next wait from when it began.
+        if connection.usage_reset_known:
+            connection.usage_ran_out_at = now
+            connection.save(update_fields=["usage_ran_out_at"])
         return
     connection.usage_paused_until = reset or now + next_wait(connection)
     connection.usage_ran_out_at = now
