@@ -431,3 +431,27 @@ def test_a_push_noticed_during_a_review_someone_asked_for(
         ).exists()
     finish_all()
     assert start_waiting_requests() == int(not comment)
+
+
+def test_a_waiting_review_is_dropped_once_someone_reviewed_its_commit(
+    watched: Job, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = GitHubPullRequest.model_validate(github.open(7, "b"))
+    monkeypatch.setattr(
+        "secondshift.runs.services.read_pull_request", lambda *args: opened
+    )
+    JobTrigger.objects.update(max_runs_per_hour=1)
+    github.open(8, "c")
+    assert find_pull_requests() == 1
+    finish_all()
+    waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
+    assert waiting.repeat_key == key(8, "c")
+    opened = GitHubPullRequest.model_validate(github.pulls[8])
+    start_manual_run(watched, pull_request=8)
+    finish_all()
+    Run.objects.update(created_at=timezone.now() - timedelta(hours=2))
+
+    assert start_waiting_requests() == 0
+
+    waiting.refresh_from_db()
+    assert waiting.outcome == TriggerEvent.Outcome.IGNORED
