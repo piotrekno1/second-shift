@@ -14,7 +14,13 @@ from typing import Any
 
 from secondshift.github import conversation as github
 from secondshift.github import credentials
-from secondshift.github.conversation import Account, Comment, LineComment, Review
+from secondshift.github.conversation import (
+    Account,
+    Comment,
+    LineComment,
+    Review,
+    Vote,
+)
 from secondshift.github.errors import GitHubError
 from secondshift.repositories.github.access import (
     GitHubAccess,
@@ -58,7 +64,7 @@ def without_marker(text: str, marker: str) -> str:
     return text.lstrip()
 
 
-def own(entry: Comment, account: str, marker: str) -> bool:
+def own(entry: Comment | Review, account: str, marker: str) -> bool:
     """Whether the job posted it. Anyone can write the marker, so the account
     decides too."""
     return (
@@ -129,6 +135,7 @@ def entry_count(found: dict[str, Any]) -> int:
 def read_from_github(run: Run, number: int, access: GitHubAccess) -> dict[str, Any]:
     token, full_name = access.token, access.full_name
     account = posting_account(run.repository, token).name
+    marker = comment_marker(run)
     writers = Writers(access)
     everything: list[Comment | Review] = [
         *github.comments(token, full_name, number),
@@ -139,19 +146,39 @@ def read_from_github(run: Run, number: int, access: GitHubAccess) -> dict[str, A
             if review.submitted_at and (review.body or review.state in REVIEW_STATES)
         ),
     ]
-    # Strangers must not use up the checks before people from the repository.
-    for entry in sorted(everything, key=known_person, reverse=True):
-        writers.include(entry.user)
+    mine = [
+        entry
+        for entry in everything
+        if isinstance(entry, Comment) and own(entry, account, marker)
+    ]
+    votes = {id(entry): github.votes(token, full_name, entry) for entry in mine}
+    # Strangers must not use up the checks before people from the repository, or
+    # before those who voted on the job's own findings.
+    newest = sorted(everything, key=written_at, reverse=True)
+    known = [entry.user for entry in newest if known_person(entry)]
+    voters = [vote.user for cast in votes.values() for vote in cast]
+    for user in (*known, *voters, *(entry.user for entry in newest)):
+        writers.include(user)
     allowed = [
         entry
         for entry in everything
         if entry.user and (entry.user.bot or writers.include(entry.user))
     ]
-    allowed.sort(key=written_at)
-    kept = allowed[-MAX_COMMENTS:]
+    # The job edits its one comment with each review, so that one is as new as
+    # its last edit.
+    allowed.sort(
+        key=lambda entry: (
+            entry.updated_at.timestamp()
+            if isinstance(entry, Comment) and id(entry) in votes
+            else written_at(entry)
+        )
+    )
+    kept = sorted(allowed[-MAX_COMMENTS:], key=written_at)
 
     def described(comment: Comment) -> dict[str, Any]:
-        return comment_details(comment, account, comment_marker(run), access, writers)
+        if id(comment) not in votes:
+            return comment_details(comment)
+        return own_details(comment, marker, votes[id(comment)], writers)
 
     return {
         "comments": [
@@ -226,19 +253,23 @@ def review_details(review: Review) -> dict[str, Any]:
     }
 
 
-def comment_details(
-    comment: Comment, account: str, marker: str, access: GitHubAccess, writers: Writers
-) -> dict[str, Any]:
-    text = comment.body or ""
-    details = {
+def comment_details(comment: Comment) -> dict[str, Any]:
+    return {
         **author_details(comment.user),
         "written_at": comment.created_at.isoformat(),
+        "text": shortened(comment.body or ""),
     }
-    if own(comment, account, marker):
-        text = without_marker(text, marker)
-        details["yours"] = True
-        details["updated_at"] = comment.updated_at.isoformat()
-        details["votes"] = [
+
+
+def own_details(
+    comment: Comment, marker: str, votes: list[Vote], writers: Writers
+) -> dict[str, Any]:
+    """The job's own comment, with what people who can push think of it."""
+    return {
+        **comment_details(comment),
+        "yours": True,
+        "updated_at": comment.updated_at.isoformat(),
+        "votes": [
             {
                 "person": vote.user.login,
                 "vote": "up" if vote.content == "+1" else "down",
@@ -249,8 +280,8 @@ def comment_details(
                     else {}
                 ),
             }
-            for vote in github.votes(access.token, access.full_name, comment)
+            for vote in votes
             if vote.user and writers.include(vote.user)
-        ]
-    details["text"] = shortened(text)
-    return details
+        ],
+        "text": shortened(without_marker(comment.body or "", marker)),
+    }

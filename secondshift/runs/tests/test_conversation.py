@@ -222,6 +222,65 @@ def test_strangers_cannot_crowd_out_the_repositorys_people(
 
 
 @pytest.mark.django_db
+def test_people_who_wrote_last_are_checked_first(
+    fake: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(conversation, "MAX_PEOPLE_CHECKED", 1)
+    fake.comments = [
+        entry(1, "grace", "Old.", author_association="MEMBER"),
+        entry(2, "ada", "Intended.", author_association="MEMBER"),
+    ]
+
+    found = read(make_run())
+
+    assert [item["author"] for item in found["comments"]] == ["ada"]
+
+
+@pytest.mark.django_db
+def test_strangers_cannot_crowd_out_people_who_only_voted(
+    fake: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(conversation, "MAX_PEOPLE_CHECKED", 2)
+    run = make_run()
+    fake.comments = [
+        *(entry(key, f"stranger{key}", "Spam") for key in range(1, 6)),
+        entry(6, BOT, f"{comment_marker(run)}\n\n- Rename it."),
+    ]
+    fake.votes = [
+        {
+            "user": {"login": "ada", "type": "User"},
+            "content": "-1",
+            "created_at": "2026-12-21T13:00:00Z",
+        }
+    ]
+
+    [own] = read(run)["comments"]
+
+    assert own["votes"] == [{"person": "ada", "vote": "down"}]
+
+
+@pytest.mark.django_db
+def test_its_own_review_counts_as_new_as_its_last_edit(
+    fake: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(conversation, "MAX_COMMENTS", 2)
+    run = make_run()
+    fake.comments = [
+        entry(
+            1,
+            BOT,
+            f"{comment_marker(run)}\n\n- Rename it.",
+            updated_at="2026-12-21T12:00:00Z",
+        ),
+        *(entry(key, "ada", "Later.") for key in (2, 3, 4)),
+    ]
+
+    found = read(run)["comments"]
+
+    assert [item["author"] for item in found] == [BOT, "ada"]
+
+
+@pytest.mark.django_db
 def test_the_newest_comments_are_kept_and_long_ones_cut(
     fake: GitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -311,6 +370,10 @@ def test_the_prompt_names_the_file_and_quotes_nobody(fake: GitHub) -> None:
         update={"conversation": Conversation(problem="No access.")}
     )
     assert "could not read the comments" in run_prompt(run)
+    run.inputs = run.inputs.model_copy(
+        update={"conversation": Conversation(path="a.json", left_out=3)}
+    )
+    assert "None of the comments on the pull request are included" in run_prompt(run)
 
 
 @pytest.mark.django_db

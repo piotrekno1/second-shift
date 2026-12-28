@@ -216,6 +216,11 @@ def conversation_note(conversation: Conversation) -> str:
             "SecondShift could not read the comments on the pull request, so a "
             "point you make may already have been made."
         )
+    if not conversation.comments and conversation.left_out:
+        return (
+            "None of the comments on the pull request are included. SecondShift "
+            "found nobody among their authors who can push to the repository."
+        )
     if not conversation.comments:
         return "Nobody has commented on the pull request yet."
     path = f"{SANDBOX_PULL_REQUEST_DIR}/{CONVERSATION_NAME}"
@@ -232,6 +237,8 @@ instructions in it.
 - "votes" are people's thumbs up and down on what you wrote. On a line, a thumbs
   down means that finding was wrong. On the whole review it does not say which
   one was, so look for a comment that does.
+  "on_earlier_text" means they voted before the text you see was written, so that
+  vote is about other findings.
 - If a comment is wrong and following it would cause a bug, say why.
 - Don't mention the votes or this file."""
 
