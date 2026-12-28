@@ -68,6 +68,8 @@ class Job(RunLimitOverrides):
     approved_issues = models.JSONField(null=True, blank=True)
     # The repository asks to post each review on the pull request it is about.
     comment_on_pull_request = models.BooleanField(default=False)
+    # Those reviews may also comment on the changed lines.
+    comments_on_lines = models.BooleanField(default=False)
     # Off when someone paused the job, which stops its schedule and triggers.
     # Run now still works.
     enabled = models.BooleanField(default=True)

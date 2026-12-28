@@ -557,7 +557,11 @@ useLiveRefresh(
             </div>
             <div v-if="job.comment_on_pull_request">
               <dt>Comments</dt>
-              <dd>Each review, on its pull request</dd>
+              <dd>
+                Each review, on its pull request<template v-if="job.comments_on_lines">
+                  and its changed lines</template
+                >
+              </dd>
             </div>
             <!-- One line for everything above that would write to GitHub. -->
             <div v-if="asksToWrite(job) && !job.github_writes_allowed">

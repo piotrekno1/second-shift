@@ -5,7 +5,7 @@ description: Reviews a pull request for bugs and broken project rules.
 
 Find problems the author should fix before merging.
 
-1. Read the description, the diff and the changed files.
+1. Read the description, the diff, the changed files and what people already said.
 2. Read the project's rules for contributors, such as `AGENTS.md`, `CLAUDE.md`
    or `CONTRIBUTING.md`, and the code in the workspace that the change calls or
    is called by. The workspace is the target branch without the change.

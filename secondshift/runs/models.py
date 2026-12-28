@@ -312,6 +312,8 @@ class RunDelivery(models.Model):
     target = models.CharField(max_length=200)
     # What to post, for a review the agent submitted.
     body = models.TextField(blank=True)
+    # The review's comments on changed lines. See line_comments.LineComment.
+    line_comments = models.JSONField(default=list, blank=True)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.PENDING
     )

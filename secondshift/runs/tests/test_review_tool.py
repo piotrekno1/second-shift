@@ -11,11 +11,11 @@ from pydantic_ai.usage import RunUsage
 from secondshift.jobs.models import Job
 from secondshift.runs.artifacts import read_text
 from secondshift.runs.constants import RunStart
-from secondshift.runs.dao import submitted_review
 from secondshift.runs.execution.agent_broker import broker_tools
 from secondshift.runs.execution.result import AgentResult
 from secondshift.runs.execution.review import (
     TOOL_NAME,
+    comments_on_lines,
     review_tool,
     submit_review,
     submits_review,
@@ -23,6 +23,7 @@ from secondshift.runs.execution.review import (
 from secondshift.runs.execution.run import run_prompt
 from secondshift.runs.execution.workspace_tools import WorkspaceToolDeps
 from secondshift.runs.inputs import PullRequestFiles, PullRequestPayload, RunRequest
+from secondshift.runs.line_comments import submitted_report
 from secondshift.runs.models import Run
 from secondshift.runs.services import start_run
 from secondshift.runs.tests.test_payload import job  # noqa: F401
@@ -35,6 +36,7 @@ def context(run: Run) -> RunContext[WorkspaceToolDeps]:
         max_output_chars=100_000,
         deadline=datetime(2100, 1, 1, tzinfo=UTC),
         review=submits_review(run),
+        line_comments=comments_on_lines(run),
     )
     return RunContext(deps=deps, model=TestModel(), usage=RunUsage(), tool_call_id="1")
 
@@ -74,7 +76,7 @@ def test_the_submitted_review_is_the_runs_report(job: Job) -> None:  # noqa: F81
 
     result = AgentResult.success(run, "Wait, let me re-read that.")
 
-    assert submitted_review(run) == "- `a.py:3`: rename it."
+    assert submitted_report(run) == "- `a.py:3`: rename it."
     assert result.summary == "- `a.py:3`: rename it."
     assert result.output is not None
     assert read_text(result.output.path, 1000)[0] == "- `a.py:3`: rename it."

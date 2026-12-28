@@ -5,7 +5,7 @@ from typing import Any, Self
 from pydantic import BaseModel, ConfigDict
 
 from secondshift.runs.artifacts import StoredOutput, store_run_text
-from secondshift.runs.dao import submitted_review
+from secondshift.runs.line_comments import submitted_report
 from secondshift.runs.models import Run, RunFailure
 from secondshift.runs.reporting.failures import StageFailure
 
@@ -47,7 +47,7 @@ class AgentResult(BaseModel):
         cls, run: Run, report: str, details: dict[str, Any] | None = None
     ) -> Self:
         """A submitted review is the run's report, not the message after it."""
-        report = submitted_review(run) or report
+        report = submitted_report(run) or report
         return cls(
             succeeded=True,
             summary=report_summary(report),

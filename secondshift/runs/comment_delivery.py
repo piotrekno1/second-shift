@@ -1,6 +1,7 @@
-"""Post a finished review as one comment on its pull request.
+"""Post a finished review on its pull request.
 
-Each job keeps one comment per pull request and updates it with every review.
+Each job keeps one comment per pull request and updates it with every review. A
+job that asks for it also comments on the changed lines, and those stay.
 This posts only what the agent submitted, so a retry needs no agent or sandbox.
 The token is limited to this repository's pull requests. It never reaches the
 sandbox or the model.
@@ -13,17 +14,30 @@ from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
 from secondshift.github.issues import comment_on_issue, edit_comment, own_comment
 from secondshift.github.pulls import read_pull_request
+from secondshift.github.reviews import (
+    CommentsRefused,
+    NewLineComment,
+    has_own_line_comment,
+    post_review,
+)
 from secondshift.repositories.github.access import (
     GitHubAccess,
     github_access,
     posting_account,
 )
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
+from secondshift.runs.conversation import comment_marker, line_comment_marker
 from secondshift.runs.dao import create_delivery, finish_delivery, get_run, run_delivery
 from secondshift.runs.inputs import PullRequestPayload
+from secondshift.runs.line_comments import (
+    LineComment,
+    full_review,
+    submitted_comments,
+)
 from secondshift.runs.links import repository_paths, run_reference
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.pull_request import reviewed_pull_request
+from secondshift.runs.reporting.collection import plural
 
 logger = logging.getLogger(__name__)
 
@@ -53,11 +67,6 @@ def skip_reason(run: Run, repository: Repository, review: str) -> str:
     if not review:
         return "The agent submitted no review."
     return ""
-
-
-def comment_marker(run: Run) -> str:
-    """An invisible first line that says which job's comment this is."""
-    return f"<!-- review by job {run.job_id} -->"
 
 
 def comment_body(run: Run, pull_request: PullRequestPayload, review: str) -> str:
@@ -100,6 +109,66 @@ def post_comment(
     return url, f"Commented on #{number}."
 
 
+def post_line_comments(
+    access: GitHubAccess,
+    run: Run,
+    pull_request: PullRequestPayload,
+    comments: list[LineComment],
+) -> None:
+    """Add the comments as one review. A retry finds the ones already there."""
+    token, full_name, number = access.token, access.full_name, pull_request.number
+    account = posting_account(run.repository, token)
+    marker = line_comment_marker(run)
+    if has_own_line_comment(token, full_name, number, account.name, marker):
+        return
+    post_review(
+        token,
+        full_name,
+        number,
+        pull_request.head_sha,
+        [
+            NewLineComment(
+                path=comment.path,
+                line=comment.line,
+                side=comment.side,
+                body="\n\n".join(
+                    (
+                        marker,
+                        repository_paths(comment.body),
+                        *([comment.suggestion] if comment.suggestion else []),
+                    )
+                ),
+                start_line=(
+                    comment.first_line if comment.first_line < comment.line else None
+                ),
+            )
+            for comment in comments
+        ],
+    )
+
+
+def post_submitted(
+    access: GitHubAccess,
+    run: Run,
+    pull_request: PullRequestPayload,
+    delivery: RunDelivery,
+) -> tuple[str, str]:
+    """Post the line comments, then the comment. Returns its URL and what happened."""
+    comments = submitted_comments(delivery)
+    if not comments:
+        return post_comment(access, run, pull_request, delivery.body)
+    try:
+        post_line_comments(access, run, pull_request, comments)
+    except CommentsRefused as error:
+        # GitHub's own diff can differ a little. No finding may get lost.
+        url, message = post_comment(
+            access, run, pull_request, full_review(delivery.body, comments)
+        )
+        return url, f"{message} It holds every finding. {error}"
+    url, message = post_comment(access, run, pull_request, delivery.body)
+    return url, f"{message} Added {plural(len(comments), 'line comment')}."
+
+
 def comment_on_run_pull_request(run_id: int) -> None:
     run = get_run(
         run_id,
@@ -127,8 +196,8 @@ def comment_on_run_pull_request(run_id: int) -> None:
         if reason := outdated(access, pull_request):
             finish_delivery(delivery, RunDelivery.Status.SKIPPED, reason)
             return
-        delivery.external_url, message = post_comment(
-            access, run, pull_request, delivery.body
+        delivery.external_url, message = post_submitted(
+            access, run, pull_request, delivery
         )
     except GitHubError as error:
         # These messages never contain the token.

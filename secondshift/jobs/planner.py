@@ -250,6 +250,7 @@ def compile_execution_plan(
     subagents: int = 0,
     approved_issues: ApprovedIssuesPlan | None = None,
     comment_on_pull_request: bool = False,
+    comments_on_lines: bool = False,
     shared: WorkspacePlanning | None = None,
 ) -> ExecutionPlan:
     """Compile server-resolved policy into the plan a run keeps.
@@ -324,6 +325,7 @@ def compile_execution_plan(
         issues=issues,
         approved_issues=approved_issues,
         comment_on_pull_request=comment_on_pull_request,
+        comments_on_lines=comments_on_lines,
         model=None if selection.uses_login else model_plan(workspace),
         capabilities=capabilities,
     )
@@ -408,6 +410,7 @@ def build_execution_plan(
             else None
         ),
         comment_on_pull_request=job.comment_on_pull_request,
+        comments_on_lines=job.comments_on_lines,
         shared=shared,
     )
 

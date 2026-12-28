@@ -68,6 +68,21 @@ class PullRequestFiles(Record):
     changed: int
     # How many changed files the size limits left out.
     left_out: int = 0
+    # The stored list of lines a comment may be on, for runs that comment there.
+    diff_lines_path: str = ""
+
+
+class Conversation(Record):
+    """What people wrote on the pull request, as the first attempt read it."""
+
+    # The stored file. Empty when it could not be read.
+    path: str = ""
+    comments: int = 0
+    # Comments from people who cannot push to the repository, and the oldest
+    # ones past the limit.
+    left_out: int = 0
+    # Why it could not be read.
+    problem: str = ""
 
 
 class RunInput(Record):
@@ -76,6 +91,7 @@ class RunInput(Record):
     history_files: HistoryFiles | None = None
     payload: Payload | None = None
     pull_request: PullRequestFiles | None = None
+    conversation: Conversation | None = None
     # The sender's key, so a repeated delivery finds this run.
     repeat_key: str | None = None
     # The other fields of the RunRequest. None when no trigger started the run.

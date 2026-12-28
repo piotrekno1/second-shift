@@ -182,6 +182,8 @@ class JobDetailSchema(JobSchema):
     setup: list[str]
     # The configuration asks for a draft pull request with each run's changes.
     open_pull_request: bool
+    # Posted reviews may also comment on the changed lines.
+    comments_on_lines: bool
     # The configuration asks to open the issues each run proposes. None if not.
     open_issues: OpenIssuesSchema | None
     # The repository is on GitHub, and an owner lets its jobs write there.
