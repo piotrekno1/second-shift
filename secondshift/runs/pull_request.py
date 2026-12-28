@@ -209,6 +209,11 @@ def conversation_note(conversation: Conversation) -> str:
             "SecondShift could not read the comments on the pull request, so a "
             "point you make may already have been made."
         )
+    if not conversation.comments and conversation.left_out:
+        return (
+            "The comments on the pull request are left out, because nobody who "
+            "wrote one can push to the repository."
+        )
     if not conversation.comments:
         return "Nobody has commented on the pull request yet."
     path = f"{SANDBOX_PULL_REQUEST_DIR}/{CONVERSATION_NAME}"
