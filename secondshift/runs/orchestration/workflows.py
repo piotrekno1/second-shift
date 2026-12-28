@@ -164,7 +164,7 @@ def mark_run_started_step(run_id: int) -> bool:
     if (
         run.status == Run.Status.QUEUED
         and run.started_by != RunStart.MANUAL
-        and pause_problem(run.agent_connection_id)
+        and pause_problem(run.agent_connection_id, plan.execution.model)
     ):
         # Usage ran out while the run was queued. The worker queues it again.
         leave_queue(run.pk)

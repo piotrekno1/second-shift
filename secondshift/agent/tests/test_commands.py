@@ -319,6 +319,9 @@ def test_a_finished_report_over_the_spend_limit_is_kept() -> None:
             "rate_limited",
         ),
         ("You've hit your session limit · resets 3pm (UTC)", "quota_exhausted"),
+        ("You've hit your Opus weekly limit", "quota_exhausted"),
+        ("You've hit your context limit", "agent_failed"),
+        ("You've hit your maximum output token limit", "agent_failed"),
         # Codex writes a curly apostrophe, and offers credits as a way on.
         (
             "You\u2019ve hit your usage limit. Visit https://chatgpt.com/settings/usage "

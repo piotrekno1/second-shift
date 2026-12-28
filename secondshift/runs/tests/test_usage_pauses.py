@@ -151,6 +151,17 @@ def test_only_work_started_since_ends_the_pause(
     assert is_paused(login) is paused
 
 
+def test_a_run_from_before_the_latest_failure_does_not_end_the_pause(
+    pause: Pause,
+) -> None:
+    pause(timedelta(hours=3))
+    started = timezone.now()
+    login = pause(timedelta(hours=2))
+    record_usage(login, login.default_model, "completed", None, started)
+    login.refresh_from_db()
+    assert is_paused(login)
+
+
 @pytest.mark.parametrize(
     ("answer", "paused"),
     [

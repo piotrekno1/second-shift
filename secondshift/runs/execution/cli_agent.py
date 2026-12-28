@@ -172,7 +172,7 @@ class LoginAccess:
         record_usage(self.connection, self.model, reason, resets, started)
         if reason != AgentOutcome.QUOTA_EXHAUSTED:
             return ""
-        return pause_problem(self.connection.pk)
+        return pause_problem(self.connection.pk, self.model)
 
 
 @dataclass(frozen=True)

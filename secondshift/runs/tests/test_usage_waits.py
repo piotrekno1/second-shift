@@ -372,3 +372,13 @@ def test_dbos_runs_a_run_that_went_back_to_the_queue(
         execute_run_workflow(run.pk)
     run.refresh_from_db()
     assert run.started_at is not None
+
+
+def test_a_queued_run_on_the_earlier_model_still_starts(
+    job: Job, login: AgentConnection, queued: list[str]
+) -> None:
+    run_id = tick(job, timezone.now())
+    assert run_id is not None
+    AgentConnection.objects.filter(pk=login.pk).update(default_model="sonnet")
+    pause(login)
+    assert mark_run_started_step(run_id) is True

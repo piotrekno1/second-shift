@@ -60,7 +60,12 @@ def pause_login(
         reset is None
         or (connection.usage_reset_known and reset <= connection.usage_paused_until)
     ):
-        # Runs that were already going fail one after another. None knows more.
+        # Runs that were already going fail one after another. None knows more,
+        # but one that started before this failure no longer ends the pause.
+        # A guessed pause measures its next wait from when it began.
+        if connection.usage_reset_known:
+            connection.usage_ran_out_at = now
+            connection.save(update_fields=["usage_ran_out_at"])
         return
     connection.usage_paused_until = reset or now + next_wait(connection)
     connection.usage_ran_out_at = now
@@ -86,10 +91,18 @@ def paused_until(connection_id: int | None) -> datetime | None:
     return connection.usage_paused_until
 
 
-def pause_problem(connection_id: int | None) -> str:
-    """Why runs on this login wait, in words, or empty when they can start."""
+def pause_problem(connection_id: int | None, model: str) -> str:
+    """Why a run on this login waits, in words, or empty when it can start.
+
+    `model` is the run's own. The pause is about the login's current one, and a
+    run planned before someone changed it still uses the earlier model.
+    """
     connection = None if connection_id is None else find_login(connection_id)
-    if connection is None or not is_paused(connection):
+    if (
+        connection is None
+        or connection.default_model != model
+        or not is_paused(connection)
+    ):
         return ""
     until = timezone.localtime(connection.usage_paused_until)
     when = f"{until.day} {until:%b, %H:%M %Z}"
