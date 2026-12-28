@@ -130,8 +130,11 @@ files, copy `SECONDSHIFT_RUNNER_SERVICE_URL` and
 runner API private. Neither web nor worker needs the Docker socket or runner DB.
 
 Imports run in the worker, so the web request returns at once. Set
-`SECONDSHIFT_HTTP_TIMEOUT_SECONDS=180` for runner. Restart web, worker, and runner after updating their settings. Apply migrations
-with the usual `python manage.py migrate` before starting the updated services.
+`SECONDSHIFT_HTTP_TIMEOUT_SECONDS=180` for runner. Restart web, worker, and
+runner after updating their settings. When you also update SecondShift, follow
+[Update and back up](production-deployment.md#update-and-back-up). Docker Compose
+runs the migrations for you. Without Compose, run `python manage.py migrate`
+before starting the updated services.
 
 ## Connect and run
 

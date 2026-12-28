@@ -244,8 +244,10 @@ dc logs --tail 30 migrate migrate-runner worker runner caddy
 dc exec web python manage.py create_workspace "My team"
 ```
 
-The `migrate` and `migrate-runner` services set up the databases, then exit.
-The other SecondShift services start only after that succeeds.
+The `migrate` and `migrate-runner` services set up the two databases, then exit.
+Web and the gateway wait for `migrate`, the runner waits for `migrate-runner`,
+and the worker needs both. If only `migrate-runner` fails, the site can open
+but no jobs run.
 
 Open the one-time owner link printed by the last command. Caddy obtains and
 renews the HTTPS certificate automatically. Check the public service:
