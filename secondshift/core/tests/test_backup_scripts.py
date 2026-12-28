@@ -173,6 +173,7 @@ def test_secrets_stay_out_of_the_data_backup(backed_up: Server) -> None:
         "artifacts.tgz",
         "caddy_data.tgz",
         "caddy_config.tgz",
+        "backup-id",
     }
     assert backed_up.data.stat().st_mode & 0o077 == 0
     assert backed_up.secrets.stat().st_mode & 0o077 == 0
@@ -322,6 +323,24 @@ def test_a_restore_checks_the_whole_backup_first(
     assert result.returncode != 0
     assert "Nothing was restored" in result.stderr
     assert not lost.env_file.exists()
+    assert not lost.runner_folder.exists()
+
+
+def test_a_restore_refuses_secrets_from_another_backup(lost: Server) -> None:
+    (lost.secrets / "backup-id").write_text("another\n")
+    result = lost.restore()
+    assert result.returncode != 0
+    assert "are from different backups" in result.stderr
+    assert "Nothing was restored" in result.stderr
+    (lost.secrets / "backup-id").unlink()
+    assert lost.restore().returncode != 0
+
+
+def test_a_backup_made_without_the_script_restores(lost: Server) -> None:
+    (lost.data / "backup-id").unlink()
+    (lost.secrets / "backup-id").unlink()
+    result = lost.restore()
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize("damage", ["truncate", "delete"])
@@ -340,7 +359,9 @@ def test_a_partial_restore_says_what_to_clear(lost: Server) -> None:
     result = lost.restore(FAKE_DOCKER_FAIL="--exit-on-error")
     assert result.returncode != 0
     assert "stopped partway" in result.stderr
-    assert "down -v" in result.stderr
+    # Only our volumes. The person's own Compose file can have others.
+    assert "down -v" not in result.stderr
+    assert "docker volume rm -f secondshift_postgres_data" in result.stderr
     assert (str(lost.runner_folder) in result.stderr) == (lost.setup == "production")
     assert not lost.started()
 
@@ -460,7 +481,7 @@ def test_recovery_commands_keep_the_persons_compose_file(lost: Server) -> None:
         FAKE_DOCKER_FAIL="--exit-on-error",
     )
     assert result.returncode != 0
-    assert f"-f '{lost.root / 'my file.yaml'}' down -v" in result.stderr
+    assert f"-f '{lost.root / 'my file.yaml'}' down\n" in result.stderr
 
 
 @pytest.mark.parametrize("setup", SETUPS)

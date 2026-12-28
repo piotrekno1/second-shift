@@ -368,7 +368,7 @@ newer release only after it works.
 
 If you start SecondShift with a Compose file of your own on top, pass it to
 both scripts with `-f`. They refuse one that renames or replaces SecondShift's
-volumes.
+volumes. They don't back up volumes or folders that your file adds.
 
 Before upgrading an existing GitHub App installation to use new GitHub tools
 or draft pull requests, update its permissions:

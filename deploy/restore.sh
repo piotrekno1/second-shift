@@ -51,7 +51,9 @@ finish() {
   restoring)
     {
       echo "The restore stopped partway. Fix the cause above, clear what it restored, then run it again. In $PWD:"
-      echo "  $(compose_command) down -v"
+      echo "  $(compose_command) down"
+      # shellcheck disable=SC2086
+      echo "  docker volume rm -f$(printf ' secondshift_%s' $ALL_VOLUMES)"
       [ -z "$RUNNER_FOLDER" ] || echo "  and empty $RUNNER_FOLDER"
     } >&2
     ;;
@@ -72,6 +74,11 @@ pull_missing "$ARCHIVE_IMAGE" "$POSTGRES_IMAGE"
 take_lock
 
 # Check everything before changing anything.
+# Backups made without backup.sh have no ID in either folder.
+if [ -f "$backup/backup-id" ] || [ -f "$secrets/backup-id" ]; then
+  cmp -s "$backup/backup-id" "$secrets/backup-id" ||
+    die "$backup and $secrets are from different backups."
+fi
 check_archive "$secrets/config.tgz"
 contents=$(tar -tzf "$secrets/config.tgz")
 if echo "$contents" | grep -x "deploy/production/compose.env" >/dev/null; then
@@ -102,9 +109,6 @@ for volume in $ALL_VOLUMES; do
 done
 
 if [ "$SETUP" = production ]; then
-  mkdir -p "$RUNNER_FOLDER"
-  files=$(ls -A "$RUNNER_FOLDER")
-  [ -z "$files" ] || die "$RUNNER_FOLDER isn't empty and may hold live data."
   runner_archive=$secrets/runner.tgz
   # Backups made before subscription support kept this archive with the data.
   [ -f "$runner_archive" ] || runner_archive=$backup/runner.tgz
@@ -114,6 +118,12 @@ fi
 check_archive "$runner_archive"
 for volume in $DATA_VOLUMES; do check_archive "$backup/$volume.tgz"; done
 for database in secondshift secondshift_runner; do check_dump "$backup" "$database.dump"; done
+# Last, because it creates the folder if there is none.
+if [ "$SETUP" = production ]; then
+  mkdir -p "$RUNNER_FOLDER"
+  files=$(ls -A "$RUNNER_FOLDER")
+  [ -z "$files" ] || die "$RUNNER_FOLDER isn't empty and may hold live data."
+fi
 
 echo "The backup is complete. Restoring."
 stage=restoring

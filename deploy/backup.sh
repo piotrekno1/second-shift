@@ -124,6 +124,10 @@ done
 echo "Checking the backup."
 for database in secondshift secondshift_runner; do check_dump "$backup" "$database.dump"; done
 for archive in "$backup"/*.tgz "$secrets"/*.tgz; do check_archive "$archive"; done
+# The same ID in both folders, so a restore can't mix two backups.
+id=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+echo "$id" >"$backup/backup-id"
+echo "$id" >"$secrets/backup-id"
 mv "$backup" "$data_root/$stamp"
 mv "$secrets" "$secrets_root/$stamp"
 
