@@ -149,8 +149,8 @@ these lines it printed:
 
 - **Neither.** Nothing was changed. Don't delete anything to get past the
   check, because the volumes may hold live data.
-- **`Checks passed. Restoring.`** The volumes didn't exist before, so they hold only the partial
-  restore. Fix the cause, run `dc down -v` and start again.
+- **`Checks passed. Restoring.`** The volumes didn't exist before, so they hold
+  only the partial restore. Fix the cause, run `dc down -v` and start again.
 - **`Data restored. Starting SecondShift.`** Keep the data. SecondShift may
   already be running jobs, and restoring again could repeat what they did. Fix
   the cause and run `dc up -d` again.

@@ -358,8 +358,8 @@ dc up -d
 To restore, prepare a server as in [Prepare](#prepare) with a checkout of the
 release that made the backup, copy the backup and its secrets folder to it, and
 restore the bucket if it was lost. Create the backup's `RUNNER_ROOT` folder if
-it doesn't exist. PostgreSQL's first start creates the roles
-and empty databases from the restored passwords.
+it doesn't exist. PostgreSQL's first start creates the roles and empty databases
+from the restored passwords.
 
 Restore onto a new server if you can, and keep the old one until you have
 checked the result. The commands refuse to run if SecondShift's volumes exist
@@ -420,10 +420,10 @@ these lines it printed:
 
 - **Neither.** Nothing was changed. Don't delete anything to get past the
   check, because the volumes and `RUNNER_ROOT` may hold live data.
-- **`Checks passed. Restoring.`** The volumes and the runner folder were empty before, so they hold
-  only the partial restore. Fix the cause, run `dc down -v`, empty the folder
-  named on that line and start again. Don't rely on `$RUNNER_ROOT` in your
-  shell, which may still name another folder.
+- **`Checks passed. Restoring.`** The volumes and the runner folder were empty
+  before, so they hold only the partial restore. Fix the cause, run
+  `dc down -v`, empty the folder named on that line and start again. Don't rely
+  on `$RUNNER_ROOT` in your shell, which may still name another folder.
 - **`Data restored. Starting SecondShift.`** Keep the data. SecondShift may
   already be running jobs, and restoring again could repeat what they did. Fix
   the cause and run `dc up -d` again.
