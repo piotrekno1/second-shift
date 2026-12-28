@@ -52,7 +52,7 @@ changes:
 - Use this shortcut:
 
   ```bash
-  dc() { docker compose --env-file deploy/hosted/compose.env -f compose.hosted.yaml "$@"; }
+  dc() { docker compose -p secondshift --env-file deploy/hosted/compose.env -f compose.hosted.yaml "$@"; }
   ```
 
 - After generating the env files, add the backend's credential to
@@ -116,11 +116,13 @@ secrets=/srv/secondshift-secrets/20261027-082400  # its secrets
 (
   set -e  # stop at the first error
   for volume in postgres_data runner_data artifacts caddy_data caddy_config; do
-    if docker volume inspect "secondshift_$volume" >/dev/null 2>&1; then
+    found=$(docker volume ls -q --filter "name=^secondshift_$volume\$")
+    if [ -n "$found" ]; then
       echo "secondshift_$volume already exists. Nothing was restored." >&2
       exit 1
     fi
   done
+  echo "Checks passed. Restoring."
   tar -xzf "$secrets/config.tgz"
   dc up -d --wait postgres
   dc exec -T postgres pg_restore -U postgres -d secondshift --no-owner \
@@ -137,10 +139,21 @@ secrets=/srv/secondshift-secrets/20261027-082400  # its secrets
   dc run --rm --no-deps web python manage.py migrate --noinput
   dc run --rm --no-deps runner python manage.py migrate --noinput \
     --settings=secondshift.config.settings.runner
+  echo "Data restored. Starting SecondShift."
   dc up -d
 )
 ```
 
-If a command fails, the restore stops there. Fix the cause, run `dc down -v` to
-clear the partial restore, then start again. Before you delete the old server
-or its data, sign in and open an earlier run's report.
+If a command fails, the restore stops there. What to do depends on the last of
+these lines it printed:
+
+- **Neither.** Nothing was changed. Don't delete anything to get past the
+  check, because the volumes may hold live data.
+- **`Checks passed. Restoring.`** The volumes didn't exist before, so they hold
+  only the partial restore. Fix the cause, run `dc down -v` and start again.
+- **`Data restored. Starting SecondShift.`** Keep the data. SecondShift may
+  already be running jobs, and restoring again could repeat what they did. Fix
+  the cause and run `dc up -d` again.
+
+Before you delete the old server or its data, sign in and open an earlier run's
+report.

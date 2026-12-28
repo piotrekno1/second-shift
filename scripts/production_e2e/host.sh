@@ -281,6 +281,7 @@ restore)
   dc up -d --wait rustfs
   s3_copy create-bucket /tmp
   s3_copy upload "$backup/s3"
+  mkdir -p "$RUNNER_ROOT"
   BACKUP_OVERRIDE=$backup SECRETS_OVERRIDE=$secrets run_doc 3
   dc ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}'
   record_image restored

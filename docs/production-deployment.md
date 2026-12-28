@@ -55,7 +55,7 @@ Define a shortcut for the remaining commands, then pull the image and generate t
 application keys. Replace the example hostname with the same one in the env file:
 
 ```bash
-dc() { docker compose --env-file deploy/production/compose.env -f compose.production.yaml "$@"; }
+dc() { docker compose -p secondshift --env-file deploy/production/compose.env -f compose.production.yaml "$@"; }
 image=$(sed -n 's/^SECONDSHIFT_IMAGE=//p' deploy/production/compose.env)
 docker pull "$image"
 docker run --rm --user "$(id -u):$(id -g)" \
@@ -356,9 +356,10 @@ dc up -d
 ```
 
 To restore, prepare a server as in [Prepare](#prepare) with a checkout of the
-release that made the backup, copy the backup and its `config.tgz` to it, and
-restore the bucket if it was lost. PostgreSQL's first start creates the roles
-and empty databases from the restored passwords.
+release that made the backup, copy the backup and its secrets folder to it, and
+restore the bucket if it was lost. Create the backup's `RUNNER_ROOT` folder if
+it doesn't exist. PostgreSQL's first start creates the roles and empty databases
+from the restored passwords.
 
 Restore onto a new server if you can, and keep the old one until you have
 checked the result. The commands refuse to run if SecondShift's volumes exist
@@ -369,26 +370,32 @@ which deletes the volumes, and empty `RUNNER_ROOT`.
 
 ```bash
 backup=/srv/secondshift-backups/20261027-082400   # the backup to restore
-secrets=/srv/secondshift-secrets/20261027-082400  # its config.tgz
+secrets=/srv/secondshift-secrets/20261027-082400  # its config.tgz and runner.tgz
 (
   set -e  # stop at the first error
   for volume in postgres_data artifacts caddy_data caddy_config; do
-    if docker volume inspect "secondshift_$volume" >/dev/null 2>&1; then
+    found=$(docker volume ls -q --filter "name=^secondshift_$volume\$")
+    if [ -n "$found" ]; then
       echo "secondshift_$volume already exists. Nothing was restored." >&2
       exit 1
     fi
   done
-  RUNNER_ROOT=$(tar -xzOf "$secrets/config.tgz" deploy/production/compose.env |
-    sed -n 's/^RUNNER_ROOT=//p')
-  if [ -n "$(ls -A "$RUNNER_ROOT" 2>/dev/null)" ]; then
+  config=$(tar -xzOf "$secrets/config.tgz" deploy/production/compose.env)
+  RUNNER_ROOT=$(echo "$config" | sed -n 's/^RUNNER_ROOT=//p')
+  case "$RUNNER_ROOT" in
+    /*) ;;
+    *) echo "The backup has no absolute RUNNER_ROOT. Nothing was restored." >&2; exit 1 ;;
+  esac
+  contents=$(ls -A "$RUNNER_ROOT")  # stops here if the folder doesn't exist
+  if [ -n "$contents" ]; then
     echo "$RUNNER_ROOT is not empty. Nothing was restored." >&2
     exit 1
   fi
+  echo "Checks passed. Restoring. Runner folder: $RUNNER_ROOT"
   tar -xzf "$secrets/config.tgz"
   runner_archive="$secrets/runner.tgz"
   # Backups made before subscription support kept this archive with the data.
   if [ ! -f "$runner_archive" ]; then runner_archive="$backup/runner.tgz"; fi
-  mkdir -p "$RUNNER_ROOT"
   tar -xzf "$runner_archive" -C "$RUNNER_ROOT"
   dc up -d --wait postgres
   dc exec -T postgres pg_restore -U postgres -d secondshift --no-owner \
@@ -403,12 +410,23 @@ secrets=/srv/secondshift-secrets/20261027-082400  # its config.tgz
   dc run --rm --no-deps web python manage.py migrate --noinput
   dc run --rm --no-deps runner python manage.py migrate --noinput \
     --settings=secondshift.config.settings.runner
+  echo "Data restored. Starting SecondShift."
   dc up -d
 )
 ```
 
-If a command fails, the restore stops there. Fix the cause, run `dc down -v`
-and empty `RUNNER_ROOT` to clear the partial restore, then start again.
+If a command fails, the restore stops there. What to do depends on the last of
+these lines it printed:
+
+- **Neither.** Nothing was changed. Don't delete anything to get past the
+  check, because the volumes and `RUNNER_ROOT` may hold live data.
+- **`Checks passed. Restoring.`** The volumes and the runner folder were empty
+  before, so they hold only the partial restore. Fix the cause, run
+  `dc down -v`, empty the folder named on that line and start again. Don't rely
+  on `$RUNNER_ROOT` in your shell, which may still name another folder.
+- **`Data restored. Starting SecondShift.`** Keep the data. SecondShift may
+  already be running jobs, and restoring again could repeat what they did. Fix
+  the cause and run `dc up -d` again.
 
 Sign in and open an earlier run's report to confirm the restore. Update to a
 newer release only after it works.
