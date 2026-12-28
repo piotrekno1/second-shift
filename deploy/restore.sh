@@ -101,6 +101,8 @@ ignore_shell_settings "$settings/$ENV_FILE"
 if [ "$SETUP" = production ]; then
   RUNNER_FOLDER=$(runner_folder <"$settings/$ENV_FILE")
 fi
+compose_with "$settings" ${EXTRA_FILE:+-f "$EXTRA_FILE"} config --quiet ||
+  die "Compose can't use the settings in this backup."
 check_storage "$settings"
 for volume in $ALL_VOLUMES; do
   if volume_exists "$volume"; then

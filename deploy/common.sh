@@ -57,13 +57,18 @@ volume_exists() {
   [ -n "$found" ]
 }
 
+# Compose, with the settings in folder $1 in place of the checkout's.
+compose_with() {
+  folder=$1
+  shift
+  docker compose -p secondshift --project-directory "$folder" \
+    --env-file "$folder/$ENV_FILE" -f "compose.$SETUP.yaml" "$@"
+}
+
 # Where Compose keeps our data, with the settings in folder $1: every mount of
 # our volumes and the runner folder, and the volumes' full definitions.
 storage_of() {
-  folder=$1
-  shift
-  rendered=$(docker compose -p secondshift --project-directory "$folder" \
-    --env-file "$folder/$ENV_FILE" -f "compose.$SETUP.yaml" "$@" config) || exit 1
+  rendered=$(compose_with "$@" config) || exit 1
   sources=$(echo "$ALL_VOLUMES${RUNNER_FOLDER:+ $RUNNER_FOLDER}" | tr ' ' '|')
   echo "$rendered" | grep -E -A 1 "^ +source: ($sources)\$" || true
   echo "$rendered" | awk -v names=" $ALL_VOLUMES " '

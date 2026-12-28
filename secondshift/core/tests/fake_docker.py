@@ -45,7 +45,7 @@ def run_compose(args: list[str]) -> int:
     extra = args.count("-f") > 1
     while args[0].startswith("-"):
         del args[:2]
-    if args[0] == "config":
+    if args[0] == "config" and "--quiet" not in args:
         print(os.environ["FAKE_DOCKER_EXTRA" if extra else "FAKE_DOCKER_BASE"])
     if args[:2] == ["ps", "-aq"]:
         print("runner-container")
@@ -79,7 +79,7 @@ def main() -> int:
             print(name)
         return 0
     if args[0] == "inspect":
-        print(os.environ["FAKE_DOCKER_RUNNER_FOLDER"])
+        print(os.environ["FAKE_DOCKER_RUNNER_MOUNT"])
     if args[0] == "create":
         lock = ROOT / args[args.index("--name") + 1]
         if lock.exists():
