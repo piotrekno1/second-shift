@@ -34,6 +34,7 @@ from secondshift.runs.models import Run
 from secondshift.runs.orchestration.dispatch import RunEnqueueFailed
 from secondshift.runs.services import RunInProgress, RunNotReady, RunRefused, start_run
 from secondshift.runs.stopping import cancel_run
+from secondshift.runs.usage_waits import USAGE_AGAIN, job_is_held
 from secondshift.triggers.dao import (
     add_event,
     add_waiting_request,
@@ -66,6 +67,8 @@ SECRET_PREFIX = "sst_"
 ENQUEUE_RETRY_SECONDS = 60
 
 JOB_PAUSED = "This job is paused."
+# What a waiting request waits for.
+JOB_FREE = "the job is free"
 
 
 class TriggerError(Exception):
@@ -260,8 +263,21 @@ class HourlyLimitReached(RunRefused):
     """The trigger already started as many runs as it may this hour."""
 
 
-class RequestsWaiting(RunRefused):
-    """Earlier requests wait for the job, so a new one goes behind them."""
+class MustWait(RunRefused):
+    """The request can't start yet and goes in the queue."""
+
+    def __init__(self, until: str) -> None:
+        super().__init__(f"Waiting until {until}.")
+        self.until = until
+
+
+def check_turn(job: Job) -> None:
+    """Raise MustWait unless a new request may start before the waiting ones."""
+    if job_is_held(job):
+        raise MustWait(USAGE_AGAIN)
+    # Requests that only wait for a run about the same thing are not ahead.
+    if waiting_subjects(job) - active_subjects(job):
+        raise MustWait(JOB_FREE)
 
 
 def run_source(trigger: JobTrigger) -> RunStart:
@@ -326,9 +342,7 @@ def stop_replaced_run(run: Run) -> None:
 
 
 @transaction.atomic
-def queue_request(
-    trigger: JobTrigger, request: TriggerRequest, until: str = "the job is free"
-) -> Received:
+def queue_request(trigger: JobTrigger, request: TriggerRequest, until: str) -> Received:
     """Keep the request until it may start. See waiting.start_waiting_requests."""
     lock_job(trigger.job)
     active = active_run_about(trigger.job, request.subject)
@@ -369,14 +383,13 @@ def drop_outdated_request(trigger: JobTrigger, request: TriggerRequest) -> None:
 def start(
     trigger: JobTrigger, request: TriggerRequest, admit: Callable[[], None]
 ) -> Received:
-    """Start a run for the request, or queue it while the job is busy."""
+    """Start a run for the request, or queue it while the job is busy or its
+    subscription has no usage left."""
     job = trigger.job
 
     def admit_in_turn() -> None:
         admit()
-        # Requests that only wait for a run about the same thing are not ahead.
-        if waiting_subjects(job) - active_subjects(job):
-            raise RequestsWaiting
+        check_turn(job)
 
     try:
         # Checked first without the lock, so a repeat or a capped trigger
@@ -394,8 +407,10 @@ def start(
                 trigger, request, until="the hourly cap allows another run"
             )
         return refuse(trigger, 429, str(error))
-    except (RunInProgress, RequestsWaiting):
-        return queue_request(trigger, request)
+    except MustWait as error:
+        return queue_request(trigger, request, until=error.until)
+    except RunInProgress:
+        return queue_request(trigger, request, until=JOB_FREE)
     except RunRefused as error:
         return refuse(trigger, 409, refused_reason(error))
     except RunEnqueueFailed as error:

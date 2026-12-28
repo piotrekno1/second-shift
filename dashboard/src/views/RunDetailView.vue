@@ -13,6 +13,7 @@ import PageHeader from '../components/PageHeader.vue'
 import RunTimeline from '../components/RunTimeline.vue'
 import StatusPill from '../components/StatusPill.vue'
 import DocsLink from '../components/DocsLink.vue'
+import { usageWaitText } from '../utils/agents'
 import { DocsPage } from '../utils/docs'
 import { useAction } from '../composables/useAction'
 import { runsChanged } from '../queries/changes'
@@ -155,6 +156,7 @@ const activeNote = computed(() => {
   if (run.value?.status !== 'queued') return 'Running now · this page updates live'
   if (new Date(run.value.scheduled_for).getTime() > now.value)
     return `Starts no earlier than ${formatDate(run.value.scheduled_for)}`
+  if (run.value.waits_for_usage) return usageWaitText(run.value.usage_paused_until)
   return run.value.job_id === null
     ? 'Waiting for a repository slot or worker capacity. Tasks run one at a time per repository.'
     : 'Waiting to start…'

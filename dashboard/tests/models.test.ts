@@ -11,6 +11,7 @@ import {
   requestedRow,
   runModelLabel,
 } from '../src/utils/models'
+import { usageWaitText } from '../src/utils/agents'
 
 function model(id: number, overrides: Partial<Connection> = {}): Connection {
   return {
@@ -258,4 +259,9 @@ test('run model labels name the subscription CLI and extra models', () => {
     'claude-sonnet-5-5',
   )
   assert.equal(runModelLabel({ agent_backend: 'pydantic', models: [] }), '')
+})
+
+test('usageWaitText says when a waiting run starts, if anyone knows', () => {
+  assert.match(usageWaitText('2027-01-04T15:00:00Z'), /starts by itself after 4 Jan 2027/)
+  assert.match(usageWaitText(null), /^Waiting for another run/)
 })

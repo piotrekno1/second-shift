@@ -59,7 +59,7 @@ from secondshift.runs.orchestration import durable
 from secondshift.runs.reporting.failures import StageFailure
 from secondshift.runs.runners import runner_client_for, runner_for_login
 
-RUN_NOW_HINT = "Scheduled and triggered runs fail until then. Run now still tries."
+RUN_NOW_HINT = "Scheduled and triggered runs wait until then. Run now still tries."
 FAILURE_SUMMARIES = {
     AgentOutcome.QUOTA_EXHAUSTED: "Subscription usage exhausted. Wait for your provider's allowance to reset, then start a new run.",
     AgentOutcome.RATE_LIMITED: "The provider limited requests for a moment. Start a new run in a few minutes.",

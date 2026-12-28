@@ -1,4 +1,5 @@
 from secondshift.agent.image.outcomes import cache_reads, usage_budget
+from secondshift.connections.usage_pauses import paused_until
 from secondshift.fleet.dao import several_runners
 from secondshift.github.urls import blob_url
 from secondshift.runs.constants import (
@@ -41,6 +42,7 @@ from secondshift.runs.schemas import (
     RunSkippedFileSchema,
     TaskSubmissionSchema,
 )
+from secondshift.runs.usage_waits import waits_for_usage
 from secondshift.workspaces.limits import RunLimit
 
 
@@ -260,8 +262,11 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
     outputs = run.collected or RunOutputs()
     events = list(run_events(run))
     missing, shell_missing = missing_commands(events)
+    waits = waits_for_usage(run)
     return RunDetailSchema(
         **serialize_run(run).model_dump(),
+        waits_for_usage=waits,
+        usage_paused_until=paused_until(run.agent_connection_id) if waits else None,
         started_by_person=started_by_person(run),
         submission_input=run.inputs.submission_input,
         job_key=run.job_key,

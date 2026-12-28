@@ -44,6 +44,7 @@ from secondshift.runs.dao import (
     fail_notification_delivery,
     finish_delivery,
     get_run,
+    leave_queue,
     notification_delivery,
     update_run,
 )
@@ -92,6 +93,7 @@ from secondshift.runs.runners import assign_runner, runner_client_for, runner_fo
 from secondshift.runs.services import create_scheduled_run
 from secondshift.runs.stopping import require_unfinished, was_stopped
 from secondshift.runs.transitions import RunStopped, finish_run, mark_running
+from secondshift.runs.usage_waits import note_wait
 from secondshift.workspaces.monthly_limit import monthly_limit_problem
 from secondshift.workspaces.server_settings import isolation_label
 
@@ -111,7 +113,11 @@ def create_scheduled_run_step(scheduled_time: datetime, context: Any) -> int | N
     job.next_run_at = next_occurrence(job, after=scheduled_time)
     job.save(update_fields=["next_run_at", "updated_at"])
     if run is None:
-        logger.info("skipped scheduled job %s: a run has not finished", job_id)
+        logger.info(
+            "skipped scheduled job %s: a run has not finished, or its "
+            "subscription has no usage left",
+            job_id,
+        )
         return None
     return run.pk
 
@@ -126,7 +132,10 @@ class RunNotReadyError(RuntimeError):
 @durable.step(name="secondshift.mark_run_started")
 @transaction.atomic
 def mark_run_started_step(run_id: int) -> bool:
-    """Start a queued run. Raises RunNotReadyError before any work is done."""
+    """Start a queued run. Raises RunNotReadyError before any work is done.
+
+    False when it should not run now: it was stopped, or waits for usage.
+    """
     run = get_run(run_id, "task")
     if run.job_id is None:
         repository = lock_repository(run.task.repository_id)
@@ -159,12 +168,12 @@ def mark_run_started_step(run_id: int) -> bool:
     if (
         run.status == Run.Status.QUEUED
         and run.started_by != RunStart.MANUAL
-        and (
-            problem := pause_problem(plan.execution.connection_id, plan.execution.model)
-        )
+        and pause_problem(run.agent_connection_id, plan.execution.model)
     ):
-        # A person may know the plan has usage again, so Run now still tries.
-        raise RunNotReadyError(problem)
+        # Usage ran out while the run was queued. The worker queues it again.
+        leave_queue(run.pk)
+        note_wait(run)
+        return False
     started = mark_running(run_id, DBOS.workflow_id or run.dbos_workflow_id)
     if started:
         add_event(run_id, "Run started.")

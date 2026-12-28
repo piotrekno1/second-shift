@@ -122,6 +122,11 @@ returns that run's ID instead, so the agent can follow it with `get_run`. An
 agent stuck in a loop cannot queue runs faster than they finish. **Run now**
 follows the same rule.
 
+While the subscription that runs jobs [has no usage
+left](agent-subscriptions.md#when-usage-runs-out), a run started over MCP stays
+queued and starts by itself later. `get_run` returns `waits_for_usage` and, when
+known, `usage_paused_until`.
+
 A job started by pull requests needs `pull_request`, the number of an open one.
 The run reviews its latest commit. It posts the review there only with
 `comment: true`, and only if the job comments on pull requests.

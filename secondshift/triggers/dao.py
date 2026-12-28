@@ -136,7 +136,7 @@ def requests_for_free_jobs() -> list[TriggerEvent]:
         waiting_requests()
         .annotate(active=Coalesce(Subquery(active), 0))
         .filter(active__lt=F("trigger__job__max_parallel_runs"))
-        .select_related("trigger__job")
+        .select_related("trigger__job__workspace")
         .defer("body")
         .order_by("received_at", "pk")
     )

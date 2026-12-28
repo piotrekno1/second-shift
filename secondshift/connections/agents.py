@@ -25,7 +25,11 @@ from secondshift.connections.dao import (
     queue_cleanup,
 )
 from secondshift.connections.models import AgentConnection, AgentCredentialCleanup
-from secondshift.connections.usage_pauses import forget_pause, pause_login
+from secondshift.connections.usage_pauses import (
+    PAUSE_FIELDS,
+    forget_pause,
+    pause_login,
+)
 from secondshift.fleet.models import Runner
 from secondshift.fleet.registry import agents_offered, registered_runners, runner_client
 from secondshift.runner_protocol.agents import AgentBackend
@@ -165,7 +169,7 @@ def set_agent_model(connection: AgentConnection, model: str) -> AgentConnection:
     if model != connection.default_model:
         # Some limits cover one model, so the new one may still have usage.
         forget_pause(connection)
-        update += ["usage_ran_out_at", "usage_paused_until", "usage_reset_known"]
+        update += PAUSE_FIELDS
     connection.default_model = model
     if (connection.last_check or {}).get("ok"):
         # A passed check proved another model. A refused sign-in still holds.
@@ -203,7 +207,11 @@ def disconnect_agent_connection(connection: AgentConnection) -> bool:
     with transaction.atomic():
         connection.connected = False
         connection.auth_data = ""
-        connection.save(update_fields=["connected", "auth_data", "updated_at"])
+        # Nothing to wait for. Its runs say that it is disconnected.
+        forget_pause(connection)
+        connection.save(
+            update_fields=["connected", "auth_data", "updated_at", *PAUSE_FIELDS]
+        )
         cleanup = queue_cleanup(connection)
     return remove_cached_credentials(cleanup)
 

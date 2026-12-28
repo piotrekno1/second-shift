@@ -435,7 +435,8 @@ A request starts a run when all of these hold:
    10 by default. An owner or admin can change it on the job page. Otherwise
    the request gets 429.
 5. The job is free. Otherwise the request [waits](#requests-that-arrive-during-a-run)
-   and gets 202 without a run ID.
+   and gets 202 without a run ID. It also waits while the subscription that
+   runs jobs [has no usage left](agent-subscriptions.md#when-usage-runs-out).
 6. The job is ready. Otherwise it gets 409.
 
 If the execution queue is unavailable, the request gets 503 with a
@@ -466,7 +467,8 @@ The trigger, its hourly cap and the job are checked again before the run
 starts. At the cap, the request keeps waiting. If the job was paused or
 is not ready, it is refused. The job page shows waiting, replaced and
 refused requests. Scheduled runs do not queue: a tick is skipped while the job
-has a run going.
+has a run going. Only times missed while a subscription had no usage left get
+[one run afterwards](agent-subscriptions.md#when-usage-runs-out).
 
 ### Parallel runs
 

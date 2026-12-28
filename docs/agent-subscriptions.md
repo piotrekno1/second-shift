@@ -208,14 +208,27 @@ model API. Scheduled runs use the same choice.
 The run that uses up the plan's allowance fails, and SecondShift pauses the
 login until the allowance resets. **Models** and the run's page show when.
 
-- While the login is paused, scheduled runs, triggered runs and runs started
-  over MCP fail with that reason before anything starts, so no container runs.
-- **Run now** still tries, in case the plan has usage again.
-- The pause ends at the reset. It ends sooner when a run or **Check** succeeds,
-  or when the owner reconnects the login or changes its model.
-- Claude Code and Codex usually say when the allowance resets. If they don't,
-  runs try again after an hour, then after longer waits of up to 6 hours while
-  usage is still out.
+While the login is paused, runs wait instead of failing:
+
+- **Scheduled jobs** run once after the reset, however many times they missed.
+  If you start the job with **Run now** meanwhile and it succeeds, that covers
+  them. Pausing the job drops the missed runs.
+- **Webhooks and pull requests** wait in the job's
+  [queue](repository-configuration.md#requests-that-arrive-during-a-run). Only
+  the newest commit of a pull request is reviewed.
+- **Tasks and jobs started over MCP** stay queued and start by themselves.
+- **Run now** and tasks started in the dashboard still try, in case the plan has
+  usage again.
+
+The pause ends at the reset. It ends sooner when a run or **Check** succeeds, or
+when the owner reconnects the login or changes its model.
+
+Claude Code and Codex usually say when the allowance resets. If they don't, one
+run tries again after an hour, then after longer waits of up to 6 hours while
+usage is still out. The others start once it succeeds.
+
+The run that ran out isn't started again, because it may already have changed
+something. Start it yourself, or wait for the job's next run.
 
 A short rate limit fails only its own run. An account out of credit or at its
 spend cap doesn't reset by itself, so the run asks you to act and the login

@@ -175,14 +175,11 @@ def test_a_job_run_the_queue_accepted_stays_queued_when_saving_fails(
     client = Mock()
     client.enqueue.return_value.get_workflow_id.return_value = "workflow-1"
     monkeypatch.setattr(dispatch, "new_dbos_client", lambda: client)
-    save = Run.save
 
-    def save_fails_for_the_workflow_id(self: Run, **kwargs: object) -> None:
-        if kwargs.get("update_fields") == ["dbos_workflow_id"]:
-            raise DatabaseError("database went away")
-        save(self, **kwargs)
+    def saving_fails(run: Run, workflow_id: str) -> bool:
+        raise DatabaseError("database went away")
 
-    monkeypatch.setattr(Run, "save", save_fails_for_the_workflow_id)
+    monkeypatch.setattr(dispatch, "save_queued_workflow", saving_fails)
 
     with pytest.raises(DatabaseError):
         dispatch.enqueue_run(run)

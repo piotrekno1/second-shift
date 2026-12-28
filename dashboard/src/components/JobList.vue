@@ -168,7 +168,12 @@ function showStarted(job: Job, started: RunNowResult): void {
                 class="job-when"
               >
                 <span
-                  v-if="job.cron && job.enabled && job.next_run_at"
+                  v-if="job.enabled && job.catch_up_for"
+                  :title="`Missed ${formatScheduled(job.catch_up_for, job.timezone)}, because the subscription had no usage left`"
+                  >Next when usage is back</span
+                >
+                <span
+                  v-else-if="job.cron && job.enabled && job.next_run_at"
                   :title="`${formatScheduled(job.next_run_at, job.timezone)} · ${utcTitle(job.next_run_at)}`"
                   >Next {{ formatRelative(job.next_run_at) }}</span
                 >

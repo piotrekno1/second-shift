@@ -11,7 +11,7 @@ from django.utils import timezone
 from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
 from secondshift.github.pulls import read_pull_request
-from secondshift.jobs.dao import lock_job
+from secondshift.jobs.dao import lock_job, save_catch_up
 from secondshift.jobs.execution_plan import ExecutionPlan
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import JOB_REMOVED, Job
@@ -22,8 +22,7 @@ from secondshift.runs.artifacts import store_run_payload
 from secondshift.runs.comment_delivery import record_pending_comment
 from secondshift.runs.constants import RunStart
 from secondshift.runs.dao import (
-    active_run_about,
-    active_run_count,
+    active_job_runs,
     add_event,
     create_run_record,
     create_task,
@@ -38,6 +37,7 @@ from secondshift.runs.models import Run, Task
 from secondshift.runs.orchestration.dispatch import enqueue_run
 from secondshift.runs.publishing import record_pending_pull_request
 from secondshift.runs.pull_request import review_request
+from secondshift.runs.usage_waits import held_logins, job_is_held, waits_for_usage
 
 
 class RunRefused(Exception):
@@ -112,16 +112,23 @@ class RunNotReady(RunRefused):
         self.problems = problems
 
 
-def blocking_run(job: Job, request: RunRequest | None) -> Run | None:
+def blocking_run(
+    job: Job, request: RunRequest | None, started_by: RunStart
+) -> Run | None:
     """The unfinished run that keeps this one from starting, or None.
 
     Trigger requests about different things may run side by side, up to the
     job's max_parallel_runs. So may pull requests someone asked to review. Any
-    other start needs the job to be idle.
+    other start needs the job to be idle. Runs that wait for their login's usage
+    are not in the way of Run now, which may show that usage is back.
     """
-    if request is None or active_run_count(job) >= job.max_parallel_runs:
-        return latest_active_run(job)
-    return active_run_about(job, request.subject)
+    active = active_job_runs(job)
+    if active and started_by == RunStart.MANUAL:
+        held = held_logins()
+        active = [run for run in active if not waits_for_usage(run, held)]
+    if request is not None and len(active) < job.max_parallel_runs:
+        active = [run for run in active if run.inputs.subject == request.subject]
+    return active[0] if active else None
 
 
 def admit_run(
@@ -150,7 +157,7 @@ def admit_run(
     with transaction.atomic():
         # Starts at the same moment wait here, so they never pass the limit.
         lock_job(job)
-        if blocking := blocking_run(job, request):
+        if blocking := blocking_run(job, request, started_by):
             raise RunInProgress(blocking)
         if admit is not None:
             admit()
@@ -206,7 +213,8 @@ def create_scheduled_run(
 ) -> Run | None:
     """Create the run for one cron tick, or skip it while another run is active.
 
-    Replay returns the run or honors the skip recorded for the tick.
+    While the job's login has no usage left, the tick only marks the job for a
+    catch-up run. Replay returns the run or honors the skip recorded for the tick.
     """
     with transaction.atomic():
         lock_job(job)
@@ -215,6 +223,9 @@ def create_scheduled_run(
             return existing
         slot = scheduled_for.astimezone(UTC).isoformat()
         if has_scheduled_skip(job, slot):
+            return None
+        if job_is_held(job):
+            save_catch_up(job, scheduled_for)
             return None
         active = latest_active_run(job)
         if active is not None:
@@ -225,6 +236,9 @@ def create_scheduled_run(
                 metadata={"skipped_scheduled_for": slot},
             )
             return None
+        if job.catch_up_for is not None:
+            # This run comes before the worker's catch-up run, and covers it.
+            save_catch_up(job, None)
         return create_run(job, scheduled_for, workflow_id=workflow_id)
 
 

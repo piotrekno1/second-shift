@@ -18,6 +18,7 @@ from secondshift.mcp_server.schemas import (
 from secondshift.mcp_server.tools_registry import call_request, register_tool
 from secondshift.runs.constants import RunStart
 from secondshift.runs.services import RunInProgress, RunRefused, start_manual_run
+from secondshift.runs.usage_waits import WAITING_FOR_USAGE, waits_for_usage
 from secondshift.workspaces.access import Action, current_workspace, require
 
 
@@ -113,5 +114,8 @@ def run_job(context: ToolContext, arguments: RunJobArguments) -> RunStartResult:
     except RunRefused as error:
         raise ToolExecutionError(str(error)) from error
     return RunStartResult(
-        run_id=run.pk, status=run.status, started=True, message="The run started."
+        run_id=run.pk,
+        status=run.status,
+        started=True,
+        message=WAITING_FOR_USAGE if waits_for_usage(run) else "The run started.",
     )

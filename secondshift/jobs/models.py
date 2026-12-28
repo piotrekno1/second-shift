@@ -74,6 +74,9 @@ class Job(RunLimitOverrides):
     # Run now still works.
     enabled = models.BooleanField(default=True)
     next_run_at = models.DateTimeField(null=True, blank=True)
+    # The latest scheduled time missed while the subscription had no usage left.
+    # One run makes up for it, and for any before it, once usage is back.
+    catch_up_for = models.DateTimeField(null=True, blank=True)
     # Set when a sync no longer finds the job in the manifest. The job and its
     # runs stay for history, but it cannot run until the manifest names it again,
     # which makes it active.

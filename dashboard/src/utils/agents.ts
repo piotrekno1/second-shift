@@ -65,10 +65,17 @@ export async function waitForCheck<T extends CheckedLogin>(
   return login
 }
 
+/** Why a queued run waits for its subscription. `until` is null while another run tries it. */
+export function usageWaitText(until: string | null): string {
+  return until
+    ? `The subscription has no usage left. This run starts by itself after ${formatDate(until)}.`
+    : 'Waiting for another run to show that the subscription has usage again. This run then starts by itself.'
+}
+
 /** What a login without usage left means for runs, and until when. */
 export function usagePauseText(until: string, resetKnown: boolean): string {
   const when = formatDate(until)
-  const runs = 'Scheduled and triggered runs fail until then. Run now still tries.'
+  const runs = 'Scheduled and triggered runs wait until then. Run now still tries.'
   return resetKnown
     ? `No usage left on the plan until it resets on ${when}. ${runs}`
     : `No usage left on the plan. The provider gave no reset time, so runs try again after ${when}. ${runs}`

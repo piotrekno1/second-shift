@@ -198,6 +198,45 @@ def active_runs() -> QuerySet[Run]:
     return Run.objects.filter(status__in=Run.ACTIVE_STATUSES)
 
 
+def active_job_runs(job: Job) -> list[Run]:
+    """The job's unfinished runs, newest first."""
+    return list(active_runs().filter(job=job).order_by("-pk"))
+
+
+def logins_with_dispatched_runs(login_ids: Collection[int]) -> set[int]:
+    """Which of these logins have an unfinished run the queue already took."""
+    runs = active_runs().filter(agent_connection_id__in=login_ids)
+    dispatched = runs.exclude(dbos_workflow_id="").order_by()
+    return set(dispatched.values_list("agent_connection_id", flat=True).distinct())
+
+
+def save_queued_workflow(run: Run, workflow_id: str) -> bool:
+    """Save the run's workflow, unless it left the queue since it was read."""
+    unchanged = Run.objects.filter(pk=run.pk, usage_waits=run.usage_waits)
+    return bool(unchanged.update(dbos_workflow_id=workflow_id))
+
+
+def leave_queue(run_id: int) -> None:
+    """Take a queued run back from the execution queue, to be queued again later."""
+    Run.objects.filter(pk=run_id, status=Run.Status.QUEUED).update(
+        dbos_workflow_id="", usage_waits=F("usage_waits") + 1
+    )
+
+
+def succeeded_since(job: Job, since: datetime) -> bool:
+    """Whether a run of the whole job, not of one trigger request, succeeded."""
+    return (
+        Run.objects.filter(job=job, status=Run.Status.SUCCEEDED, finished_at__gte=since)
+        .exclude(input_snapshot__has_key="subject")
+        .exists()
+    )
+
+
+def held_runs(logins: Collection[int]) -> Q:
+    """The runs that wait for one of these logins. Run now never waits."""
+    return Q(agent_connection_id__in=logins) & ~Q(started_by=RunStart.MANUAL)
+
+
 def latest_active_run(job: Job) -> Run | None:
     """The job's newest unfinished run, if it has one."""
     return active_runs().filter(job=job).order_by("-pk").first()
@@ -212,10 +251,6 @@ def active_subjects(job: Job) -> set[str]:
     """What the job's unfinished runs that triggers started are about."""
     runs = active_runs().filter(job=job, input_snapshot__has_key="subject")
     return set(runs.values_list("input_snapshot__subject", flat=True))
-
-
-def active_run_count(job: Job) -> int:
-    return active_runs().filter(job=job).count()
 
 
 def active_tasks(repository_id: int) -> QuerySet[Run]:
@@ -241,8 +276,13 @@ def repository_task_run(repository_id: int, run_id: int) -> Run:
     )
 
 
-def first_due_task(repository_id: int, now: datetime) -> Run | None:
-    """The repository's oldest queued task that is due and not yet dispatched."""
+def first_due_task(
+    repository_id: int, now: datetime, held: Collection[int]
+) -> Run | None:
+    """The repository's oldest queued task that is due and not yet dispatched.
+
+    Tasks on a held login stand aside, so they don't block one that can run.
+    """
     return (
         Run.objects.filter(
             job__isnull=True,
@@ -251,35 +291,41 @@ def first_due_task(repository_id: int, now: datetime) -> Run | None:
             scheduled_for__lte=now,
             dbos_workflow_id="",
         )
+        .exclude(held_runs(held))
         .order_by("scheduled_for", "created_at", "pk")
         .first()
     )
 
 
-def unqueued_job_runs(created_before: datetime, limit: int) -> list[Run]:
-    """Queued job runs the execution queue never acknowledged."""
+def unqueued_job_runs(
+    created_before: datetime, limit: int, held: Collection[int]
+) -> list[Run]:
+    """Queued job runs the execution queue doesn't have, except on held logins."""
     return list(
         Run.objects.filter(
             job__isnull=False,
             status=Run.Status.QUEUED,
             dbos_workflow_id="",
             created_at__lte=created_before,
-        ).order_by("created_at", "pk")[:limit]
+        )
+        .exclude(held_runs(held))
+        .select_related("job")
+        .order_by("created_at", "pk")[:limit]
     )
 
 
-def waiting_tasks(now: datetime, limit: int) -> list[Run]:
+def waiting_tasks(now: datetime, limit: int, held: Collection[int]) -> list[Run]:
     """The oldest due task in each repository with nothing dispatched.
 
     One task per repository, so a long backlog in one repository cannot use
-    up the limit and hold back the others.
+    up the limit and hold back the others. Tasks on a held login stand aside.
     """
     due = Run.objects.filter(
         job__isnull=True,
         status=Run.Status.QUEUED,
         dbos_workflow_id="",
         scheduled_for__lte=now,
-    )
+    ).exclude(held_runs(held))
     blocked = (
         active_runs()
         .filter(job__isnull=True, task__repository_id=OuterRef("task__repository_id"))

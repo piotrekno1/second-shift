@@ -11,6 +11,7 @@ from secondshift.runs.dao import (
     add_event,
     finish_delivery,
     lock_retrying_delivery,
+    lock_run_in,
     retrying_deliveries,
 )
 from secondshift.runs.models import Run, RunDelivery, RunFailure
@@ -103,14 +104,27 @@ def reconcile_batch(client: DBOSClient, pending_runs: list[tuple[int, str]]) -> 
             status = Run.Status.FAILED
             summary = "The durable workflow failed before the run completed."
         reconciled += int(
-            mark_run_terminal(
-                run_id,
-                status,
-                summary,
-                workflow_status=workflow.status,
+            finish_ended_run(
+                run_id, workflow.workflow_id, status, summary, workflow.status
             )
         )
     return reconciled
+
+
+@transaction.atomic
+def finish_ended_run(
+    run_id: int,
+    workflow_id: str,
+    status: Literal["failed", "canceled"],
+    summary: str,
+    workflow_status: WorkflowStatus,
+) -> bool:
+    # The lock checks the workflow again, because the run may have gone back to
+    # wait for usage since the batch was read.
+    run = lock_run_in(run_id, Run.ACTIVE_STATUSES)
+    if run is None or run.dbos_workflow_id != workflow_id:
+        return False
+    return mark_run_terminal(run_id, status, summary, workflow_status=workflow_status)
 
 
 RETRY_STOPPED_MESSAGE = "The retry stopped before it finished. Try it again."

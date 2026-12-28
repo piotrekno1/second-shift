@@ -173,6 +173,15 @@ runs on each worker pass and starts the oldest requests that fit through
 older commit of the same pull request. The run and the request change in one transaction. If
 DBOS refuses the run, it stays queued and the worker hands it over again later.
 
+While a subscription login has no usage left, `runs.usage_waits` holds every
+start except **Run now**. A trigger request waits as above, and an ad hoc task
+stays in its repository's queue. A cron tick creates no run. It sets
+`Job.catch_up_for`, and `runs.orchestration.catch_up` creates one run for it
+later. A run that DBOS already has when usage runs out goes back to queued with
+no workflow ID. The worker queues it again under a new one, counted in
+`Run.usage_waits`, because DBOS runs an ID only once. When the provider gave no
+reset time, one run at a time tries the login until one succeeds.
+
 `runs.submissions.submit_skill` accepts an ad hoc task over HTTP or MCP. It
 resolves the source, plans it and creates the task and its run in one
 transaction. Ad hoc tasks queue per repository and run one at a time, oldest

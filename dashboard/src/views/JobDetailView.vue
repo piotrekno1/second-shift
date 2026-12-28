@@ -273,6 +273,13 @@ useLiveRefresh(
         <div v-else-if="!job.enabled" class="job-status-item">
           <span>Starts</span><strong>Only with Run now</strong>
         </div>
+        <div v-else-if="job.catch_up_for" class="job-status-item">
+          <span>Next run</span>
+          <strong>When usage is back</strong>
+          <small :title="utcTitle(job.catch_up_for)"
+            >Missed {{ formatScheduled(job.catch_up_for, job.timezone) }}</small
+          >
+        </div>
         <div v-else-if="job.cron" class="job-status-item">
           <span>Next run</span>
           <strong :title="utcTitle(job.next_run_at)">{{
