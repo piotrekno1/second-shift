@@ -58,6 +58,8 @@ changes:
 - After generating the env files, add the backend's credential to
   `deploy/hosted/runner.env`, as in [Namespace](sandbox-namespace.md#a-new-server)
   or [E2B](sandbox-e2b.md#a-new-server).
+- Back up and restore with [the commands below](#back-up-and-restore). The
+  update commands are the same.
 
 | File | Sandboxes run on |
 | --- | --- |
@@ -67,3 +69,59 @@ changes:
 
 To see what your runners use, open **Settings → Server**. Each runner's card
 shows its own as well.
+
+### Back up and restore
+
+These replace the backup and restore commands in
+[Update and back up](production-deployment.md#update-and-back-up) for
+`compose.hosted.yaml`. The rest of that section still applies, including how to
+copy an S3 bucket and why to store the two folders apart. The runner's data is
+in the `runner_data` volume here. It can contain subscription logins, so its
+archive goes with the secrets.
+
+Run from the checkout, with the `dc` shortcut above:
+
+```bash
+stamp=$(date +%Y%m%d-%H%M%S)
+backup=/srv/secondshift-backups/$stamp
+secrets=/srv/secondshift-secrets/$stamp  # store apart from the data backups
+mkdir -p "$backup" "$secrets" && chmod 700 "$backup" "$secrets"
+dc stop caddy web gateway worker runner
+dc exec -T postgres pg_dump -U postgres -Fc secondshift > "$backup/secondshift.dump"
+dc exec -T postgres pg_dump -U postgres -Fc secondshift_runner > "$backup/secondshift_runner.dump"
+tar -czf "$secrets/config.tgz" deploy/hosted
+docker run --rm -v secondshift_runner_data:/volume:ro -v "$secrets:/backup" \
+  alpine:3.22 tar -czf /backup/runner_data.tgz --exclude=./sessions -C /volume .
+for volume in artifacts caddy_data caddy_config; do
+  docker run --rm -v "secondshift_$volume:/volume:ro" -v "$backup:/backup" \
+    alpine:3.22 tar -czf "/backup/$volume.tgz" -C /volume .
+done
+```
+
+For S3 storage, copy the bucket now, while the services are stopped. Then run
+`dc up -d`.
+
+To restore, use a server with a checkout of the release that made the backup
+and an empty PostgreSQL volume. Restore the bucket first if it was lost:
+
+```bash
+backup=/srv/secondshift-backups/20261027-082400   # the backup to restore
+secrets=/srv/secondshift-secrets/20261027-082400  # its secrets
+tar -xzf "$secrets/config.tgz"
+dc up -d --wait postgres
+dc exec -T postgres pg_restore -U postgres -d secondshift --no-owner \
+  --role=secondshift --exit-on-error < "$backup/secondshift.dump"
+dc exec -T postgres pg_restore -U postgres -d secondshift_runner --no-owner \
+  --role=secondshift_runner --exit-on-error < "$backup/secondshift_runner.dump"
+dc create web runner caddy
+docker run --rm -v secondshift_runner_data:/volume -v "$secrets:/backup:ro" \
+  alpine:3.22 tar -xzf /backup/runner_data.tgz -C /volume
+for volume in artifacts caddy_data caddy_config; do
+  docker run --rm -v "secondshift_$volume:/volume" -v "$backup:/backup:ro" \
+    alpine:3.22 tar -xzf "/backup/$volume.tgz" -C /volume
+done
+dc run --rm --no-deps web python manage.py migrate --noinput
+dc run --rm --no-deps runner python manage.py migrate --noinput \
+  --settings=secondshift.config.settings.runner
+dc up -d
+```
