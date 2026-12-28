@@ -75,9 +75,7 @@ def comment_body(run: Run, pull_request: PullRequestPayload, review: str) -> str
     footer = f"{run.display_name} · {pull_request.head_sha}"
     if shows_attribution(run.repository.github_connection):
         footer += f" · SecondShift {run_reference(run)}"
-    return "\n\n".join(
-        (comment_marker(run), repository_paths(review), f"<sub>{footer}</sub>")
-    )
+    return "\n\n".join((comment_marker(run), review, f"<sub>{footer}</sub>"))
 
 
 def outdated(access: GitHubAccess, pull_request: PullRequestPayload) -> str:
@@ -134,7 +132,7 @@ def post_line_comments(
                 body="\n\n".join(
                     (
                         marker,
-                        repository_paths(comment.body),
+                        comment.body,
                         *([comment.suggestion] if comment.suggestion else []),
                     )
                 ),
@@ -154,18 +152,23 @@ def post_submitted(
     delivery: RunDelivery,
 ) -> tuple[str, str]:
     """Post the line comments, then the comment. Returns its URL and what happened."""
-    comments = submitted_comments(delivery)
+    # Suggested code stays exactly as the agent wrote it.
+    review = repository_paths(delivery.body)
+    comments = [
+        comment.model_copy(update={"body": repository_paths(comment.body)})
+        for comment in submitted_comments(delivery)
+    ]
     if not comments:
-        return post_comment(access, run, pull_request, delivery.body)
+        return post_comment(access, run, pull_request, review)
     try:
         post_line_comments(access, run, pull_request, comments)
     except CommentsRefused as error:
         # GitHub's own diff can differ a little. No finding may get lost.
         url, message = post_comment(
-            access, run, pull_request, full_review(delivery.body, comments)
+            access, run, pull_request, full_review(review, comments)
         )
         return url, f"{message} It holds every finding. {error}"
-    url, message = post_comment(access, run, pull_request, delivery.body)
+    url, message = post_comment(access, run, pull_request, review)
     return url, f"{message} Added {plural(len(comments), 'line comment')}."
 
 
