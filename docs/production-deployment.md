@@ -11,6 +11,9 @@ availability.
 
 Prefer to skip server setup? [Deploy on Railway](railway.md) with Namespace VMs.
 
+Kubernetes isn't supported yet. If you'd use it,
+[tell us about your setup](https://github.com/piotrekno1/second-shift/issues/748).
+
 ## Prepare
 
 Install Docker Engine with the Compose plugin, Git, and gVisor's
@@ -319,6 +322,10 @@ example in your password manager or secret store. Without it, saved credentials
 can't be restored. Keep the data backups private and off the server too: they
 hold repository contents, run history and Caddy's TLS keys.
 
+With `compose.hosted.yaml`, use
+[its own backup and restore commands](sandbox-backends.md#back-up-and-restore)
+instead of the ones below.
+
 Stop the application services so the databases, runner directory and bucket
 match, then run from the checkout:
 
@@ -402,8 +409,8 @@ For an update, take a backup, fetch the intended release, update
 `SECONDSHIFT_IMAGE` in `compose.env` to that release version (or digest), and run:
 
 ```bash
-dc stop caddy web gateway worker runner
 dc pull
+dc stop caddy web gateway worker runner
 dc run --rm --no-deps web python manage.py migrate --noinput
 dc run --rm --no-deps runner python manage.py migrate --noinput \
   --settings=secondshift.config.settings.runner
