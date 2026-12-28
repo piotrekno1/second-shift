@@ -1,3 +1,5 @@
+import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -9,6 +11,8 @@ from secondshift.config.container_env import (
     generate_runner_environment,
     main,
 )
+
+DEPLOY = Path(__file__).resolve().parents[3] / "deploy"
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -141,4 +145,94 @@ def test_the_command_refuses_a_url_for_a_hostname(tmp_path: Path) -> None:
 
     assert result.exit_code == 1
     assert "Use a DNS hostname" in result.output
+    assert not list(tmp_path.glob("*.env"))
+
+
+def set_up(
+    directory: Path, setup: str, *options: str, hostname: str = "App.example"
+) -> tuple[int, str]:
+    shutil.copy(DEPLOY / setup / "compose.env.example", directory)
+    result = CliRunner().invoke(
+        main, ["--hostname", hostname, "--directory", str(directory), *options]
+    )
+    return result.exit_code, result.output
+
+
+@pytest.mark.parametrize(
+    ("setup", "options", "domain"),
+    [
+        ("production", [], "DOMAIN"),
+        ("hosted", [], "DOMAIN"),
+        ("runner", ["--runner"], "RUNNER_DOMAIN"),
+    ],
+)
+def test_a_compose_folder_gets_its_hostname_and_passwords(
+    tmp_path: Path, setup: str, options: list[str], domain: str
+) -> None:
+    code, output = set_up(tmp_path, setup, *options)
+    assert code == 0, output
+    assert "Created compose.env" in output
+    assert (tmp_path / "compose.env").stat().st_mode & 0o777 == 0o600
+    values = read_env(tmp_path / "compose.env")
+    example = read_env(tmp_path / "compose.env.example")
+    assert values[domain] == "app.example"
+    passwords = {name: v for name, v in values.items() if name.endswith("_PASSWORD")}
+    assert passwords
+    assert len(set(passwords.values())) == len(passwords)
+    assert all(re.fullmatch(r"[0-9a-f]{64}", value) for value in passwords.values())
+    # Nothing else changes, and no password is printed.
+    assert {k: v for k, v in values.items() if k not in {domain, *passwords}} == {
+        k: v for k, v in example.items() if k not in {domain, *passwords}
+    }
+    assert not any(value in output for value in passwords.values())
+
+
+def test_options_fill_in_the_compose_settings(tmp_path: Path) -> None:
+    code, output = set_up(
+        tmp_path, "production", "--storage", "filesystem", "--runner-root", "/data/run"
+    )
+    assert code == 0, output
+    assert "ARTIFACT_" not in output
+    values = read_env(tmp_path / "compose.env")
+    assert values["ARTIFACT_STORAGE"] == "filesystem"
+    assert values["RUNNER_ROOT"] == "/data/run"
+
+
+def test_the_sandbox_backend_is_set_for_hosted_only(tmp_path: Path) -> None:
+    hosted, production = tmp_path / "hosted", tmp_path / "production"
+    hosted.mkdir()
+    production.mkdir()
+    assert set_up(hosted, "hosted", "--sandbox-backend", "e2b")[0] == 0
+    assert read_env(hosted / "compose.env")["SANDBOX_BACKEND"] == "e2b"
+    code, output = set_up(production, "production", "--sandbox-backend", "e2b")
+    assert code == 1
+    assert "no SANDBOX_BACKEND setting" in output
+    assert not list(production.glob("*.env"))
+
+
+def test_an_existing_compose_env_is_kept(tmp_path: Path) -> None:
+    (tmp_path / "compose.env").write_text("POSTGRES_PASSWORD=in-use\n")
+    code, output = set_up(tmp_path, "production", "--storage", "filesystem")
+    assert code == 1
+    assert "there is a compose.env already" in output
+    assert [path.name for path in tmp_path.glob("*.env")] == ["compose.env"]
+    code, output = set_up(tmp_path, "production")
+    assert code == 0, output
+    assert "Created compose.env" not in output
+    assert (tmp_path / "compose.env").read_text() == "POSTGRES_PASSWORD=in-use\n"
+
+
+def test_no_compose_env_without_an_example(tmp_path: Path) -> None:
+    result = CliRunner().invoke(
+        main, ["--hostname", "app.example", "--directory", str(tmp_path)]
+    )
+    assert result.exit_code == 0
+    assert not (tmp_path / "compose.env").exists()
+
+
+@pytest.mark.parametrize("folder", ["relative", "/", "/a b", "/a$b", "/a\nX=1", ""])
+def test_the_runner_folder_must_be_a_plain_path(tmp_path: Path, folder: str) -> None:
+    code, output = set_up(tmp_path, "production", "--runner-root", folder)
+    assert code == 1
+    assert "plain absolute path" in output
     assert not list(tmp_path.glob("*.env"))

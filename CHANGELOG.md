@@ -35,6 +35,10 @@ also hold the notes for alphas, betas and release candidates.
   `deploy/restore.sh`. They check the backup, and a restore refuses to run over
   existing data. Backups made with the earlier commands restore too.
   ([#753](https://github.com/piotrekno1/second-shift/pull/753))
+- Set up a Docker Compose server without filling in passwords by hand. The
+  command that creates the env files now writes `compose.env` too, and
+  `--storage filesystem` sets it up without an S3 bucket.
+  ([#755](https://github.com/piotrekno1/second-shift/pull/755))
 
 ### Fixed
 
