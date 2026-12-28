@@ -35,7 +35,6 @@ if [ $# -lt 1 ] || [ $# -gt 2 ]; then usage >&2 && exit 2; fi
 backup=$(absolute "${1%/}")
 secrets=$(absolute "${2:-/srv/secondshift-secrets/$(basename "$backup")}")
 
-RUNNER_FOLDER=
 settings=
 stage=checking
 finish() {
@@ -51,16 +50,16 @@ finish() {
     ;;
   restoring)
     {
-      echo "The restore stopped partway. Fix the cause above, clear what it restored, then run it again:"
-      echo "  docker compose -p secondshift --env-file $ENV_FILE -f compose.$SETUP.yaml down -v"
+      echo "The restore stopped partway. Fix the cause above, clear what it restored, then run it again. In $PWD:"
+      echo "  $(compose_command) down -v"
       [ -z "$RUNNER_FOLDER" ] || echo "  and empty $RUNNER_FOLDER"
     } >&2
     ;;
   starting)
     {
       echo "Your data is restored, but SecondShift didn't start. Keep the data: jobs may already be running."
-      echo "Fix the cause above, then run:"
-      echo "  docker compose -p secondshift --env-file $ENV_FILE -f compose.$SETUP.yaml up -d"
+      echo "Fix the cause above, then run, in $PWD:"
+      echo "  $(compose_command) up -d"
     } >&2
     ;;
   esac
@@ -69,6 +68,7 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT TERM
 
+pull_missing "$ARCHIVE_IMAGE" "$POSTGRES_IMAGE"
 take_lock
 
 # Check everything before changing anything.
@@ -87,7 +87,13 @@ fi
 umask 077
 settings=$(mktemp -d)
 tar -xzf "$secrets/config.tgz" -C "$settings"
+for role in $ROLES; do
+  [ -s "$settings/deploy/$SETUP/$role.env" ] || die "The backup has no $role.env."
+done
 ignore_shell_settings "$settings/$ENV_FILE"
+if [ "$SETUP" = production ]; then
+  RUNNER_FOLDER=$(runner_folder <"$settings/$ENV_FILE")
+fi
 check_storage "$settings"
 for volume in $ALL_VOLUMES; do
   if volume_exists "$volume"; then
@@ -96,12 +102,9 @@ for volume in $ALL_VOLUMES; do
 done
 
 if [ "$SETUP" = production ]; then
-  config=$(tar -xzOf "$secrets/config.tgz" "$ENV_FILE")
-  folder=$(echo "$config" | runner_folder)
-  mkdir -p "$folder"
-  files=$(ls -A "$folder")
-  [ -z "$files" ] || die "$folder isn't empty and may hold live data."
-  RUNNER_FOLDER=$folder
+  mkdir -p "$RUNNER_FOLDER"
+  files=$(ls -A "$RUNNER_FOLDER")
+  [ -z "$files" ] || die "$RUNNER_FOLDER isn't empty and may hold live data."
   runner_archive=$secrets/runner.tgz
   # Backups made before subscription support kept this archive with the data.
   [ -f "$runner_archive" ] || runner_archive=$backup/runner.tgz
@@ -110,7 +113,6 @@ else
 fi
 check_archive "$runner_archive"
 for volume in $DATA_VOLUMES; do check_archive "$backup/$volume.tgz"; done
-pull_missing "$ARCHIVE_IMAGE" "$POSTGRES_IMAGE"
 for database in secondshift secondshift_runner; do check_dump "$backup" "$database.dump"; done
 
 echo "The backup is complete. Restoring."

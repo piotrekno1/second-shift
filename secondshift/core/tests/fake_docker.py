@@ -76,6 +76,13 @@ def main() -> int:
         if (VOLUMES / name).exists():
             print(name)
         return 0
+    if args[0] == "create":
+        lock = ROOT / args[args.index("--name") + 1]
+        if lock.exists():
+            return 1
+        lock.touch()
+    if args[0] == "rm":
+        (ROOT / args[1]).unlink()
     if args[0] == "run":
         return run_container(args[1:])
     if args[0] == "compose":

@@ -11,7 +11,6 @@
 !secondshift/config/runner_images.env
 deploy/production/runner/
 deploy/hosted/runner/
-deploy/.backup-lock/
 .venv/
 .pytest_cache/
 .ruff_cache/

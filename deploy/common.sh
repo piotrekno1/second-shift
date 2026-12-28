@@ -5,6 +5,7 @@ SERVICES="caddy web gateway worker runner"
 ARCHIVE_IMAGE=alpine:3.22
 # The same as the postgres service in the Compose files.
 POSTGRES_IMAGE=postgres:18-bookworm
+ROLES="web gateway worker runner"
 
 die() {
   echo "$*" >&2
@@ -22,23 +23,33 @@ absolute() {
 use_setup() {
   SETUP=$1
   ENV_FILE=deploy/$SETUP/compose.env
+  RUNNER_FOLDER=
   DATA_VOLUMES="artifacts caddy_data caddy_config"
   ALL_VOLUMES="postgres_data $DATA_VOLUMES"
   if [ "$SETUP" = hosted ]; then ALL_VOLUMES="$ALL_VOLUMES runner_data"; fi
 }
 
 # One backup or restore at a time. A second one would start or stop services
-# under the first.
-LOCK=deploy/.backup-lock
+# under the first. The lock is a container that never runs, because its name is
+# unique in Docker, whichever checkout the script runs from.
+LOCK=secondshift-backup-lock
 locked=no
 take_lock() {
-  mkdir "$LOCK" 2>/dev/null ||
-    die "Another backup or restore is running. If none is, remove $PWD/$LOCK."
+  docker create --name "$LOCK" "$ARCHIVE_IMAGE" true >/dev/null ||
+    die "Another backup or restore may be running. If none is, run: docker rm $LOCK"
   locked=yes
 }
 
 release_lock() {
-  if [ "$locked" = yes ]; then rmdir "$LOCK"; fi
+  if [ "$locked" = yes ]; then docker rm "$LOCK" >/dev/null; fi
+}
+
+# The command to give people, with their own Compose file in it.
+compose_command() {
+  printf "docker compose -p secondshift --env-file %s -f compose.%s.yaml" "$ENV_FILE" "$SETUP"
+  if [ -n "$EXTRA_FILE" ]; then
+    printf " -f '%s'" "$(printf %s "$EXTRA_FILE" | sed "s/'/'\\\\''/g")"
+  fi
 }
 
 volume_exists() {
@@ -46,14 +57,19 @@ volume_exists() {
   [ -n "$found" ]
 }
 
-# Where Compose keeps our volumes, with the settings in folder $1.
+# Where Compose keeps our data, with the settings in folder $1: every mount of
+# our volumes and the runner folder, and the volumes' full definitions.
 storage_of() {
   folder=$1
   shift
   rendered=$(docker compose -p secondshift --project-directory "$folder" \
     --env-file "$folder/$ENV_FILE" -f "compose.$SETUP.yaml" "$@" config) || exit 1
-  names=$(echo "$ALL_VOLUMES" | tr ' ' '|')
-  echo "$rendered" | grep -E "^ +(source: ($names)|name: secondshift_($names))\$" | sort
+  sources=$(echo "$ALL_VOLUMES${RUNNER_FOLDER:+ $RUNNER_FOLDER}" | tr ' ' '|')
+  echo "$rendered" | grep -E -A 1 "^ +source: ($sources)\$" || true
+  echo "$rendered" | awk -v names=" $ALL_VOLUMES " '
+    /^[^ ]/ { volumes = ($0 == "volumes:") }
+    volumes && /^  [^ ]/ { name = $1; sub(/:$/, "", name); ours = index(names, " " name " ") }
+    volumes && ours'
 }
 
 # The scripts read and write the volumes by name, so a Compose file on top must

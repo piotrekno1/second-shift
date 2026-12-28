@@ -53,6 +53,9 @@ elif [ -f deploy/hosted/compose.env ]; then
 else
   die "No compose.env in deploy/production or deploy/hosted."
 fi
+for role in $ROLES; do
+  [ -s "deploy/$SETUP/$role.env" ] || die "deploy/$SETUP/$role.env is missing or empty."
+done
 ignore_shell_settings "$ENV_FILE"
 
 backup=
@@ -67,7 +70,7 @@ finish() {
     echo "Starting SecondShift again."
     # Starts the same containers. `up` could apply an edited compose.env.
     # shellcheck disable=SC2086
-    dc start $running || { echo "SecondShift didn't start. Run docker compose up -d." >&2 && code=1; }
+    dc start $running || { echo "SecondShift didn't start. In $PWD, run: $(compose_command) up -d" >&2 && code=1; }
   fi
   release_lock
   exit "$code"
@@ -75,6 +78,7 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT TERM
 
+pull_missing "$ARCHIVE_IMAGE" "$POSTGRES_IMAGE"
 take_lock
 check_storage "$PWD"
 for volume in $ALL_VOLUMES; do
@@ -86,7 +90,6 @@ for service in $SERVICES; do
   if echo "$up" | grep -x "$service" >/dev/null; then running="$running $service"; fi
 done
 echo "$up" | grep -x postgres >/dev/null || die "PostgreSQL isn't running, so it can't be backed up."
-pull_missing "$ARCHIVE_IMAGE" "$POSTGRES_IMAGE"
 
 umask 077
 stamp=$(date +%Y%m%d-%H%M%S)
@@ -105,7 +108,8 @@ echo "Backing up."
 for database in secondshift secondshift_runner; do
   dc exec -T postgres pg_dump -U postgres -Fc "$database" >"$backup/$database.dump"
 done
-tar -czf "$secrets/config.tgz" "deploy/$SETUP"
+# -h saves the contents of symlinked files, not the links.
+tar -chzf "$secrets/config.tgz" "deploy/$SETUP"
 if [ "$SETUP" = production ]; then
   tar -czf "$secrets/runner.tgz" -C "$RUNNER_FOLDER" --exclude=./sessions .
 else
@@ -130,5 +134,5 @@ if [ "${storage:-s3}" = s3 ]; then
   echo "Your S3 bucket isn't in this backup. Copy it yourself, or rely on its versioning."
 fi
 if [ "$start" = no ]; then
-  echo "SecondShift is stopped. Start it with docker compose up -d."
+  echo "SecondShift is stopped. To start it, in $PWD, run: $(compose_command) up -d"
 fi

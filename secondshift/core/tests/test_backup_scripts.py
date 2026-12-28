@@ -15,7 +15,12 @@ ROOT = Path(__file__).resolve().parents[3]
 SERVICES = "caddy web gateway worker runner"
 SETUPS = ["production", "hosted"]
 # The lines of `docker compose config` that say where a volume is.
-STORAGE = "        source: artifacts\n    name: secondshift_artifacts"
+STORAGE = """\
+        source: artifacts
+        target: /artifacts
+volumes:
+  artifacts:
+    name: secondshift_artifacts"""
 
 
 @dataclass
@@ -96,7 +101,8 @@ class Server:
     def lose(self) -> None:
         shutil.rmtree(self.root / "docker" / "volumes")
         shutil.rmtree(self.runner_folder, ignore_errors=True)
-        self.env_file.unlink()
+        for path in self.env_file.parent.glob("*.env"):
+            path.unlink()
 
 
 def make_server(root: Path, setup: str) -> Server:
@@ -108,6 +114,8 @@ def make_server(root: Path, setup: str) -> Server:
     if setup == "production":
         lines.append(f"RUNNER_ROOT={server.runner_folder}")
     server.env_file.write_text("\n".join(lines) + "\n")
+    for role in ("web", "gateway", "worker", "runner"):
+        (server.env_file.parent / f"{role}.env").write_text(f"KEY={role}\n")
     for name in ("postgres_data", "artifacts", "caddy_data", "caddy_config"):
         server.volume(name).mkdir(parents=True)
         (server.volume(name) / "file").write_text(name)
@@ -201,8 +209,9 @@ def test_a_damaged_dump_fails_the_backup(server: Server) -> None:
 @pytest.mark.parametrize(
     "change",
     [
-        "        source: artifacts\n    name: my_artifacts",
-        "        source: mine\n    name: secondshift_artifacts",
+        STORAGE.replace("secondshift_artifacts", "my_artifacts"),
+        STORAGE.replace("source: artifacts", "source: mine"),
+        STORAGE + "\n    driver_opts:\n      device: /live",
     ],
 )
 def test_a_compose_file_that_moves_the_data_is_refused(
@@ -230,7 +239,7 @@ def test_a_compose_file_that_moves_the_data_is_refused(
 
 def test_a_compose_file_that_keeps_the_data_is_fine(server: Server) -> None:
     result = server.back_up(
-        "-f", "extra.yaml", FAKE_DOCKER_EXTRA=f"{STORAGE}\n        source: other"
+        "-f", "extra.yaml", FAKE_DOCKER_EXTRA=f"{STORAGE}\n  other:\n    name: other"
     )
     assert result.returncode == 0, result.stderr
 
@@ -245,23 +254,23 @@ def test_a_missing_volume_stops_the_backup(server: Server) -> None:
 
 
 def test_only_one_backup_or_restore_runs_at_a_time(backed_up: Server) -> None:
-    lock = backed_up.checkout / "deploy" / ".backup-lock"
+    lock = backed_up.root / "docker" / "secondshift-backup-lock"
     assert not lock.exists()
-    lock.mkdir()
+    lock.touch()
     for result in (
         backed_up.run("backup.sh", "--to", "x", "--secrets-to", "y"),
         backed_up.restore(),
     ):
         assert result.returncode != 0
-        assert "Another backup or restore is running" in result.stderr
+        assert "Another backup or restore may be running" in result.stderr
         # The other run still holds it.
         assert lock.exists()
-        assert backed_up.calls() == []
+        assert not any(call.startswith("compose") for call in backed_up.calls())
 
 
 def test_a_failure_releases_the_lock(server: Server) -> None:
     assert server.back_up(FAKE_DOCKER_FAIL="pg_dump").returncode != 0
-    assert not (server.checkout / "deploy" / ".backup-lock").exists()
+    assert not (server.root / "docker" / "secondshift-backup-lock").exists()
 
 
 def test_a_backup_needs_postgres(server: Server) -> None:
@@ -420,11 +429,38 @@ def test_an_older_backup_with_the_runner_in_the_data_restores(
     assert (production.runner_folder / "agent-auth" / "file").exists()
 
 
-def test_the_config_archive_has_every_private_file(production: Server) -> None:
-    (production.env_file.parent / "web.env").write_text("KEY=1\n")
-    assert production.back_up().returncode == 0
-    with tarfile.open(production.secrets / "config.tgz") as archive:
-        assert "deploy/production/web.env" in archive.getnames()
+def test_a_symlinked_private_file_is_saved_with_its_contents(server: Server) -> None:
+    web = server.env_file.parent / "web.env"
+    target = server.root / "web.env"
+    web.rename(target)
+    web.symlink_to(target)
+    assert server.back_up().returncode == 0
+    with tarfile.open(server.secrets / "config.tgz") as archive:
+        saved = archive.extractfile(f"deploy/{server.setup}/web.env")
+        assert saved is not None
+        assert saved.read() == b"KEY=web\n"
+
+
+@pytest.mark.parametrize("role", ["web", "gateway", "worker", "runner"])
+def test_a_backup_needs_every_private_file(server: Server, role: str) -> None:
+    (server.env_file.parent / f"{role}.env").unlink()
+    result = server.back_up()
+    assert result.returncode != 0
+    assert f"{role}.env is missing" in result.stderr
+    assert server.calls() == []
+
+
+def test_recovery_commands_keep_the_persons_compose_file(lost: Server) -> None:
+    result = lost.run(
+        "restore.sh",
+        "-f",
+        "my file.yaml",
+        str(lost.data),
+        str(lost.secrets),
+        FAKE_DOCKER_FAIL="--exit-on-error",
+    )
+    assert result.returncode != 0
+    assert f"-f '{lost.root / 'my file.yaml'}' down -v" in result.stderr
 
 
 @pytest.mark.parametrize("setup", SETUPS)
