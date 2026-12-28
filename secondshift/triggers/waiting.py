@@ -5,6 +5,8 @@ import logging
 from django.db import transaction
 
 from secondshift.jobs.dao import lock_job
+from secondshift.runs.constants import RunStart
+from secondshift.runs.dao import run_for_review
 from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration.dispatch import hand_off
@@ -14,6 +16,7 @@ from secondshift.triggers.dao import lock_waiting_request, requests_for_free_job
 from secondshift.triggers.models import TriggerEvent
 from secondshift.triggers.services import (
     HourlyLimitReached,
+    RepeatedEvent,
     check_hourly_limit,
     refused_reason,
     run_source,
@@ -41,6 +44,15 @@ def admit_waiting_request(waiting: TriggerEvent) -> Run | None:
     if problem := trigger_problem(trigger):
         settle(event, TriggerEvent.Outcome.REFUSED, problem)
         return None
+
+    def admit() -> None:
+        # Someone may have reviewed the commit with Run now while it waited.
+        if run_source(trigger) == RunStart.GITHUB_PULL_REQUEST and (
+            earlier := run_for_review(trigger.job, event.repeat_key)
+        ):
+            raise RepeatedEvent(earlier)
+        check_hourly_limit(trigger)
+
     try:
         run = admit_run(
             trigger.job,
@@ -51,9 +63,12 @@ def admit_waiting_request(waiting: TriggerEvent) -> Run | None:
                 subject=event.subject,
                 occurred_at=event.occurred_at,
             ),
-            admit=lambda: check_hourly_limit(trigger),
+            admit=admit,
         )
     except (RunInProgress, HourlyLimitReached):
+        return None
+    except RepeatedEvent as error:
+        settle(event, TriggerEvent.Outcome.IGNORED, str(error))
         return None
     except RunRefused as error:
         settle(event, TriggerEvent.Outcome.REFUSED, refused_reason(error))

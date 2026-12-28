@@ -27,6 +27,12 @@ also hold the notes for alphas, betas and release candidates.
   and `true` works as before.
   ([#744](https://github.com/piotrekno1/second-shift/pull/744))
 
+### Fixed
+
+- A commit you review with **Run now** and post is no longer reviewed again when
+  SecondShift notices the push.
+  ([#746](https://github.com/piotrekno1/second-shift/pull/746))
+
 ## 0.3.0
 
 ### New

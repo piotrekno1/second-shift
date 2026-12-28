@@ -16,11 +16,13 @@ from secondshift.connections.models import Connection
 from secondshift.connections.tests.factories import connect_model
 from secondshift.github import rest
 from secondshift.github.tests.factories import configure_app
+from secondshift.github.webhooks import GitHubPullRequest
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import Job
 from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.tests.factories import make_repository
 from secondshift.runs.models import Run
+from secondshift.runs.services import start_manual_run
 from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.triggers.polling import ALREADY_OPEN, find_pull_requests
 from secondshift.triggers.waiting import start_waiting_requests
@@ -364,3 +366,92 @@ def test_a_commit_found_at_the_hourly_cap_is_reviewed_later(
     Run.objects.update(created_at=timezone.now() - timedelta(hours=2))
     assert start_waiting_requests() == 1
     assert reviewed() == [key(1, "1"), key(2, "2")]
+
+
+@pytest.mark.parametrize(
+    ("posts", "comment", "again"),
+    [(True, True, False), (True, False, True), (False, False, False)],
+)
+def test_a_review_someone_asked_for_counts_unless_it_was_not_posted(
+    watched: Job,
+    github: FakeGitHub,
+    monkeypatch: pytest.MonkeyPatch,
+    posts: bool,
+    comment: bool,
+    again: bool,
+) -> None:
+    Job.objects.filter(pk=watched.pk).update(comment_on_pull_request=posts)
+    watched.refresh_from_db()
+    opened = GitHubPullRequest.model_validate(github.open(7, "b"))
+    monkeypatch.setattr(
+        "secondshift.runs.services.read_pull_request", lambda *args: opened
+    )
+    start_manual_run(watched, pull_request=7, comment=comment)
+    finish_all()
+
+    assert find_pull_requests() == int(again)
+
+    github.open(7, "c")
+    finish_all()
+    assert find_pull_requests() == 1
+
+
+def test_a_failed_review_someone_asked_for_does_not_count(
+    watched: Job, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = GitHubPullRequest.model_validate(github.open(7, "b"))
+    monkeypatch.setattr(
+        "secondshift.runs.services.read_pull_request", lambda *args: opened
+    )
+    run = start_manual_run(watched, pull_request=7)
+    Run.objects.filter(pk=run.pk).update(status=Run.Status.FAILED)
+
+    assert find_pull_requests() == 1
+
+
+@pytest.mark.parametrize("comment", [True, False])
+def test_a_push_noticed_during_a_review_someone_asked_for(
+    watched: Job, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch, comment: bool
+) -> None:
+    Job.objects.filter(pk=watched.pk).update(comment_on_pull_request=True)
+    watched.refresh_from_db()
+    opened = GitHubPullRequest.model_validate(github.open(7, "b"))
+    monkeypatch.setattr(
+        "secondshift.runs.services.read_pull_request", lambda *args: opened
+    )
+    run = start_manual_run(watched, pull_request=7, comment=comment)
+
+    find_pull_requests()
+
+    run.refresh_from_db()
+    if comment:
+        assert run.status in Run.ACTIVE_STATUSES
+        assert not TriggerEvent.objects.filter(
+            outcome=TriggerEvent.Outcome.WAITING
+        ).exists()
+    finish_all()
+    assert start_waiting_requests() == int(not comment)
+
+
+def test_a_waiting_review_is_dropped_once_someone_reviewed_its_commit(
+    watched: Job, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = GitHubPullRequest.model_validate(github.open(7, "b"))
+    monkeypatch.setattr(
+        "secondshift.runs.services.read_pull_request", lambda *args: opened
+    )
+    JobTrigger.objects.update(max_runs_per_hour=1)
+    github.open(8, "c")
+    assert find_pull_requests() == 1
+    finish_all()
+    waiting = TriggerEvent.objects.get(outcome=TriggerEvent.Outcome.WAITING)
+    assert waiting.repeat_key == key(8, "c")
+    opened = GitHubPullRequest.model_validate(github.pulls[8])
+    start_manual_run(watched, pull_request=8)
+    finish_all()
+    Run.objects.update(created_at=timezone.now() - timedelta(hours=2))
+
+    assert start_waiting_requests() == 0
+
+    waiting.refresh_from_db()
+    assert waiting.outcome == TriggerEvent.Outcome.IGNORED

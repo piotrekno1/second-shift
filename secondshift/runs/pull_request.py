@@ -70,6 +70,8 @@ def review_request(number: int, pull_request: GitHubPullRequest) -> RunRequest:
     )
     return RunRequest(
         payload.model_dump_json().encode(),
+        # One commit of a pull request, however many times it is reported.
+        repeat_key=f"pull/{number}@{pull_request.head_sha}",
         subject=f"pull/{number}",
         occurred_at=pull_request.updated_at,
     )

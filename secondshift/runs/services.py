@@ -263,7 +263,11 @@ def requested_review(job: Job, number: int, comment: bool) -> RunRequest:
             f"Pull request #{number} targets {pull_request.branch}. "
             f"This job reviews pull requests into {repository.default_branch}."
         )
-    return replace(review_request(number, pull_request), comment=comment)
+    request = replace(review_request(number, pull_request), comment=comment)
+    if job.comment_on_pull_request and not comment:
+        # The pull request still needs a posted review of this commit.
+        return replace(request, repeat_key=None)
+    return request
 
 
 def start_manual_run(
