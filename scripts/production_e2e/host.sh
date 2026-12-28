@@ -108,6 +108,19 @@ run_doc() {
 
 hex() { head -c32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 
+# Images up to 0.3.1rc1 don't write compose.env. Do it for them.
+fill_old_compose_env() {
+  if [ -f "$1/compose.env" ]; then
+    echo "The image wrote $1/compose.env"
+    return
+  fi
+  cp "$1/compose.env.example" "$1/compose.env"
+  sed -i "s#^\(RUNNER_\)\{0,1\}DOMAIN=.*#\1DOMAIN=$2#" "$1/compose.env"
+  for name in $(sed -n 's/^\([A-Z_]*_PASSWORD\)=.*/\1/p' "$1/compose.env"); do
+    sed -i "s#^$name=.*#$name=$(hex)#" "$1/compose.env"
+  done
+}
+
 case "$1" in
 setup)
   SECONDSHIFT_IMAGE=$2
@@ -117,12 +130,11 @@ setup)
 
   step "Configuration, as in the deployment guide"
   umask 077
-  cp deploy/production/compose.env.example deploy/production/compose.env
+  docker run --rm --user 0:0 -v "$PWD/deploy/production:$PWD/deploy/production" \
+    -w "$PWD/deploy/production" "$SECONDSHIFT_IMAGE" \
+    python -m secondshift.config.container_env --hostname secondshift.e2e.test
+  fill_old_compose_env deploy/production secondshift.e2e.test
   sed -i "s#^SECONDSHIFT_IMAGE=.*#SECONDSHIFT_IMAGE=$SECONDSHIFT_IMAGE#
-s#^DOMAIN=.*#DOMAIN=secondshift.e2e.test#
-s#^POSTGRES_PASSWORD=.*#POSTGRES_PASSWORD=$(hex)#
-s#^APP_DATABASE_PASSWORD=.*#APP_DATABASE_PASSWORD=$(hex)#
-s#^RUNNER_DATABASE_PASSWORD=.*#RUNNER_DATABASE_PASSWORD=$(hex)#
 s#^ARTIFACT_ACCESS_KEY_ID=.*#ARTIFACT_ACCESS_KEY_ID=e2eaccess#
 s#^ARTIFACT_SECRET_ACCESS_KEY=.*#ARTIFACT_SECRET_ACCESS_KEY=$(hex)#
 s#^ARTIFACT_ENDPOINT_URL=.*#ARTIFACT_ENDPOINT_URL=http://rustfs:9000#
@@ -134,9 +146,6 @@ s#^ARTIFACT_ADDRESSING_STYLE=.*#ARTIFACT_ADDRESSING_STYLE=path#" \
   sed -i "s#^ARTIFACT_READ_ACCESS_KEY_ID=.*#ARTIFACT_READ_ACCESS_KEY_ID=$ARTIFACT_ACCESS_KEY_ID#
 s#^ARTIFACT_READ_SECRET_ACCESS_KEY=.*#ARTIFACT_READ_SECRET_ACCESS_KEY=$ARTIFACT_SECRET_ACCESS_KEY#" \
     deploy/production/compose.env
-  docker run --rm --user 0:0 -v "$PWD/deploy/production:$PWD/deploy/production" \
-    -w "$PWD/deploy/production" "$SECONDSHIFT_IMAGE" \
-    python -m secondshift.config.container_env --hostname secondshift.e2e.test
   for role in web worker; do
     {
       echo "SECONDSHIFT_GITHUB_APP_ID=424242"
@@ -312,13 +321,12 @@ runner-host)
   }
   step "Configuration for a runner on another host, as in the deployment guide"
   umask 077
-  cp deploy/runner/compose.env.example deploy/runner/compose.env
-  sed -i "s#^SECONDSHIFT_IMAGE=.*#SECONDSHIFT_IMAGE=$SECONDSHIFT_IMAGE#
-s#^RUNNER_DOMAIN=.*#RUNNER_DOMAIN=runner-b.e2e.test#
-s#^RUNNER_DATABASE_PASSWORD=.*#RUNNER_DATABASE_PASSWORD=$(hex)#" deploy/runner/compose.env
   docker run --rm --user 0:0 -v "$PWD/deploy/runner:$PWD/deploy/runner" \
     -w "$PWD/deploy/runner" "$SECONDSHIFT_IMAGE" \
     python -m secondshift.config.container_env --runner --hostname runner-b.e2e.test
+  fill_old_compose_env deploy/runner runner-b.e2e.test
+  sed -i "s#^SECONDSHIFT_IMAGE=.*#SECONDSHIFT_IMAGE=$SECONDSHIFT_IMAGE#" \
+    deploy/runner/compose.env
   # shellcheck disable=SC1091
   . deploy/runner/compose.env
   mkdir -p "$RUNNER_ROOT"

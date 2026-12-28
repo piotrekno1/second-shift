@@ -15,6 +15,8 @@ uv run python -m secondshift.config.container_env \
 
 This creates four files in `$HOME/secondshift-server`, with production mode,
 service names and keys already set. It refuses to overwrite existing files.
+In a `deploy/` folder of the checkout, it also writes the `compose.env` for
+[Docker Compose](production-deployment.md#prepare).
 
 For local development setup and optional RustFS storage, see
 [Contributing](../CONTRIBUTING.md#development).

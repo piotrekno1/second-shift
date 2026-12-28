@@ -177,23 +177,23 @@ proxy and Caddy, which serves the runner over HTTPS. The control plane is its
 only client. Its agents can't reach the control plane's gateway, so they send their
 tool calls to their runner, and the worker collects and answers them.
 
-On the runner host, with a checkout of the same release, copy the template and
-set `RUNNER_DOMAIN` to the runner's hostname, `RUNNER_DATABASE_PASSWORD`
-and `RUNNER_ROOT`. Its DNS must point at the host, and ports 80 and 443 must be
-open for Caddy's certificate. Then generate its `runner.env`:
+The runner's DNS must point at its host, and ports 80 and 443 must be open for
+Caddy's certificate. On that host, with a checkout of the same release, generate
+its `compose.env` and `runner.env` with its own hostname:
 
 ```bash
-cp deploy/runner/compose.env.example deploy/runner/compose.env
 rc() { docker compose --env-file deploy/runner/compose.env -f compose.runner.yaml "$@"; }
-image=$(sed -n 's/^SECONDSHIFT_IMAGE=//p' deploy/runner/compose.env)
+image=$(sed -n 's/^SECONDSHIFT_IMAGE=//p' deploy/runner/compose.env.example)
 docker run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD/deploy/runner:$PWD/deploy/runner" \
   -w "$PWD/deploy/runner" "$image" \
   python -m secondshift.config.container_env --runner --hostname runner-b.example.com
+mkdir -p /srv/secondshift/runner
 ```
 
 `runner.env` starts with the default sandbox images. Give it the same ones as
-the control plane host's `runner.env`. Create `RUNNER_ROOT` and start it:
+the control plane host's `runner.env`. For another data folder, add
+`--runner-root` with its path and create that one. Start the runner:
 
 ```bash
 rc up -d --wait

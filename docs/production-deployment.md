@@ -26,61 +26,61 @@ checkout of the version you intend to deploy:
 
 ```bash
 docker run --rm --runtime=runsc hello-world
-umask 077
-cp deploy/production/compose.env.example deploy/production/compose.env
-```
-
-Edit `deploy/production/compose.env`: set your hostname, three independent
-passwords from `openssl rand -hex 32`, an absolute runner directory, and the
-bucket's region, endpoint and credentials. Use hex database passwords so they
-are also valid in the connection URLs. Keep values containing `$` in single
-quotes in this env file to prevent Compose interpolation.
-
-Create the private bucket separately. Its credential needs `s3:ListBucket` on
-the bucket and `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on its objects.
-Keep public access disabled. For an S3-compatible provider, use its HTTPS
-endpoint and set `ARTIFACT_ADDRESSING_STYLE=path` if required. Web and worker
-receive the read/write credential. The gateway reads webhook
-payloads for subscription agents. Set both `ARTIFACT_READ_ACCESS_KEY_ID` and
-`ARTIFACT_READ_SECRET_ACCESS_KEY` to a separate credential with only
-`s3:GetObject` on the same objects.
-
-For local storage, set `ARTIFACT_STORAGE=filesystem`; the S3 settings can be
-left empty. Compose mounts the persistent `artifacts` volume on web and worker
-and mounts it read-only on the gateway. Neither the runner nor agent containers
-receive this volume or S3 credentials. Use one storage backend consistently;
-changing it does not move existing artifacts.
-
-Define a shortcut for the remaining commands, then pull the image and generate the
-application keys. Replace the example hostname with the same one in the env file:
-
-```bash
 dc() { docker compose -p secondshift --env-file deploy/production/compose.env -f compose.production.yaml "$@"; }
-image=$(sed -n 's/^SECONDSHIFT_IMAGE=//p' deploy/production/compose.env)
-docker pull "$image"
+image=$(sed -n 's/^SECONDSHIFT_IMAGE=//p' deploy/production/compose.env.example)
 docker run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD/deploy/production:$PWD/deploy/production" \
   -w "$PWD/deploy/production" "$image" \
   python -m secondshift.config.container_env --hostname secondshift.example.com
+mkdir -p /srv/secondshift/runner
 ```
 
-The published image supports Linux amd64 and arm64. All application services use
-the same image. `SECONDSHIFT_IMAGE` in `compose.env` pins the release, and the
-commands above read it from there. Compose refuses to start without it. gVisor
-must still be installed on the Docker host.
+Use your own hostname. The first line checks gVisor, and `dc` is a shortcut for
+the remaining commands. The generator writes private files to
+`deploy/production`:
 
-The generator creates private `web.env`, `gateway.env`, `worker.env` and
-`runner.env` files. Keep their keys and service settings. Compose overrides their
-SQLite defaults with PostgreSQL URLs and configures shared artifact storage.
-Create the
-`RUNNER_ROOT` directory you chose (`mkdir -p /srv/secondshift/runner` for the
-example). The same absolute directory is mounted inside the runner because the
-host Docker daemon mounts its sandbox workspaces.
+- `compose.env` has your hostname, new database passwords and the release to
+  run, in `SECONDSHIFT_IMAGE`. The image supports Linux amd64 and arm64.
+- `web.env`, `gateway.env`, `worker.env` and `runner.env` have each service's
+  keys and settings. Compose replaces their SQLite defaults with PostgreSQL.
+
+Generate them only once, and keep them for upgrades. The generator never
+replaces a file.
+
+The runner keeps its data in `/srv/secondshift/runner`. For another folder, add
+`--runner-root` with its absolute path and create that one. The runner sees it
+at the same path, because the host's Docker daemon mounts its sandbox
+workspaces.
+
+### Storage
+
+Reports go to S3, or to a volume on this server.
+
+**On this server.** Add `--storage filesystem` to the generator, or set
+`ARTIFACT_STORAGE=filesystem` in `compose.env`. The S3 settings are then
+ignored. Web and worker mount the `artifacts` volume, and the gateway mounts it
+read-only.
+
+**In S3.** Create a private bucket and set the `ARTIFACT_` lines in
+`compose.env`:
+
+- One credential with `s3:ListBucket` on the bucket and `s3:GetObject`,
+  `s3:PutObject` and `s3:DeleteObject` on its objects, for web and worker.
+- Another with only `s3:GetObject`, in `ARTIFACT_READ_ACCESS_KEY_ID` and
+  `ARTIFACT_READ_SECRET_ACCESS_KEY`. The gateway uses it to read webhook
+  payloads for subscription agents.
+- For an S3-compatible provider, its HTTPS endpoint, and
+  `ARTIFACT_ADDRESSING_STYLE=path` if it needs that.
+
+Put values that contain `$` in single quotes. Use one kind of storage and keep
+it, because changing it doesn't move existing reports. The runner and the agent
+containers get neither the volume nor the S3 credentials.
+
+### Optional settings
 
 Optionally configure [email](environment-variables.md#email) and
 [GitHub sign-in](environment-variables.md#github-sign-in) in `web.env`. Without email, password
-reset messages cannot be sent. Generate these files only once, and retain them
-for upgrades.
+reset messages cannot be sent.
 
 ## Optional subscription agents
 

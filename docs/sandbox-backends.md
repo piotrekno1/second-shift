@@ -44,11 +44,11 @@ image's own user.
 Follow [Deploy with Docker Compose](production-deployment.md) with these
 changes:
 
-- Use `deploy/hosted` instead of `deploy/production`, and skip `RUNNER_ROOT`,
-  the agent network and setup proxy settings. The example `compose.env` there
-  has none of them.
-- Set `SANDBOX_BACKEND` in `compose.env` to `namespace` or `e2b`. Compose
-  refuses to start without it, and it overrides the backend in `runner.env`.
+- Use `deploy/hosted` instead of `deploy/production`, and skip gVisor, the runner
+  folder, the agent network and setup proxy settings.
+- Add `--sandbox-backend namespace` or `--sandbox-backend e2b` to the generator.
+  It sets `SANDBOX_BACKEND` in `compose.env`, which overrides the backend in
+  `runner.env`.
 - Use this shortcut:
 
   ```bash
