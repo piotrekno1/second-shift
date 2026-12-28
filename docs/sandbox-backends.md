@@ -115,9 +115,9 @@ backup=/srv/secondshift-backups/20261027-082400   # the backup to restore
 secrets=/srv/secondshift-secrets/20261027-082400  # its secrets
 (
   set -e  # stop at the first error
-  volumes=$(docker volume ls --format '{{.Name}}')
   for volume in postgres_data runner_data artifacts caddy_data caddy_config; do
-    if echo "$volumes" | grep -qx "secondshift_$volume"; then
+    found=$(docker volume ls -q --filter "name=^secondshift_$volume\$")
+    if [ -n "$found" ]; then
       echo "secondshift_$volume already exists. Nothing was restored." >&2
       exit 1
     fi

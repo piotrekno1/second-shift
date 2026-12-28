@@ -373,9 +373,9 @@ backup=/srv/secondshift-backups/20261027-082400   # the backup to restore
 secrets=/srv/secondshift-secrets/20261027-082400  # its config.tgz
 (
   set -e  # stop at the first error
-  volumes=$(docker volume ls --format '{{.Name}}')
   for volume in postgres_data artifacts caddy_data caddy_config; do
-    if echo "$volumes" | grep -qx "secondshift_$volume"; then
+    found=$(docker volume ls -q --filter "name=^secondshift_$volume\$")
+    if [ -n "$found" ]; then
       echo "secondshift_$volume already exists. Nothing was restored." >&2
       exit 1
     fi
@@ -391,7 +391,7 @@ secrets=/srv/secondshift-secrets/20261027-082400  # its config.tgz
     echo "$RUNNER_ROOT is not empty. Nothing was restored." >&2
     exit 1
   fi
-  echo "Checks passed. Restoring."
+  echo "Checks passed. Restoring. Runner folder: $RUNNER_ROOT"
   tar -xzf "$secrets/config.tgz"
   runner_archive="$secrets/runner.tgz"
   # Backups made before subscription support kept this archive with the data.
@@ -419,9 +419,10 @@ printed `Checks passed. Restoring.`:
 
 - **It didn't.** Nothing was changed. Don't delete anything to get past the
   check, because the volumes and `RUNNER_ROOT` may hold live data.
-- **It did.** The volumes and `RUNNER_ROOT` were empty before, so they hold only
-  the partial restore. Fix the cause, run `dc down -v`, empty `RUNNER_ROOT` and
-  start again.
+- **It did.** The volumes and the runner folder were empty before, so they hold
+  only the partial restore. Fix the cause, run `dc down -v`, empty the folder
+  named on that line and start again. Don't rely on `$RUNNER_ROOT` in your
+  shell, which may still name another folder.
 
 Sign in and open an earlier run's report to confirm the restore. Update to a
 newer release only after it works.
