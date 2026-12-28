@@ -7,6 +7,11 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+### Fixed
+
+- A commit you review with **Run now** and post is no longer reviewed again when
+  SecondShift notices the push.
+
 ## 0.3.0
 
 ### New
