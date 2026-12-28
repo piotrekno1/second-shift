@@ -75,6 +75,14 @@ def payload_path(run: Run) -> str:
     return f"{run_artifact_prefix(run)}/payload.txt"
 
 
+def conversation_path(run: Run) -> str:
+    return f"{run_artifact_prefix(run)}/conversation.json"
+
+
+def diff_lines_path(run: Run) -> str:
+    return f"{run_artifact_prefix(run)}/diff-lines.json"
+
+
 class CollectionError(ValueError):
     pass
 
@@ -171,6 +179,27 @@ def store_run_payload(run: Run, body: bytes) -> Payload:
         kept_bytes=len(kept),
         truncated=len(kept) < len(body),
     )
+
+
+def store_conversation(run: Run, content: bytes) -> str:
+    """Keep what people wrote on the pull request. Returns the stored path."""
+    storage = artifact_storage()
+    path = conversation_path(run)
+    storage.delete(path)
+    return storage.save(path, ContentFile(content))
+
+
+def store_diff_lines(run: Run, content: bytes) -> str:
+    """Keep which lines a comment may be on. Returns the stored path."""
+    storage = artifact_storage()
+    path = diff_lines_path(run)
+    storage.delete(path)
+    return storage.save(path, ContentFile(content))
+
+
+def read_stored(path: str) -> bytes:
+    with artifact_storage().open(path, "rb") as stream:
+        return stream.read()
 
 
 def run_payload(run: Run) -> Payload | None:

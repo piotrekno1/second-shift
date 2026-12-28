@@ -42,7 +42,13 @@ from secondshift.runs.execution.issues import (
 )
 from secondshift.runs.execution.payload import payload_note, payload_tool
 from secondshift.runs.execution.result import AgentResult
-from secondshift.runs.execution.review import REVIEW_NOTE, review_tool, submits_review
+from secondshift.runs.execution.review import (
+    comments_on_lines,
+    line_review_tool,
+    review_note,
+    review_tool,
+    submits_review,
+)
 from secondshift.runs.execution.subagents import subagent_tool, subagents_note
 from secondshift.runs.execution.workspace_tools import (
     WorkspaceToolDeps,
@@ -52,7 +58,7 @@ from secondshift.runs.execution.workspace_tools import (
 from secondshift.runs.history import previous_reports
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration import durable
-from secondshift.runs.pull_request import pull_request_note
+from secondshift.runs.pull_request import conversation_note, pull_request_note
 from secondshift.runs.reporting.failures import root_error
 from secondshift.runs.runners import runner_client_for
 from secondshift.workspaces.limits import RunLimit
@@ -86,6 +92,7 @@ WORKSPACE_AGENT = build_agent(
         search_tool(),
         hand_back_tool(),
         review_tool(),
+        line_review_tool(),
         subagent_tool(),
         access_tool(),
     ),
@@ -199,6 +206,8 @@ def run_prompt(run: Run) -> str:
         prompt = f"{prompt}\n\nInput from the person submitting this task:\n{submission_input}"
     if pull_request := run.inputs.pull_request:
         prompt = f"{prompt}\n\n{pull_request_note(pull_request)}"
+        if conversation := run.inputs.conversation:
+            prompt = f"{prompt}\n\n{conversation_note(conversation)}"
     elif payload := run_payload(run):
         prompt = f"{prompt}\n\n{payload_note(payload)}"
     plan = run.plan
@@ -210,7 +219,7 @@ def run_prompt(run: Run) -> str:
         PULL_REQUEST_NOTE if plan.pull_request else "",
         issues_note(issues) if issues else "",
         approved_issues_note(plan),
-        REVIEW_NOTE if submits_review(run) else "",
+        review_note(run),
         WRITE_NOTE if "workspace.write_file" in plan.agent.tools else "",
         ACCESS_NOTE,
         limits_note(plan, backend, run.started_at),
@@ -348,6 +357,7 @@ def execute_agent_run(run: Run, session_id: str) -> AgentResult:
         issue_limit=issue_limit(plan),
         hand_back=plan.approved_issues is not None,
         review=submits_review(run),
+        line_comments=comments_on_lines(run),
         subagent_limit=subagent_limit(plan),
     )
     capture_run_input_step(run.pk, session_id)

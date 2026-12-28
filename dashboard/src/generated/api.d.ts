@@ -2151,6 +2151,8 @@ export interface components {
       setup: string[]
       /** Open Pull Request */
       open_pull_request: boolean
+      /** Comments On Lines */
+      comments_on_lines: boolean
       open_issues: components['schemas']['OpenIssuesSchema'] | null
       /** On Github */
       on_github: boolean
@@ -2870,6 +2872,14 @@ export interface components {
       /** Max */
       max?: number
     }
+    /**
+     * PullRequestCommentManifest
+     * @description How a job's review is posted on its pull request.
+     */
+    PullRequestCommentManifest: {
+      /** Inline */
+      inline?: boolean
+    }
     /** RequirementsManifest */
     RequirementsManifest: {
       /** Mcps */
@@ -2944,7 +2954,7 @@ export interface components {
       open_issues?: components['schemas']['OpenIssuesManifest'] | null
       approved_issues?: components['schemas']['ApprovedIssuesManifest'] | null
       /** Comment On Pull Request */
-      comment_on_pull_request?: boolean
+      comment_on_pull_request?: boolean | components['schemas']['PullRequestCommentManifest']
     }
     /**
      * WebhookManifest

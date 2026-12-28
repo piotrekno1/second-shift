@@ -159,7 +159,7 @@ def admit_run(
             raise RunNotReady(execution_problems(job.repository, execution_plan))
         if request is not None and not request.comment:
             execution_plan = execution_plan.model_copy(
-                update={"comment_on_pull_request": False}
+                update={"comment_on_pull_request": False, "comments_on_lines": False}
             )
         run = create_run(
             job,

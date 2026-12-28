@@ -9,6 +9,10 @@ The skill reads the changes, the code around them, and your rules for
 contributors, such as `AGENTS.md`. It leaves out style and anything your linter
 or tests already catch.
 
+It also reads the comments on the pull request, so it doesn't repeat what others
+said. If a finding is wrong or intended, say so in a comment, and the next
+review is told to leave it out.
+
 SecondShift reviews its own pull requests with this skill. Two of the points it
 raised on [#726](https://github.com/piotrekno1/second-shift/pull/726), which
 added a monthly spend limit:
@@ -43,6 +47,10 @@ added a monthly spend limit:
 5. When you like the result, an owner turns on **GitHub writes** in the
    repository's settings, or you add `comment_on_pull_request` back. From then
    on, reviews are posted as comments.
+
+To put each finding on the line it is about, set `comment_on_pull_request` to
+`{inline: true}`. See
+[comment on the changed lines](../../docs/repository-configuration.md#comment-on-the-changed-lines).
 
 The job starts active. Once it is synced, new pull requests and pushes start a
 review, also before **GitHub writes** is on. Those reviews stay in SecondShift.

@@ -15,6 +15,16 @@ also hold the notes for alphas, betas and release candidates.
   tries. Upgrade the runner together with the control plane, because an older
   one can't pass on the reset time.
   ([#742](https://github.com/piotrekno1/second-shift/pull/742), [#200](https://github.com/piotrekno1/second-shift/issues/200))
+- Pull request reviews read what was already said. The agent sees comments,
+  reviews and threads from bots and from people who can push to the repository,
+  and the thumbs up and down on its own earlier review. It is told not to repeat
+  others, and to drop findings someone answered as intended.
+  ([#743](https://github.com/piotrekno1/second-shift/pull/743))
+- Pull request reviews can comment on the changed lines. Set
+  `comment_on_pull_request: {inline: true}` in the job. A comment can offer its fix as
+  a suggested change to commit on GitHub. A summary stays in the job's one comment,
+  and `true` works as before.
+  ([#744](https://github.com/piotrekno1/second-shift/pull/744))
 
 ## 0.3.0
 
