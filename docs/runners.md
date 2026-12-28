@@ -196,9 +196,6 @@ docker run --rm --user "$(id -u):$(id -g)" \
 the control plane host's `runner.env`. Create `RUNNER_ROOT` and start it:
 
 ```bash
-rc up -d --wait postgres
-rc run --rm --no-deps runner python manage.py migrate --noinput \
-  --settings=secondshift.config.settings.runner
 rc up -d --wait
 ```
 

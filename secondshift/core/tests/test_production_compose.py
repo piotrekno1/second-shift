@@ -111,7 +111,16 @@ def test_gateway_artifacts_are_read_only_and_runner_has_no_store(name: str) -> N
 def test_a_runner_on_hosted_vms_has_no_docker_or_proxies() -> None:
     compose = compose_file("compose.hosted.yaml")
     services = compose["services"]
-    assert set(services) == {"postgres", "web", "gateway", "worker", "runner", "caddy"}
+    assert set(services) == {
+        "postgres",
+        "migrate",
+        "migrate-runner",
+        "web",
+        "gateway",
+        "worker",
+        "runner",
+        "caddy",
+    }
     assert "networks" not in compose
     runner = services["runner"]
     # The image's own unprivileged user.
@@ -128,3 +137,50 @@ def test_a_runner_on_hosted_vms_has_no_docker_or_proxies() -> None:
         assert not any(
             "docker.sock" in str(mount) for mount in service.get("volumes", [])
         )
+
+
+@pytest.mark.parametrize(
+    ("name", "migrations"),
+    [
+        (
+            "compose.production.yaml",
+            {
+                "web": "migrate",
+                "gateway": "migrate",
+                "worker": "migrate",
+                "runner": "migrate-runner",
+            },
+        ),
+        (
+            "compose.hosted.yaml",
+            {
+                "web": "migrate",
+                "gateway": "migrate",
+                "worker": "migrate",
+                "runner": "migrate-runner",
+            },
+        ),
+        ("compose.runner.yaml", {"runner": "migrate-runner"}),
+    ],
+)
+def test_services_start_only_after_their_migrations_succeed(
+    name: str, migrations: dict[str, str]
+) -> None:
+    services = compose_file(name)["services"]
+    for role, migration in migrations.items():
+        assert services[role]["depends_on"][migration] == {
+            "condition": "service_completed_successfully"
+        }
+        job = services[migration]
+        assert job["command"][:3] == ["python", "manage.py", "migrate"]
+        assert job["restart"] == "no"
+        assert (
+            job["env_file"]
+            == (
+                services["runner" if migration == "migrate-runner" else "web"][
+                    "env_file"
+                ]
+            )
+        )
+        # It needs a database, not the Docker socket, root or stored files.
+        assert "volumes" not in job and "user" not in job

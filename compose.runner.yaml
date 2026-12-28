@@ -25,6 +25,21 @@ services:
       timeout: 5s
       retries: 30
 
+  # Updates the runner's database, then exits. The runner starts only after it
+  # succeeds.
+  migrate-runner:
+    <<: *application
+    command: [python, manage.py, migrate, --noinput, --settings=secondshift.config.settings.runner]
+    restart: "no"
+    env_file: ./deploy/runner/runner.env
+    environment:
+      SECONDSHIFT_RUNNER_DATABASE_URL: postgres://secondshift_runner:${RUNNER_DATABASE_PASSWORD:?}@postgres:5432/secondshift_runner
+      SECONDSHIFT_DATA_DIR: /var/lib/secondshift
+      SECONDSHIFT_RUNNER_WORK_ROOT: /var/lib/secondshift
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   runner:
     <<: *application
     user: "0:0"
@@ -55,6 +70,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate-runner:
+        condition: service_completed_successfully
     stop_grace_period: 40s
     # The runner accepts only its own hostname, so the check sends it.
     healthcheck:

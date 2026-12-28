@@ -238,15 +238,16 @@ configuration imposes no response-header timeout.
 
 ```bash
 dc config --quiet
-dc up -d --wait postgres
-dc run --rm --no-deps web python manage.py migrate --noinput
-dc run --rm --no-deps runner python manage.py migrate --noinput \
-  --settings=secondshift.config.settings.runner
 dc up -d
 dc ps
-dc logs --tail 30 worker runner caddy
+dc logs --tail 30 migrate migrate-runner worker runner caddy
 dc exec web python manage.py create_workspace "My team"
 ```
+
+The `migrate` and `migrate-runner` services set up the two databases, then exit.
+Web and the gateway wait for `migrate`, the runner waits for `migrate-runner`,
+and the worker needs both. If only `migrate-runner` fails, the site can open
+but no jobs run.
 
 Open the one-time owner link printed by the last command. Caddy obtains and
 renews the HTTPS certificate automatically. Check the public service:
@@ -407,9 +408,6 @@ secrets=/srv/secondshift-secrets/20261027-082400  # its config.tgz and runner.tg
     docker run --rm -v "secondshift_$volume:/volume" -v "$backup:/backup:ro" \
       alpine:3.22 tar -xzf "/backup/$volume.tgz" -C /volume
   done
-  dc run --rm --no-deps web python manage.py migrate --noinput
-  dc run --rm --no-deps runner python manage.py migrate --noinput \
-    --settings=secondshift.config.settings.runner
   echo "Data restored. Starting SecondShift."
   dc up -d
 )
@@ -448,17 +446,20 @@ requests in the repository settings and, for saved jobs, in the job definition.
 GitHub credentials used for source access also serve GitHub tools and publishing;
 no runner credential or extra deployment service is needed.
 
-For an update, take a backup, fetch the intended release, update
-`SECONDSHIFT_IMAGE` in `compose.env` to that release version (or digest), and run:
+For an update, take a backup and check out the intended release, which can
+change the Compose file. Set `SECONDSHIFT_IMAGE` in `compose.env` to that
+release version (or digest), and run:
 
 ```bash
 dc pull
 dc stop caddy web gateway worker runner
-dc run --rm --no-deps web python manage.py migrate --noinput
-dc run --rm --no-deps runner python manage.py migrate --noinput \
-  --settings=secondshift.config.settings.runner
 dc up -d
 ```
+
+`dc up -d` updates the databases before it starts the new version. Keep the
+`dc stop` line, so the old version isn't using a database while it changes. If a
+migration fails, the services that need it don't start. Read
+`dc logs migrate migrate-runner`, fix the cause and run `dc up -d` again.
 
 Retain private env files and encryption keys; do not rerun the environment
 generator. Subscription runs also need the runner

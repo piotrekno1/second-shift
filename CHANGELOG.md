@@ -26,6 +26,11 @@ also hold the notes for alphas, betas and release candidates.
   a suggested change to commit on GitHub. A summary stays in the job's one comment,
   and `true` works as before.
   ([#744](https://github.com/piotrekno1/second-shift/pull/744))
+- Docker Compose updates the databases by itself, so installs and updates no
+  longer need migration commands. When you update, replace your Compose files
+  with this release's, also on separate runner hosts. With an old file, keep
+  running the migrations by hand.
+  ([#752](https://github.com/piotrekno1/second-shift/pull/752))
 
 ### Fixed
 
