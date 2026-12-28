@@ -105,7 +105,7 @@ runner_folder() {
     die "RUNNER_ROOT in compose.env must be a plain absolute path, with no quotes, spaces or comments."
     ;;
   esac
-  echo "$value"
+  echo "${value%/}"
 }
 
 pull_missing() {

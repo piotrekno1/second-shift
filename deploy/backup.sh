@@ -84,6 +84,15 @@ check_storage "$PWD"
 for volume in $ALL_VOLUMES; do
   volume_exists "$volume" || die "The volume secondshift_$volume doesn't exist, so it can't be backed up."
 done
+if [ "$SETUP" = production ]; then
+  # An edited RUNNER_ROOT applies only once the runner is recreated. Until then
+  # its logins are still in the old folder.
+  runner=$(dc ps -aq runner)
+  [ -n "$runner" ] || die "The runner has no container, so its folder can't be checked. Start SecondShift first."
+  mounts=$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$runner")
+  echo "$mounts" | grep -Fx "$RUNNER_FOLDER" >/dev/null ||
+    die "The runner doesn't use $RUNNER_FOLDER, the RUNNER_ROOT in compose.env. Put the old value back, or move the data and run: $(compose_command) up -d"
+fi
 up=$(dc ps --status running --services)
 running=
 for service in $SERVICES; do
@@ -92,7 +101,10 @@ done
 echo "$up" | grep -x postgres >/dev/null || die "PostgreSQL isn't running, so it can't be backed up."
 
 umask 077
-stamp=$(date +%Y%m%d-%H%M%S)
+stamp=$(date -u +%Y%m%d-%H%M%S) # UTC, which never repeats an hour
+for folder in "$data_root/$stamp" "$secrets_root/$stamp"; do
+  [ ! -e "$folder" ] || die "$folder already exists."
+done
 # Renamed when complete, so a failed backup never looks like a good one.
 backup=$data_root/$stamp.partial
 secrets=$secrets_root/$stamp.partial

@@ -332,7 +332,7 @@ deploy/backup.sh
 It stops SecondShift, backs it up, checks that the backup is readable and
 starts SecondShift again. PostgreSQL has to be running. Data goes to
 `/srv/secondshift-backups/<date>-<time>` and secrets to
-`/srv/secondshift-secrets/<date>-<time>`. Change the folders with `--to` and
+`/srv/secondshift-secrets/<date>-<time>`, in UTC. Change the folders with `--to` and
 `--secrets-to`. A folder that ends in `.partial` is from a backup that failed.
 Don't restore it. The script works with `compose.production.yaml` and
 `compose.hosted.yaml`.

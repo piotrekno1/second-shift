@@ -40,6 +40,11 @@ class Server:
     def runner_folder(self) -> Path:
         return self.root / "runner"
 
+    def configured_runner_folder(self) -> str:
+        if not self.env_file.exists():
+            return ""
+        return self.env_file.read_text().partition("RUNNER_ROOT=")[2].strip()
+
     def volume(self, name: str) -> Path:
         return self.root / "docker" / "volumes" / f"secondshift_{name}"
 
@@ -69,6 +74,7 @@ class Server:
                 "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}",
                 "FAKE_DOCKER": str(self.root / "docker"),
                 "FAKE_DOCKER_RUNNING": f"postgres {SERVICES}",
+                "FAKE_DOCKER_RUNNER_FOLDER": self.configured_runner_folder(),
                 "FAKE_DOCKER_BASE": STORAGE,
                 "FAKE_DOCKER_EXTRA": STORAGE,
                 **env,
@@ -272,6 +278,28 @@ def test_only_one_backup_or_restore_runs_at_a_time(backed_up: Server) -> None:
 def test_a_failure_releases_the_lock(server: Server) -> None:
     assert server.back_up(FAKE_DOCKER_FAIL="pg_dump").returncode != 0
     assert not (server.root / "docker" / "secondshift-backup-lock").exists()
+
+
+def test_a_runner_folder_that_is_not_applied_yet_is_refused(
+    production: Server,
+) -> None:
+    result = production.back_up(FAKE_DOCKER_RUNNER_FOLDER="/old/runner")
+    assert result.returncode != 0
+    assert "Put the old value back" in result.stderr
+    assert not any(" stop " in call for call in production.calls())
+
+
+def test_a_backup_never_lands_in_an_older_one(server: Server) -> None:
+    date = server.root / "bin" / "date"
+    date.write_text("#!/bin/sh\necho 20261025-013000\n")
+    date.chmod(0o755)
+    assert server.back_up().returncode == 0
+    before = sorted(server.data.iterdir())
+    result = server.back_up()
+    assert result.returncode != 0
+    assert "already exists" in result.stderr
+    assert sorted(server.data.iterdir()) == before
+    assert not any(" stop " in call for call in server.calls())
 
 
 def test_a_backup_needs_postgres(server: Server) -> None:

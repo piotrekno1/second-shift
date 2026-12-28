@@ -47,7 +47,9 @@ def run_compose(args: list[str]) -> int:
         del args[:2]
     if args[0] == "config":
         print(os.environ["FAKE_DOCKER_EXTRA" if extra else "FAKE_DOCKER_BASE"])
-    if args[0] == "ps":
+    if args[:2] == ["ps", "-aq"]:
+        print("runner-container")
+    elif args[0] == "ps":
         print("\n".join(os.environ["FAKE_DOCKER_RUNNING"].split()))
     if "pg_dump" in args:
         sys.stdout.write(f"DUMP {args[-1]} END")
@@ -76,6 +78,8 @@ def main() -> int:
         if (VOLUMES / name).exists():
             print(name)
         return 0
+    if args[0] == "inspect":
+        print(os.environ["FAKE_DOCKER_RUNNER_FOLDER"])
     if args[0] == "create":
         lock = ROOT / args[args.index("--name") + 1]
         if lock.exists():
