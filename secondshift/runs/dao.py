@@ -210,6 +210,12 @@ def logins_with_dispatched_runs(login_ids: Collection[int]) -> set[int]:
     return set(dispatched.values_list("agent_connection_id", flat=True).distinct())
 
 
+def save_queued_workflow(run: Run, workflow_id: str) -> bool:
+    """Save the run's workflow, unless it left the queue since it was read."""
+    unchanged = Run.objects.filter(pk=run.pk, usage_waits=run.usage_waits)
+    return bool(unchanged.update(dbos_workflow_id=workflow_id))
+
+
 def leave_queue(run_id: int) -> None:
     """Take a queued run back from the execution queue, to be queued again later."""
     Run.objects.filter(pk=run_id, status=Run.Status.QUEUED).update(

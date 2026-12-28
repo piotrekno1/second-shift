@@ -15,6 +15,7 @@ from secondshift.runs.dao import (
     first_due_task,
     has_dispatched_task,
     repository_task_run,
+    save_queued_workflow,
     unqueued_job_runs,
     waiting_tasks,
 )
@@ -91,9 +92,13 @@ def queue_workflow(run: Run) -> str:
 
 
 def record_workflow(run: Run, workflow_id: str) -> str:
-    run.dbos_workflow_id = workflow_id
-    run.save(update_fields=["dbos_workflow_id"])
-    return workflow_id
+    """Save that DBOS has the run. The run may already have gone back to wait for
+    usage, and then stays without a workflow so the worker queues it again."""
+    if save_queued_workflow(run, workflow_id):
+        run.dbos_workflow_id = workflow_id
+    else:
+        run.refresh_from_db(fields=["dbos_workflow_id", "usage_waits"])
+    return run.dbos_workflow_id
 
 
 @transaction.atomic

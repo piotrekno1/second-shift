@@ -3,10 +3,11 @@
 import json
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
-from dbos import SetWorkflowID
+from dbos import DBOSClient, SetWorkflowID
 from django.contrib.auth.models import User
 from django.test import Client
 from django.utils import timezone
@@ -24,12 +25,14 @@ from secondshift.runs.orchestration.dispatch import (
     dispatch_waiting_tasks,
     recover_unqueued_runs,
 )
+from secondshift.runs.orchestration.reconciliation import reconcile_terminal_workflows
 from secondshift.runs.orchestration.workflows import (
     create_scheduled_run_step,
     execute_run_workflow,
     mark_run_started_step,
 )
 from secondshift.runs.services import RunInProgress, start_manual_run, start_run
+from secondshift.runs.tests.test_reconciliation import FakeDBOSClient
 from secondshift.runs.tests.test_subagent_replay import dbos  # noqa: F401
 from secondshift.runs.usage_waits import WAITING_FOR_USAGE, waits_for_usage
 from secondshift.triggers.dao import save_webhook_secret
@@ -382,3 +385,40 @@ def test_a_queued_run_on_the_earlier_model_still_starts(
     AgentConnection.objects.filter(pk=login.pk).update(default_model="sonnet")
     pause(login)
     assert mark_run_started_step(run_id) is True
+
+
+def test_reconciling_leaves_a_run_that_just_went_back_to_the_queue(
+    job: Job, login: AgentConnection, queued: list[str]
+) -> None:
+    run = start_run(job, RunStart.WEBHOOK, RunRequest(b"{}", subject="a"))
+    pause(login)
+
+    class EndsMeanwhile(FakeDBOSClient):
+        def list_workflows(self, **kwargs: Any) -> list[Any]:
+            assert mark_run_started_step(run.pk) is False
+            return super().list_workflows(**kwargs)
+
+    ended = SimpleNamespace(workflow_id=run.dbos_workflow_id, status="SUCCESS")
+    client = EndsMeanwhile([ended])
+    assert reconcile_terminal_workflows(cast(DBOSClient, client)) == 0
+    run.refresh_from_db()
+    assert run.status == Run.Status.QUEUED
+
+
+def test_a_run_that_goes_back_before_its_handoff_is_saved_is_queued_again(
+    job: Job, login: AgentConnection, queued: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def starts_at_once(run: Run) -> str:
+        pause(login)
+        assert mark_run_started_step(run.pk) is False
+        return run.queue_workflow_id
+
+    with monkeypatch.context() as patch:
+        patch.setattr(dispatch, "queue_workflow", starts_at_once)
+        run = start_run(job, RunStart.WEBHOOK, RunRequest(b"{}", subject="a"))
+    run.refresh_from_db()
+    assert (run.dbos_workflow_id, run.usage_waits) == ("", 1)
+
+    reset(login)
+    assert recover_unqueued_runs() == 1
+    assert queued == [f"secondshift-run-{run.pk}-1"]
