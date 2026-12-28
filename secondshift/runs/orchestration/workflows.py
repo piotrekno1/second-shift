@@ -155,7 +155,9 @@ def mark_run_started_step(run_id: int) -> bool:
     if (
         run.status == Run.Status.QUEUED
         and run.started_by != RunStart.MANUAL
-        and (problem := pause_problem(plan.execution.connection_id))
+        and (
+            problem := pause_problem(plan.execution.connection_id, plan.execution.model)
+        )
     ):
         # A person may know the plan has usage again, so Run now still tries.
         raise RunNotReadyError(problem)

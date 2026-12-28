@@ -25,6 +25,7 @@ from secondshift.connections.usage_pauses import (
     LONGEST_WAIT,
     is_paused,
     pause_login,
+    pause_problem,
 )
 from secondshift.runner.tests.fakes import agent_runner
 from secondshift.runs.constants import RunStart
@@ -136,6 +137,24 @@ def test_only_a_person_starts_runs_while_paused(
     later = create_scheduled_run(run.job, timezone.now())
     assert later is not None
     assert mark_run_started_step(later.pk) is True
+
+
+def test_a_run_planned_on_the_earlier_model_is_not_held(
+    agent_run: tuple[Run, User], pause: Pause, login: AgentConnection
+) -> None:
+    earlier = login.default_model
+    job = agent_run[0].job
+    job.repository.enabled = True
+    job.repository.save(update_fields=["enabled"])
+    finish(agent_run[0])
+    run = create_scheduled_run(job, timezone.now())
+    assert run is not None
+    set_agent_model(login, "sonnet")
+    login.refresh_from_db()
+    login = pause(timedelta(hours=3))
+    assert pause_problem(login.pk, "sonnet")
+    assert pause_problem(login.pk, earlier) == ""
+    assert mark_run_started_step(run.pk) is True
 
 
 def test_waits_grow_while_the_provider_gives_no_reset_time(pause: Pause) -> None:

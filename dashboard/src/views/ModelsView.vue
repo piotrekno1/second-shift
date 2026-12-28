@@ -19,6 +19,7 @@ import StatusPill from '../components/StatusPill.vue'
 import SubscriptionForm from '../components/SubscriptionForm.vue'
 import { deleteConnection, revokeConnection, testConnection } from '../queries/connections'
 import { agentConfigurationQuery, agentLoginsQuery, useAgentActions } from '../queries/agents'
+import { useRefreshAt } from '../composables/useRefreshAt'
 import { useAppStore } from '../stores/app'
 import type { Notice } from '../types'
 import { parseRunCap } from '../utils/agents'
@@ -96,6 +97,15 @@ function toggle(form: OpenForm): void {
 function refresh(): Promise<unknown> {
   return agentsChanged(cache)
 }
+
+// The first login to have usage again. The next one follows after the refresh.
+useRefreshAt(
+  () =>
+    logins.value
+      .flatMap((login) => login.usage_paused_until ?? [])
+      .sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null,
+  refresh,
+)
 
 async function act(key: string, action: () => Promise<string>, fallback: string): Promise<void> {
   busy.value = key

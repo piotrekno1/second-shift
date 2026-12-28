@@ -79,10 +79,18 @@ def forget_pause(connection: AgentConnection) -> None:
     connection.usage_reset_known = False
 
 
-def pause_problem(connection_id: int | None) -> str:
-    """Why runs should not start on this login now, or empty when they can."""
+def pause_problem(connection_id: int | None, model: str) -> str:
+    """Why a run should not start on this login now, or empty when it can.
+
+    `model` is the run's own. The pause is about the login's current one, and a
+    run planned before someone changed it still uses the earlier model.
+    """
     connection = None if connection_id is None else find_login(connection_id)
-    if connection is None or not is_paused(connection):
+    if (
+        connection is None
+        or connection.default_model != model
+        or not is_paused(connection)
+    ):
         return ""
     until = timezone.localtime(connection.usage_paused_until)
     when = f"{until.day} {until:%b, %H:%M %Z}"
