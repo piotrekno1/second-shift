@@ -121,7 +121,10 @@ def compose_environment(
     """
     example = directory / COMPOSE_EXAMPLE
     if example.exists():
-        for_runner = "\nRUNNER_DOMAIN=" in example.read_text()
+        for_runner = any(
+            line.startswith("RUNNER_DOMAIN=")
+            for line in example.read_text().splitlines()
+        )
         if for_runner != runner:
             raise ValueError(
                 "This folder is for a runner on another host. Add --runner"

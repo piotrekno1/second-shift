@@ -246,6 +246,15 @@ def test_the_runner_option_must_match_the_folder(
     assert not list(tmp_path.glob("*.env"))
 
 
+def test_a_runner_folder_is_known_by_its_first_line_too(tmp_path: Path) -> None:
+    (tmp_path / "compose.env.example").write_text("RUNNER_DOMAIN=x\n")
+    options = ["--hostname", "runner-b.example", "--directory", str(tmp_path)]
+    assert "Add --runner" in CliRunner().invoke(main, options).output
+    result = CliRunner().invoke(main, [*options, "--runner"])
+    assert result.exit_code == 0, result.output
+    assert read_env(tmp_path / "compose.env") == {"RUNNER_DOMAIN": "runner-b.example"}
+
+
 @pytest.mark.parametrize(
     "folder",
     [

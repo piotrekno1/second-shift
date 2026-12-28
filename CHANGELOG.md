@@ -38,8 +38,9 @@ also hold the notes for alphas, betas and release candidates.
   ([#753](https://github.com/piotrekno1/second-shift/pull/753), [#754](https://github.com/piotrekno1/second-shift/pull/754))
 - Set up a Docker Compose server without filling in passwords by hand. The
   command that creates the env files now writes `compose.env` too, and
-  `--storage filesystem` sets it up without an S3 bucket.
-  ([#755](https://github.com/piotrekno1/second-shift/pull/755))
+  `--storage filesystem` sets it up without an S3 bucket. It refuses a runner
+  folder path or a `deploy/` folder that wouldn't work later.
+  ([#755](https://github.com/piotrekno1/second-shift/pull/755), [#757](https://github.com/piotrekno1/second-shift/pull/757))
 
 ### Fixed
 

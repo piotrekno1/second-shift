@@ -115,7 +115,7 @@ fill_old_compose_env() {
     echo "The image wrote $1/compose.env"
     return
   fi
-  case "$SECONDSHIFT_IMAGE" in
+  case "${SECONDSHIFT_IMAGE%%@*}" in
   *:0.1.* | *:0.2.* | *:0.3.0* | *:0.3.1rc1) ;;
   *) echo "$SECONDSHIFT_IMAGE wrote no $1/compose.env" >&2 && exit 1 ;;
   esac
