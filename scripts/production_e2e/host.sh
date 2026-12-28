@@ -255,6 +255,14 @@ backup)
   ;;
 wipe)
   load_env
+  step "The guide's restore refuses to run over a live server"
+  backup=$(cat "$STATE/last-backup")
+  if out=$(BACKUP_OVERRIDE=$backup \
+    SECRETS_OVERRIDE=/srv/secondshift-secrets/$(basename "$backup") run_doc 3 2>&1); then
+    echo "The restore ran over existing data." >&2
+    exit 1
+  fi
+  echo "$out" | grep "^secondshift_postgres_data already exists"
   step "Lose the server (the fake GitHub's volume is kept: GitHub is external)"
   dc down
   for volume in postgres_data artifacts caddy_data caddy_config rustfs_data; do
