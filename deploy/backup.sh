@@ -89,9 +89,9 @@ if [ "$SETUP" = production ]; then
   # its logins are still in the old folder.
   runner=$(dc ps -aq runner)
   [ -n "$runner" ] || die "The runner has no container, so its folder can't be checked. Start SecondShift first."
-  mounts=$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$runner")
-  echo "$mounts" | grep -Fx "$RUNNER_FOLDER" >/dev/null ||
-    die "The runner doesn't use $RUNNER_FOLDER, the RUNNER_ROOT in compose.env. Put the old value back, or move the data and run: $(compose_command) up -d"
+  mounts=$(docker inspect -f '{{range .Mounts}}{{println .Type .Source .Destination}}{{end}}' "$runner")
+  echo "$mounts" | grep -Fx "bind $RUNNER_FOLDER $RUNNER_FOLDER" >/dev/null ||
+    die "The runner doesn't use $RUNNER_FOLDER, the RUNNER_ROOT in compose.env. If you edited it, put the old value back, or move the data and run: $(compose_command) up -d"
 fi
 up=$(dc ps --status running --services)
 running=

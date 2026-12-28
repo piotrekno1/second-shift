@@ -40,10 +40,11 @@ class Server:
     def runner_folder(self) -> Path:
         return self.root / "runner"
 
-    def configured_runner_folder(self) -> str:
+    def runner_mount(self) -> str:
         if not self.env_file.exists():
             return ""
-        return self.env_file.read_text().partition("RUNNER_ROOT=")[2].strip()
+        folder = self.env_file.read_text().partition("RUNNER_ROOT=")[2].strip()
+        return f"bind {folder} {folder}"
 
     def volume(self, name: str) -> Path:
         return self.root / "docker" / "volumes" / f"secondshift_{name}"
@@ -74,7 +75,7 @@ class Server:
                 "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}",
                 "FAKE_DOCKER": str(self.root / "docker"),
                 "FAKE_DOCKER_RUNNING": f"postgres {SERVICES}",
-                "FAKE_DOCKER_RUNNER_FOLDER": self.configured_runner_folder(),
+                "FAKE_DOCKER_RUNNER_MOUNT": self.runner_mount(),
                 "FAKE_DOCKER_BASE": STORAGE,
                 "FAKE_DOCKER_EXTRA": STORAGE,
                 **env,
@@ -280,13 +281,24 @@ def test_a_failure_releases_the_lock(server: Server) -> None:
     assert not (server.root / "docker" / "secondshift-backup-lock").exists()
 
 
-def test_a_runner_folder_that_is_not_applied_yet_is_refused(
-    production: Server,
+@pytest.mark.parametrize("mount", ["bind /old /old", "bind /old {}", "volume x {}"])
+def test_a_runner_that_keeps_its_data_elsewhere_is_refused(
+    production: Server, mount: str
 ) -> None:
-    result = production.back_up(FAKE_DOCKER_RUNNER_FOLDER="/old/runner")
+    result = production.back_up(
+        FAKE_DOCKER_RUNNER_MOUNT=mount.format(production.runner_folder)
+    )
     assert result.returncode != 0
-    assert "Put the old value back" in result.stderr
+    assert "The runner doesn't use" in result.stderr
     assert not any(" stop " in call for call in production.calls())
+
+
+def test_settings_compose_cannot_use_stop_the_restore(lost: Server) -> None:
+    result = lost.restore(FAKE_DOCKER_FAIL="config --quiet")
+    assert result.returncode != 0
+    assert "Compose can't use the settings" in result.stderr
+    assert "Nothing was restored" in result.stderr
+    assert not lost.env_file.exists()
 
 
 def test_a_backup_never_lands_in_an_older_one(server: Server) -> None:
