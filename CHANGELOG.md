@@ -32,6 +32,10 @@ also hold the notes for alphas, betas and release candidates.
 - A commit you review with **Run now** and post is no longer reviewed again when
   SecondShift notices the push.
   ([#746](https://github.com/piotrekno1/second-shift/pull/746))
+- The docs now have backup and restore commands for `compose.hosted.yaml`. The
+  ones they pointed to didn't fit it and left out the runner's data. If you run
+  that setup, take a new backup with them.
+  ([#749](https://github.com/piotrekno1/second-shift/pull/749))
 
 ## 0.3.0
 
