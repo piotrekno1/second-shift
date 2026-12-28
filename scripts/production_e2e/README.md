@@ -72,8 +72,9 @@ token and secret replaced by `[redacted]`. The test host is removed either way.
     its tool calls reach the worker through that runner's relay, since that
     host has no route to the gateway. The runner is then removed.
 
-The backup, restore and update steps run the bash blocks of the guide's
-"Update and back up" section, so the published commands are what is tested.
+The backup and restore steps run `deploy/backup.sh` and `deploy/restore.sh`. The
+update step runs the bash block of the guide's "Update and back up" section, so
+the published commands are what is tested.
 
 The final PAT-only stage removes App credentials from web and worker, connects
 a fine-grained test token through the API, imports its repository, waits for
