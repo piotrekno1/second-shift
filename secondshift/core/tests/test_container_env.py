@@ -230,7 +230,38 @@ def test_no_compose_env_without_an_example(tmp_path: Path) -> None:
     assert not (tmp_path / "compose.env").exists()
 
 
-@pytest.mark.parametrize("folder", ["relative", "/", "/a b", "/a$b", "/a\nX=1", ""])
+@pytest.mark.parametrize(
+    ("setup", "options", "problem"),
+    [
+        ("runner", [], "Add --runner"),
+        ("production", ["--runner"], "--runner is for the deploy/runner folder"),
+    ],
+)
+def test_the_runner_option_must_match_the_folder(
+    tmp_path: Path, setup: str, options: list[str], problem: str
+) -> None:
+    code, output = set_up(tmp_path, setup, *options)
+    assert code == 1
+    assert problem in output
+    assert not list(tmp_path.glob("*.env"))
+
+
+@pytest.mark.parametrize(
+    "folder",
+    [
+        "relative",
+        "/",
+        "/a b",
+        "/a$b",
+        "/a\nX=1",
+        "",
+        "/srv//runner",
+        "/srv/runner/",
+        "/srv/../runner",
+        "/srv/./runner",
+        "/..",
+    ],
+)
 def test_the_runner_folder_must_be_a_plain_path(tmp_path: Path, folder: str) -> None:
     code, output = set_up(tmp_path, "production", "--runner-root", folder)
     assert code == 1

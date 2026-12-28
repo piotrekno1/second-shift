@@ -1,6 +1,7 @@
 """Generate the private env files for a new container installation."""
 
 import os
+import posixpath
 import re
 import secrets
 from pathlib import Path
@@ -73,13 +74,16 @@ def write_env(directory: Path, role: Service, values: dict[str, str]) -> None:
 def compose_settings(
     storage: str | None, runner_root: str | None, sandbox_backend: str | None
 ) -> dict[str, str]:
-    # The backup scripts read this path too, and take only a plain one.
-    if runner_root is not None and not re.fullmatch(
-        r"/[A-Za-z0-9._-][A-Za-z0-9/._-]*", runner_root
+    # The backup scripts read this path too, and compare it with the one Docker
+    # reports, which has no "..", "//" or slash at the end.
+    if runner_root is not None and not (
+        re.fullmatch(r"/[A-Za-z0-9._-][A-Za-z0-9/._-]*", runner_root)
+        and posixpath.normpath(runner_root) == runner_root
     ):
         raise ValueError(
             "Use a plain absolute path for the runner folder, with letters, "
-            "digits, dots, dashes and underscores"
+            "digits, dots, dashes and underscores, and no '..', '//' or slash "
+            "at the end"
         )
     chosen = {
         "ARTIFACT_STORAGE": storage,
@@ -108,7 +112,7 @@ def fill_compose_example(example: str, hostname: str, settings: dict[str, str]) 
 
 
 def compose_environment(
-    hostname: str, directory: Path, settings: dict[str, str]
+    hostname: str, directory: Path, settings: dict[str, str], runner: bool
 ) -> str | None:
     """What to write to compose.env, or None to leave it alone.
 
@@ -116,6 +120,14 @@ def compose_environment(
     passwords of a running database, so it's never replaced.
     """
     example = directory / COMPOSE_EXAMPLE
+    if example.exists():
+        for_runner = "\nRUNNER_DOMAIN=" in example.read_text()
+        if for_runner != runner:
+            raise ValueError(
+                "This folder is for a runner on another host. Add --runner"
+                if for_runner
+                else "--runner is for the deploy/runner folder"
+            )
     if not (directory / COMPOSE_FILE).exists() and example.exists():
         return fill_compose_example(example.read_text(), hostname, settings)
     if settings:
@@ -215,7 +227,7 @@ def main(
         directory = prepare_directory(hostname, directory)
         settings = compose_settings(storage, runner_root, sandbox_backend)
         # Fails before any file is written.
-        compose = compose_environment(hostname, directory, settings)
+        compose = compose_environment(hostname, directory, settings, runner)
         generate(hostname, directory)
         if compose is not None:
             write_private(directory / COMPOSE_FILE, compose)

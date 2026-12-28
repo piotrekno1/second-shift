@@ -108,12 +108,17 @@ run_doc() {
 
 hex() { head -c32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 
-# Images up to 0.3.1rc1 don't write compose.env. Do it for them.
+# Images up to 0.3.1rc1 don't write compose.env. Do it for them. A newer image
+# that doesn't is broken.
 fill_old_compose_env() {
   if [ -f "$1/compose.env" ]; then
     echo "The image wrote $1/compose.env"
     return
   fi
+  case "$SECONDSHIFT_IMAGE" in
+  *:0.1.* | *:0.2.* | *:0.3.0* | *:0.3.1rc1) ;;
+  *) echo "$SECONDSHIFT_IMAGE wrote no $1/compose.env" >&2 && exit 1 ;;
+  esac
   cp "$1/compose.env.example" "$1/compose.env"
   sed -i "s#^\(RUNNER_\)\{0,1\}DOMAIN=.*#\1DOMAIN=$2#" "$1/compose.env"
   for name in $(sed -n 's/^\([A-Z_]*_PASSWORD\)=.*/\1/p' "$1/compose.env"); do

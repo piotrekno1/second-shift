@@ -32,9 +32,10 @@ also hold the notes for alphas, betas and release candidates.
   running the migrations by hand.
   ([#752](https://github.com/piotrekno1/second-shift/pull/752))
 - Back up and restore a Docker Compose server with `deploy/backup.sh` and
-  `deploy/restore.sh`. They check the backup, and a restore refuses to run over
-  existing data. Backups made with the earlier commands restore too.
-  ([#753](https://github.com/piotrekno1/second-shift/pull/753))
+  `deploy/restore.sh`, with sandboxes on the server or on Namespace or E2B. They
+  check the whole backup, and a restore refuses to run over existing data.
+  Backups made with the earlier commands restore too.
+  ([#753](https://github.com/piotrekno1/second-shift/pull/753), [#754](https://github.com/piotrekno1/second-shift/pull/754))
 - Set up a Docker Compose server without filling in passwords by hand. The
   command that creates the env files now writes `compose.env` too, and
   `--storage filesystem` sets it up without an S3 bucket.
@@ -45,14 +46,13 @@ also hold the notes for alphas, betas and release candidates.
 - A commit you review with **Run now** and post is no longer reviewed again when
   SecondShift notices the push.
   ([#746](https://github.com/piotrekno1/second-shift/pull/746))
-- The docs now have backup and restore commands for `compose.hosted.yaml`. The
-  ones they pointed to didn't fit it and left out the runner's data. If you run
-  that setup, take a new backup with them.
-  ([#749](https://github.com/piotrekno1/second-shift/pull/749))
-- The restore commands in the docs now stop when a step fails, instead of
-  starting the server with a partial database. They also refuse to run over
-  existing data.
-  ([#750](https://github.com/piotrekno1/second-shift/pull/750))
+- The backup steps for `compose.hosted.yaml` left out the runner's data, which can
+  hold subscription logins. If you run that setup, take a new backup with
+  `deploy/backup.sh`.
+  ([#749](https://github.com/piotrekno1/second-shift/pull/749), [#753](https://github.com/piotrekno1/second-shift/pull/753))
+- A restore that fails partway no longer goes on to start the server with a
+  partial database.
+  ([#750](https://github.com/piotrekno1/second-shift/pull/750), [#751](https://github.com/piotrekno1/second-shift/pull/751), [#753](https://github.com/piotrekno1/second-shift/pull/753))
 
 ## 0.3.0
 
