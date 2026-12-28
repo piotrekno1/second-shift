@@ -211,8 +211,8 @@ def conversation_note(conversation: Conversation) -> str:
         )
     if not conversation.comments and conversation.left_out:
         return (
-            "The comments on the pull request are left out, because nobody who "
-            "wrote one can push to the repository."
+            "None of the comments on the pull request are included. SecondShift "
+            "found nobody among their authors who can push to the repository."
         )
     if not conversation.comments:
         return "Nobody has commented on the pull request yet."

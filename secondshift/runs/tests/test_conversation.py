@@ -340,7 +340,7 @@ def test_the_prompt_names_the_file_and_quotes_nobody(fake: GitHub) -> None:
     run.inputs = run.inputs.model_copy(
         update={"conversation": Conversation(path="a.json", left_out=3)}
     )
-    assert "comments on the pull request are left out" in run_prompt(run)
+    assert "None of the comments on the pull request are included" in run_prompt(run)
 
 
 @pytest.mark.django_db
