@@ -23,6 +23,8 @@ MAX_LINE_COMMENT_CHARS = 5_000
 MAX_REPLACEMENT_CHARS = 5_000
 # How GitHub marks code it offers to commit in place of the commented lines.
 SUGGESTION = "suggestion"
+# Its line number is from the version before the change.
+REMOVED = " (removed)"
 BACKTICKS = re.compile(r"`{3,}")
 HUNK = re.compile(rb"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -219,7 +221,8 @@ def full_review(review: str, comments: list[LineComment]) -> str:
     """The review with its line comments as a list, for readers of plain text."""
     # Later lines of a comment stay inside its bullet.
     listed = [
-        f"- `{comment.place}`: " + comment.plain_text.replace("\n", "\n  ")
+        f"- `{comment.place}`{REMOVED if comment.removed else ''}: "
+        + comment.plain_text.replace("\n", "\n  ")
         for comment in comments
     ]
     return "\n\n".join((review, "\n".join(listed))) if listed else review

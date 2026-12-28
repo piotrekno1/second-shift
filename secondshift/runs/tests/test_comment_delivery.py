@@ -387,7 +387,7 @@ LINES = [
         "path": "a.py",
         "line": 3,
         "body": "See [b.py](/workspace/b.py:4).",
-        "replacement": "    price = 2\n",
+        "replacement": "    price = 2  # [a.py](/workspace/a.py)\n",
     },
     {"path": "a.py", "line": 9, "start_line": 7, "removed": True, "body": "Needed."},
 ]
@@ -412,7 +412,9 @@ def test_line_comments_are_one_review_beside_the_comment(
     assert (second.line, second.side, second.start_line) == (9, "LEFT", 7)
     # The next review recognises its own threads by this.
     assert first.body.startswith(comment_delivery.comment_marker(run))
-    assert first.body.endswith("See `b.py:4`.\n\n```suggestion\n    price = 2\n```")
+    assert first.body.endswith(
+        "See `b.py:4`.\n\n```suggestion\n    price = 2  # [a.py](/workspace/a.py)\n```"
+    )
     assert second.body.endswith("\n\nNeeded.")
     [comment] = github.comments.values()
     assert "Two bugs." in comment
@@ -463,7 +465,7 @@ def test_refused_line_comments_go_into_the_comment(job: Job, github: GitHub) -> 
     assert "- `a.py:3`: See `b.py:4`." in comment
     # Only a line comment can offer a change to commit.
     assert "suggestion" not in comment
-    assert "  ```\n      price = 2\n  ```" in comment
-    assert "- `a.py:7-9`: Needed." in comment
+    assert "      price = 2  # [a.py](/workspace/a.py)\n  ```" in comment
+    assert "- `a.py:7-9` (removed): Needed." in comment
     assert delivery(run).status == RunDelivery.Status.DELIVERED
     assert "It holds every finding." in delivery(run).message
