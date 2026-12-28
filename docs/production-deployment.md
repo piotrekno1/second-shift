@@ -372,18 +372,23 @@ backup=/srv/secondshift-backups/20261027-082400   # the backup to restore
 secrets=/srv/secondshift-secrets/20261027-082400  # its config.tgz
 (
   set -e  # stop at the first error
+  volumes=$(docker volume ls --format '{{.Name}}')
   for volume in postgres_data artifacts caddy_data caddy_config; do
-    if docker volume inspect "secondshift_$volume" >/dev/null 2>&1; then
+    if echo "$volumes" | grep -qx "secondshift_$volume"; then
       echo "secondshift_$volume already exists. Nothing was restored." >&2
       exit 1
     fi
   done
   RUNNER_ROOT=$(tar -xzOf "$secrets/config.tgz" deploy/production/compose.env |
     sed -n 's/^RUNNER_ROOT=//p')
-  if [ -n "$(ls -A "$RUNNER_ROOT" 2>/dev/null)" ]; then
-    echo "$RUNNER_ROOT is not empty. Nothing was restored." >&2
-    exit 1
+  if [ -e "$RUNNER_ROOT" ]; then
+    contents=$(ls -A "$RUNNER_ROOT")
+    if [ -n "$contents" ]; then
+      echo "$RUNNER_ROOT is not empty. Nothing was restored." >&2
+      exit 1
+    fi
   fi
+  echo "Checks passed. Restoring."
   tar -xzf "$secrets/config.tgz"
   runner_archive="$secrets/runner.tgz"
   # Backups made before subscription support kept this archive with the data.
@@ -407,8 +412,14 @@ secrets=/srv/secondshift-secrets/20261027-082400  # its config.tgz
 )
 ```
 
-If a command fails, the restore stops there. Fix the cause, run `dc down -v`
-and empty `RUNNER_ROOT` to clear the partial restore, then start again.
+If a command fails, the restore stops there. What to do depends on whether it
+printed `Checks passed. Restoring.`:
+
+- **It didn't.** Nothing was changed. Don't delete anything to get past the
+  check, because the volumes and `RUNNER_ROOT` may hold live data.
+- **It did.** The volumes and `RUNNER_ROOT` were empty before, so they hold only
+  the partial restore. Fix the cause, run `dc down -v`, empty `RUNNER_ROOT` and
+  start again.
 
 Sign in and open an earlier run's report to confirm the restore. Update to a
 newer release only after it works.
