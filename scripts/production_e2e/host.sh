@@ -85,12 +85,6 @@ dc() {
   fi
 }
 
-migrate() {
-  dc run --rm --no-deps web python manage.py migrate --noinput | tail -1
-  dc run --rm --no-deps runner python manage.py migrate --noinput \
-    --settings=secondshift.config.settings.runner | tail -1
-}
-
 s3_copy() {
   # Stand-in for the S3 provider's own tools (aws s3 sync, rclone).
   docker run --rm --user 0:0 --network secondshift_default -v "$2:/copy" \
@@ -163,7 +157,6 @@ s#^ARTIFACT_READ_SECRET_ACCESS_KEY=.*#ARTIFACT_READ_SECRET_ACCESS_KEY=$ARTIFACT_
   dc config --quiet
   dc up -d --wait postgres rustfs
   s3_copy create-bucket /tmp
-  migrate
   dc up -d --wait
   dc ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}'
   record_image deployed
@@ -338,9 +331,6 @@ s#^RUNNER_DATABASE_PASSWORD=.*#RUNNER_DATABASE_PASSWORD=$(hex)#" deploy/runner/c
 
   step "Start"
   rc config --quiet
-  rc up -d --wait postgres
-  rc run --rm --no-deps runner python manage.py migrate --noinput \
-    --settings=secondshift.config.settings.runner | tail -1
   rc up -d --wait
   rc ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}'
   ;;

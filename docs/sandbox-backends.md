@@ -136,9 +136,6 @@ secrets=/srv/secondshift-secrets/20261027-082400  # its secrets
     docker run --rm -v "secondshift_$volume:/volume" -v "$backup:/backup:ro" \
       alpine:3.22 tar -xzf "/backup/$volume.tgz" -C /volume
   done
-  dc run --rm --no-deps web python manage.py migrate --noinput
-  dc run --rm --no-deps runner python manage.py migrate --noinput \
-    --settings=secondshift.config.settings.runner
   echo "Data restored. Starting SecondShift."
   dc up -d
 )

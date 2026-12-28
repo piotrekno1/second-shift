@@ -34,6 +34,34 @@ services:
       timeout: 5s
       retries: 30
 
+  # Update the databases, then exit. The services below start only after their
+  # migrations succeed.
+  migrate:
+    <<: *application
+    command: [python, manage.py, migrate, --noinput]
+    restart: "no"
+    env_file: ./deploy/hosted/web.env
+    environment:
+      <<: *artifacts
+      SECONDSHIFT_DATABASE_URL: postgres://secondshift:${APP_DATABASE_PASSWORD:?}@postgres:5432/secondshift
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migrate-runner:
+    <<: *application
+    command: [python, manage.py, migrate, --noinput, --settings=secondshift.config.settings.runner]
+    restart: "no"
+    env_file: ./deploy/hosted/runner.env
+    environment:
+      SECONDSHIFT_RUNNER_SANDBOX_BACKEND: ${SANDBOX_BACKEND:?Set SANDBOX_BACKEND to namespace or e2b}
+      SECONDSHIFT_RUNNER_DATABASE_URL: postgres://secondshift_runner:${RUNNER_DATABASE_PASSWORD:?}@postgres:5432/secondshift_runner
+      SECONDSHIFT_DATA_DIR: /var/lib/secondshift
+      SECONDSHIFT_RUNNER_WORK_ROOT: /var/lib/secondshift
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   web:
     <<: *application
     env_file: ./deploy/hosted/web.env
@@ -44,6 +72,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     volumes:
       - artifacts:/var/lib/secondshift/artifacts
     stop_grace_period: 40s
@@ -70,6 +100,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     stop_grace_period: 610s
 
   worker:
@@ -82,6 +114,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       gateway:
         condition: service_started
       runner:
@@ -108,6 +142,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate-runner:
+        condition: service_completed_successfully
     stop_grace_period: 40s
 
   caddy:
