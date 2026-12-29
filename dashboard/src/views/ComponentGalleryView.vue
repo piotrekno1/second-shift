@@ -6,13 +6,18 @@ import AppIcon from '../components/AppIcon.vue'
 import ConnectionDetails from '../components/ConnectionDetails.vue'
 import ConnectionRow from '../components/ConnectionRow.vue'
 import ConnectionToolsForm from '../components/ConnectionToolsForm.vue'
+import CopyButton from '../components/CopyButton.vue'
 import EmptyState from '../components/EmptyState.vue'
+import FailureLabel from '../components/FailureLabel.vue'
+import FilterChips from '../components/FilterChips.vue'
 import ListRow from '../components/ListRow.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import RowMenu from '../components/RowMenu.vue'
 import RunRow from '../components/RunRow.vue'
+import SearchInput from '../components/SearchInput.vue'
+import StatCard from '../components/StatCard.vue'
 import ToolName from '../components/ToolName.vue'
 import ToolPicker from '../components/ToolPicker.vue'
 import ToolRulesEditor from '../components/ToolRulesEditor.vue'
@@ -50,6 +55,9 @@ const sections = [
   { id: 'row-menu', label: 'RowMenu' },
   { id: 'status', label: 'Status' },
   { id: 'tool-name', label: 'ToolName' },
+  { id: 'copy-button', label: 'CopyButton' },
+  { id: 'stat-card', label: 'StatCard' },
+  { id: 'filters', label: 'Search and filters' },
 ]
 const here = (id: string): { path: string; hash: string } => ({
   path: '/dev/components',
@@ -64,6 +72,20 @@ const ownRole = ref('owner')
 const dismissed = ref(false)
 const pickedOperations = ref(['listCharges'])
 const toolRules = ref<ToolRules>({ post_message: { channel: { type: 'fixed', value: '#ops' } } })
+const search = ref('')
+const longSearch = ref('weekly dependency report')
+const jobState = ref('all')
+const jobStates = [
+  { value: 'all', label: 'All', count: 12 },
+  { value: 'failing', label: 'Failing', count: 2 },
+  { value: 'review', label: 'Needs approval', count: 0 },
+]
+const period = ref('7d')
+const periods = [
+  { value: '24h', label: '24 hours' },
+  { value: '7d', label: '7 days' },
+  { value: '30d', label: '30 days' },
+]
 const allRuns = Object.values(runs)
 </script>
 
@@ -510,6 +532,15 @@ const allRuns = Object.values(runs)
           <StatusPill status="failed" label="Failing" />
         </div>
       </GallerySample>
+      <GallerySample
+        title="FailureLabel"
+        note="Why a run stopped: it failed, or someone canceled it."
+      >
+        <div class="gallery-inline">
+          <FailureLabel label="Connection" />
+          <FailureLabel label="Canceled" canceled />
+        </div>
+      </GallerySample>
     </section>
 
     <section :id="sections[8].id" class="gallery-section">
@@ -529,6 +560,91 @@ const allRuns = Object.values(runs)
             />
           </li>
         </ul>
+      </GallerySample>
+    </section>
+
+    <section :id="sections[9].id" class="gallery-section">
+      <h2>CopyButton</h2>
+      <GallerySample
+        title="With a label"
+        note="Ready, copied and refused by the browser. The first one works, and goes back after a moment."
+      >
+        <div class="gallery-inline">
+          <CopyButton value="Sample" label="Copy link" severity="secondary" size="small" />
+          <CopyButton value="Sample" state="copied" severity="secondary" size="small" />
+          <CopyButton value="Sample" state="failed" severity="secondary" size="small" />
+        </div>
+      </GallerySample>
+      <GallerySample
+        title="Plain, beside a value"
+        note="Only the icon, with its label as the tooltip. A slot adds text, as for a setting's name."
+      >
+        <div class="gallery-inline">
+          <CopyButton plain class="copy-button" value="Sample" label="Copy path" />
+          <CopyButton plain class="copy-button" value="Sample" state="copied" />
+          <CopyButton plain class="copy-button" value="Sample" state="failed" />
+          <CopyButton plain class="env-chip" value="SECONDSHIFT_ENV" label="Copy SECONDSHIFT_ENV"
+            ><span>SECONDSHIFT_ENV</span></CopyButton
+          >
+        </div>
+      </GallerySample>
+    </section>
+
+    <section :id="sections[10].id" class="gallery-section">
+      <h2>StatCard</h2>
+      <GallerySample
+        title="In a grid"
+        note="Danger, a change against the last period, a good change, and one that opens nothing."
+      >
+        <section class="stats-grid">
+          <StatCard
+            label="Needs attention"
+            :value="2"
+            detail="Failing jobs"
+            tone="danger"
+            :to="here('stat-card')"
+          />
+          <StatCard
+            label="Runs"
+            :value="148"
+            delta="↑ 12%"
+            detail="vs previous week"
+            :to="here('stat-card')"
+          />
+          <StatCard
+            label="Model spend"
+            value="$18.40"
+            delta="↓ 8%"
+            good
+            detail="vs previous week"
+            :to="here('stat-card')"
+          />
+          <StatCard label="Active jobs" :value="9" detail="Across 4 repositories" />
+        </section>
+      </GallerySample>
+    </section>
+
+    <section :id="sections[11].id" class="gallery-section">
+      <h2>Search and filters</h2>
+      <GallerySample title="SearchInput" note="Empty and filled. Escape clears it.">
+        <div class="list-toolbar">
+          <SearchInput v-model="search" placeholder="Search jobs" />
+        </div>
+        <div class="list-toolbar">
+          <SearchInput v-model="longSearch" placeholder="Search jobs" />
+        </div>
+      </GallerySample>
+      <GallerySample title="FilterChips" note="With counts, zero included, and without.">
+        <section class="panel table-panel">
+          <div class="list-head">
+            <FilterChips v-model="jobState" :options="jobStates" label="Job state" />
+          </div>
+        </section>
+        <section class="panel table-panel">
+          <div class="list-head">
+            <FilterChips v-model="period" :options="periods" label="Period" />
+          </div>
+        </section>
       </GallerySample>
     </section>
   </div>
@@ -558,6 +674,13 @@ const allRuns = Object.values(runs)
 .gallery-section .panel + .panel,
 .gallery-section .empty-state + .empty-state {
   margin-top: 12px;
+}
+/* The stats grid follows the screen's width, so the narrow copy sets its phone layout here. */
+.gallery-page :deep(.gallery-frame.phone .stats-grid) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gallery-page :deep(.gallery-frame.phone .stat-card) {
+  padding: 12px 14px;
 }
 .gallery-cell {
   flex: 0 0 140px;
