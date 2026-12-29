@@ -25,6 +25,10 @@ also hold the notes for alphas, betas and release candidates.
 - Double-clicking **Revoke…**, **Remove…** or **Remove repository…** confirmed it
   at once. It now waits for a separate click.
   ([#763](https://github.com/piotrekno1/second-shift/pull/763))
+- **Cancel** in most connection and model forms could be pressed while the form was
+  saving. The save still went through, and nothing said so. **Cancel** is now off
+  until the save ends.
+  ([#764](https://github.com/piotrekno1/second-shift/pull/764))
 
 ## 0.3.1
 
