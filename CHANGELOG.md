@@ -13,6 +13,13 @@ also hold the notes for alphas, betas and release candidates.
   running a team's jobs on a personal plan can break the provider's terms.
   ([#760](https://github.com/piotrekno1/second-shift/pull/760))
 
+### Fixed
+
+- Most copy buttons did nothing when you opened a local server from another
+  device over plain HTTP. They now copy there too, and say so when the browser
+  refuses.
+  ([#761](https://github.com/piotrekno1/second-shift/pull/761))
+
 ## 0.3.1
 
 ### New

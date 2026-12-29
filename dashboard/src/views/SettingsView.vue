@@ -2,7 +2,7 @@
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
-import AppIcon from '../components/AppIcon.vue'
+import CopyButton from '../components/CopyButton.vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, ref } from 'vue'
 import InvitesPanel from '../components/InvitesPanel.vue'
@@ -22,7 +22,6 @@ const canManageMembers = computed(() => app.can(Action.ManageMembers))
 const cache = useQueryCache()
 const { data, error: loadError } = useQuery(settingsQuery)
 const error = computed(() => (loadError.value ? errorMessage(loadError.value) : null))
-const copied = ref<string | null>(null)
 const savingLimits = ref(false)
 const limitsError = ref<string | null>(null)
 
@@ -57,14 +56,6 @@ const serverGroups = computed(() => {
   }
   return [...data.value.groups, deployment]
 })
-
-async function copy(env: string): Promise<void> {
-  await navigator.clipboard.writeText(env)
-  copied.value = env
-  window.setTimeout(() => {
-    if (copied.value === env) copied.value = null
-  }, 1600)
-}
 </script>
 
 <template>
@@ -105,21 +96,20 @@ async function copy(env: string): Promise<void> {
                   v-if="item.help"
                   >{{ item.help }}</small
                 >
-                <button
+                <CopyButton
                   v-if="isOperator && item.env"
-                  type="button"
+                  plain
                   class="env-chip"
-                  :title="`Copy ${item.env}`"
-                  @click="copy(item.env)"
+                  :value="item.env"
+                  :label="`Copy ${item.env}`"
                 >
-                  <AppIcon :name="copied === item.env ? 'check' : 'content-copy'" />
                   <!-- A long name may break after an underscore, never inside a word. -->
                   <span
                     ><template v-for="(part, index) in item.env.split('_')" :key="index"
                       ><template v-if="index">_<wbr /></template>{{ part }}</template
                     ></span
                   >
-                </button>
+                </CopyButton>
               </dd>
             </div>
           </dl>
