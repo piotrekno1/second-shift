@@ -15,8 +15,9 @@ also hold the notes for alphas, betas and release candidates.
 
 ### Fixed
 
-- Copy buttons did nothing on a server opened over plain HTTP. They now copy
-  there too, and say so when the browser refuses.
+- Most copy buttons did nothing when you opened a local server from another
+  device over plain HTTP. They now copy there too, and say so when the browser
+  refuses.
   ([#761](https://github.com/piotrekno1/second-shift/pull/761))
 
 ## 0.3.1
