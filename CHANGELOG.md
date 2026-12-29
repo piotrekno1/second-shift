@@ -18,6 +18,10 @@ also hold the notes for alphas, betas and release candidates.
 - When you opened a local server from another device over plain HTTP, a run's
   page and the form for a new task did not load.
   ([#762](https://github.com/piotrekno1/second-shift/pull/762))
+- Most copy buttons did nothing when you opened a local server from another
+  device over plain HTTP. They now copy there too, and say so when the browser
+  refuses.
+  ([#761](https://github.com/piotrekno1/second-shift/pull/761))
 
 ## 0.3.1
 

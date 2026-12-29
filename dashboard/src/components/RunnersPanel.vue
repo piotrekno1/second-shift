@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PanelHeader from './PanelHeader.vue'
-import { ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import CopyButton from './CopyButton.vue'
 import {
   runnerAgents,
   runnerDot,
@@ -12,15 +12,6 @@ import {
 
 // One card per runner, for the people who run the server.
 defineProps<{ runners: RunnerSettings[] }>()
-const copied = ref<string | null>(null)
-
-async function copy(text: string): Promise<void> {
-  await navigator.clipboard.writeText(text)
-  copied.value = text
-  window.setTimeout(() => {
-    if (copied.value === text) copied.value = null
-  }, 1600)
-}
 </script>
 
 <template>
@@ -81,14 +72,11 @@ async function copy(text: string): Promise<void> {
               <code :title="runner.key_fingerprint">{{
                 shortFingerprint(runner.key_fingerprint)
               }}</code>
-              <button
-                type="button"
-                :aria-label="`Copy ${runner.name}'s key fingerprint`"
-                :title="copied === runner.key_fingerprint ? 'Copied' : 'Copy fingerprint'"
-                @click="copy(runner.key_fingerprint)"
-              >
-                <AppIcon :name="copied === runner.key_fingerprint ? 'check' : 'content-copy'" />
-              </button>
+              <CopyButton
+                plain
+                :value="runner.key_fingerprint"
+                :label="`Copy ${runner.name}'s key fingerprint`"
+              />
             </dd>
           </div>
         </dl>
@@ -237,7 +225,7 @@ dd {
   color: var(--muted);
   font-size: var(--text-xs);
 }
-.runner-key button {
+.runner-key :deep(button) {
   display: grid;
   place-items: center;
   flex: none;
@@ -249,7 +237,7 @@ dd {
   color: var(--subtle);
   cursor: pointer;
 }
-.runner-key button:hover {
+.runner-key :deep(button:hover) {
   color: var(--ink);
   background: var(--white-6);
 }

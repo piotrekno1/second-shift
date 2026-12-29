@@ -2,7 +2,7 @@
 import { workspacePath } from '../services/workspace'
 import PageNotice from './PageNotice.vue'
 import PanelHeader from './PanelHeader.vue'
-import AppIcon from './AppIcon.vue'
+import CopyButton from './CopyButton.vue'
 import DocsLink from './DocsLink.vue'
 import { computed, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
@@ -39,7 +39,6 @@ const busy = ref<string | null>(null)
 const error = ref<string | null>(null)
 // The secret is shown once, right after it is created or rotated.
 const secret = ref<string | null>(null)
-const copied = ref<string | null>(null)
 // Rotating asks once more in place, because it breaks the sender until updated.
 const confirmingRotate = ref(false)
 // The runs-per-hour field, by trigger kind. Empty means the server default.
@@ -119,11 +118,6 @@ async function rotate(trigger: JobTrigger): Promise<void> {
   }
 }
 
-async function copy(label: string, value: string): Promise<void> {
-  await navigator.clipboard.writeText(value)
-  copied.value = label
-}
-
 onMounted(load)
 defineExpose({ load })
 </script>
@@ -184,15 +178,7 @@ defineExpose({ load })
       <div v-if="trigger.url" class="job-trigger-url">
         <span>URL</span>
         <code>{{ trigger.url }}</code>
-        <Button
-          :label="copied === 'url' ? 'Copied' : 'Copy'"
-          severity="secondary"
-          text
-          size="small"
-          @click="copy('url', trigger.url ?? '')"
-        >
-          <template #icon><AppIcon :name="copied === 'url' ? 'check' : 'content-copy'" /></template>
-        </Button>
+        <CopyButton :value="trigger.url" severity="secondary" text size="small" />
       </div>
       <p v-if="trigger.secret_rotated_at && !secret" class="job-trigger-note">
         Secret created
@@ -207,16 +193,7 @@ defineExpose({ load })
           to sign requests with HMAC-SHA256.
         </span>
         <code>{{ authorizationHeader(secret) }}</code>
-        <Button
-          :label="copied === 'secret' ? 'Copied' : 'Copy secret'"
-          severity="secondary"
-          size="small"
-          @click="copy('secret', secret ?? '')"
-        >
-          <template #icon
-            ><AppIcon :name="copied === 'secret' ? 'check' : 'content-copy'"
-          /></template>
-        </Button>
+        <CopyButton :value="secret" label="Copy secret" severity="secondary" size="small" />
       </div>
 
       <div class="job-trigger-rules">

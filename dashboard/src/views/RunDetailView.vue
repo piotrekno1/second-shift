@@ -4,6 +4,7 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
+import CopyButton from '../components/CopyButton.vue'
 import FailureLabel from '../components/FailureLabel.vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
@@ -232,7 +233,6 @@ const tried = computed(
     run.value.status === 'succeeded',
 )
 const scheduling = ref(false)
-const copied = ref(false)
 const scheduleName = ref('')
 const scheduleChoice = ref<ScheduleChoice>(ScheduleChoice.Weekly)
 const notifyChoice = ref<string[]>([])
@@ -325,18 +325,6 @@ async function proposeSchedule(): Promise<void> {
     scheduleError.value = errorMessage(caught)
   } finally {
     proposing.value = false
-  }
-}
-
-async function copySchedule(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(scheduleText.value)
-    copied.value = true
-    window.setTimeout(() => {
-      copied.value = false
-    }, 2000)
-  } catch {
-    // Some browsers refuse the clipboard. The text stays selectable.
   }
 }
 
@@ -936,13 +924,11 @@ onUnmounted(stopPolling)
         <small v-if="scheduleError" class="field-error schedule-error">{{ scheduleError }}</small>
         <template #footer>
           <Button label="Close" severity="secondary" text @click="scheduling = false" />
-          <Button
-            :label="copied ? 'Copied' : 'Copy'"
+          <CopyButton
+            :value="scheduleText"
             :severity="schedulesByPullRequest && !proposed ? 'secondary' : undefined"
             :class="{ 'main-action': !schedulesByPullRequest || proposed }"
-            @click="copySchedule"
-            ><template #icon><AppIcon :name="copied ? 'check' : 'content-copy'" /></template
-          ></Button>
+          />
           <Button
             v-if="schedulesByPullRequest && !proposed"
             label="Open pull request"
