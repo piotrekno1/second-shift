@@ -19,6 +19,7 @@ import type { SkillReference } from '../services/skills'
 import type { SkillInspection } from '../types'
 import ExternalSkillPicker from './ExternalSkillPicker.vue'
 import { applySuggestion, suggestedTools, type ToolSelection } from '../utils/taskTools'
+import { randomKey } from '../utils/ids'
 
 const props = defineProps<{
   repositoryId: number
@@ -91,7 +92,7 @@ function suggestSkills(event: { query: string }): void {
   )
 }
 // A retry with unchanged input must keep its key, even after a lost response.
-const submissionKey = ref(crypto.randomUUID())
+const submissionKey = ref(randomKey())
 watch(
   [
     instructionSource,
@@ -106,7 +107,7 @@ watch(
     pullRequest,
   ],
   () => {
-    submissionKey.value = crypto.randomUUID()
+    submissionKey.value = randomKey()
     tasks.error = null
   },
   { deep: true },
