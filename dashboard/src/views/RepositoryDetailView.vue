@@ -4,6 +4,7 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
+import CopyButton from '../components/CopyButton.vue'
 import TaskSubmissionForm from '../components/TaskSubmissionForm.vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, ref, watch } from 'vue'
@@ -35,7 +36,6 @@ const {
   refetch,
 } = useQuery(repositoryQuery(repositoryId))
 const actions = useRepositoryActions(repositoryId)
-const copied = ref(false)
 const confirmRemove = ref(false)
 const showTaskForm = ref(false)
 const justAdded = computed(() => route.query.added === '1')
@@ -142,15 +142,6 @@ async function removeRepository(): Promise<void> {
   }
   confirmRemove.value = false
   if (await run('remove', actions.remove)) await router.push(workspacePath('/repositories'))
-}
-
-async function copyPath(): Promise<void> {
-  if (!repository.value?.local_path) return
-  await navigator.clipboard.writeText(repository.value.local_path)
-  copied.value = true
-  window.setTimeout(() => {
-    copied.value = false
-  }, 1600)
 }
 
 // The refresh was scheduled before the repository loaded.
@@ -374,14 +365,12 @@ watch(() => repository.value?.id, reschedule)
           <div v-if="repository.local_path" class="full-row">
             <dt>Path</dt>
             <dd>
-              <code>{{ repository.local_path }}</code><button
+              <code>{{ repository.local_path }}</code><CopyButton
+                plain
                 class="copy-button"
-                type="button"
-                :aria-label="copied ? 'Copied' : 'Copy path'"
-                @click="copyPath"
-              >
-                <AppIcon :name="copied ? 'check' : 'content-copy'" />
-              </button>
+                :value="repository.local_path"
+                label="Copy path"
+              />
             </dd>
           </div>
           <div>

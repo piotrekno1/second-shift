@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PageNotice from './PageNotice.vue'
 import AppIcon from './AppIcon.vue'
+import CopyButton from './CopyButton.vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
@@ -31,7 +32,6 @@ const workspaceId = ref<number | null>(null)
 const scope = ref<ApiTokenScope>('read')
 const days = ref(30)
 const created = ref<NewApiToken | null>(null)
-const copied = ref(false)
 const busy = ref(false)
 const error = ref<string | null>(null)
 const client = ref<AgentClient>('claude')
@@ -56,9 +56,6 @@ const scopeOptions = computed(() => [
     : []),
 ])
 const expiries = computed(() => expiryOptions(maxDays.value))
-watch(client, () => {
-  copied.value = false
-})
 
 // Run tokens are only offered where the person may run jobs.
 watch(workspace, (value) => {
@@ -93,7 +90,6 @@ async function create(): Promise<void> {
   busy.value = true
   emit('busy', true)
   error.value = null
-  copied.value = false
   try {
     created.value = await data(
       api.POST('/api/account/api-tokens', {
@@ -114,17 +110,6 @@ async function create(): Promise<void> {
   } finally {
     busy.value = false
     emit('busy', false)
-  }
-}
-
-async function copyCommand(): Promise<void> {
-  if (!setup.value) return
-  error.value = null
-  try {
-    await navigator.clipboard.writeText(setup.value.content)
-    copied.value = true
-  } catch {
-    error.value = 'Could not copy. Select and copy the setup text below.'
   }
 }
 </script>
@@ -232,13 +217,7 @@ async function copyCommand(): Promise<void> {
       tabindex="0"
       aria-label="Agent setup"
     ><code>{{ setup.content }}</code></pre>
-    <Button
-      :label="copied ? 'Copied' : setup.copyLabel"
-      severity="secondary"
-      size="small"
-      @click="copyCommand"
-      ><template #icon><AppIcon :name="copied ? 'check' : 'content-copy'" /></template
-    ></Button>
+    <CopyButton :value="setup.content" :label="setup.copyLabel" severity="secondary" size="small" />
     <p class="agent-hint">{{ setup.nextStep }}</p>
     <p class="agent-hint">
       Try asking: <span class="agent-prompt">“List my SecondShift jobs.”</span>

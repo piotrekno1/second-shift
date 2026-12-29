@@ -2,6 +2,7 @@
 import PageNotice from './PageNotice.vue'
 import ListRow from './ListRow.vue'
 import AppIcon from './AppIcon.vue'
+import CopyButton from './CopyButton.vue'
 import { useQuery } from '@pinia/colada'
 import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
@@ -23,7 +24,6 @@ const invites = computed(() => listed.value ?? [])
 const role = ref<Invite['role']>('member')
 const note = ref('')
 const created = ref<NewInvite | null>(null)
-const copied = ref(false)
 const busy = ref(false)
 const error = ref<string | null>(null)
 // Revoking asks once more in place, so a double click cannot revoke the next row.
@@ -47,7 +47,6 @@ async function create(): Promise<void> {
   }
   busy.value = true
   error.value = null
-  copied.value = false
   try {
     created.value = await data(
       api.POST('/api/invites', { body: { role: role.value, note: note.value.trim() } }),
@@ -59,12 +58,6 @@ async function create(): Promise<void> {
   } finally {
     busy.value = false
   }
-}
-
-async function copyLink(): Promise<void> {
-  if (!created.value) return
-  await navigator.clipboard.writeText(created.value.link)
-  copied.value = true
 }
 
 async function revoke(invite: Invite): Promise<void> {
@@ -113,14 +106,7 @@ async function revoke(invite: Invite): Promise<void> {
         shown.</span
       >
       <code>{{ created.link }}</code>
-      <Button
-        :label="copied ? 'Copied' : 'Copy link'"
-        severity="secondary"
-        size="small"
-        @click="copyLink"
-      >
-        <template #icon><AppIcon :name="copied ? 'check' : 'content-copy'" /></template>
-      </Button>
+      <CopyButton :value="created.link" label="Copy link" severity="secondary" size="small" />
     </div>
 
     <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
