@@ -4,7 +4,7 @@ import { connectionsChanged } from '../queries/changes'
 import FormFooter from './FormFooter.vue'
 import DocsLink from './DocsLink.vue'
 import AppIcon from './AppIcon.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import InputText from 'primevue/inputtext'
 import APIConnectionForm from './APIConnectionForm.vue'
 import ApprovalSetting from './ApprovalSetting.vue'
@@ -62,7 +62,11 @@ const displayName = ref(props.connection?.display_name ?? titleFromSlug(bindingK
 const url = ref('')
 const approve = ref(true)
 const requireApproval = ref(props.connection?.require_approval ?? false)
-const saving = ref(false)
+// The page keeps this form open until its save ends.
+const saving = defineModel<boolean>('saving', { default: false })
+onBeforeUnmount(() => {
+  saving.value = false
+})
 const error = ref<string | null>(null)
 
 const sample = ref<WebhookSample | null>(null)
@@ -208,6 +212,7 @@ async function submit(): Promise<void> {
         role="radio"
         :aria-checked="type === option[0]"
         :class="{ active: type === option[0] }"
+        :disabled="saving"
         @click="type = option[0]"
       >
         <AppIcon :name="option[2]" /> {{ option[1] }}
@@ -216,6 +221,7 @@ async function submit(): Promise<void> {
 
     <APIConnectionForm
       v-if="type === 'api'"
+      v-model:saving="saving"
       :binding="binding"
       :connection="connection"
       @done="(notice, binding, created) => emit('done', notice, binding, created)"
@@ -223,6 +229,7 @@ async function submit(): Promise<void> {
     />
     <MCPConnectionForm
       v-else-if="type === 'mcp'"
+      v-model:saving="saving"
       :binding="binding"
       :preset="preset"
       :connection="connection"

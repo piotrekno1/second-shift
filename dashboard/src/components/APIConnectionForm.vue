@@ -40,7 +40,8 @@ const header = ref(saved.header ?? 'X-API-Key')
 const token = ref('')
 const operations = ref<string[]>([...(props.connection?.available_tools ?? [])])
 const requireApproval = ref(props.connection?.require_approval ?? false)
-const saving = ref(false)
+// The page keeps this form open until its save ends.
+const saving = defineModel<boolean>('saving', { default: false })
 const error = ref('')
 
 const offered = computed(() => props.connection?.offered_tools ?? [])

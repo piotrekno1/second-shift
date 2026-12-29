@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import FormFooter from './FormFooter.vue'
 import ToolPicker from './ToolPicker.vue'
 import { updateAPIConnection, updateMCPConnection } from '../queries/connections'
@@ -15,7 +15,11 @@ const emit = defineEmits<{ done: [notice: Notice, binding: string]; cancel: [] }
 const operations = computed(() => props.connection.kind === 'api')
 const noun = computed(() => (operations.value ? 'operation' : 'tool'))
 const selected = ref([...props.connection.available_tools])
-const saving = ref(false)
+// The page keeps this form open until its save ends.
+const saving = defineModel<boolean>('saving', { default: false })
+onBeforeUnmount(() => {
+  saving.value = false
+})
 const error = ref('')
 
 async function submit(): Promise<void> {

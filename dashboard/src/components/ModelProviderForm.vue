@@ -53,7 +53,11 @@ const agentHelp = computed(
 )
 const allowedModels = ref<string[]>([...(props.connection?.allowed_models ?? [])])
 const defaultModel = ref(props.connection?.default_model ?? '')
-const saving = ref(false)
+// The page keeps this form open until its save ends.
+const saving = defineModel<boolean>('saving', { default: false })
+onBeforeUnmount(() => {
+  saving.value = false
+})
 const error = ref<string | null>(null)
 
 const compatible = computed(() => provider.value === 'openai_compatible')
@@ -213,6 +217,7 @@ async function submit(): Promise<void> {
         :aria-checked="provider === option.id"
         :class="{ active: provider === option.id }"
         :title="option.help"
+        :disabled="saving"
         @click="provider = option.id"
       >
         {{ providerLabel(option.id) }}

@@ -58,7 +58,8 @@ const useToken = ref(false)
 const scopes = ref<string[]>([])
 const tools = ref<string[]>([...(props.connection?.available_tools ?? [])])
 const requireApproval = ref(props.connection?.require_approval ?? false)
-const saving = ref(false)
+// The page keeps this form open until its save ends.
+const saving = defineModel<boolean>('saving', { default: false })
 const error = ref('')
 
 const supportsOAuth = computed(() => provider.value?.auth_methods.includes('oauth') ?? false)
@@ -251,6 +252,7 @@ async function submit(): Promise<void> {
         class="mcp-provider-card"
         :class="{ active: providerKey === item.key }"
         :aria-checked="providerKey === item.key"
+        :disabled="saving"
         @click="providerKey = item.key"
       >
         <ProviderIcon :provider="item.key" :fallback="iconFor(item.key)" />
