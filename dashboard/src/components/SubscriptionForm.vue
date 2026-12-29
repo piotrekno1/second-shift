@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import { onBeforeUnmount, ref } from 'vue'
 import InputText from 'primevue/inputtext'
 import FormFooter from './FormFooter.vue'
@@ -90,16 +91,13 @@ async function connect(): Promise<void> {
         {{ label }}
       </button>
     </div>
-    <p class="need-notice warning inline need-setup-wide">
-      <AppIcon name="alert-outline" />
-      <span
-        >Use a personal plan only in a workspace you use alone. Running your team’s jobs on it can
-        break your provider’s terms, and the provider may restrict your account.
-        <DocsLink :page="DocsPage.AgentSubscriptions" section="plan-terms"
-          >Plan terms</DocsLink
-        ></span
-      >
-    </p>
+    <InlineNotice tone="warning" quiet class="need-setup-wide"
+      >Use a personal plan only in a workspace you use alone. Running your team’s jobs on it can
+      break your provider’s terms, and the provider may restrict your account.
+      <DocsLink :page="DocsPage.AgentSubscriptions" section="plan-terms"
+        >Plan terms</DocsLink
+      ></InlineNotice
+    >
     <label>
       <span>Name</span>
       <InputText

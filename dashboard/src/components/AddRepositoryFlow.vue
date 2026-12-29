@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import { withWorkspace, workspacePath } from '../services/workspace'
 import EmptyState from './EmptyState.vue'
 import { useQueryCache } from '@pinia/colada'
@@ -383,10 +384,10 @@ function chooseDirectory(path: string): void {
               : 'Give SecondShift access to more repositories on GitHub, then come back.'
           "
         />
-        <p v-if="branchRow && github.branchesError" class="form-error" role="alert">
-          {{ github.branchesError }}
-        </p>
-        <p v-if="githubError && !githubBroken" class="form-error" role="alert">{{ githubError }}</p>
+        <InlineNotice v-if="branchRow && github.branchesError">{{
+          github.branchesError
+        }}</InlineNotice>
+        <InlineNotice v-if="githubError && !githubBroken">{{ githubError }}</InlineNotice>
         <!-- The problem box already offers these. -->
         <div v-if="!githubBroken" class="add-repository-footer">
           <span>Its jobs start on their schedules and triggers once imported.</span>
@@ -447,7 +448,7 @@ function chooseDirectory(path: string): void {
           <template #icon><AppIcon name="check" /></template>
         </Button>
       </div>
-      <p v-if="localError" class="form-error">{{ localError }}</p>
+      <InlineNotice v-if="localError">{{ localError }}</InlineNotice>
     </form>
     <!-- Outside the form, so the picker's buttons never submit it. -->
     <LocalDirectoryPicker

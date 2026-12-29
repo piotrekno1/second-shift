@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import AppIcon from './AppIcon.vue'
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Button from 'primevue/button'
@@ -58,7 +59,9 @@ onUnmounted(directories.reset)
         }}</code>
       </div>
     </div>
-    <p v-if="directories.error" class="directory-error" role="alert">{{ directories.error }}</p>
+    <InlineNotice v-if="directories.error" class="directory-error">{{
+      directories.error
+    }}</InlineNotice>
     <nav class="directory-list" aria-label="Directories" :aria-busy="directories.loading">
       <p v-if="directories.loading" class="directory-message" role="status">
         <AppIcon aria-hidden="true" name="loading" spin /> Loading folders…
@@ -216,9 +219,7 @@ onUnmounted(directories.reset)
   line-height: 1.7;
 }
 .local-directory-picker .directory-error {
-  color: var(--danger);
-  font-size: var(--text-xs);
-  line-height: 1.6;
+  margin: 12px 0;
 }
 .local-directory-picker .p-dialog-footer {
   gap: 8px;

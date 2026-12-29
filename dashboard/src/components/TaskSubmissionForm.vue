@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import { workspacePath } from '../services/workspace'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -34,7 +35,7 @@ const tasks = useTasksStore()
 tasks.error = null
 const router = useRouter()
 const visible = ref(true)
-const errorLine = ref<HTMLElement | null>(null)
+const errorLine = ref<InstanceType<typeof InlineNotice> | null>(null)
 const instructionSource = ref<'text' | 'skill' | 'external'>(
   props.initialSkill ? 'external' : 'text',
 )
@@ -205,7 +206,7 @@ async function submit(): Promise<void> {
     // The store keeps the failure, and the form retains the retry key and input.
     // The error sits below a long form, so bring it into view.
     await nextTick()
-    errorLine.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    errorLine.value?.$el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }
 }
 </script>
@@ -427,9 +428,7 @@ async function submit(): Promise<void> {
             </div>
           </details>
         </div>
-        <p v-if="tasks.error" ref="errorLine" class="task-error" role="alert">
-          <AppIcon name="alert-circle-outline" /><span>{{ tasks.error }}</span>
-        </p>
+        <InlineNotice v-if="tasks.error" ref="errorLine">{{ tasks.error }}</InlineNotice>
       </fieldset>
     </form>
     <template #footer>
@@ -761,22 +760,6 @@ async function submit(): Promise<void> {
 }
 .task-footer-note .app-icon {
   font-size: 14px;
-}
-.task-error {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--danger);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-}
-.task-error .app-icon {
-  flex: none;
-  margin-top: 2px;
 }
 @media (max-width: 540px) {
   .task-composer.p-dialog {

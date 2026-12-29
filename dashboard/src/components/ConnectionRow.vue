@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import { computed, ref } from 'vue'
 import Button from 'primevue/button'
 import type { MenuItem } from 'primevue/menuitem'
@@ -348,60 +349,46 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
         </div>
       </template>
     </ListRow>
-    <p
-      v-if="notice"
-      class="need-notice"
-      :class="{ ok: notice.ok }"
-      :role="notice.ok ? 'status' : 'alert'"
-    >
-      <AppIcon :name="notice.ok ? 'check-circle-outline' : 'alert-circle-outline'" />
-      {{ notice.text }}
-    </p>
-    <p
+    <InlineNotice v-if="notice" row :tone="notice.ok ? 'success' : 'error'">{{
+      notice.text
+    }}</InlineNotice>
+    <InlineNotice
       v-else-if="failedCheck"
-      class="need-notice"
+      row
+      quiet
       :title="`${formatDate(failedCheck.checked_at)} · ${utcTitle(failedCheck.checked_at)}`"
+      >{{ failedCheck.message }}
+      <span class="check-age"
+        >{{ isWebhook(connection) ? 'Last delivery' : 'Checked' }}
+        {{ formatRelative(failedCheck.checked_at) }}</span
+      ></InlineNotice
     >
-      <AppIcon name="alert-circle-outline" />
-      <span
-        >{{ failedCheck.message }}
-        <span class="check-age"
-          >{{ isWebhook(connection) ? 'Last delivery' : 'Checked' }}
-          {{ formatRelative(failedCheck.checked_at) }}</span
-        ></span
-      >
-    </p>
-    <p v-if="unmet && !failedCall && !failedCheck && !notice" class="need-notice warning">
-      <AppIcon name="alert-outline" />
-      <span
-        >{{ unmet.detail }}
-        <DocsLink
-          v-if="unmet.kind !== connection.kind"
-          :page="DocsPage.Connections"
-          section="same-name-different-kind"
-          >How to fix</DocsLink
-        ></span
-      >
-    </p>
-    <p
+    <InlineNotice v-if="unmet && !failedCall && !failedCheck && !notice" row quiet tone="warning"
+      >{{ unmet.detail }}
+      <DocsLink
+        v-if="unmet.kind !== connection.kind"
+        :page="DocsPage.Connections"
+        section="same-name-different-kind"
+        >How to fix</DocsLink
+      ></InlineNotice
+    >
+    <InlineNotice
       v-if="failedCall && !notice"
-      class="need-notice warning"
+      row
+      quiet
+      tone="warning"
       :title="`${formatDate(failedCall.at)} · ${utcTitle(failedCall.at)}`"
-    >
-      <AppIcon name="alert-outline" />
-      <span
-        >{{ failedCall.message }}
-        <span class="check-age"
-          >{{ formatRelative(failedCall.at)
-          }}<template v-if="failedCall.run_id">
-            in
-            <RouterLink :to="workspacePath(`/runs/${failedCall.run_id}`)" class="need-job">{{
-              failedCall.run_name
-            }}</RouterLink></template
-          ></span
+      >{{ failedCall.message }}
+      <span class="check-age"
+        >{{ formatRelative(failedCall.at)
+        }}<template v-if="failedCall.run_id">
+          in
+          <RouterLink :to="workspacePath(`/runs/${failedCall.run_id}`)" class="need-job">{{
+            failedCall.run_name
+          }}</RouterLink></template
         ></span
-      >
-    </p>
+      ></InlineNotice
+    >
     <SourceAccess
       v-if="
         connection.kind === 'source' &&

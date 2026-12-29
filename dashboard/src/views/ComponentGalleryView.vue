@@ -13,6 +13,7 @@ import EmptyState from '../components/EmptyState.vue'
 import FailureLabel from '../components/FailureLabel.vue'
 import FilterChips from '../components/FilterChips.vue'
 import FormFooter from '../components/FormFooter.vue'
+import InlineNotice from '../components/InlineNotice.vue'
 import ListRow from '../components/ListRow.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageNotice from '../components/PageNotice.vue'
@@ -62,6 +63,7 @@ const sections = [
   { id: 'stat-card', label: 'StatCard' },
   { id: 'filters', label: 'Search and filters' },
   { id: 'form-footer', label: 'FormFooter' },
+  { id: 'inline-notice', label: 'InlineNotice' },
 ]
 const here = (id: string): { path: string; hash: string } => ({
   path: '/dev/components',
@@ -694,6 +696,38 @@ const allRuns = Object.values(runs)
         </section>
       </GallerySample>
     </section>
+
+    <section :id="sections[13].id" class="gallery-section">
+      <h2>InlineNotice</h2>
+      <GallerySample
+        title="In a form"
+        note="One line about the form or row it sits in. PageNotice is the one for a whole page."
+      >
+        <div class="gallery-notices">
+          <InlineNotice quiet>GitHub refused this token.</InlineNotice>
+          <InlineNotice tone="warning" quiet
+            >Use a personal plan only in a workspace you use alone. Running your team’s jobs on it
+            can break your provider’s terms.</InlineNotice
+          >
+          <InlineNotice tone="success" quiet>Test report delivered.</InlineNotice>
+        </div>
+      </GallerySample>
+      <GallerySample title="Under a row" note="Lines up with the row's text.">
+        <section class="panel">
+          <article class="need">
+            <ListRow class="need-row" compact>
+              <template #lead>
+                <div class="row-glyph"><AppIcon name="server-network" /></div>
+              </template>
+              <div class="need-primary">
+                <strong>Sentry</strong><span>MCP server · 5 tools</span>
+              </div>
+            </ListRow>
+            <InlineNotice row quiet>The server refused the token.</InlineNotice>
+          </article>
+        </section>
+      </GallerySample>
+    </section>
   </div>
 </template>
 
@@ -733,6 +767,10 @@ const allRuns = Object.values(runs)
   flex: 0 0 140px;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+.gallery-notices {
+  display: grid;
+  gap: 12px;
 }
 .gallery-inline {
   display: flex;

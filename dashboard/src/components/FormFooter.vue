@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import Button from 'primevue/button'
 import AppIcon from './AppIcon.vue'
 
@@ -20,9 +21,7 @@ const emit = defineEmits<{ cancel: [] }>()
 </script>
 
 <template>
-  <p v-if="error" class="need-notice need-setup-wide" role="alert">
-    <AppIcon name="alert-circle-outline" /> {{ error }}
-  </p>
+  <InlineNotice v-if="error" class="need-setup-wide">{{ error }}</InlineNotice>
   <div class="form-footer need-setup-wide">
     <small><slot /></small>
     <div class="need-actions">
@@ -48,10 +47,6 @@ const emit = defineEmits<{ cancel: [] }>()
 </template>
 
 <style scoped>
-/* In a form it lines up with the fields, not with a row's text. */
-.need-notice {
-  margin: 0;
-}
 /* The buttons move under the note when the panel is narrow. */
 .form-footer {
   display: flex;

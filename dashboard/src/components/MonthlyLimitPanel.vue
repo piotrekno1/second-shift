@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import PageNotice from './PageNotice.vue'
 import PanelHeader from './PanelHeader.vue'
 import Button from 'primevue/button'
@@ -81,13 +82,16 @@ async function save(): Promise<void> {
     <div v-else class="run-limit monthly-limit">
       <strong>{{ limit === null ? 'No limit' : formatLimit('usd_cents', limit) }}</strong>
     </div>
-    <p v-if="error" class="need-notice">{{ error }}</p>
+    <InlineNotice v-if="error" class="monthly-limit-error">{{ error }}</InlineNotice>
   </section>
 </template>
 
 <style scoped>
 .monthly-limit {
   max-width: 320px;
+  margin-top: 12px;
+}
+.monthly-limit-error {
   margin-top: 12px;
 }
 </style>
