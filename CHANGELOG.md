@@ -7,6 +7,12 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+### New
+
+- **Models** warns you before you save a Claude Code or Codex subscription that
+  running a team's jobs on a personal plan can break the provider's terms.
+  ([#760](https://github.com/piotrekno1/second-shift/pull/760))
+
 ## 0.3.1
 
 ### New

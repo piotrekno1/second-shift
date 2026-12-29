@@ -3,10 +3,12 @@ import { ref } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import AppIcon from './AppIcon.vue'
+import DocsLink from './DocsLink.vue'
 import { useAgentActions } from '../queries/agents'
 import type { AgentConnection, Notice } from '../types'
 import { SUBSCRIPTION_NAMES } from '../utils/models'
 import { errorMessage } from '../services/api'
+import { DocsPage } from '../utils/docs'
 
 /** Save a new Claude Code or Codex login, or reconnect a saved one. */
 const props = defineProps<{ login?: AgentConnection }>()
@@ -84,6 +86,16 @@ async function connect(): Promise<void> {
         {{ label }}
       </button>
     </div>
+    <p class="need-notice warning inline need-setup-wide">
+      <AppIcon name="alert-outline" />
+      <span
+        >Use a personal plan only in a workspace you use alone. Running your team’s jobs on it can
+        break your provider’s terms, and the provider may restrict your account.
+        <DocsLink :page="DocsPage.AgentSubscriptions" section="plan-terms"
+          >Plan terms</DocsLink
+        ></span
+      >
+    </p>
     <label>
       <span>Name</span>
       <InputText

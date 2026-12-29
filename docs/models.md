@@ -90,6 +90,10 @@ Every job can use your plan’s allowance, including runs another admin starts.
 For shared workspaces or production jobs, use an organization-managed API key
 or a local model.
 
+Claude Max, Ultra and Team plans include
+[monthly API credits](agent-subscriptions.md#api-credits-in-claude-plans) that
+an Anthropic API key can use.
+
 Each login can cap how many runs use it a day. See
 [Agent subscriptions](agent-subscriptions.md) for setup, plan terms and how
 these runs are isolated.
