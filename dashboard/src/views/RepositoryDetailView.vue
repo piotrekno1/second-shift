@@ -4,6 +4,7 @@ import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import AppIcon from '../components/AppIcon.vue'
+import ConfirmStrip from '../components/ConfirmStrip.vue'
 import CopyButton from '../components/CopyButton.vue'
 import TaskSubmissionForm from '../components/TaskSubmissionForm.vue'
 import { useQuery, useQueryCache } from '@pinia/colada'
@@ -135,13 +136,8 @@ const autoSyncHelp = computed(() => {
 
 async function removeRepository(): Promise<void> {
   if (!repository.value) return
-  // Two clicks instead of a browser dialog: the first asks, the second removes.
-  if (!confirmRemove.value) {
-    confirmRemove.value = true
-    return
-  }
-  confirmRemove.value = false
   if (await run('remove', actions.remove)) await router.push(workspacePath('/repositories'))
+  confirmRemove.value = false
 }
 
 // The refresh was scheduled before the repository loaded.
@@ -467,28 +463,25 @@ watch(() => repository.value?.id, reschedule)
         <EmptyState v-else icon="calendar-search" title="No jobs discovered" />
       </section>
       <section v-if="app.can(Action.RemoveRepositories)" class="repository-danger">
-        <span v-if="confirmRemove"
+        <ConfirmStrip
+          v-if="confirmRemove"
+          action="Remove repository"
+          :loading="action === 'remove'"
+          @confirm="removeRepository"
+          @cancel="confirmRemove = false"
           >Remove {{ repository.display_name }} from SecondShift? Its jobs stop running; run history
-          is kept.</span
+          is kept.</ConfirmStrip
         >
         <Button
-          :label="confirmRemove ? 'Remove repository' : 'Remove repository…'"
+          v-else
+          label="Remove repository…"
           severity="danger"
-          :text="!confirmRemove"
+          text
           size="small"
-          :loading="action === 'remove'"
-          @click="removeRepository"
+          @click="confirmRemove = true"
         >
           <template #icon><AppIcon name="trash-can-outline" /></template>
         </Button>
-        <Button
-          v-if="confirmRemove"
-          label="Cancel"
-          severity="secondary"
-          text
-          size="small"
-          @click="confirmRemove = false"
-        />
       </section>
     </template>
   </div>

@@ -12,6 +12,7 @@ import Select from 'primevue/select'
 import RowMenu from '../components/RowMenu.vue'
 import type { MenuItem } from 'primevue/menuitem'
 import AppIcon from '../components/AppIcon.vue'
+import ConfirmStrip from '../components/ConfirmStrip.vue'
 import ModelProviderForm from '../components/ModelProviderForm.vue'
 import PageHeader from '../components/PageHeader.vue'
 import ProviderIcon from '../components/ProviderIcon.vue'
@@ -599,23 +600,14 @@ watch(
             <small v-if="modelProblem" role="alert">{{ modelProblem }}</small>
             <small v-else>{{ modelHelp(row) }}</small>
           </form>
-          <div v-if="confirming?.key === row.key" class="confirm-strip" role="alert">
-            <span>{{ confirmText(row) }}</span>
-            <Button
-              label="Cancel"
-              severity="secondary"
-              text
-              size="small"
-              @click="confirming = null"
-            />
-            <Button
-              :label="confirming.action === 'delete' ? 'Delete' : 'Disconnect'"
-              severity="danger"
-              size="small"
-              :loading="busy === row.key"
-              @click="confirm(row)"
-            />
-          </div>
+          <ConfirmStrip
+            v-if="confirming?.key === row.key"
+            :action="confirming.action === 'delete' ? 'Delete' : 'Disconnect'"
+            :loading="busy === row.key"
+            @confirm="confirm(row)"
+            @cancel="confirming = null"
+            >{{ confirmText(row) }}</ConfirmStrip
+          >
           <div v-if="isOpen({ mode: 'edit', key: row.key })" class="need-setup inset">
             <ModelProviderForm
               v-if="row.connection"

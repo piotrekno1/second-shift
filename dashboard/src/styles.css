@@ -2702,6 +2702,10 @@ summary.run-step-row::-webkit-details-marker {
   .member-list .p-button {
     min-width: 0;
   }
+  /* While a button asks again, its answers go under the role. */
+  .member-list .row-actions:has(.confirm-button > :nth-child(2)) {
+    flex-wrap: wrap;
+  }
   /* A single Revoke stays beside the name. */
   .member-list.side-actions > .list-row > .row-actions {
     grid-row: 1 / span 2;
@@ -3677,10 +3681,6 @@ summary.run-step-row::-webkit-details-marker {
   overflow-wrap: anywhere;
   font-size: var(--text-xs);
 }
-.invite-confirm {
-  display: inline-flex;
-  gap: 4px;
-}
 /* On a phone the email gets its own line and the controls sit under it. */
 @media (max-width: 560px) {
 }
@@ -3973,6 +3973,11 @@ summary.run-step-row::-webkit-details-marker {
   border-radius: var(--radius-md);
   color: var(--muted);
   font-size: var(--text-xs);
+}
+/* At the end of a page there is no row to line up with. */
+.repository-danger .confirm-strip {
+  flex: 1;
+  margin: 0;
 }
 .confirm-strip > span {
   flex: 1 1 280px;

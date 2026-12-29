@@ -2,6 +2,7 @@
 import PageNotice from './PageNotice.vue'
 import ListRow from './ListRow.vue'
 import AppIcon from './AppIcon.vue'
+import ConfirmButton from './ConfirmButton.vue'
 import CopyButton from './CopyButton.vue'
 import { useQuery } from '@pinia/colada'
 import { computed, ref, watch } from 'vue'
@@ -26,8 +27,6 @@ const note = ref('')
 const created = ref<NewInvite | null>(null)
 const busy = ref(false)
 const error = ref<string | null>(null)
-// Revoking asks once more in place, so a double click cannot revoke the next row.
-const confirming = ref<number | null>(null)
 const revoking = ref<number | null>(null)
 const NOTE_LIMIT = 160
 // An error about the last try goes once the note or role is changed.
@@ -72,7 +71,6 @@ async function revoke(invite: Invite): Promise<void> {
     error.value = errorMessage(failure)
   } finally {
     revoking.value = null
-    confirming.value = null
   }
 }
 </script>
@@ -125,30 +123,11 @@ async function revoke(invite: Invite): Promise<void> {
           <span class="status-pill">{{ statusLabel(invite.role) }}</span>
         </template>
         <template #actions>
-          <span v-if="confirming === invite.id" class="invite-confirm">
-            <Button
-              label="Keep"
-              severity="secondary"
-              text
-              size="small"
-              :disabled="revoking === invite.id"
-              @click="confirming = null"
-            />
-            <Button
-              label="Revoke link"
-              severity="danger"
-              size="small"
-              :loading="revoking === invite.id"
-              @click="revoke(invite)"
-            />
-          </span>
-          <Button
-            v-else
+          <ConfirmButton
             label="Revoke…"
-            severity="danger"
-            text
-            size="small"
-            @click="confirming = invite.id"
+            action="Revoke link"
+            :loading="revoking === invite.id"
+            @confirm="revoke(invite)"
           />
         </template>
       </ListRow>

@@ -3,6 +3,7 @@ import PageNotice from './PageNotice.vue'
 import ListRow from './ListRow.vue'
 import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
+import ConfirmButton from './ConfirmButton.vue'
 import { useQuery } from '@pinia/colada'
 import { computed, ref } from 'vue'
 import Button from 'primevue/button'
@@ -22,7 +23,6 @@ const agentConnection = useAgentConnectionStore()
 const error = computed(
   () => actionError.value ?? (loadError.value ? errorMessage(loadError.value) : null),
 )
-const confirming = ref<number | null>(null)
 const revoking = ref<number | null>(null)
 
 async function revoke(token: ApiToken): Promise<void> {
@@ -38,7 +38,6 @@ async function revoke(token: ApiToken): Promise<void> {
     actionError.value = errorMessage(failure)
   } finally {
     revoking.value = null
-    confirming.value = null
   }
 }
 </script>
@@ -78,30 +77,11 @@ async function revoke(token: ApiToken): Promise<void> {
           <template v-else>Not used yet</template>
         </span>
         <template #actions>
-          <span v-if="confirming === token.id" class="invite-confirm">
-            <Button
-              label="Keep"
-              severity="secondary"
-              text
-              size="small"
-              :disabled="revoking === token.id"
-              @click="confirming = null"
-            />
-            <Button
-              label="Revoke token"
-              severity="danger"
-              size="small"
-              :loading="revoking === token.id"
-              @click="revoke(token)"
-            />
-          </span>
-          <Button
-            v-else
+          <ConfirmButton
             label="Revoke…"
-            severity="danger"
-            text
-            size="small"
-            @click="confirming = token.id"
+            action="Revoke token"
+            :loading="revoking === token.id"
+            @confirm="revoke(token)"
           />
         </template>
       </ListRow>

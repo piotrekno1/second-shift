@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import PageNotice from './PageNotice.vue'
 import ListRow from './ListRow.vue'
+import ConfirmButton from './ConfirmButton.vue'
 import { useQuery } from '@pinia/colada'
 import { computed, ref } from 'vue'
-import Button from 'primevue/button'
 import Select from 'primevue/select'
 import { membersQuery } from '../queries/workspace'
 import type { Member } from '../types'
@@ -18,7 +18,7 @@ const roleOptions = ['owner', 'admin', 'member'].map((value) => ({
 }))
 const { data, error: loadError, refetch } = useQuery(membersQuery)
 const members = computed(() => data.value ?? [])
-const confirming = ref<number | null>(null)
+const removing = ref<number | null>(null)
 const actionError = ref<string | null>(null)
 const error = computed(
   () => actionError.value ?? (loadError.value ? errorMessage(loadError.value) : null),
@@ -40,15 +40,17 @@ async function setRole(member: Member, role: Member['role']): Promise<void> {
 }
 
 async function remove(member: Member): Promise<void> {
+  if (removing.value) return
   actionError.value = null
+  removing.value = member.id
   try {
     await api.DELETE('/api/members/{membership_id}', at(member))
-    confirming.value = null
     if (member.you) window.location.assign('/')
     else await load()
   } catch (failure) {
-    confirming.value = null
     actionError.value = errorMessage(failure)
+  } finally {
+    removing.value = null
   }
 }
 </script>
@@ -72,20 +74,12 @@ async function remove(member: Member): Promise<void> {
           class="member-role"
           @update:model-value="setRole(member, $event)"
         />
-        <Button
-          v-if="confirming === member.id"
-          :label="member.you ? 'Leave' : 'Remove'"
-          severity="danger"
-          size="small"
-          @click="remove(member)"
-        />
-        <Button
-          v-else
+        <ConfirmButton
           :label="member.you ? 'Leave…' : 'Remove…'"
-          severity="danger"
-          text
-          size="small"
-          @click="confirming = member.id"
+          :action="member.you ? 'Leave' : 'Remove'"
+          cancel-label="Cancel"
+          :loading="removing === member.id"
+          @confirm="remove(member)"
         />
       </template>
       <template v-else #status>
