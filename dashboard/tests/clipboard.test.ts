@@ -91,3 +91,23 @@ test('a late refusal does not copy over something newer', async () => {
   assert.equal(await copying, false)
   assert.deepEqual(log, [])
 })
+
+test('a late refusal does not copy over what another button copied', async () => {
+  const { host, log } = fakePage(true)
+  const answers: { accept: () => void; refuse: () => void }[] = []
+  setGlobal('navigator', {
+    clipboard: {
+      writeText: () =>
+        new Promise<void>((accept, reject) => {
+          answers.push({ accept, refuse: () => reject(new Error('not allowed')) })
+        }),
+    },
+  })
+  const secret = copyText('secret', host)
+  const url = copyText('url', host)
+  answers[1].accept()
+  assert.equal(await url, true)
+  answers[0].refuse()
+  assert.equal(await secret, false)
+  assert.deepEqual(log, [])
+})
