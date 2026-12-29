@@ -1,5 +1,7 @@
-// Counts copies from every button.
-let latest = 0
+import { ref } from 'vue'
+
+/** The number of the latest copy, counted over every button. */
+export const latestCopy = ref(0)
 
 // Browsers offer navigator.clipboard only on HTTPS and localhost. On a server opened over
 // plain HTTP the older copy command still works, so it is tried second.
@@ -12,13 +14,13 @@ export async function copyText(
   host: HTMLElement = document.body,
   isCurrent: () => boolean = () => true,
 ): Promise<boolean> {
-  latest += 1
-  const mine = latest
+  latestCopy.value += 1
+  const mine = latestCopy.value
   try {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
-    return mine === latest && isCurrent() && copyWithCommand(text, host)
+    return mine === latestCopy.value && isCurrent() && copyWithCommand(text, host)
   }
 }
 

@@ -2,7 +2,7 @@
 import AppIcon from './AppIcon.vue'
 import Button from 'primevue/button'
 import { computed, onBeforeUnmount, watch } from 'vue'
-import { copyText } from '../utils/clipboard'
+import { copyText, latestCopy } from '../utils/clipboard'
 
 // Copies `value` and says whether it worked. Other attributes, like severity and size,
 // go to the button. `plain` is a bare button with only the icon, for use beside a value.
@@ -16,6 +16,8 @@ const SHOWN_MS = { copied: 1600, failed: 4000 }
 let timer: number | undefined
 // A new click, a new value or leaving the page makes a copy still under way out of date.
 let attempt = 0
+// This button's last copy, as counted over every button.
+let lastCopy = 0
 
 const text = computed(
   () => ({ idle: props.label, copied: 'Copied', failed: 'Could not copy' })[state.value],
@@ -39,7 +41,9 @@ async function copy(event: MouseEvent): Promise<void> {
   forget()
   const mine = attempt
   const isCurrent = (): boolean => mine === attempt
-  const copied = await copyText(props.value, button.parentElement ?? undefined, isCurrent)
+  const copying = copyText(props.value, button.parentElement ?? undefined, isCurrent)
+  lastCopy = latestCopy.value
+  const copied = await copying
   if (!isCurrent()) return
   const result = copied ? 'copied' : 'failed'
   state.value = result
@@ -47,6 +51,10 @@ async function copy(event: MouseEvent): Promise<void> {
 }
 
 watch(() => props.value, reset)
+// Only the button that copied last may say so.
+watch(latestCopy, (number) => {
+  if (lastCopy && number !== lastCopy) reset()
+})
 onBeforeUnmount(forget)
 </script>
 
