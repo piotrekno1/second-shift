@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQueryCache } from '@pinia/colada'
 import { connectionsChanged } from '../queries/changes'
+import FormFooter from './FormFooter.vue'
 import DocsLink from './DocsLink.vue'
 import { DocsPage } from '../utils/docs'
 import { needsReconnect, providerLabel } from '../utils/format'
@@ -336,27 +337,18 @@ async function submit(): Promise<void> {
     </div>
 
     <!-- Discovery often refuses the same values first. Say it once, next to the field. -->
-    <p v-if="error && error !== modelError" class="need-notice need-setup-wide">{{ error }}</p>
-    <div class="need-setup-footer">
-      <small
-        ><AppIcon name="lock-outline" /> The key is encrypted at rest and never shown again.
-        <DocsLink :page="DocsPage.SecurityModel" section="where-secrets-live"
-          >Where secrets live</DocsLink
-        ></small
-      >
-      <div class="need-actions">
-        <Button label="Cancel" severity="secondary" text size="small" @click="emit('cancel')" />
-        <Button
-          class="main-action"
-          type="submit"
-          :label="editing ? 'Save and check' : 'Connect and check'"
-          :loading="saving"
-          :disabled="!canSubmit"
-        >
-          <template #icon><AppIcon name="check" /></template>
-        </Button>
-      </div>
-    </div>
+    <FormFooter
+      :submit-label="editing ? 'Save and check' : 'Connect and check'"
+      icon="check"
+      :error="error === modelError ? null : error"
+      :saving="saving"
+      :disabled="!canSubmit"
+      @cancel="emit('cancel')"
+      ><AppIcon name="lock-outline" /> The key is encrypted at rest and never shown again.
+      <DocsLink :page="DocsPage.SecurityModel" section="where-secrets-live"
+        >Where secrets live</DocsLink
+      ></FormFooter
+    >
   </form>
 </template>
 

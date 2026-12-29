@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
+import FormFooter from './FormFooter.vue'
 import AppIcon from './AppIcon.vue'
 import DocsLink from './DocsLink.vue'
 import { useAgentActions } from '../queries/agents'
@@ -126,33 +126,15 @@ async function connect(): Promise<void> {
         "
       />
     </label>
-    <p v-if="error" role="alert" class="need-notice need-setup-wide">
-      <AppIcon name="alert-circle-outline" /> {{ error }}
-    </p>
-    <div class="need-setup-footer">
-      <small
-        ><AppIcon name="lock-outline" /> Credentials are encrypted and never shown again. Saving
-        sends one short test message, which uses a little of your plan.</small
-      >
-      <div class="need-actions">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          text
-          size="small"
-          :disabled="busy"
-          @click="emit('cancel')"
-        />
-        <Button
-          class="main-action"
-          type="submit"
-          :label="login ? 'Reconnect and check' : 'Connect and check'"
-          :loading="busy"
-          :disabled="!auth.trim()"
-        >
-          <template #icon><AppIcon name="check" /></template>
-        </Button>
-      </div>
-    </div>
+    <FormFooter
+      :submit-label="login ? 'Reconnect and check' : 'Connect and check'"
+      icon="check"
+      :error="error"
+      :saving="busy"
+      :disabled="!auth.trim()"
+      @cancel="emit('cancel')"
+      ><AppIcon name="lock-outline" /> Credentials are encrypted and never shown again. Saving sends
+      one short test message, which uses a little of your plan.</FormFooter
+    >
   </form>
 </template>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useQueryCache } from '@pinia/colada'
 import { connectionsChanged } from '../queries/changes'
+import FormFooter from './FormFooter.vue'
 import DocsLink from './DocsLink.vue'
 import AppIcon from './AppIcon.vue'
 import { computed, ref, watch } from 'vue'
-import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import APIConnectionForm from './APIConnectionForm.vue'
 import ApprovalSetting from './ApprovalSetting.vue'
@@ -334,30 +334,21 @@ async function submit(): Promise<void> {
           {{ pendingJobs.map((job) => job.job_name).join(', ') }}</span
         >
       </label>
-      <p v-if="error" class="need-notice need-setup-wide">{{ error }}</p>
-      <div class="need-setup-footer">
-        <small
-          ><AppIcon name="lock-outline" /> The URL is encrypted at rest and never shown again. Only
-          its host is displayed.
-          <DocsLink :page="DocsPage.SecurityModel" section="where-secrets-live"
-            >Where secrets live</DocsLink
-          ></small
-        >
-        <div class="need-actions">
-          <Button label="Cancel" severity="secondary" text size="small" @click="emit('cancel')" />
-          <Button
-            class="main-action"
-            type="submit"
-            :label="
-              url.trim() ? (editing ? 'Save and send test' : 'Connect and send test') : 'Save'
-            "
-            :loading="saving"
-            :disabled="!canSubmit"
-          >
-            <template #icon><AppIcon name="send-outline" /></template>
-          </Button>
-        </div>
-      </div>
+      <FormFooter
+        :submit-label="
+          url.trim() ? (editing ? 'Save and send test' : 'Connect and send test') : 'Save'
+        "
+        icon="send-outline"
+        :error="error"
+        :saving="saving"
+        :disabled="!canSubmit"
+        @cancel="emit('cancel')"
+        ><AppIcon name="lock-outline" /> The URL is encrypted at rest and never shown again. Only
+        its host is displayed.
+        <DocsLink :page="DocsPage.SecurityModel" section="where-secrets-live"
+          >Where secrets live</DocsLink
+        ></FormFooter
+      >
     </form>
   </div>
 </template>

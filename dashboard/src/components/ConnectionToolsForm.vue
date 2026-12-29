@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import Button from 'primevue/button'
+import FormFooter from './FormFooter.vue'
 import ToolPicker from './ToolPicker.vue'
 import { updateAPIConnection, updateMCPConnection } from '../queries/connections'
 import { errorMessage } from '../services/api'
@@ -60,14 +60,14 @@ async function submit(): Promise<void> {
         :operations="operations"
         :requested="requested"
       />
-      <p v-if="error" class="need-notice need-setup-wide" role="alert">{{ error }}</p>
-      <div class="need-setup-footer">
-        <small>You can change this later with Edit.</small>
-        <div class="need-actions">
-          <Button label="Not now" severity="secondary" text size="small" @click="emit('cancel')" />
-          <Button type="submit" :label="`Save ${noun}s`" :loading="saving" />
-        </div>
-      </div>
+      <FormFooter
+        :submit-label="`Save ${noun}s`"
+        cancel-label="Not now"
+        :error="error"
+        :saving="saving"
+        @cancel="emit('cancel')"
+        >You can change this later with Edit.</FormFooter
+      >
     </form>
   </div>
 </template>

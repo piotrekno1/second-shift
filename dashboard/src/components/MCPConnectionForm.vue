@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import FormFooter from './FormFooter.vue'
 import DocsLink from './DocsLink.vue'
 import { DocsPage } from '../utils/docs'
 import AppIcon from './AppIcon.vue'
 import { computed, ref, watch } from 'vue'
-import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import ApprovalSetting from './ApprovalSetting.vue'
 import ToolPicker from './ToolPicker.vue'
@@ -405,24 +405,17 @@ async function submit(): Promise<void> {
 
     <ApprovalSetting v-if="provider" v-model="requireApproval" />
 
-    <p v-if="error" class="need-notice need-setup-wide">{{ error }}</p>
-    <div class="need-setup-footer">
-      <small
-        ><AppIcon name="lock-outline" /> Tokens are encrypted at rest and stay outside command
-        sandboxes.
-        <DocsLink :page="DocsPage.SecurityModel" section="where-secrets-live"
-          >Where secrets live</DocsLink
-        ></small
-      >
-      <div class="need-actions">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          text
-          size="small"
-          @click="emit('cancel')"
-        /><Button type="submit" :label="submitLabel" :loading="saving" :disabled="!provider" />
-      </div>
-    </div>
+    <FormFooter
+      :submit-label="submitLabel"
+      :error="error"
+      :saving="saving"
+      :disabled="!provider"
+      @cancel="emit('cancel')"
+      ><AppIcon name="lock-outline" /> Tokens are encrypted at rest and stay outside command
+      sandboxes.
+      <DocsLink :page="DocsPage.SecurityModel" section="where-secrets-live"
+        >Where secrets live</DocsLink
+      ></FormFooter
+    >
   </form>
 </template>
