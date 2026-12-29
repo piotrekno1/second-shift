@@ -567,12 +567,12 @@ const allRuns = Object.values(runs)
       <h2>CopyButton</h2>
       <GallerySample
         title="With a label"
-        note="Ready, copied and refused by the browser. The first one works, and goes back after a moment."
+        note="Ready, copied and refused by the browser. Only the first one works. It goes back after a moment."
       >
         <div class="gallery-inline">
           <CopyButton value="Sample" label="Copy link" severity="secondary" size="small" />
-          <CopyButton value="Sample" state="copied" severity="secondary" size="small" />
-          <CopyButton value="Sample" state="failed" severity="secondary" size="small" />
+          <CopyButton value="Sample" inert state="copied" severity="secondary" size="small" />
+          <CopyButton value="Sample" inert state="failed" severity="secondary" size="small" />
         </div>
       </GallerySample>
       <GallerySample
@@ -581,8 +581,8 @@ const allRuns = Object.values(runs)
       >
         <div class="gallery-inline">
           <CopyButton plain class="copy-button" value="Sample" label="Copy path" />
-          <CopyButton plain class="copy-button" value="Sample" state="copied" />
-          <CopyButton plain class="copy-button" value="Sample" state="failed" />
+          <CopyButton plain class="copy-button" value="Sample" inert state="copied" />
+          <CopyButton plain class="copy-button" value="Sample" inert state="failed" />
           <CopyButton plain class="env-chip" value="SECONDSHIFT_ENV" label="Copy SECONDSHIFT_ENV"
             ><span>SECONDSHIFT_ENV</span></CopyButton
           >
