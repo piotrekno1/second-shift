@@ -35,16 +35,19 @@ async function act(action: () => Promise<void>): Promise<void> {
 
 <template>
   <div v-if="app.pendingInvite" class="invite-prompt-wrap">
-    <section class="invite-prompt" role="status">
+    <section class="invite-prompt">
       <AppIcon name="account-plus-outline" />
       <div>
-        <strong
-          >Join {{ app.pendingInvite.workspace_name }} as
-          {{ statusLabel(app.pendingInvite.role) }}?</strong
-        >
-        <span v-if="app.pendingInvite.invited_by"
-          >{{ app.pendingInvite.invited_by }} invited you.</span
-        >
+        <!-- Only the invitation is announced here. The error below announces itself. -->
+        <div class="invite-prompt-text" role="status">
+          <strong
+            >Join {{ app.pendingInvite.workspace_name }} as
+            {{ statusLabel(app.pendingInvite.role) }}?</strong
+          >
+          <span v-if="app.pendingInvite.invited_by"
+            >{{ app.pendingInvite.invited_by }} invited you.</span
+          >
+        </div>
         <InlineNotice v-if="error">{{ error }}</InlineNotice>
       </div>
       <Button label="Not now" severity="secondary" text :disabled="busy" @click="dismiss" />

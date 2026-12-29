@@ -3578,13 +3578,16 @@ summary.run-step-row::-webkit-details-marker {
   color: var(--ink);
   font-size: 20px;
 }
-.invite-prompt > div {
+.invite-prompt > div,
+.invite-prompt-text {
   display: grid;
   gap: 2px;
+}
+.invite-prompt > div {
   flex: 1;
   min-width: 0;
 }
-.invite-prompt > div > span {
+.invite-prompt-text > span {
   color: var(--muted);
   font-size: var(--text-xs);
 }
