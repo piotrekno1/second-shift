@@ -13,6 +13,12 @@ also hold the notes for alphas, betas and release candidates.
   running a team's jobs on a personal plan can break the provider's terms.
   ([#760](https://github.com/piotrekno1/second-shift/pull/760))
 
+### Fixed
+
+- On a server opened over plain HTTP, a run's page and the form for a new task
+  did not load.
+  ([#762](https://github.com/piotrekno1/second-shift/pull/762))
+
 ## 0.3.1
 
 ### New
