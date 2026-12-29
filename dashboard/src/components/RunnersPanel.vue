@@ -225,7 +225,7 @@ dd {
   color: var(--muted);
   font-size: var(--text-xs);
 }
-.runner-key button {
+.runner-key :deep(button) {
   display: grid;
   place-items: center;
   flex: none;
@@ -237,7 +237,7 @@ dd {
   color: var(--subtle);
   cursor: pointer;
 }
-.runner-key button:hover {
+.runner-key :deep(button:hover) {
   color: var(--ink);
   background: var(--white-6);
 }

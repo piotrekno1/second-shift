@@ -6,7 +6,9 @@ import { copyText, latestCopy } from '../utils/clipboard'
 
 // Copies `value` and says whether it worked. Other attributes, like severity and size,
 // go to the button. `plain` is a bare button with only the icon, for use beside a value.
-// Its slot adds text after the icon.
+// Its slot adds text after the icon. It keeps its name while the result shows, so voice
+// control still finds it. Screen readers hear the result from the status beside it.
+defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{ value: string; label?: string; plain?: boolean }>(), {
   label: 'Copy',
 })
@@ -19,9 +21,10 @@ let attempt = 0
 // This button's last copy, as counted over every button.
 let lastCopy = 0
 
-const text = computed(
-  () => ({ idle: props.label, copied: 'Copied', failed: 'Could not copy' })[state.value],
+const result = computed(
+  () => ({ idle: '', copied: 'Copied', failed: 'Could not copy' })[state.value],
 )
+const text = computed(() => result.value || props.label)
 const icon = computed(
   () => ({ idle: 'content-copy', copied: 'check', failed: 'alert-circle-outline' })[state.value],
 )
@@ -38,16 +41,16 @@ function reset(): void {
 
 async function copy(event: MouseEvent): Promise<void> {
   const button = event.currentTarget as HTMLElement
-  forget()
+  reset()
   const mine = attempt
   const isCurrent = (): boolean => mine === attempt
   const copying = copyText(props.value, button.parentElement ?? undefined, isCurrent)
   lastCopy = latestCopy.value
   const copied = await copying
   if (!isCurrent()) return
-  const result = copied ? 'copied' : 'failed'
-  state.value = result
-  timer = window.setTimeout(reset, SHOWN_MS[result])
+  const next = copied ? 'copied' : 'failed'
+  state.value = next
+  timer = window.setTimeout(reset, SHOWN_MS[next])
 }
 
 watch(() => props.value, reset)
@@ -59,11 +62,31 @@ onBeforeUnmount(forget)
 </script>
 
 <template>
-  <button v-if="plain" type="button" :aria-label="text" :title="text" @click="copy">
+  <button
+    v-if="plain"
+    v-bind="$attrs"
+    type="button"
+    :aria-label="label"
+    :title="text"
+    @click="copy"
+  >
     <AppIcon :name="icon" />
     <slot />
   </button>
-  <Button v-else :label="text" @click="copy">
+  <Button v-else v-bind="$attrs" :label="text" @click="copy">
     <template #icon><AppIcon :name="icon" /></template>
   </Button>
+  <span class="copy-status" role="status">{{ result }}</span>
 </template>
+
+<style scoped>
+/* Heard, not seen. Out of the flow, so it takes no gap in the row around the button. */
+.copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+</style>
