@@ -61,12 +61,13 @@ async function check(): Promise<void> {
   checking.value = true
   error.value = null
   const asked = reference.value
+  // Ignore a slow answer for fields that changed meanwhile.
+  const isCurrent = (): boolean => JSON.stringify(asked) === JSON.stringify(reference.value)
   try {
     const result = await inspectSkill(asked, props.repositoryId)
-    // Ignore a slow answer for fields that changed meanwhile.
-    if (JSON.stringify(asked) === JSON.stringify(reference.value)) inspection.value = result
+    if (isCurrent()) inspection.value = result
   } catch (cause) {
-    error.value = errorMessage(cause, 'Unable to read this skill')
+    if (isCurrent()) error.value = errorMessage(cause, 'Unable to read this skill')
   } finally {
     checking.value = false
   }
