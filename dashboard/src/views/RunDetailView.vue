@@ -51,6 +51,7 @@ import {
   suggestedNotify,
 } from '../utils/skillCatalog'
 import { SCHEDULE_CHOICES, ScheduleChoice, scheduleYaml } from '../utils/skills'
+import { randomKey } from '../utils/ids'
 
 const POLL_MS = 2000
 
@@ -340,7 +341,7 @@ async function copySchedule(): Promise<void> {
 }
 
 // A retry after a lost response keeps its key, so it finds the first new run.
-let againKey = crypto.randomUUID()
+let againKey = randomKey()
 
 async function runAgain(): Promise<void> {
   const current = run.value
@@ -350,7 +351,7 @@ async function runAgain(): Promise<void> {
       current.job_id === null
         ? await runTaskAgain(current.id, againKey)
         : await startJobRun(current.job_id)
-    againKey = crypto.randomUUID()
+    againKey = randomKey()
     void runsChanged(cache)
     await router.push(workspacePath(`/runs/${started.id}`))
   })
