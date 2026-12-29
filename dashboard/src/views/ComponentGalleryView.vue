@@ -3,6 +3,8 @@ import Button from 'primevue/button'
 import Select from 'primevue/select'
 import { ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
+import ConfirmButton from '../components/ConfirmButton.vue'
+import ConfirmStrip from '../components/ConfirmStrip.vue'
 import ConnectionDetails from '../components/ConnectionDetails.vue'
 import ConnectionRow from '../components/ConnectionRow.vue'
 import ConnectionToolsForm from '../components/ConnectionToolsForm.vue'
@@ -515,12 +517,27 @@ const allRuns = Object.values(runs)
           <RowMenu label="Only remove" :items="[]" :danger="dangerItems" />
         </div>
       </GallerySample>
-      <GallerySample title="Buttons" note="Red text asks first. The solid red button confirms.">
+      <GallerySample
+        title="ConfirmButton"
+        note="Asks once more in its own place. Only one asks at a time. The first button is grey when nothing is deleted."
+      >
         <div class="gallery-inline">
-          <Button label="Revoke…" severity="danger" text size="small" />
-          <Button label="Cancel" severity="secondary" text size="small" />
-          <Button label="Revoke" severity="danger" size="small" />
+          <ConfirmButton label="Revoke…" action="Revoke link" />
+          <ConfirmButton label="Remove…" action="Remove" cancel-label="Cancel" />
+          <ConfirmButton label="Rotate secret…" action="Rotate secret" severity="secondary" />
         </div>
+      </GallerySample>
+      <GallerySample
+        title="ConfirmStrip"
+        note="Asks under a row, and says what will happen. Waiting for an answer, and working."
+      >
+        <ConfirmStrip action="Disconnect"
+          >Disconnecting discards the stored key. Jobs stop running until you reconnect it or choose
+          another.</ConfirmStrip
+        >
+        <ConfirmStrip action="Delete" loading
+          >Deleting removes this provider for good.</ConfirmStrip
+        >
       </GallerySample>
     </section>
 

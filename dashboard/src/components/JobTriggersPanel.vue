@@ -2,6 +2,7 @@
 import { workspacePath } from '../services/workspace'
 import PageNotice from './PageNotice.vue'
 import PanelHeader from './PanelHeader.vue'
+import ConfirmButton from './ConfirmButton.vue'
 import CopyButton from './CopyButton.vue'
 import DocsLink from './DocsLink.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -39,8 +40,6 @@ const busy = ref<string | null>(null)
 const error = ref<string | null>(null)
 // The secret is shown once, right after it is created or rotated.
 const secret = ref<string | null>(null)
-// Rotating asks once more in place, because it breaks the sender until updated.
-const confirmingRotate = ref(false)
 // The runs-per-hour field, by trigger kind. Empty means the server default.
 const capDrafts = ref<Record<string, string>>({})
 
@@ -114,7 +113,6 @@ async function rotate(trigger: JobTrigger): Promise<void> {
     error.value = errorMessage(failure)
   } finally {
     busy.value = null
-    confirmingRotate.value = false
   }
 }
 
@@ -139,37 +137,21 @@ defineExpose({ load })
         </template>
         <div v-if="canManage" class="job-trigger-actions">
           <template v-if="display.usesJobSecret && trigger.declared">
-            <span v-if="confirmingRotate" class="invite-confirm">
-              <Button
-                label="Keep"
-                severity="secondary"
-                text
-                size="small"
-                :disabled="busy === 'rotate'"
-                @click="confirmingRotate = false"
-              />
-              <Button
-                label="Rotate secret"
-                severity="danger"
-                size="small"
-                :loading="busy === 'rotate'"
-                @click="rotate(trigger)"
-              />
-            </span>
             <Button
-              v-else-if="needsSecret(trigger)"
+              v-if="needsSecret(trigger)"
               label="Create secret"
               size="small"
               :loading="busy === 'rotate'"
               @click="rotate(trigger)"
             />
-            <Button
+            <!-- It asks first, because the sender stops working until it has the new secret. -->
+            <ConfirmButton
               v-else
-              label="Rotate secret"
+              label="Rotate secret…"
+              action="Rotate secret"
               severity="secondary"
-              text
-              size="small"
-              @click="confirmingRotate = true"
+              :loading="busy === 'rotate'"
+              @confirm="rotate(trigger)"
             />
           </template>
         </div>

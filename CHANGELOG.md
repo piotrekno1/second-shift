@@ -22,6 +22,9 @@ also hold the notes for alphas, betas and release candidates.
   device over plain HTTP. They now copy there too, and say so when the browser
   refuses.
   ([#761](https://github.com/piotrekno1/second-shift/pull/761))
+- Double-clicking **Revoke…**, **Remove…** or **Remove repository…** confirmed it
+  at once. It now waits for a separate click.
+  ([#763](https://github.com/piotrekno1/second-shift/pull/763))
 
 ## 0.3.1
 

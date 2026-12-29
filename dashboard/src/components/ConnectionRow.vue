@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import Button from 'primevue/button'
 import type { MenuItem } from 'primevue/menuitem'
 import AppIcon from './AppIcon.vue'
+import ConfirmStrip from './ConfirmStrip.vue'
 import ConnectionDetails from './ConnectionDetails.vue'
 import DocsLink from './DocsLink.vue'
 import ListRow from './ListRow.vue'
@@ -407,11 +408,17 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
     />
     <ConnectionDetails v-if="showDetails" :id="detailsId" :connection="connection" />
     <OAuthScopeWarning :connection="connection" />
-    <div v-if="confirming === 'disconnect'" class="confirm-strip" role="alert">
-      <span v-if="connection.kind === 'source'">{{
+    <ConfirmStrip
+      v-if="confirming === 'disconnect'"
+      action="Disconnect"
+      :loading="busy === 'revoke'"
+      @confirm="emit('disconnect')"
+      @cancel="emit('confirm', null)"
+    >
+      <template v-if="connection.kind === 'source'">{{
         sourceDisconnectLine(connection, repositories, access)
-      }}</span>
-      <span v-else
+      }}</template>
+      <template v-else
         ><template v-if="connection.auth !== 'source'"
           >Disconnecting discards the stored URL or token.
         </template>
@@ -420,47 +427,25 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
             ? `${countLabel(connection.usage.jobs, 'job')} that use${connection.usage.jobs === 1 ? 's' : ''} it will be blocked`
             : 'Jobs that use it are blocked'
         }}
-        until you reconnect.</span
+        until you reconnect.</template
       >
-      <Button
-        label="Cancel"
-        severity="secondary"
-        text
-        size="small"
-        @click="emit('confirm', null)"
-      />
-      <Button
-        label="Disconnect"
-        severity="danger"
-        size="small"
-        :loading="busy === 'revoke'"
-        @click="emit('disconnect')"
-      />
-    </div>
-    <div v-if="confirming === 'delete'" class="confirm-strip" role="alert">
-      <span v-if="connection.kind === 'source' && repositories.length"
+    </ConfirmStrip>
+    <ConfirmStrip
+      v-if="confirming === 'delete'"
+      action="Delete"
+      :loading="busy === 'delete'"
+      @confirm="emit('remove')"
+      @cancel="emit('confirm', null)"
+    >
+      <template v-if="connection.kind === 'source' && repositories.length"
         >Deleting also removes {{ repositoriesLine(repositories) }} from SecondShift. Run history
-        stays, and adding a repository again brings it back.</span
+        stays, and adding a repository again brings it back.</template
       >
-      <span v-else-if="connection.kind === 'source'">No repository uses this account.</span>
-      <span v-else
-        >Deleting removes the connection. Jobs that used it go back to awaiting approval.</span
+      <template v-else-if="connection.kind === 'source'">No repository uses this account.</template>
+      <template v-else
+        >Deleting removes the connection. Jobs that used it go back to awaiting approval.</template
       >
-      <Button
-        label="Cancel"
-        severity="secondary"
-        text
-        size="small"
-        @click="emit('confirm', null)"
-      />
-      <Button
-        label="Delete"
-        severity="danger"
-        size="small"
-        :loading="busy === 'delete'"
-        @click="emit('remove')"
-      />
-    </div>
+    </ConfirmStrip>
     <!-- The form that edits this connection, while it is open. -->
     <slot />
   </article>
