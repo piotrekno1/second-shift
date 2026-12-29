@@ -72,3 +72,22 @@ test('a refused copy is reported and leaves nothing behind', async () => {
     assert.deepEqual(log.slice(-2), ['remove field', 'focus button'])
   }
 })
+
+test('a late refusal does not copy over something newer', async () => {
+  const { host, log } = fakePage(true)
+  let refuse = (): void => {}
+  setGlobal('navigator', {
+    clipboard: {
+      writeText: () =>
+        new Promise((_, reject) => {
+          refuse = () => reject(new Error('not allowed'))
+        }),
+    },
+  })
+  let current = true
+  const copying = copyText('old', host, () => current)
+  current = false
+  refuse()
+  assert.equal(await copying, false)
+  assert.deepEqual(log, [])
+})

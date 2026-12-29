@@ -2,12 +2,18 @@
 // plain HTTP the older copy command still works, so it is tried second.
 // `host` holds the field that command needs. Inside a dialog it must be in the dialog,
 // which takes focus back from anything outside it.
-export async function copyText(text: string, host: HTMLElement = document.body): Promise<boolean> {
+// `isCurrent` is asked before that second try, since the browser may refuse the first one
+// late, after something newer was copied.
+export async function copyText(
+  text: string,
+  host: HTMLElement = document.body,
+  isCurrent: () => boolean = () => true,
+): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
-    return copyWithCommand(text, host)
+    return isCurrent() && copyWithCommand(text, host)
   }
 }
 

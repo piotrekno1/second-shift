@@ -14,6 +14,8 @@ const props = withDefaults(defineProps<{ value: string; label?: string; plain?: 
 const state = defineModel<'idle' | 'copied' | 'failed'>('state', { default: 'idle' })
 const SHOWN_MS = { copied: 1600, failed: 4000 }
 let timer: number | undefined
+// A new click, a new value or leaving the page makes a copy still under way out of date.
+let attempt = 0
 
 const text = computed(
   () => ({ idle: props.label, copied: 'Copied', failed: 'Could not copy' })[state.value],
@@ -22,24 +24,30 @@ const icon = computed(
   () => ({ idle: 'content-copy', copied: 'check', failed: 'alert-circle-outline' })[state.value],
 )
 
-function reset(): void {
+function forget(): void {
+  attempt += 1
   window.clearTimeout(timer)
+}
+
+function reset(): void {
+  forget()
   state.value = 'idle'
 }
 
 async function copy(event: MouseEvent): Promise<void> {
-  const value = props.value
   const button = event.currentTarget as HTMLElement
-  const result = (await copyText(value, button.parentElement ?? undefined)) ? 'copied' : 'failed'
-  // The value changed while it was copied, so the answer is about the old one.
-  if (value !== props.value) return
-  window.clearTimeout(timer)
+  forget()
+  const mine = attempt
+  const isCurrent = (): boolean => mine === attempt
+  const copied = await copyText(props.value, button.parentElement ?? undefined, isCurrent)
+  if (!isCurrent()) return
+  const result = copied ? 'copied' : 'failed'
   state.value = result
   timer = window.setTimeout(reset, SHOWN_MS[result])
 }
 
 watch(() => props.value, reset)
-onBeforeUnmount(() => window.clearTimeout(timer))
+onBeforeUnmount(forget)
 </script>
 
 <template>
