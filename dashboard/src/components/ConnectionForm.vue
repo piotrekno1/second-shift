@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import { useQueryCache } from '@pinia/colada'
 import { connectionsChanged } from '../queries/changes'
 import FormFooter from './FormFooter.vue'
@@ -321,7 +322,7 @@ async function submit(): Promise<void> {
             </li>
             <li>No secrets, connection details, tool calls or file contents are sent.</li>
           </ul>
-          <p v-if="sampleError" class="field-error">{{ sampleError }}</p>
+          <InlineNotice v-if="sampleError">{{ sampleError }}</InlineNotice>
           <pre v-else-if="sample" class="run-output" aria-label="Sample webhook payload">{{
             sampleJson
           }}</pre>

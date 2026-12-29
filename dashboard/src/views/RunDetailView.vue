@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from '../components/InlineNotice.vue'
 import { workspacePath } from '../services/workspace'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
@@ -921,7 +922,7 @@ onUnmounted(stopPolling)
           It uses {{ usesServices.join(' and ') }}. Add the tools it needs under
           <code>requires</code>, and an owner approves them.
         </p>
-        <small v-if="scheduleError" class="field-error schedule-error">{{ scheduleError }}</small>
+        <InlineNotice v-if="scheduleError" class="schedule-error">{{ scheduleError }}</InlineNotice>
         <template #footer>
           <Button label="Close" severity="secondary" text @click="scheduling = false" />
           <CopyButton
@@ -1079,7 +1080,6 @@ onUnmounted(stopPolling)
   color: var(--ink);
 }
 .schedule-error {
-  display: block;
   margin-top: 12px;
 }
 .schedule-skill-yaml {

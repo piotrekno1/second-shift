@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import PanelHeader from './PanelHeader.vue'
 import AppIcon from './AppIcon.vue'
 import { computed, ref, watch } from 'vue'
@@ -103,7 +104,7 @@ function save(): void {
         <small v-if="notes?.[item.key]" class="run-limit-note">{{ notes[item.key] }}</small>
         <small class="run-limit-help">{{ item.help }}</small>
       </div>
-      <p v-if="error" class="need-notice run-limit-wide">{{ error }}</p>
+      <InlineNotice v-if="error" class="run-limit-wide">{{ error }}</InlineNotice>
       <div v-if="canEdit" class="run-limit-footer run-limit-wide">
         <div class="need-actions">
           <Button

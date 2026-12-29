@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import { useQueryCache } from '@pinia/colada'
 import { connectionsChanged } from '../queries/changes'
 import FormFooter from './FormFooter.vue'
@@ -292,7 +293,7 @@ async function submit(): Promise<void> {
       <small>Include <code>/v1</code>. Production requires a public HTTPS address.</small>
     </label>
     <div v-if="modelError" class="need-setup-wide model-discovery">
-      <p class="field-error" role="alert">{{ modelError }}</p>
+      <InlineNotice class="model-discovery-error">{{ modelError }}</InlineNotice>
       <Button
         type="button"
         label="Retry loading models"
@@ -385,10 +386,7 @@ async function submit(): Promise<void> {
   padding: 16px 0;
   border-top: 1px solid var(--border);
 }
-.model-discovery .field-error {
+.model-discovery-error {
   flex-basis: 100%;
-  margin: 0;
-  color: var(--danger);
-  font-size: var(--text-xs);
 }
 </style>

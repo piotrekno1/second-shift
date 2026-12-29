@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import Button from 'primevue/button'
@@ -91,6 +92,6 @@ async function submit(): Promise<void> {
       to keep its repositories and permissions. The new token must belong to the same GitHub
       account.
     </small>
-    <p v-if="tokenError" class="form-error" role="alert">{{ tokenError }}</p>
+    <InlineNotice v-if="tokenError">{{ tokenError }}</InlineNotice>
   </form>
 </template>

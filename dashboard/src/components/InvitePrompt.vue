@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import AppIcon from './AppIcon.vue'
 import { ref } from 'vue'
 import Button from 'primevue/button'
@@ -44,7 +45,7 @@ async function act(action: () => Promise<void>): Promise<void> {
         <span v-if="app.pendingInvite.invited_by"
           >{{ app.pendingInvite.invited_by }} invited you.</span
         >
-        <span v-if="error" class="invite-prompt-error">{{ error }}</span>
+        <InlineNotice v-if="error">{{ error }}</InlineNotice>
       </div>
       <Button label="Not now" severity="secondary" text :disabled="busy" @click="dismiss" />
       <Button

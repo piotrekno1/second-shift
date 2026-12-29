@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from '../components/InlineNotice.vue'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
 import ListRow from '../components/ListRow.vue'
@@ -551,12 +552,12 @@ watch(
               </div>
             </template>
           </ListRow>
-          <p v-if="notices[row.key]" class="need-notice" :class="{ ok: notices[row.key].ok }">
-            <AppIcon
-              :name="notices[row.key].ok ? 'check-circle-outline' : 'alert-circle-outline'"
-            />
-            {{ notices[row.key].text }}
-          </p>
+          <InlineNotice
+            v-if="notices[row.key]"
+            row
+            :tone="notices[row.key].ok ? 'success' : 'error'"
+            >{{ notices[row.key].text }}</InlineNotice
+          >
           <form
             v-if="limitKey === row.key"
             class="confirm-strip run-limit"

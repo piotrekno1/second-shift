@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -145,9 +146,7 @@ onMounted(() => {
       ></Button>
       <span>Pins the skill to a commit and shows what it asks for. Nothing runs yet.</span>
     </div>
-    <p v-if="error" class="task-error" role="alert">
-      <AppIcon name="alert-circle-outline" /><span>{{ error }}</span>
-    </p>
+    <InlineNotice v-if="error">{{ error }}</InlineNotice>
 
     <section v-if="inspection" class="external-skill-preview" aria-label="Checked skill">
       <div class="external-skill-heading">

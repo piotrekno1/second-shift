@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import FormFooter from './FormFooter.vue'
 import DocsLink from './DocsLink.vue'
 import { DocsPage } from '../utils/docs'
@@ -403,7 +404,7 @@ async function submit(): Promise<void> {
         </button>
       </p>
     </template>
-    <p v-else class="need-notice need-setup-wide">No MCP servers are available.</p>
+    <InlineNotice v-else quiet class="need-setup-wide">No MCP servers are available.</InlineNotice>
 
     <ApprovalSetting v-if="provider" v-model="requireApproval" />
 

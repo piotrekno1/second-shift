@@ -823,11 +823,6 @@ body .account-menu {
   gap: 2px;
   color: var(--ink);
 }
-.github-token-form .form-error {
-  margin: 0;
-  color: var(--danger);
-  font-size: var(--text-xs);
-}
 .need-setup.github-token-form {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
@@ -1249,23 +1244,6 @@ body .account-menu {
   min-height: 34px;
   padding: 0 12px;
   font-size: var(--text-xs);
-}
-.need-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 4px 16px 52px;
-  color: var(--danger);
-  font-size: var(--text-xs);
-}
-.need-notice.ok {
-  color: var(--mint);
-}
-.need-notice.warning {
-  color: var(--amber);
-}
-.need-notice.inline {
-  margin: 2px 0 0;
 }
 .need-setup {
   display: grid;
@@ -1913,8 +1891,7 @@ body .p-select-overlay .p-select-header .p-inputtext {
   .stats-grid {
     grid-template-columns: 1fr;
   }
-  .need-setup.inset,
-  .need-notice {
+  .need-setup.inset {
     margin-left: 0;
   }
   .need-setup {
@@ -3610,9 +3587,6 @@ summary.run-step-row::-webkit-details-marker {
 .invite-prompt > div > span {
   color: var(--muted);
   font-size: var(--text-xs);
-}
-.invite-prompt > div > .invite-prompt-error {
-  color: var(--danger);
 }
 @media (max-width: 640px) {
   .invite-prompt-wrap {

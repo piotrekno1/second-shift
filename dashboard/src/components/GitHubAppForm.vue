@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InlineNotice from './InlineNotice.vue'
 import { ref } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -47,6 +48,6 @@ async function submit(): Promise<void> {
         <template #icon><AppIcon name="github" /></template>
       </Button>
     </div>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <InlineNotice v-if="error">{{ error }}</InlineNotice>
   </form>
 </template>
