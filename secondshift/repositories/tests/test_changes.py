@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +94,9 @@ def test_each_kind_of_change_has_its_diff_and_new_version(project: Path) -> None
     assert files["zażółć.txt"].diff.count(b"\ndiff --git ") == 0
 
 
+@pytest.mark.skipif(
+    sys.platform == "darwin", reason="macOS refuses file names that are not UTF-8"
+)
 def test_a_file_name_that_is_not_utf8_is_kept(project: Path) -> None:
     old = head(project)
     (project / os.fsdecode(b"caf\xe9.txt")).write_text("x\n")
