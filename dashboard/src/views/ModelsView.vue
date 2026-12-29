@@ -57,6 +57,8 @@ const loadError = computed(() => {
 })
 const openForm = ref<OpenForm | null>(null)
 const busy = ref<string | null>(null)
+// Closing a form while it saves would hide the result.
+const formSaving = ref(false)
 const notices = reactive<Record<string, Notice>>({})
 const pageNotice = ref<Notice | null>(null)
 const confirming = ref<{ key: string; action: 'disconnect' | 'delete' } | null>(null)
@@ -290,36 +292,51 @@ function menuItems(row: ModelRow): RowActions {
       items.push({
         label: connection.status === 'connected' ? 'Edit' : 'Reconnect',
         appIcon: 'pencil-outline',
+        disabled: formSaving.value,
         command: () => toggle({ mode: 'edit', key: row.key }),
       })
     if (connection.status !== 'revoked' && app.can(Action.DisconnectConnections))
       danger.push({
         label: 'Disconnect…',
         appIcon: 'power-plug-off-outline',
+        disabled: formSaving.value,
         command: ask('disconnect'),
       })
     if (connection.status === 'revoked' && app.can(Action.DeleteConnections))
       danger.push({
         label: 'Delete…',
         appIcon: 'trash-can-outline',
+        disabled: formSaving.value,
         command: ask('delete'),
       })
   } else if (row.login?.can_manage) {
     if (row.login.connected && app.can(Action.TestConnections))
       items.push({ label: 'Check', appIcon: 'send-outline', command: () => checkLogin(row) })
     if (row.login.connected) {
-      items.push({ label: 'Model', appIcon: 'creation-outline', command: () => openModel(row) })
-      items.push({ label: 'Run limit', appIcon: 'timer-sand', command: () => openLimit(row) })
+      items.push({
+        label: 'Model',
+        appIcon: 'creation-outline',
+        disabled: formSaving.value,
+        command: () => openModel(row),
+      })
+      items.push({
+        label: 'Run limit',
+        appIcon: 'timer-sand',
+        disabled: formSaving.value,
+        command: () => openLimit(row),
+      })
     }
     if (agentsEnabled.value)
       items.push({
         label: 'Reconnect',
         appIcon: 'pencil-outline',
+        disabled: formSaving.value,
         command: () => toggle({ mode: 'edit', key: row.key }),
       })
     danger.push({
       label: row.login.connected ? 'Disconnect…' : 'Remove…',
       appIcon: 'power-plug-off-outline',
+      disabled: formSaving.value,
       command: ask('disconnect'),
     })
   }
@@ -360,13 +377,18 @@ watch(
         <Button
           label="Add subscription"
           severity="secondary"
-          :disabled="!agentsEnabled"
+          :disabled="!agentsEnabled || formSaving"
           :title="agentsEnabled ? undefined : 'Subscriptions are not set up on this server.'"
           @click="toggle({ mode: 'add-login' })"
         >
           <template #icon><AppIcon name="account-key-outline" /></template>
         </Button>
-        <Button class="main-action" label="Add API key" @click="toggle({ mode: 'add-key' })">
+        <Button
+          class="main-action"
+          label="Add API key"
+          :disabled="formSaving"
+          @click="toggle({ mode: 'add-key' })"
+        >
           <template #icon><AppIcon name="plus" /></template>
         </Button>
       </template>
@@ -380,6 +402,7 @@ watch(
     <section v-if="isOpen({ mode: 'add-key' })" class="panel add-connection-panel">
       <div class="need-setup">
         <ModelProviderForm
+          v-model:saving="formSaving"
           :agents-enabled="agentsEnabled"
           @done="(notice) => formDone(notice, null)"
           @cancel="openForm = null"
@@ -388,7 +411,11 @@ watch(
     </section>
     <section v-if="isOpen({ mode: 'add-login' })" class="panel add-connection-panel">
       <div class="need-setup">
-        <SubscriptionForm @done="(notice) => formDone(notice, null)" @cancel="openForm = null" />
+        <SubscriptionForm
+          v-model:saving="formSaving"
+          @done="(notice) => formDone(notice, null)"
+          @cancel="openForm = null"
+        />
       </div>
     </section>
 
@@ -509,6 +536,7 @@ watch(
                   v-if="fixLabel(row)"
                   :label="isOpen({ mode: 'edit', key: row.key }) ? 'Cancel' : fixLabel(row)!"
                   size="small"
+                  :disabled="formSaving"
                   @click="toggle({ mode: 'edit', key: row.key })"
                 />
                 <Button
@@ -611,6 +639,7 @@ watch(
           <div v-if="isOpen({ mode: 'edit', key: row.key })" class="need-setup inset">
             <ModelProviderForm
               v-if="row.connection"
+              v-model:saving="formSaving"
               :connection="row.connection"
               :agents-enabled="agentsEnabled"
               @done="(notice) => formDone(notice, row.key)"
@@ -618,6 +647,7 @@ watch(
             />
             <SubscriptionForm
               v-else
+              v-model:saving="formSaving"
               :login="row.login"
               @done="(notice) => formDone(notice, row.key)"
               @cancel="openForm = null"

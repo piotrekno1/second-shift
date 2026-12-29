@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQueryCache } from '@pinia/colada'
 import { connectionsChanged } from '../queries/changes'
+import FormFooter from './FormFooter.vue'
 import DocsLink from './DocsLink.vue'
 import { DocsPage } from '../utils/docs'
 import { needsReconnect, providerLabel } from '../utils/format'
@@ -52,7 +53,11 @@ const agentHelp = computed(
 )
 const allowedModels = ref<string[]>([...(props.connection?.allowed_models ?? [])])
 const defaultModel = ref(props.connection?.default_model ?? '')
-const saving = ref(false)
+// The page keeps this form open until its save ends.
+const saving = defineModel<boolean>('saving', { default: false })
+onBeforeUnmount(() => {
+  saving.value = false
+})
 const error = ref<string | null>(null)
 
 const compatible = computed(() => provider.value === 'openai_compatible')
@@ -212,6 +217,7 @@ async function submit(): Promise<void> {
         :aria-checked="provider === option.id"
         :class="{ active: provider === option.id }"
         :title="option.help"
+        :disabled="saving"
         @click="provider = option.id"
       >
         {{ providerLabel(option.id) }}
@@ -336,27 +342,18 @@ async function submit(): Promise<void> {
     </div>
 
     <!-- Discovery often refuses the same values first. Say it once, next to the field. -->
-    <p v-if="error && error !== modelError" class="need-notice need-setup-wide">{{ error }}</p>
-    <div class="need-setup-footer">
-      <small
-        ><AppIcon name="lock-outline" /> The key is encrypted at rest and never shown again.
-        <DocsLink :page="DocsPage.SecurityModel" section="where-secrets-live"
-          >Where secrets live</DocsLink
-        ></small
-      >
-      <div class="need-actions">
-        <Button label="Cancel" severity="secondary" text size="small" @click="emit('cancel')" />
-        <Button
-          class="main-action"
-          type="submit"
-          :label="editing ? 'Save and check' : 'Connect and check'"
-          :loading="saving"
-          :disabled="!canSubmit"
-        >
-          <template #icon><AppIcon name="check" /></template>
-        </Button>
-      </div>
-    </div>
+    <FormFooter
+      :submit-label="editing ? 'Save and check' : 'Connect and check'"
+      icon="check"
+      :error="error === modelError ? null : error"
+      :saving="saving"
+      :disabled="!canSubmit"
+      @cancel="emit('cancel')"
+      ><AppIcon name="lock-outline" /> The key is encrypted at rest and never shown again.
+      <DocsLink :page="DocsPage.SecurityModel" section="where-secrets-live"
+        >Where secrets live</DocsLink
+      ></FormFooter
+    >
   </form>
 </template>
 

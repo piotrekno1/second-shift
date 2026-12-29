@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import Button from 'primevue/button'
+import { onBeforeUnmount, ref } from 'vue'
 import InputText from 'primevue/inputtext'
+import FormFooter from './FormFooter.vue'
 import AppIcon from './AppIcon.vue'
 import DocsLink from './DocsLink.vue'
 import { useAgentActions } from '../queries/agents'
@@ -18,7 +18,11 @@ const agents = useAgentActions()
 const backend = ref<AgentConnection['backend']>(props.login?.backend ?? 'claude_code')
 const name = ref(props.login?.display_name ?? '')
 const auth = ref('')
-const busy = ref(false)
+// The page keeps this form open until its save ends.
+const saving = defineModel<boolean>('saving', { default: false })
+onBeforeUnmount(() => {
+  saving.value = false
+})
 const error = ref('')
 
 function chooseBackend(id: AgentConnection['backend']): void {
@@ -27,7 +31,7 @@ function chooseBackend(id: AgentConnection['backend']): void {
 }
 
 async function connect(): Promise<void> {
-  busy.value = true
+  saving.value = true
   error.value = ''
   const credential = auth.value
   auth.value = ''
@@ -50,7 +54,7 @@ async function connect(): Promise<void> {
   } catch (err) {
     error.value = errorMessage(err, 'Unable to save the login.')
   } finally {
-    busy.value = false
+    saving.value = false
   }
 }
 </script>
@@ -80,7 +84,7 @@ async function connect(): Promise<void> {
         role="radio"
         :aria-checked="backend === id"
         :class="{ active: backend === id }"
-        :disabled="busy"
+        :disabled="saving"
         @click="chooseBackend(id)"
       >
         {{ label }}
@@ -103,7 +107,7 @@ async function connect(): Promise<void> {
         name="agent-name"
         autocomplete="off"
         maxlength="200"
-        :disabled="busy"
+        :disabled="saving"
         :placeholder="backend === 'codex' ? 'My Codex subscription' : 'My Claude subscription'"
       />
     </label>
@@ -116,7 +120,7 @@ async function connect(): Promise<void> {
         autocomplete="new-password"
         required
         :maxlength="32000"
-        :disabled="busy"
+        :disabled="saving"
         data-1p-ignore
         data-lpignore="true"
         data-bwignore
@@ -126,33 +130,15 @@ async function connect(): Promise<void> {
         "
       />
     </label>
-    <p v-if="error" role="alert" class="need-notice need-setup-wide">
-      <AppIcon name="alert-circle-outline" /> {{ error }}
-    </p>
-    <div class="need-setup-footer">
-      <small
-        ><AppIcon name="lock-outline" /> Credentials are encrypted and never shown again. Saving
-        sends one short test message, which uses a little of your plan.</small
-      >
-      <div class="need-actions">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          text
-          size="small"
-          :disabled="busy"
-          @click="emit('cancel')"
-        />
-        <Button
-          class="main-action"
-          type="submit"
-          :label="login ? 'Reconnect and check' : 'Connect and check'"
-          :loading="busy"
-          :disabled="!auth.trim()"
-        >
-          <template #icon><AppIcon name="check" /></template>
-        </Button>
-      </div>
-    </div>
+    <FormFooter
+      :submit-label="login ? 'Reconnect and check' : 'Connect and check'"
+      icon="check"
+      :error="error"
+      :saving="saving"
+      :disabled="!auth.trim()"
+      @cancel="emit('cancel')"
+      ><AppIcon name="lock-outline" /> Credentials are encrypted and never shown again. Saving sends
+      one short test message, which uses a little of your plan.</FormFooter
+    >
   </form>
 </template>

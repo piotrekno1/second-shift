@@ -12,6 +12,7 @@ import CopyButton from '../components/CopyButton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import FailureLabel from '../components/FailureLabel.vue'
 import FilterChips from '../components/FilterChips.vue'
+import FormFooter from '../components/FormFooter.vue'
 import ListRow from '../components/ListRow.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageNotice from '../components/PageNotice.vue'
@@ -60,6 +61,7 @@ const sections = [
   { id: 'copy-button', label: 'CopyButton' },
   { id: 'stat-card', label: 'StatCard' },
   { id: 'filters', label: 'Search and filters' },
+  { id: 'form-footer', label: 'FormFooter' },
 ]
 const here = (id: string): { path: string; hash: string } => ({
   path: '/dev/components',
@@ -87,6 +89,11 @@ const periods = [
   { value: '24h', label: '24 hours' },
   { value: '7d', label: '7 days' },
   { value: '30d', label: '30 days' },
+]
+const footers = [
+  { title: 'ready' },
+  { title: 'refused', error: 'The provider refused this key.' },
+  { title: 'saving', saving: true },
 ]
 const allRuns = Object.values(runs)
 </script>
@@ -660,6 +667,29 @@ const allRuns = Object.values(runs)
         <section class="panel table-panel">
           <div class="list-head">
             <FilterChips v-model="period" :options="periods" label="Period" />
+          </div>
+        </section>
+      </GallerySample>
+    </section>
+
+    <section :id="sections[12].id" class="gallery-section">
+      <h2>FormFooter</h2>
+      <GallerySample
+        title="Ready, refused and saving"
+        note="Ends a form in a setup panel. Cancel is off while saving, because the save would still go through."
+      >
+        <section v-for="state in footers" :key="state.title" class="panel">
+          <div class="need-setup">
+            <form class="need-setup-fields" @submit.prevent>
+              <FormFooter
+                submit-label="Connect and check"
+                icon="check"
+                :error="state.error"
+                :saving="state.saving"
+                ><AppIcon name="lock-outline" /> The key is encrypted at rest and never shown
+                again.</FormFooter
+              >
+            </form>
           </div>
         </section>
       </GallerySample>

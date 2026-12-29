@@ -70,6 +70,8 @@ const openForm = ref<OpenForm | null>(
       : null,
 )
 const busy = ref<string | null>(null)
+// Closing a form while it saves would hide the result.
+const formSaving = ref(false)
 /** The row that asks before a destructive action. One at a time. */
 const confirming = ref<{ id: number; action: ConnectionConfirm } | null>(null)
 const deletedText = ref('')
@@ -386,6 +388,7 @@ onMounted(async () => {
         v-if="canEdit"
         class="main-action"
         label="Add connection"
+        :disabled="formSaving"
         @click="toggle({ mode: 'add' })"
       >
         <template #icon><AppIcon name="plus" /></template>
@@ -401,6 +404,7 @@ onMounted(async () => {
 
     <section v-if="isOpen({ mode: 'add' })" class="panel add-connection-panel">
       <ConnectionForm
+        v-model:saving="formSaving"
         :preset="requestedPreset || undefined"
         @done="formDone"
         @cancel="openForm = null"
@@ -461,6 +465,7 @@ onMounted(async () => {
                     isOpen({ mode: 'need', binding: need.binding }) ? 'secondary' : undefined
                   "
                   :text="!need.required || isOpen({ mode: 'need', binding: need.binding })"
+                  :disabled="formSaving"
                   @click="toggle({ mode: 'need', binding: need.binding })"
                 />
               </div>
@@ -468,6 +473,7 @@ onMounted(async () => {
           </ListRow>
           <ConnectionForm
             v-if="isOpen({ mode: 'need', binding: need.binding })"
+            v-model:saving="formSaving"
             class="inset"
             :binding="need.binding"
             :preset="need.binding"
@@ -494,6 +500,7 @@ onMounted(async () => {
           :notice="notices[`connection-${connection.id}`]"
           :confirming="confirming?.id === connection.id ? confirming.action : null"
           :open="isOpen({ mode: 'edit', id: connection.id })"
+          :locked="formSaving"
           @review="(need, decision) => review(need, connection, decision)"
           @test="sendTest(connection, `connection-${connection.id}`)"
           @edit="toggle({ mode: 'edit', id: connection.id })"
@@ -504,6 +511,7 @@ onMounted(async () => {
         >
           <ConnectionToolsForm
             v-if="openForm?.mode === 'tools' && isOpen({ mode: 'tools', id: connection.id })"
+            v-model:saving="formSaving"
             class="inset"
             :connection="connection"
             :requested="connectionNeeds(connection).flatMap((need) => need.requested_tools)"
@@ -520,6 +528,7 @@ onMounted(async () => {
             />
             <ConnectionForm
               v-else
+              v-model:saving="formSaving"
               class="inset"
               :connection="connection"
               @done="formDone"

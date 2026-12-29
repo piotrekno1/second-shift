@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import Button from 'primevue/button'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import FormFooter from './FormFooter.vue'
 import ToolPicker from './ToolPicker.vue'
 import { updateAPIConnection, updateMCPConnection } from '../queries/connections'
 import { errorMessage } from '../services/api'
@@ -15,7 +15,11 @@ const emit = defineEmits<{ done: [notice: Notice, binding: string]; cancel: [] }
 const operations = computed(() => props.connection.kind === 'api')
 const noun = computed(() => (operations.value ? 'operation' : 'tool'))
 const selected = ref([...props.connection.available_tools])
-const saving = ref(false)
+// The page keeps this form open until its save ends.
+const saving = defineModel<boolean>('saving', { default: false })
+onBeforeUnmount(() => {
+  saving.value = false
+})
 const error = ref('')
 
 async function submit(): Promise<void> {
@@ -60,14 +64,14 @@ async function submit(): Promise<void> {
         :operations="operations"
         :requested="requested"
       />
-      <p v-if="error" class="need-notice need-setup-wide" role="alert">{{ error }}</p>
-      <div class="need-setup-footer">
-        <small>You can change this later with Edit.</small>
-        <div class="need-actions">
-          <Button label="Not now" severity="secondary" text size="small" @click="emit('cancel')" />
-          <Button type="submit" :label="`Save ${noun}s`" :loading="saving" />
-        </div>
-      </div>
+      <FormFooter
+        :submit-label="`Save ${noun}s`"
+        cancel-label="Not now"
+        :error="error"
+        :saving="saving"
+        @cancel="emit('cancel')"
+        >You can change this later with Edit.</FormFooter
+      >
     </form>
   </div>
 </template>

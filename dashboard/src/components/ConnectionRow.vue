@@ -62,6 +62,8 @@ const props = withDefaults(
     confirming?: ConnectionConfirm | null
     /** Whether the form in the slot is open. */
     open?: boolean
+    /** Whether a form on the page is saving. Nothing may close it until it ends. */
+    locked?: boolean
   }>(),
   {
     repositories: () => [],
@@ -186,12 +188,14 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
     items.push({
       label: 'Edit',
       appIcon: 'pencil-outline',
+      disabled: props.locked,
       command: () => emit('edit'),
     })
   if (replaceable(connection, access) && fix.value !== REPLACE_TOKEN)
     items.push({
       label: REPLACE_TOKEN,
       appIcon: 'shield-key-outline',
+      disabled: props.locked,
       command: () => emit('edit'),
     })
   // GitHub sources: whether pull requests, issues and commits name SecondShift.
@@ -219,6 +223,7 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
     danger.push({
       label: 'Disconnect…',
       appIcon: 'power-plug-off-outline',
+      disabled: props.locked,
       command: () => emit('confirm', 'disconnect'),
     })
   // An App account this server cannot use has nothing to disconnect, so it is deleted at once.
@@ -226,6 +231,7 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
     danger.push({
       label: 'Delete…',
       appIcon: 'trash-can-outline',
+      disabled: props.locked,
       command: () => emit('confirm', 'delete'),
     })
   return { items, danger }
@@ -323,6 +329,7 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
             :label="open ? 'Cancel' : fix"
             size="small"
             :loading="busy === 'test'"
+            :disabled="locked"
             @click="runFix"
           />
           <Button
