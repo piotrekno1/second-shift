@@ -553,9 +553,9 @@ const allRuns = Object.values(runs)
           <li v-for="tool in requestedTools" :key="tool.name">
             <ToolName :name="tool.name" :may-change-data="tool.mayChangeData" />
             <ToolRulesEditor
+              v-model:rules="toolRules"
               :tool="tool.name"
               :input="tool.input"
-              v-model:rules="toolRules"
               editable
             />
           </li>
