@@ -24,6 +24,10 @@ add. The private-workspace recommendation is SecondShift guidance. SecondShift
 doesn't enforce it. Check your provider's terms before connecting a personal
 plan, even for your own use.
 
+**If your use breaks those terms, your provider may restrict your account,
+possibly without notice.** That risk is yours, including when a teammate's
+job runs on your login.
+
 ### Claude Code automation
 
 <strong class="subscription-warning">Use your personal Claude Code subscription only in a private workspace you use alone. Do not use it to run jobs for your team.</strong>
@@ -38,6 +42,17 @@ Those examples cover unattended runs. They do not establish that Anthropic
 approves SecondShift’s handling of subscription tokens. Review
 [Anthropic’s credential rules](https://code.claude.com/docs/en/legal-and-compliance)
 before connecting your account.
+
+#### API credits in Claude plans
+
+Claude Max, Ultra and Team plans include
+[monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans).
+You claim them into a Claude Console organization. An API key from that
+organization spends them first, so you can run jobs on an
+[Anthropic API key](models.md#api-keys) instead of your login. The credits are
+separate from your plan's usage limits and expire each billing cycle.
+When they run out, calls stop or use credits you bought.
+Check Anthropic's credit terms before using them for a team.
 
 ### Codex automation
 
