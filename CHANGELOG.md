@@ -29,6 +29,10 @@ also hold the notes for alphas, betas and release candidates.
   The save still went through, and nothing said so. A form now stays open until
   its save ends.
   ([#764](https://github.com/piotrekno1/second-shift/pull/764))
+- Some errors looked like plain text, such as when adding a repository failed, and
+  screen readers did not read out several others. They are now red with an icon,
+  and read out.
+  ([#765](https://github.com/piotrekno1/second-shift/pull/765))
 
 ## 0.3.1
 
