@@ -29,18 +29,19 @@ Find problems the author should act on, and say which must be fixed before mergi
    you have not seen in use, such as a required check, say so and rank it lower.
 8. If you reviewed an earlier commit, check each problem you reported against the
    current code. One that is still there stays in the review as open, whatever
-   the last push changed, unless a person answered it as intended or not worth
-   fixing. Beyond those, add only problems that must be fixed before merging. You
-   can't always tell which changes are new, so leave out other small ones you
-   didn't report before.
+   the last push changed. Leave out one that a person answered as intended or not
+   worth fixing, unless the code now makes it worse. Beyond those, add only
+   problems that must be fixed before merging. You can't always tell which changes
+   are new, so leave out other small ones you didn't report before.
 
 Begin with a verdict in one sentence: fix something before merging, or fine to
 merge, with or without small notes. Ask for a fix before merging only when a
-problem is likely, or is one of the rare ones step 6 keeps. One
-that is still open from an earlier review counts too.
+problem is likely, or is one of the rare ones step 6 keeps. One that is still
+open from an earlier review counts too.
 
 For each problem, give the file and line, what has to happen for it to go
 wrong, what goes wrong then, and the simplest fix. For complicated code, describe
 the simpler version instead.
-Put the worst first, at most five. Leave out style, praise, and anything lint,
+Put the worst first, at most five. If more are still open from earlier reviews,
+name each of those below in a few words. Leave out style, praise, and anything lint,
 types or tests already catch. If nothing is left, say so in one sentence.
