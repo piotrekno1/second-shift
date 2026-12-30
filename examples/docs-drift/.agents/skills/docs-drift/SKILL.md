@@ -37,6 +37,28 @@ Release notes, changelogs and proposals describe the past. The inventory marks
 them `(history)`. Report them only if they claim to describe the current
 version.
 
+## Choose the guides to read closely
+
+The inventory covers every document, but it finds only names that don't resolve.
+Wrong statements need reading, and one run can't read a large set well. So each
+run reads some guides closely, and the next run takes others.
+
+1. Look for `docs-coverage.json` from the newest earlier run under `/history`.
+   It lists when each guide was last read, and the findings still open.
+2. Count words with `wc -w`. Skip history, files that instruct agents, and
+   copies of third-party text.
+3. Take guides up to about 6,000 words in total, or one longer guide alone.
+   Take the ones never read first, starting with the README and the
+   getting-started guides. Then take the ones read longest ago.
+
+In a small repository, that may be all of them.
+
+Read each chosen guide from start to end. Pick out every statement the code can
+prove wrong, such as a label, default, path, field name, or what happens after
+a step. Search the source for each one. Search for several in one command. A
+guide with no wrong statements is a normal result, but one you only skimmed
+doesn't count as read.
+
 ## What to check
 
 1. **Relative links.** The inventory checks links against the files. Confirm
@@ -67,6 +89,9 @@ version.
    getting-started guides, check the steps a new user follows: menu items,
    button labels, CLI flags, and the order of steps. Search the UI and CLI
    source for each label or flag the docs name.
+8. **Planned or missing features.** When a guide says something is planned, not
+   supported or not possible yet, check the code and the changelog. It may have
+   shipped since.
 
 Search for every name before reporting it as missing. A name that is built
 dynamically or comes from a dependency is not drift. Say when you are unsure.
@@ -77,7 +102,8 @@ Do this only when the prompt says that SecondShift opens a draft pull request
 with your changes. Otherwise change no files and go to the report.
 
 First look for an earlier draft with `search_pull_requests`, using
-`is:pr is:open in:title "Fix documentation drift"`. Ignore one from a fork. If
+`is:pr is:open in:body "This draft comes from the docs drift check."`. Count only
+one that has this sentence on a line of its own, and ignore one from a fork. If
 one is open, or you can't search, change nothing. Report as usual and link the
 open draft.
 
@@ -99,13 +125,37 @@ Copy each file to a folder under `/tmp` before you first edit it. Before you
 finish, compare the two with `diff -u`, because the sandbox may not have Git.
 Undo any edit you can't trace to a finding.
 
+## Save what you covered
+
+In SecondShift, write `/outputs/docs-coverage.json`, also when nothing is wrong
+or a draft is already open. Start from the earlier file and update it:
+
+```json
+{
+  "read": {"docs/setup.md": "2026-01-05"},
+  "open": [{"file": "docs/setup.md", "line": 12, "problem": "Names an old button"}]
+}
+```
+
+- `read` holds the date you last read each guide closely. Drop guides that no
+  longer exist.
+- `open` holds every confirmed finding you didn't fix in this run. Check the
+  earlier ones again. Fix them now if no draft is open, and remove those that are
+  fixed. A fix in an open draft isn't merged yet, so keep it here.
+
 ## Report
 
 When you changed files, the report becomes the pull request description. Start
-it with the heading `# Fix documentation drift`, which later runs search for.
-Then list each fix in one line: the file, what it said, and the file and line
+it with a `# ` heading, which becomes the title. Say what you fixed in a short,
+plain sentence, such as `# Fix old button names in the GitHub guide`. Don't name
+this skill or count the fixes. Then list each fix in one line: the file, what it said, and the file and line
 that show the right value. Put what you left alone under **Not fixed**, with
-the reason. Finish with **Coverage**.
+the reason. Then give **Coverage**, as described below. End with this line,
+unchanged, because later runs search for it:
+
+```text
+This draft comes from the docs drift check.
+```
 
 Otherwise use the sections below. Keep the report under 500 words either way.
 
@@ -114,7 +164,9 @@ Otherwise use the sections below. Keep the report under 500 words either way.
   and line, what it says, and the likely fix.
 - **Likely stale:** names and versions that no longer match. Say what the code
   uses instead.
-- **Coverage:** what you checked and what you skipped.
+- **Coverage:** the guides you read closely, how many statements you checked in
+  each, and how many guides are left before all have been read. Don't say the
+  rest of the docs are correct.
 
 If the prompt holds previous reports from this job, mark each finding **new**
 or **still open** (with the earlier report's date), and list in one line the

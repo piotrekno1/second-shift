@@ -37,6 +37,11 @@ also hold the notes for alphas, betas and release candidates.
   the code simplifier example can make its safest changes in one. While a draft is
   open, the next run only reports.
   ([#776](https://github.com/piotrekno1/second-shift/pull/776))
+- Draft pull requests from those two examples have a title that says what changed.
+  ([#PRNUM](https://github.com/piotrekno1/second-shift/pull/PRNUM))
+- The documentation drift example reads a few guides closely in each run and saves
+  which ones, so later runs cover the rest. Keep `history: 1` on the job.
+  ([#PRNUM](https://github.com/piotrekno1/second-shift/pull/PRNUM))
 - The pull request review example comments on the changed lines by default.
   ([#776](https://github.com/piotrekno1/second-shift/pull/776))
 - A review that is posted on its pull request also shows with the pull request's
