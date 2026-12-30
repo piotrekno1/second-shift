@@ -21,7 +21,7 @@ from secondshift.outbound.client import (
     outbound_sync_client,
     validate_outbound_url,
 )
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 from secondshift.workspaces.models import Workspace
 
 logger = logging.getLogger(__name__)
@@ -159,6 +159,7 @@ def create_model_connection(
     endpoint_url: str = "",
     allowed_models: list[str] | None = None,
     default_model: str = "",
+    effort: Effort = Effort.DEFAULT,
     agent: str = AgentBackend.PYDANTIC,
 ) -> Connection:
     api_key = checked_api_key(provider, api_key)
@@ -174,6 +175,7 @@ def create_model_connection(
         access_token=api_key,
         allowed_models=clean_models(allowed_models or []),
         default_model=default_model.strip(),
+        effort=effort,
     )
     connection.metadata = {"target": host_label(base_url(connection))}
     set_agent(connection, agent)
@@ -191,6 +193,7 @@ def update_model_connection(
     endpoint_url: str | None = None,
     allowed_models: list[str] | None = None,
     default_model: str | None = None,
+    effort: Effort | None = None,
     agent: str | None = None,
 ) -> Connection:
     if connection.kind != Connection.Kind.MODEL:
@@ -209,6 +212,8 @@ def update_model_connection(
         connection.allowed_models = clean_models(allowed_models)
     if default_model is not None:
         connection.default_model = default_model.strip()
+    if effort is not None:
+        connection.effort = effort
     if agent is not None:
         set_agent(connection, agent)
     if api_key and api_key.strip():
@@ -332,6 +337,9 @@ def call_anthropic(connection: Connection, model: str) -> str | None:
             model=model,
             max_tokens=TEST_MAX_TOKENS,
             messages=[{"role": "user", "content": TEST_PROMPT}],
+            output_config=(
+                {"effort": connection.effort} if connection.effort else anthropic.omit
+            ),
         )
     except anthropic.APIStatusError as error:
         return call_failure(error.status_code, model, shorten(error.message))
@@ -347,6 +355,8 @@ def call_openai_family(connection: Connection, model: str) -> str | None:
             "input": TEST_PROMPT,
             "max_output_tokens": TEST_MAX_TOKENS,
         }
+        if connection.effort:
+            body["reasoning"] = {"effort": connection.effort}
     else:
         path = "chat/completions"
         body = {
@@ -354,6 +364,8 @@ def call_openai_family(connection: Connection, model: str) -> str | None:
             "messages": [{"role": "user", "content": TEST_PROMPT}],
             "max_tokens": TEST_MAX_TOKENS,
         }
+        if connection.effort:
+            body["reasoning_effort"] = connection.effort
     url = validate_outbound_url(f"{base_url(connection)}/{path}", "base URL")
     headers = {"Accept": "application/json", "Content-Type": "application/json"}
     if token := read_secret(connection, Secret.TOKEN):

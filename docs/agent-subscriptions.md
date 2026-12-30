@@ -190,6 +190,9 @@ Changing the model clears a passed check, because it tried the old model.
 **Check** tries the new one. If your plan can't use the model, the check fails
 with that reason and runs fail the same way, without stopping the login.
 
+The same form sets the login's [effort](models.md#effort). Changing it also
+clears a passed check.
+
 A run's page shows the models it used. Claude Code reports them, including a
 small model it uses for its own chores. Codex reports the model it started
 with. Codex runs from before SecondShift recorded it show the model chosen for

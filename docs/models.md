@@ -73,6 +73,24 @@ Each key has a **Default model**, which runs use, and an optional list of
 **Allowed models**. When the list is set, the gateway refuses a call to any
 other model. Leave it empty to allow any model the provider offers.
 
+### Effort
+
+**Effort** sets how hard the model works: **Low**, **Medium**, **High** or
+**Extra high**. Higher effort takes longer and uses more tokens. **Default**
+sends nothing, so the model's own default applies. Set it on an API key's form,
+or under **Model** on a subscription's menu. An owner can choose another effort
+for one job on the job's page. `.secondshift.yaml` cannot set it.
+
+A run keeps the effort it was planned with, and its page shows it. Queued and
+running runs don't change.
+
+Not every model takes every level. The check after you save tries the effort
+with the default model, so a level the provider refuses shows there. It isn't
+repeated for a job's own effort. Some OpenAI-compatible servers, and Claude Code
+with an older model, ignore a level they don't support and say nothing.
+
+A runner older than the server refuses runs with an effort. Upgrade it first.
+
 ### Cost
 
 Runs on an API key show their cost on the job page and in **Runs**, next to

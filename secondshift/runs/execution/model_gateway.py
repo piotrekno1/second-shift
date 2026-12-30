@@ -2,10 +2,15 @@ from dataclasses import dataclass
 
 from django.conf import settings
 from pydantic_ai.models import Model
-from pydantic_ai.models.anthropic import AnthropicModel
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
+from pydantic_ai.models.openai import (
+    OpenAIChatModel,
+    OpenAIChatModelSettings,
+    OpenAIResponsesModel,
+)
 from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.settings import ModelSettings
 
 from secondshift.connections.dao import connected_model
 from secondshift.connections.model_providers import (
@@ -16,6 +21,7 @@ from secondshift.connections.model_providers import (
 from secondshift.connections.models import Connection
 from secondshift.gateway.dao import revoke_run_tokens
 from secondshift.gateway.tokens import issue_token
+from secondshift.runner_protocol.agents import Effort
 from secondshift.runs.execution.deadlines import run_deadline
 from secondshift.runs.models import Run
 from secondshift.workspaces.limits import RunLimit
@@ -46,6 +52,7 @@ class ModelGatewayAccess:
     model: str
     base_url: str
     token: str
+    effort: Effort = Effort.DEFAULT
 
 
 def issue_model_gateway_access(run: Run) -> ModelGatewayAccess:
@@ -75,11 +82,26 @@ def issue_model_gateway_access(run: Run) -> ModelGatewayAccess:
         model=model_plan.default_model,
         base_url=f"{gateway_url}/gateway/{path}",
         token=token,
+        effort=run.plan.agent.effort,
     )
+
+
+def effort_settings(access: ModelGatewayAccess) -> ModelSettings | None:
+    """The chosen effort in the provider's own field, or None for the default.
+
+    Pydantic AI's `thinking` setting is not used, because it does nothing for a
+    model the library doesn't know. This way the provider refuses a bad level.
+    """
+    if not access.effort:
+        return None
+    if access.family == ModelFamily.ANTHROPIC:
+        return AnthropicModelSettings(anthropic_effort=access.effort.value)
+    return OpenAIChatModelSettings(openai_reasoning_effort=access.effort.value)
 
 
 def pydantic_model(access: ModelGatewayAccess) -> Model:
     """Build a Pydantic AI model that can reach only SecondShift's gateway."""
+    effort = effort_settings(access)
     if access.family == ModelFamily.ANTHROPIC:
         return AnthropicModel(
             access.model,
@@ -87,8 +109,9 @@ def pydantic_model(access: ModelGatewayAccess) -> Model:
                 api_key=access.token,
                 base_url=access.base_url,
             ),
+            settings=effort,
         )
     provider = OpenAIProvider(api_key=access.token, base_url=access.base_url)
     if model_provider(access.provider).router:
-        return OpenAIChatModel(access.model, provider=provider)
-    return OpenAIResponsesModel(access.model, provider=provider)
+        return OpenAIChatModel(access.model, provider=provider, settings=effort)
+    return OpenAIResponsesModel(access.model, provider=provider, settings=effort)

@@ -63,6 +63,8 @@ class AgentConfig(TypedDict):
     subagents: NotRequired[int]
     # The model the owner chose. Absent means the CLI's default for the login.
     model: NotRequired[str]
+    # How hard the model works, such as high. Absent means its own default.
+    effort: NotRequired[str]
     # Set for a run billed to an API key, which has no login. Only the CLI's
     # own process gets it.
     api_key: NotRequired[str]

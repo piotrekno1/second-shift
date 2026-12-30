@@ -1,5 +1,6 @@
 """How to start Codex with only the run's broker and the files beside it."""
 
+import json
 import shlex
 import sys
 from pathlib import Path
@@ -45,6 +46,9 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
     # Codex skips hooks nobody approved in its own screens. The only one here is
     # the wrapper's. The home and the folder Codex starts in are this run's own.
     argv += ["--dangerously-bypass-hook-trust"]
+    if effort := config.get("effort"):
+        # Codex reads the value as TOML, which takes a JSON string.
+        argv += ["--config", f"model_reasoning_effort={json.dumps(effort)}"]
     argv += [*outcomes.model_options(config), "--strict-config", "--json", "-"]
     env = {"CODEX_HOME": str(home)}
     if config.get("broker_url"):

@@ -10,6 +10,7 @@ import AppIcon from './AppIcon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
 import ModelPicker from './ModelPicker.vue'
 import {
   createModelProvider,
@@ -17,8 +18,8 @@ import {
   testConnection,
   updateModelProvider,
 } from '../queries/connections'
-import type { Connection, ModelProvider, Notice } from '../types'
-import { AGENT_NAMES, keyAgents, VENDOR_AGENTS } from '../utils/models'
+import type { Connection, Effort, ModelProvider, Notice } from '../types'
+import { AGENT_NAMES, EFFORTS, keyAgents, VENDOR_AGENTS } from '../utils/models'
 import { errorMessage } from '../services/api'
 
 const props = defineProps<{
@@ -54,6 +55,7 @@ const agentHelp = computed(
 )
 const allowedModels = ref<string[]>([...(props.connection?.allowed_models ?? [])])
 const defaultModel = ref(props.connection?.default_model ?? '')
+const effort = ref<Effort>(props.connection?.effort ?? '')
 // The page keeps this form open until its save ends.
 const saving = defineModel<boolean>('saving', { default: false })
 onBeforeUnmount(() => {
@@ -62,6 +64,8 @@ onBeforeUnmount(() => {
 const error = ref<string | null>(null)
 
 const compatible = computed(() => provider.value === 'openai_compatible')
+// These reach models of every kind, and a server can drop a field it doesn't know.
+const effortUncertain = computed(() => compatible.value || provider.value === 'openrouter')
 const keyRequired = computed(() => (!editing.value && !compatible.value) || reconnecting.value)
 const modelList = computed(() => allowedModels.value)
 const availableModels = ref<string[]>(props.connection?.available_models ?? [])
@@ -107,6 +111,7 @@ watch([provider, apiKey, baseUrl], () => {
 watch(provider, () => {
   allowedModels.value = []
   defaultModel.value = ''
+  effort.value = ''
   agent.value = 'pydantic'
 })
 async function loadModels(): Promise<void> {
@@ -155,6 +160,7 @@ async function submit(): Promise<void> {
       display_name: displayName.value.trim(),
       allowed_models: modelList.value,
       default_model: (defaultModel.value ?? '').trim(),
+      effort: effort.value,
       agent: agent.value,
     }
     const saved = props.connection
@@ -340,6 +346,22 @@ async function submit(): Promise<void> {
         >Must be one of the allowed models.</small
       >
       <small v-else-if="!defaultModel">Used when a job doesn’t choose a model.</small>
+    </div>
+
+    <div class="model-field">
+      <label for="model-effort">Effort</label>
+      <Select
+        v-model="effort"
+        input-id="model-effort"
+        :options="EFFORTS"
+        option-label="label"
+        option-value="value"
+      />
+      <small
+        >Higher effort takes longer and uses more tokens.{{
+          effortUncertain ? ' Some models ignore it.' : ''
+        }}</small
+      >
     </div>
 
     <!-- Discovery often refuses the same values first. Say it once, next to the field. -->

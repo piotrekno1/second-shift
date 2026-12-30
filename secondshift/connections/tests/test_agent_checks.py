@@ -5,11 +5,12 @@ from django.contrib.auth.models import User
 from django.test import Client
 
 from secondshift.connections import agents as agent_logins
-from secondshift.connections.agents import save_agent_connection
+from secondshift.connections.agents import save_agent_connection, set_agent_model
 from secondshift.connections.execution import choose_execution, workspace_execution
 from secondshift.connections.models import AgentConnection
 from secondshift.connections.tests.fixtures import TOKEN
 from secondshift.runner.tests.fakes import agent_runner
+from secondshift.runner_protocol.agents import Effort
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 from secondshift.runs.runners import runner_for_login
 from secondshift.workspaces.models import Workspace, WorkspaceMembership
@@ -174,6 +175,29 @@ def test_a_check_of_a_replaced_login_is_dropped(
 
     runner, _ = agent_runner({"reason": "reconnect_required", "succeeded": False})
     monkeypatch.setattr(agent_logins, "runner_client", reconnect_meanwhile)
+    agent_logins.run_login_check(login.pk, runner_for_login)
+    stored = AgentConnection.objects.get(pk=login.pk)
+    assert (stored.last_check, stored.check_started_at) == (None, None)
+
+
+@pytest.mark.parametrize(("model", "effort"), [("opus", "high"), ("sonnet", "low")])
+def test_a_check_of_another_model_or_effort_is_dropped(
+    agent_login: tuple[Workspace, AgentConnection, User],
+    monkeypatch: pytest.MonkeyPatch,
+    model: str,
+    effort: str,
+) -> None:
+    _, login, _ = agent_login
+    set_agent_model(login, "opus", Effort.LOW)
+    monkeypatch.setattr(agent_logins, "enqueue_login_check", lambda pk: None)
+    agent_logins.start_login_check(login)
+
+    def change_meanwhile(target: Any) -> Any:
+        set_agent_model(login, model, Effort(effort))
+        return runner
+
+    runner, _ = agent_runner({"reason": "completed", "succeeded": True})
+    monkeypatch.setattr(agent_logins, "runner_client", change_meanwhile)
     agent_logins.run_login_check(login.pk, runner_for_login)
     stored = AgentConnection.objects.get(pk=login.pk)
     assert (stored.last_check, stored.check_started_at) == (None, None)

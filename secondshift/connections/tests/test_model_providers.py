@@ -346,6 +346,35 @@ def test_openai_check_calls_the_responses_api(
 
     assert posts[0]["url"] == "https://api.openai.com/v1/responses"
     assert posts[0]["json"]["max_output_tokens"] == 16
+    assert "reasoning" not in posts[0]["json"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("provider", "field", "value"),
+    [
+        ("openai", "reasoning", {"effort": "high"}),
+        ("openrouter", "reasoning_effort", "high"),
+    ],
+)
+def test_the_check_tries_the_chosen_effort(
+    client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    owner: tuple[AbstractUser, Workspace],
+    provider: str,
+    field: str,
+    value: Any,
+) -> None:
+    client.force_login(owner[0])
+    created = create(
+        client, provider=provider, default_model="some-model", effort="high"
+    ).json()
+    posts = fake_provider(monkeypatch, FakeResponse(200, {}))
+
+    client.post(f"/api/connections/{created['id']}/test")
+
+    assert created["effort"] == "high"
+    assert posts[0]["json"][field] == value
 
 
 @pytest.mark.django_db
@@ -356,7 +385,10 @@ def test_anthropic_check_sends_one_small_message(
 ) -> None:
     client.force_login(owner[0])
     connection_id = create(
-        client, provider="anthropic", default_model="claude-haiku-5-5"
+        client,
+        provider="anthropic",
+        default_model="claude-haiku-5-5",
+        effort="low",
     ).json()["id"]
     sent: list[dict[str, Any]] = []
 
@@ -374,6 +406,7 @@ def test_anthropic_check_sends_one_small_message(
     assert response["ok"] is True
     assert sent[0]["model"] == "claude-haiku-5-5"
     assert sent[0]["max_tokens"] == 16
+    assert sent[0]["output_config"] == {"effort": "low"}
 
 
 @pytest.mark.django_db

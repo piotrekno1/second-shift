@@ -339,6 +339,7 @@ function run(
     agent_backend: 'pydantic',
     model: null,
     models: [],
+    effort: '',
     max_turns: 24,
     token_budget: null,
     max_spend_cents: null,

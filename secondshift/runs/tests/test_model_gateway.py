@@ -1,4 +1,10 @@
+import json
+from typing import Any
+
+import httpx2
 import pytest
+from pydantic_ai import Agent
+from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
 
@@ -8,6 +14,7 @@ from secondshift.gateway.tokens import authenticate
 from secondshift.jobs.planner import build_execution_plan
 from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.tests.factories import make_repository
+from secondshift.runner_protocol.agents import Effort
 from secondshift.runs.execution.model_gateway import (
     ModelGatewayAccess,
     ModelGatewayConfigurationError,
@@ -88,6 +95,43 @@ def test_pydantic_model_uses_only_gateway_access(
     assert isinstance(model, expected_type)
     assert "gateway.internal" in (model.base_url or "")
     assert "ssrt_test-token" not in repr(model)
+
+
+@pytest.mark.parametrize(
+    ("provider", "sent"),
+    [
+        (Connection.Provider.ANTHROPIC, {"output_config": {"effort": "xhigh"}}),
+        (Connection.Provider.OPENAI, {"reasoning": {"effort": "xhigh"}}),
+        (Connection.Provider.OPENAI_COMPATIBLE, {"reasoning_effort": "xhigh"}),
+        (Connection.Provider.OPENROUTER, {"reasoning_effort": "xhigh"}),
+    ],
+)
+def test_the_effort_is_sent_even_for_a_model_the_library_does_not_know(
+    provider: str, sent: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bodies: list[dict[str, Any]] = []
+
+    async def refuse(
+        self: httpx2.AsyncClient, request: httpx2.Request, **options: Any
+    ) -> httpx2.Response:
+        bodies.append(json.loads(request.content))
+        return httpx2.Response(400, json={"error": {}}, request=request)
+
+    # The HTTP client Pydantic AI and the provider SDKs use.
+    monkeypatch.setattr(httpx2.AsyncClient, "send", refuse)
+    access = ModelGatewayAccess(
+        family="anthropic" if provider == Connection.Provider.ANTHROPIC else "openai",
+        provider=provider,
+        model="model-1",
+        base_url="http://gateway.internal/v1",
+        token="ssrt_test-token",
+        effort=Effort.XHIGH,
+    )
+
+    with pytest.raises(ModelHTTPError):
+        Agent(pydantic_model(access)).run_sync("Hello")
+
+    assert sent.items() <= bodies[0].items()
 
 
 def test_gateway_access_fails_closed_without_url(model_run: Run, settings) -> None:
