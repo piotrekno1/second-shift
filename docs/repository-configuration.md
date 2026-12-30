@@ -587,9 +587,9 @@ A stopped review still counts toward the hourly cap. If the skill changes
 something in a connected service during the run, a stop can leave that half done.
 Each commit of a pull request is reviewed once. A review you start with **Run now**
 counts too, unless the job posts its reviews and you chose not to post this one.
-If its run failed or was stopped, or its review was not posted, reopen the pull
-request or redeliver the event from the App's settings on GitHub to try again. A
-commit refused at the [monthly limit](spend.md#monthly-limit) is not reviewed later
+If its run failed or was stopped, or its review was not posted, use **Run now** to try
+again. If GitHub sends events to your server, you can also reopen the pull request or
+redeliver the event from the App's settings on GitHub. A commit refused at the [monthly limit](spend.md#monthly-limit) is not reviewed later
 by itself. Push a new commit or use **Run now**.
 
 ### Comment on the pull request
