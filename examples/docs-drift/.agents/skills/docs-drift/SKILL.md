@@ -112,11 +112,21 @@ Fix a finding when the repository shows the right value and the fix is a small
 edit to the same sentence, link or code block. That covers links, paths,
 commands, setting names, versions, limits and defaults.
 
+Make at most 10 edits in one draft, so a person can check each of them. Each
+place you change counts as one edit. Choose from all confirmed findings, new and
+earlier. Start with those that would break a reader's setup or mislead them
+about security, then the ones that affect most readers. When the same wrong
+value appears in several places, fix every one you may edit together, or leave
+them all for a later draft. If that value alone needs more than 10 edits, fix only that one
+in this draft. The rest stay in `open` for later runs.
+
 - Edit documentation files only. Never change code, configuration or generated
   files to match the docs. The code may be the part that is wrong.
 - Leave release notes and other history alone. Leave files that instruct agents,
   such as `AGENTS.md` and `SKILL.md`, to the report.
 - Don't reword, reformat or restructure anything else.
+- Report wording that presents or compares the product, such as a tagline, a
+  feature heading or a comparison table, and leave it. A person chooses it.
 - When you are unsure, or a guide needs new text, report it and leave the file.
   If you would ask the reviewer to confirm a fix, you are unsure.
 - Read the whole sentence again after the edit. It must still be correct and
@@ -152,7 +162,8 @@ it with a `# ` heading, which becomes the title. Say what you fixed in a short,
 plain sentence, such as `# Fix old button names in the GitHub guide`. Don't name
 this skill or count the fixes. Then list each fix in one line: the file, what it said, and the file and line
 that show the right value. Put what you left alone under **Not fixed**, with
-the reason. Then give **Coverage**, as described below. End with this line,
+the reason. For findings that only wait for a later draft, give just their
+number. Then give **Coverage**, as described below. End with this line,
 unchanged, because later runs search for it:
 
 ```text

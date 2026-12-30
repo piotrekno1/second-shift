@@ -59,6 +59,10 @@ also hold the notes for alphas, betas and release candidates.
 - Pull requests, issues and comments from a job link the skill it used, so whoever
   reads them can find what to change. Pull requests and issues also name the job.
   ([#789](https://github.com/piotrekno1/second-shift/pull/789))
+- The documentation drift example makes at most 10 edits in one draft, unless one
+  wrong value appears in more places, and leaves the rest for later runs. It reports wording that presents or compares your
+  product and doesn't edit it. Copy the new version to use it.
+  ([#793](https://github.com/piotrekno1/second-shift/pull/793))
 
 ### Fixed
 
