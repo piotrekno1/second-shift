@@ -75,6 +75,10 @@ also hold the notes for alphas, betas and release candidates.
 
 ### Fixed
 
+- Many sign-in attempts from several addresses could reset the limit on failed
+  passwords. If you set `SECONDSHIFT_CACHE_URL` to a `dbcache://` address, add
+  `?max_entries=10000` to it.
+  ([#800](https://github.com/piotrekno1/second-shift/pull/800))
 - A draft pull request kept the job's name as its title when the report had a sentence
   before its heading. It now takes the heading.
   ([#796](https://github.com/piotrekno1/second-shift/pull/796))
