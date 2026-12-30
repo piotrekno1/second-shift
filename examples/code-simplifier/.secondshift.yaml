@@ -5,10 +5,15 @@ jobs:
     skill: .agents/skills/code-simplifier/SKILL.md
     schedule: "0 8 * * 5"
     timezone: UTC
-    # Finds the last week's commits. A run's workspace has no Git history.
+    # Opens a draft with up to three safe changes, once an owner turns on GitHub
+    # writes. Remove this to only get suggestions.
+    open_pull_request: true
+    # Finds the last week's commits, because a run's workspace has no Git history,
+    # and the job's last draft.
     requires:
       mcps:
         - binding: github
           tools:
             - list_commits
             - get_commit
+            - search_pull_requests

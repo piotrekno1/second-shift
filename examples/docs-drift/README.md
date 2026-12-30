@@ -4,7 +4,8 @@ Find links, paths, commands, and settings in your docs that no longer match the
 repository. This example needs only a model provider. It reads the repository
 in the offline sandbox and connects to nothing else. The job sets `history: 1`,
 so each run reads the previous report and marks drift as new, still open, or
-fixed.
+fixed. It can also [open a draft pull request](#open-a-draft-pull-request) with
+the clear fixes.
 
 ## Try it
 
@@ -21,6 +22,28 @@ fixed.
 The job runs every Monday at 08:00 UTC once you enable it. Change `schedule`
 and `timezone` to suit you, or remove `schedule` to run it only with
 **Run now**.
+
+## Open a draft pull request
+
+With a GitHub connection, the job can fix clear drift, such as a broken link or
+an old default, in a draft pull request. It edits documentation files only, and
+lists anything uncertain in the description. Add this to the job:
+
+```yaml
+    open_pull_request: true
+    requires:
+      mcps:
+        - binding: github
+          tools:
+            - search_pull_requests
+          required: false
+```
+
+Approve the job's access, and have an owner turn on **GitHub writes** in the
+repository's settings. The job uses `search_pull_requests` to find its last
+draft. While that one is open, or without the tool, a run only reports, so
+drafts don't pile up. See
+[draft pull requests](../../docs/repository-configuration.md#draft-pull-requests).
 
 ## Get the report somewhere else
 

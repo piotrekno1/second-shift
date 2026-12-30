@@ -29,7 +29,9 @@ jobs:
     timezone: UTC
 
   # No schedule: choose Run now. It reviews the last week of commits, which it
-  # finds through GitHub because a run's workspace has no history.
+  # finds through GitHub because a run's workspace has no history. It opens a
+  # draft with up to three safe changes, so it needs the issue fixer's
+  # environment to run the tests.
   code-simplifier:
     name: Code simplifier
     skill: examples/code-simplifier/.agents/skills/code-simplifier/SKILL.md
@@ -39,13 +41,30 @@ jobs:
           tools:
             - list_commits
             - get_commit
+            - search_pull_requests
+    open_pull_request: true
+    environment: python_node
+    setup:
+      - python3 -m pip install --quiet --no-cache-dir --target .setup/uv uv
+      - UV_LINK_MODE=copy .setup/uv/bin/uv sync --frozen --python /usr/local/bin/python3
+      - cd dashboard && npm ci --ignore-scripts --no-audit --no-fund
 
+  # Fixes clear drift in a draft pull request. While one is open, it only reports.
+  # GitHub is optional, because the README's quick start runs this job without it.
+  # It then only reports.
   docs-drift:
     name: Documentation drift
     skill: examples/docs-drift/.agents/skills/docs-drift/SKILL.md
     history: 1
     schedule: "0 8 * * 1"
     timezone: UTC
+    open_pull_request: true
+    requires:
+      mcps:
+        - binding: github
+          tools:
+            - search_pull_requests
+          required: false
 
   # Idea from Steve Ruiz: https://x.com/steveruizok/status/2116552016218710389
   implicit-state-machines:
