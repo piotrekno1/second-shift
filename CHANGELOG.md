@@ -15,9 +15,11 @@ also hold the notes for alphas, betas and release candidates.
 
 ### Fixed
 
-- A canceled pull request review said its comment was **Sending** for good. It now
-  says the comment was skipped because the run was canceled, and so do older runs.
-  ([#770](https://github.com/piotrekno1/second-shift/pull/770))
+- A pull request review that was canceled, or that failed before it started, said
+  its comment was **Sending** for good. It now says why the comment was skipped,
+  and so do older runs.
+  ([#770](https://github.com/piotrekno1/second-shift/pull/770),
+  [#772](https://github.com/piotrekno1/second-shift/pull/772))
 - A run counted as succeeded when the model only wrote its tool calls as text and
   never made them. It now fails and says so. What the model wrote stays on the
   run's page.
