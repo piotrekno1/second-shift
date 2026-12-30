@@ -99,13 +99,14 @@ dynamically or comes from a dependency is not drift. Say when you are unsure.
 ## Fix the clear ones
 
 Do this only when the prompt says that SecondShift opens a draft pull request
-with your changes. Otherwise change no files and go to the report.
+with your changes. Otherwise change no repository files and go to
+**Save what you covered**.
 
 First look for an earlier draft with `search_pull_requests`, using
 `is:pr is:open in:body "This draft comes from the docs drift check."`. Count only
 one that has this sentence on a line of its own, and ignore one from a fork. If
-one is open, or you can't search, change nothing. Report as usual and link the
-open draft.
+one is open, or you can't search, change no repository files. Still save what you
+covered, report as usual and link the open draft.
 
 Fix a finding when the repository shows the right value and the fix is a small
 edit to the same sentence, link or code block. That covers links, paths,
@@ -139,9 +140,10 @@ or a draft is already open. Start from the earlier file and update it:
 
 - `read` holds the date you last read each guide closely. Drop guides that no
   longer exist.
-- `open` holds every confirmed finding you didn't fix in this run. Check the
-  earlier ones again. Fix them now if no draft is open, and remove those that are
-  fixed. A fix in an open draft isn't merged yet, so keep it here.
+- `open` holds every confirmed finding, including those you fixed in this run. A
+  fix isn't merged yet, and its draft may be closed. Before you edit, check the
+  earlier findings against the files. Remove those that are fixed there, and
+  treat the rest like new ones.
 
 ## Report
 
