@@ -20,13 +20,14 @@ with capability name `github`, then approve the job's request for
 
 ## Draft pull requests
 
-The sample sets `open_pull_request: true`. Once an owner turns on **GitHub
-writes** in the repository's settings, a run makes up to three changes, about 80
-lines in total, and opens them as a draft. It changes only code whose tests it
-can run, so add the [setup commands](../../docs/repository-configuration.md#setup-commands)
-that install your project's dependencies. Without them it only reports. While
-its last draft is open, a run only reports too. Remove `open_pull_request` to
-never get drafts.
+The sample sets `open_pull_request: true`. Remove that setting to only get
+reports. Otherwise a run makes up to three changes, about 80 lines in total, when
+it can run the tests for that code and its last draft isn't still open. If the
+tests need your project's dependencies, install them with
+[setup commands](../../docs/repository-configuration.md#setup-commands).
+
+The draft opens only when an owner has turned on **GitHub writes** in the
+repository's settings.
 
 ## Review something else
 

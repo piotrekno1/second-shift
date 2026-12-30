@@ -260,7 +260,17 @@ jobs:
     skill: .agents/skills/docs-drift/SKILL.md
     schedule: "0 9 * * 1"
     open_pull_request: true
+    requires:
+      mcps:
+        - binding: github
+          tools:
+            - search_pull_requests
+          required: false
 ```
+
+The docs drift skill uses `search_pull_requests` to check that its last draft
+isn't still open. Approve that access, or it only reports. Other skills may not
+need it.
 
 Each run then works on the followed branch, and the draft targets it. The
 branch is named `secondshift/run-<id>`, and the report becomes the description.
