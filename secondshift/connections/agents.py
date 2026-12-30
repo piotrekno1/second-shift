@@ -20,9 +20,9 @@ from secondshift.connections.dao import (
     clear_usage_pause,
     count_cleanup_attempt,
     find_login,
-    finish_login_check,
     pending_cleanups,
     queue_cleanup,
+    save_login_check,
 )
 from secondshift.connections.models import AgentConnection, AgentCredentialCleanup
 from secondshift.connections.usage_pauses import (
@@ -319,9 +319,9 @@ def check_agent_connection(
     return connection
 
 
-def keep_login_check(connection: AgentConnection, result: dict[str, object]) -> bool:
+def keep_login_check(connection: AgentConnection, result: dict[str, object]) -> None:
     """Save the result, unless the login, model or effort it tried has changed."""
-    return finish_login_check(
+    save_login_check(
         connection.pk,
         connection.credential_key,
         connection.default_model,
@@ -455,19 +455,19 @@ def run_login_check(connection_id: int, runner_for_login: RunnerForLogin) -> Non
     if connection is None:
         return
     try:
-        result = login_check(connection, runner_for_login)
-    except AgentConnectionError as error:
-        result = {
-            "ok": False,
-            "reason": AgentOutcome.AGENT_FAILED,
-            "message": str(error),
-            "models": [],
-            "checked_at": timezone.now().isoformat(),
-        }
-    except BaseException:
-        clear_login_check(connection_id)
-        raise
-    if not keep_login_check(connection, result):
+        try:
+            result = login_check(connection, runner_for_login)
+        except AgentConnectionError as error:
+            result = {
+                "ok": False,
+                "reason": AgentOutcome.AGENT_FAILED,
+                "message": str(error),
+                "models": [],
+                "checked_at": timezone.now().isoformat(),
+            }
+        keep_login_check(connection, result)
+    finally:
+        # After the result, so a page that waits for the check finds it.
         clear_login_check(connection_id)
 
 

@@ -219,6 +219,22 @@ def test_a_check_after_a_run_does_not_pass_a_newer_effort(
     assert AgentConnection.objects.get(pk=login.pk).last_check is None
 
 
+def test_a_check_after_a_run_does_not_end_the_background_one(
+    agent_login: tuple[Workspace, AgentConnection, User],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, login, _ = agent_login
+    monkeypatch.setattr(agent_logins, "enqueue_login_check", lambda pk: None)
+    agent_logins.start_login_check(login)
+    fake_runner(monkeypatch, {"reason": "completed", "succeeded": True})
+
+    agent_logins.check_agent_connection(login, runner_for_login)
+
+    stored = AgentConnection.objects.get(pk=login.pk)
+    assert stored.last_check["ok"] is True
+    assert agent_logins.is_checking(stored)
+
+
 def test_a_queue_outage_refuses_the_check(
     agent_login: tuple[Workspace, AgentConnection, User],
     client: Client,
