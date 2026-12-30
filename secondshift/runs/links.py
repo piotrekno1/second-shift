@@ -2,6 +2,7 @@
 
 import re
 
+from secondshift.github.urls import blob_url
 from secondshift.runner_protocol.sandbox import (
     SANDBOX_PULL_REQUEST_DIR,
     SANDBOX_WORKSPACE_DIR,
@@ -33,6 +34,30 @@ def attribution_footer(action: str, run: Run) -> str:
     return (
         f"{action} by SecondShift from {run_reference(run)} at {run.commit_sha[:12]}."
     )
+
+
+def skill_link(run: Run) -> str:
+    """The skill as this run used it, or empty when it isn't a file on GitHub."""
+    job = run.plan.job
+    repository = run.repository
+    if not job.skill_path:
+        return ""
+    if source := job.skill_source:
+        url = blob_url(source.repository, source.commit_sha, job.skill_path)
+    elif repository.is_github:
+        url = blob_url(repository.full_name, run.commit_sha, job.skill_path)
+    else:
+        return ""
+    return f"[skill]({url})"
+
+
+def run_footer(action: str, run: Run) -> str:
+    """The attribution, then what ran, such as "Job: `Docs drift` ([skill](…))."."""
+    # A name comes from a repository file. As code it can't mention or link anything.
+    name = " ".join(run.display_name.replace("`", "'").split())
+    label = "Job" if run.job_id else "Task"
+    skill = f" ({link})" if (link := skill_link(run)) else ""
+    return f"{attribution_footer(action, run)} {label}: `{name}`{skill}."
 
 
 def repository_paths(report: str) -> str:

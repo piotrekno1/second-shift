@@ -340,7 +340,8 @@ def test_an_app_draft_names_secondshift(
     assert draft.branch == f"secondshift/run-{run.pk}"
     assert draft.body == (
         f"{REPORT}\n\n{publishing.CI_WAITS_NOTE}\n\n---\n\n"
-        f"Opened by SecondShift from run {run.pk} at {'a' * 12}."
+        f"Opened by SecondShift from run {run.pk} at {'a' * 12}. Job: `Review` "
+        f"([skill](https://github.com/current/project/blob/{'a' * 40}/SKILL.md))."
     )
     assert draft.message == (
         f"Review\n\n[skip ci]\n\nSecondShift-Run: {run.pk}\nSecondShift-Job: Review"

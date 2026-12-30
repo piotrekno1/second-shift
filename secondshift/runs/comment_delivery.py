@@ -34,7 +34,7 @@ from secondshift.runs.line_comments import (
     full_review,
     submitted_comments,
 )
-from secondshift.runs.links import repository_paths, run_reference
+from secondshift.runs.links import repository_paths, run_reference, skill_link
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.pull_request import reviewed_pull_request
 from secondshift.runs.reporting.collection import plural
@@ -75,6 +75,8 @@ def comment_body(run: Run, pull_request: PullRequestPayload, review: str) -> str
     footer = f"{run.display_name} · {pull_request.head_sha}"
     if shows_attribution(run.repository.github_connection):
         footer += f" · SecondShift {run_reference(run)}"
+        if skill := skill_link(run):
+            footer += f" · {skill}"
     return "\n\n".join((comment_marker(run), review, f"<sub>{footer}</sub>"))
 
 

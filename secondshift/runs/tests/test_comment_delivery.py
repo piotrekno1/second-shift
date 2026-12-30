@@ -187,7 +187,9 @@ def test_a_review_is_posted_with_the_commit_it_is_about(
     # A blank line follows the hidden marker, so the review is Markdown.
     assert body.startswith(f"<!-- review by job {job.pk} -->\n\n")
     assert body.endswith(
-        f"\n\n<sub>Product review · {FIRST_SHA} · SecondShift run {run.pk}</sub>"
+        f"\n\n<sub>Product review · {FIRST_SHA} · SecondShift run {run.pk} · "
+        f"[skill](https://github.com/current/project/blob/{run.commit_sha}"
+        "/.agents/skills/review/SKILL.md)</sub>"
     )
     # A sandbox path leads nowhere on GitHub.
     assert "Rename it in `src/a.py:3`." in body

@@ -56,6 +56,9 @@ also hold the notes for alphas, betas and release candidates.
 - The pull request review example marks each problem **Must fix** or **Minor**. Copy
   the new version to use it.
   ([#780](https://github.com/piotrekno1/second-shift/pull/780))
+- Pull requests, issues and comments from a run link the skill it used, so whoever
+  reads them can find what to change. Pull requests and issues also name the job.
+  ([#NEXT](https://github.com/piotrekno1/second-shift/pull/NEXT))
 
 ### Fixed
 
