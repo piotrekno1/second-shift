@@ -144,10 +144,17 @@ test('reportHeadline turns the start of a report into one plain line', () => {
   )
   assert.equal(
     reportHeadline(
-      '## PR #353 review\n\nThree findings.\n\n1. **High** keep snake_case and __init__',
+      '## PR #353 review\n\nThree findings.\n\n1. **High** keep snake_case and `__init__`',
     ),
     'PR #353 review · Three findings. High keep snake_case and __init__',
   )
+  assert.equal(
+    reportHeadline(
+      '- **`src/**/*.py`** and `**kwargs`, see [`a_*.py`](/workspace/a.py), 2 ** 3 ** 4',
+    ),
+    'src/**/*.py and **kwargs, see a_*.py, 2 ** 3 ** 4',
+  )
+  assert.equal(reportHeadline('*Verdict:* nothing needs action.'), 'Verdict: nothing needs action.')
   assert.equal(reportHeadline('  \n```\n'), '')
   const long = reportHeadline('word '.repeat(200))
   assert.ok(long.length <= 300 && long.endsWith('…'))

@@ -63,9 +63,9 @@ const whenTitle = computed(
         <FailureLabel :label="run.failure.label" :canceled="run.status === 'canceled'" />
         <span class="failure-reason">{{ run.failure.reason }}</span>
       </div>
-      <span v-else-if="compact && headline" class="row-meta run-headline-text" :title="headline">{{
-        headline
-      }}</span>
+      <span v-else-if="compact && headline" class="row-meta run-headline-text" :title="headline"
+        ><span class="run-id-inline">#{{ run.id }} · </span>{{ headline }}</span
+      >
       <RouterLink v-else :to="workspacePath(`/repositories/${run.repository_id}`)" class="row-meta"
         ><span class="run-id-inline">#{{ run.id }} ·</span
         ><AppIcon name="source-repository" /><span>{{ run.repository }}</span></RouterLink

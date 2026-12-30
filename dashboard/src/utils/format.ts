@@ -1,3 +1,4 @@
+import { Lexer, type Token } from 'marked'
 import type { Connection, Run, RunLimitItem } from '../types'
 
 // Dates read in English like the rest of the UI, always with their timezone.
@@ -446,6 +447,17 @@ export function runRowStats(run: RunStatSource, now = Date.now()): string[] {
 
 const HEADLINE_CHARS = 300
 
+/** Inline Markdown as the text a reader sees. Code keeps every character. */
+function plainText(tokens: Token[]): string {
+  return tokens
+    .map((token) => ('tokens' in token && token.tokens ? plainText(token.tokens) : textOf(token)))
+    .join('')
+}
+
+function textOf(token: Token): string {
+  return 'text' in token ? token.text : token.raw
+}
+
 /**
  * The start of a report as one plain line, for a list row to cut where it ends.
  * Lines keep a dot between them, unless the one before ends its sentence.
@@ -453,12 +465,9 @@ const HEADLINE_CHARS = 300
 export function reportHeadline(report: string): string {
   let headline = ''
   for (const line of report.split('\n')) {
-    const text = line
-      .replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+/, '')
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/\*\*|`/g, '')
-      .replace(/^\*([^*]+)\*/, '$1')
-      .trim()
+    const text = plainText(
+      Lexer.lexInline(line.replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+/, '')),
+    ).trim()
     // Rules, code fences and table borders say nothing.
     if (!/[\p{L}\p{N}]/u.test(text)) continue
     if (headline) headline += /[.!?:…]$/.test(headline) ? ' ' : ' · '
