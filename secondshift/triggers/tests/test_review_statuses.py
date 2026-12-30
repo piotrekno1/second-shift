@@ -370,7 +370,7 @@ def test_a_connection_that_hides_secondshift_gets_a_plain_name(
     send(client, event)
     github.news()
 
-    assert github.contexts == {review_job.key}
+    assert github.contexts == {f"Review / {review_job.key}"}
     assert github.urls == [""]
 
 
@@ -424,3 +424,46 @@ def test_a_refused_commit_does_not_hold_back_the_others(
     assert {item[0] for item in github.news()} == {HEAD_SHA, "e" * 40}
     failed = ReviewStatus.objects.get(retry_at__isnull=False)
     assert (failed.commit_sha, failed.failures) == (SECOND_SHA, 1)
+
+
+def test_a_review_still_being_posted_comes_before_an_earlier_one(
+    client: Client,
+    review_job: Job,  # noqa: F811
+    event: dict[str, Any],  # noqa: F811
+    github: GitHub,
+) -> None:
+    send(client, event)
+    finish(only_run(), Run.Status.SUCCEEDED, RunDelivery.Status.DELIVERED)
+    github.news()
+
+    pull_request = GitHubPullRequest.model_validate(event["pull_request"])
+    again = start_run(
+        review_job, RunStart.MANUAL, pull_request_request(8, pull_request)
+    )
+    delivery = finish(again, Run.Status.SUCCEEDED)
+    assert github.news() == [(HEAD_SHA, "pending", "Posting the review")]
+    finish_delivery(delivery, RunDelivery.Status.DELIVERED, "Commented on #8.")
+    assert github.news() == [(HEAD_SHA, "success", "Review posted")]
+
+
+def test_a_lost_reply_is_corrected_when_the_status_changes_back(
+    client: Client,
+    review_job: Job,  # noqa: F811
+    event: dict[str, Any],  # noqa: F811
+    github: GitHub,
+) -> None:
+    send(client, event)
+    finish(only_run(), Run.Status.SUCCEEDED, RunDelivery.Status.DELIVERED)
+    github.news()
+    pull_request = GitHubPullRequest.model_validate(event["pull_request"])
+    again = start_run(
+        review_job, RunStart.MANUAL, pull_request_request(7, pull_request)
+    )
+    # GitHub shows pending now, but its reply never arrived.
+    github.failure = "GitHub could not be reached."
+    github.news()
+    cancel_run(again, "Stopped.")
+
+    github.failure = ""
+    ReviewStatus.objects.update(retry_at=None)
+    assert github.news() == [(HEAD_SHA, "success", "Review posted")]

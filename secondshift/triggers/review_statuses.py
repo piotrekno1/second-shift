@@ -79,7 +79,8 @@ def status_context(job: Job) -> str:
     """
     if shows_attribution(job.repository.github_connection):
         return f"SecondShift / {job.key}"
-    return job.key
+    # Never the bare key, which could be the name of a CI status.
+    return f"Review / {job.key}"
 
 
 def details_url(job: Job, run: Run | None) -> str:
@@ -132,8 +133,8 @@ def wanted_status(
 ) -> CommitStatus:
     """What the commit's status should say now.
 
-    A review in progress comes first, then one that waits, then one that was
-    posted, then whatever became of the newest try.
+    A review in progress comes first, then one that waits, then one still being
+    posted, then one that was posted, then whatever became of the newest try.
     """
     deliveries = review_deliveries(job, commit_sha)
     for delivery in deliveries:
@@ -141,11 +142,11 @@ def wanted_status(
             return active_status(job, delivery.run)
     if waiting is not None:
         return waiting_status(waiting)
-    posted = [
-        item for item in deliveries if item.status == RunDelivery.Status.DELIVERED
-    ]
-    if latest := next(iter(posted or deliveries), None):
-        return finished_status(job, latest)
+    finished = [finished_status(job, delivery) for delivery in deliveries]
+    for state in (CommitState.PENDING, CommitState.SUCCESS, CommitState.ERROR):
+        for status in finished:
+            if status.state == state:
+                return status
     # It left the queue without a run, such as when the pull request closed.
     return CommitStatus(CommitState.ERROR, NOT_REVIEWED, details_url(job, None))
 
@@ -191,7 +192,10 @@ def note_failure(status: ReviewStatus) -> None:
         delete_review_statuses(status.job, status.commit_sha)
         return
     status.retry_at = timezone.now() + RETRY_AFTER
-    status.save(update_fields=["failures", "retry_at", "updated_at"])
+    # GitHub may have taken it and only the reply was lost, so what it shows is
+    # unknown. The next try posts whatever the status should say then.
+    status.state = ""
+    status.save(update_fields=["state", "failures", "retry_at", "updated_at"])
 
 
 def note_posted(status: ReviewStatus, posted: CommitStatus) -> None:

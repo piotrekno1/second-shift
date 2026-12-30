@@ -122,7 +122,7 @@ class ReviewStatus(models.Model):
     commit_sha = models.CharField(max_length=64)
     # The name GitHub shows, kept so a change to it never leaves one pending.
     context = models.CharField(max_length=255)
-    # What was last posted. Empty until the first one worked.
+    # What GitHub shows. Empty when that is not known, such as after a failed try.
     state = models.CharField(
         max_length=16,
         choices=[(item.value, item.value.title()) for item in CommitState],
