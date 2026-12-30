@@ -6,8 +6,8 @@ whether something needs fixing before the merge. Then it lists at most five prob
 worst first, each with the file and line, what goes wrong and how to fix it. When it
 finds nothing, it says so in one sentence.
 
-After the first review, it reports only problems in the new changes, and serious
-ones it missed.
+After the first review, it checks whether the problems it reported are fixed. It
+adds only new ones that must be fixed before the merge.
 
 The skill reads the changes, the code around them, and your rules for
 contributors, such as `AGENTS.md`. It also points out code that is clearly more

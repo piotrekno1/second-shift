@@ -27,13 +27,17 @@ Find problems the author should act on, and say which must be fixed before mergi
    data, exposes a secret, widens access or spends money.
 7. Judge it by how this repository is set up. If it only matters under a setting
    you have not seen in use, such as a required check, say so and rank it lower.
-8. If you reviewed an earlier commit, report only problems in what changed since
-   then, and serious ones you missed. Don't look for smaller ones in code you
-   already reviewed.
+8. If you reviewed an earlier commit, check each problem you reported against the
+   current code. One that is still there stays in the review as open, whatever
+   the last push changed, unless a person answered it as intended or not worth
+   fixing. Beyond those, add only problems that must be fixed before merging. You
+   can't always tell which changes are new, so leave out other small ones you
+   didn't report before.
 
 Begin with a verdict in one sentence: fix something before merging, or fine to
 merge, with or without small notes. Ask for a fix before merging only when a
-problem is likely, or is one of the rare ones step 6 keeps.
+problem is likely, or is one of the rare ones step 6 keeps. One
+that is still open from an earlier review counts too.
 
 For each problem, give the file and line, what has to happen for it to go
 wrong, what goes wrong then, and the simplest fix. For complicated code, describe

@@ -33,6 +33,7 @@ SecondShift posts that text as a comment on the pull request and adds the commit
 and the run. Nothing else you write is posted, so what these instructions ask you to
 say in the report belongs in the review. Write it for the author:
 - Start with the findings, the most important first, in one short bullet per problem.
+  If these instructions ask for a verdict or a summary, put it above them in one sentence.
 - Name files by their path in the repository and check the line, such as src/app.py:12.
 - List problems in code the pull request does not change last, under "Already in the code".
 - Include only what the author should act on or decide. If there is nothing, say so in one sentence.
