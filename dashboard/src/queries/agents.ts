@@ -1,7 +1,7 @@
 import { defineQueryOptions, useQueryCache } from '@pinia/colada'
 
 import { api, data } from '../services/api'
-import type { AgentConnection } from '../types'
+import type { AgentConnection, Effort } from '../types'
 import { waitForCheck } from '../utils/agents'
 import { agentsChanged, Root } from './changes'
 
@@ -66,8 +66,11 @@ export function useAgentActions() {
       await changed()
     },
     /** Runs planned from now on use it. A passed check proved the old one, so it is gone. */
-    async setModel(id: number, model: string): Promise<void> {
-      await api.POST('/api/agent-connections/{connection_id}/model', { ...at(id), body: { model } })
+    async setModel(id: number, model: string, effort: Effort): Promise<void> {
+      await api.POST('/api/agent-connections/{connection_id}/model', {
+        ...at(id),
+        body: { model, effort },
+      })
       await changed()
     },
     async disconnect(id: number): Promise<void> {

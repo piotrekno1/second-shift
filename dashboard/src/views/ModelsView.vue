@@ -23,13 +23,14 @@ import { deleteConnection, revokeConnection, testConnection } from '../queries/c
 import { agentConfigurationQuery, agentLoginsQuery, useAgentActions } from '../queries/agents'
 import { useRefreshAt } from '../composables/useRefreshAt'
 import { useAppStore } from '../stores/app'
-import type { Notice } from '../types'
+import type { Effort, Notice } from '../types'
 import { parseRunCap } from '../utils/agents'
 import { formatRelative } from '../utils/format'
 import {
   modelRows,
   requestedRow,
   SIGN_IN_REFUSED,
+  EFFORTS,
   OTHER_MODEL,
   modelChoices,
   type ModelRow,
@@ -69,6 +70,7 @@ const limitProblem = ref('')
 const modelKey = ref<string | null>(null)
 // A listed model's name, or OTHER_MODEL to type a full name into modelDraft.
 const modelChoice = ref('')
+const effortChoice = ref<Effort>('')
 const modelDraft = ref('')
 const modelProblem = ref('')
 
@@ -230,12 +232,13 @@ function openModel(row: ModelRow): void {
   const listed = row.login?.model_choices.some((choice) => choice.value === current)
   modelChoice.value = listed ? current : OTHER_MODEL
   modelDraft.value = listed ? '' : current
+  effortChoice.value = row.login?.effort ?? ''
   modelProblem.value = ''
 }
 
 function modelHelp(row: ModelRow): string {
   const choice = modelChoices(row.login!).find((item) => item.value === modelChoice.value)
-  return `${choice?.description ?? ''} New runs and checks use it.`
+  return `${choice?.description ?? ''} Higher effort takes longer and uses more of the plan. New runs and checks use both.`
 }
 
 async function saveModel(row: ModelRow): Promise<void> {
@@ -246,7 +249,7 @@ async function saveModel(row: ModelRow): Promise<void> {
   }
   busy.value = row.key
   try {
-    await agents.setModel(row.login!.id, model)
+    await agents.setModel(row.login!.id, model, effortChoice.value)
     modelKey.value = null
   } catch (error) {
     modelProblem.value = errorMessage(error, 'Unable to save the model.')
@@ -594,30 +597,46 @@ watch(
             class="confirm-strip run-limit login-model"
             @submit.prevent="saveModel(row)"
           >
-            <label :for="`agent-model-${row.login.id}`">Model</label>
-            <Select
-              v-model="modelChoice"
-              :input-id="`agent-model-${row.login.id}`"
-              class="login-model-select"
-              :options="modelChoices(row.login)"
-              option-label="label"
-              option-value="value"
-              :disabled="busy === row.key"
-              @change="modelProblem = ''"
-            />
-            <InputText
-              v-if="modelChoice === OTHER_MODEL"
-              v-model="modelDraft"
-              name="agent-model"
-              aria-label="Full model name"
-              autocomplete="off"
-              size="10"
-              spellcheck="false"
-              :placeholder="row.login.backend === 'claude_code' ? 'claude-opus-5-5' : 'Model name'"
-              :disabled="busy === row.key"
-              :aria-invalid="Boolean(modelProblem)"
-              @input="modelProblem = ''"
-            />
+            <div class="login-model-field">
+              <label :for="`agent-model-${row.login.id}`">Model</label>
+              <Select
+                v-model="modelChoice"
+                :input-id="`agent-model-${row.login.id}`"
+                class="login-model-select"
+                :options="modelChoices(row.login)"
+                option-label="label"
+                option-value="value"
+                :disabled="busy === row.key"
+                @change="modelProblem = ''"
+              />
+              <InputText
+                v-if="modelChoice === OTHER_MODEL"
+                v-model="modelDraft"
+                name="agent-model"
+                aria-label="Full model name"
+                autocomplete="off"
+                size="10"
+                spellcheck="false"
+                :placeholder="
+                  row.login.backend === 'claude_code' ? 'claude-opus-5-5' : 'Model name'
+                "
+                :disabled="busy === row.key"
+                :aria-invalid="Boolean(modelProblem)"
+                @input="modelProblem = ''"
+              />
+            </div>
+            <div class="login-model-field">
+              <label :for="`agent-effort-${row.login.id}`">Effort</label>
+              <Select
+                v-model="effortChoice"
+                :input-id="`agent-effort-${row.login.id}`"
+                class="login-model-select"
+                :options="EFFORTS"
+                option-label="label"
+                option-value="value"
+                :disabled="busy === row.key"
+              />
+            </div>
             <Button
               label="Cancel"
               severity="secondary"
@@ -736,10 +755,32 @@ watch(
 .run-limit small[role='alert'] {
   color: var(--danger);
 }
+.login-model-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .login-model .login-model-select,
 .login-model .p-inputtext {
   flex: 0 1 12em;
   width: 12em;
   min-width: 0;
+}
+/* On a phone each label sits above its field, closer to it than to the next one. */
+@media (max-width: 640px) {
+  .login-model {
+    row-gap: 12px;
+  }
+  .login-model-field {
+    display: grid;
+    flex: 1 1 100%;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .login-model .login-model-select,
+  .login-model .p-inputtext {
+    width: 100%;
+  }
 }
 </style>

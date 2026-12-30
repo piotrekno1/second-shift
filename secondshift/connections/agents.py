@@ -32,7 +32,7 @@ from secondshift.connections.usage_pauses import (
 )
 from secondshift.fleet.models import Runner
 from secondshift.fleet.registry import agents_offered, registered_runners, runner_client
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 from secondshift.runner_protocol.schemas import AgentCheckInput
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 from secondshift.runs.constants import CHECK_AGENT_LOGIN_WORKFLOW
@@ -157,22 +157,29 @@ def save_agent_connection(
     return connection
 
 
-def set_agent_model(connection: AgentConnection, model: str) -> AgentConnection:
-    """Choose the model the login's runs use. Empty keeps the CLI's default."""
+def set_agent_model(
+    connection: AgentConnection, model: str, effort: Effort | None = None
+) -> AgentConnection:
+    """Choose the model and effort the login's runs use.
+
+    An empty model means the CLI's default. None keeps the current effort.
+    """
     model = model.strip()
     if model and not MODEL_NAME.fullmatch(model):
         raise AgentConnectionError(
             "Use a model name such as sonnet or claude-sonnet-5-5, "
             "with letters, digits and . _ - : / only."
         )
-    update = ["default_model", "updated_at"]
+    update = ["default_model", "effort", "updated_at"]
     if model != connection.default_model:
         # Some limits cover one model, so the new one may still have usage.
         forget_pause(connection)
         update += PAUSE_FIELDS
     connection.default_model = model
+    if effort is not None:
+        connection.effort = effort
     if (connection.last_check or {}).get("ok"):
-        # A passed check proved another model. A refused sign-in still holds.
+        # A passed check proved the earlier choice. A refused sign-in still holds.
         connection.last_check = None
         update.append("last_check")
     connection.save(update_fields=update)
@@ -334,6 +341,7 @@ def login_check(
                 credential_key=connection.credential_key.hex,
                 auth=client.encrypted_auth(connection.auth_data),
                 model=connection.default_model,
+                effort=connection.effort,
             )
         except ValidationError:
             raise AgentConnectionError(
@@ -431,11 +439,10 @@ def enqueue_login_check(connection_id: int) -> None:
 
 
 def run_login_check(connection_id: int, runner_for_login: RunnerForLogin) -> None:
-    """The background check. A login replaced meanwhile keeps its new state."""
+    """The background check. A login changed meanwhile keeps its new state."""
     connection = find_login(connection_id)
     if connection is None:
         return
-    key = connection.credential_key
     try:
         result = login_check(connection, runner_for_login)
     except AgentConnectionError as error:
@@ -449,7 +456,13 @@ def run_login_check(connection_id: int, runner_for_login: RunnerForLogin) -> Non
     except BaseException:
         clear_login_check(connection_id)
         raise
-    if not finish_login_check(connection_id, key, result):
+    if not finish_login_check(
+        connection_id,
+        connection.credential_key,
+        connection.default_model,
+        connection.effort,
+        result,
+    ):
         clear_login_check(connection_id)
 
 

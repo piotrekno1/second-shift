@@ -11,7 +11,7 @@ from secondshift.connections.mcp.base import SOURCE_AUTH
 from secondshift.connections.models import AgentConnection, Connection
 from secondshift.connections.usage_pauses import is_paused
 from secondshift.gateway.schemas import SpendCeilingSchema
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 from secondshift.workspaces.access import Action, allows
 
 
@@ -79,6 +79,8 @@ class ConnectionSchema(Schema):
     target: str
     allowed_models: list[str]
     default_model: str
+    # Model providers: how hard the default model works. Empty is its default.
+    effort: Effort
     # Model providers: the agent that runs jobs on the key.
     agent: AgentBackend
     is_default: bool
@@ -241,6 +243,7 @@ class ModelConnectionCreateSchema(Schema):
     base_url: str = Field(default="", max_length=2000)
     allowed_models: list[str] = Field(default_factory=list, max_length=100)
     default_model: str = Field(default="", max_length=200)
+    effort: Effort = Effort.DEFAULT
     # Claude Code for Anthropic keys, Codex for OpenAI ones, or the built-in
     # agent for any.
     agent: AgentBackend = AgentBackend.PYDANTIC
@@ -253,6 +256,7 @@ class ModelConnectionUpdateSchema(Schema):
     base_url: str | None = Field(default=None, max_length=2000)
     allowed_models: list[str] | None = Field(default=None, max_length=100)
     default_model: str | None = Field(default=None, max_length=200)
+    effort: Effort | None = None
     agent: AgentBackend | None = None
     is_default: bool | None = None
 
@@ -298,6 +302,8 @@ class AgentConnectionSchema(Schema):
     max_runs_per_day: int | None
     # Empty means the CLI's default model.
     default_model: str
+    # Empty means the model's default.
+    effort: Effort
     # Names to offer for default_model. Any full model name works too.
     model_choices: list[AgentModelChoiceSchema]
     # Runs in the last 24 hours, the window the cap counts over.
@@ -353,6 +359,8 @@ class AgentRunLimitInput(Schema):
 class AgentModelInput(Schema):
     # Empty keeps the CLI's default.
     model: str = Field(default="", max_length=200)
+    # Left out, the login keeps its effort. Empty means the model's default.
+    effort: Effort | None = None
 
 
 class AgentConnectionInput(Schema):

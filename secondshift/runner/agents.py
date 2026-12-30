@@ -217,6 +217,8 @@ def run_configuration(request: AgentInput) -> AgentConfig:
     }
     if request.model:
         configuration["model"] = request.model
+    if request.effort:
+        configuration["effort"] = request.effort
     if sealed := request.api_key.get_secret_value():
         configuration["api_key"] = decrypt_agent_auth(sealed)
     if request.spend_limit:
@@ -360,6 +362,8 @@ def check_agent(request: AgentCheckInput) -> AgentOutput:
     }
     if request.model:
         configuration["model"] = request.model
+    if request.effort:
+        configuration["effort"] = request.effort
     hosts = get_hosts()
     if hosts.proxies_per_session:
         return check_on_own_host(hosts, request, name, image, auth_path, configuration)

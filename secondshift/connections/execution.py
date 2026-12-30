@@ -23,7 +23,7 @@ from secondshift.connections.dao import (
 from secondshift.connections.models import AgentConnection, Connection
 from secondshift.connections.usage_pauses import is_paused
 from secondshift.fleet.registry import agents_offered
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 from secondshift.workspaces.models import Workspace
 from secondshift.workspaces.monthly_limit import monthly_limit_problem
 
@@ -42,6 +42,9 @@ class ExecutionSelection:
     backend: AgentBackend
     connection: AgentConnection | None = None
     model: Connection | None = None
+    # Set beside the model, and kept while a problem stops runs. A job can
+    # override it.
+    effort: Effort = Effort.DEFAULT
     problem: str = ""
     # The problem is the workspace's monthly limit, not the model key.
     monthly_limit_reached: bool = False
@@ -98,6 +101,7 @@ def model_selection(connection: Connection) -> ExecutionSelection:
         + ("" if problem else f" · {connection.default_model}"),
         backend=agent,
         model=None if problem else connection,
+        effort=Effort(connection.effort),
         problem=problem,
     )
 
@@ -134,6 +138,7 @@ def subscription_selection(
         + (f" · {connection.default_model}" if connection.default_model else ""),
         backend=backend,
         connection=connection,
+        effort=Effort(connection.effort),
         problem=subscription_problem(connection, workspace),
     )
 

@@ -31,7 +31,7 @@ the checks below by hand.
 Work in few steps. Check several candidates in one shell command, such as a
 loop of `test -e` or one `grep -rn` with several patterns, instead of one
 command each. Search before reading, and read only the lines you need. The
-workspace has no git history, so use `git` only to check your own edits.
+workspace has no git history, so do not run `git`.
 
 Release notes, changelogs and proposals describe the past. The inventory marks
 them `(history)`. Report them only if they claim to describe the current
@@ -95,8 +95,9 @@ commands, setting names, versions, limits and defaults.
 - Read the whole sentence again after the edit. It must still be correct and
   read well.
 
-Read `git diff` before you finish, and undo any edit you can't trace to a
-finding.
+Copy each file to a folder under `/tmp` before you first edit it. Before you
+finish, compare the two with `diff -u`, because the sandbox may not have Git.
+Undo any edit you can't trace to a finding.
 
 ## Report
 

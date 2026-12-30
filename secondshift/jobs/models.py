@@ -48,6 +48,8 @@ class Job(RunLimitOverrides):
     # Only triggers start runs side by side. A schedule or Run now needs the
     # job to be idle.
     max_parallel_runs = models.PositiveSmallIntegerField(default=1)
+    # An Effort an owner chose for this job. Empty uses the model's setting.
+    effort = models.CharField(max_length=16, blank=True, default="")
     # How many sub-agents one run may start.
     subagents = models.PositiveSmallIntegerField(default=0)
     # The sandbox environment the manifest names. Empty means the default.

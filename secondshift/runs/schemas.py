@@ -5,7 +5,7 @@ from ninja import Schema
 from pydantic import Field
 
 from secondshift.outbound.failures import FailureKind
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 from secondshift.runs.constants import RunPhase, RunStart
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.reporting.queries import Period, RunSort
@@ -50,6 +50,8 @@ class RunSchema(Schema):
     # The model that ran the agent, and every model the run used.
     model: str | None
     models: list[str]
+    # The effort it asked the model for. Empty is the model's default.
+    effort: Effort
     max_turns: int | None
     token_budget: int | None
     # US cents. None for subscription runs and runs planned before the cap.

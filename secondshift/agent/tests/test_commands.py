@@ -207,6 +207,16 @@ def test_the_chosen_model_reaches_each_cli_as_one_option(
         cli.start({**BROKER, "model": "--dangerously-skip-permissions"})
 
 
+def test_the_chosen_effort_reaches_each_cli(container: Path) -> None:
+    argv, _ = claude.start({**BROKER, "effort": "high"})
+    assert option(argv, "--effort") == "high"
+    argv, _ = codex.start({**BROKER, "effort": "high"})
+    assert option(argv, "--config") == 'model_reasoning_effort="high"'
+
+    assert "--effort" not in claude.start(BROKER)[0]
+    assert "--config" not in codex.start(BROKER)[0]
+
+
 def test_a_key_run_gives_the_cli_its_key_and_reads_no_login(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

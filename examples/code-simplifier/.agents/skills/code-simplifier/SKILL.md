@@ -68,7 +68,12 @@ those that help most and that existing tests cover.
   after, undo that change. If they can't run, make no changes and say why.
 - Then run the project's linter and type checks once, when they are installed.
 
-Read `git diff` before you finish, and undo anything that isn't part of a
+Tests and tools can leave files behind, and new files end up in the draft too.
+Run `touch /tmp/started` before your first test, and copy each file to a folder
+under `/tmp` before you first edit it. Before you finish, list what changed with
+`find . -type f -newer /tmp/started -not -path './.git/*'`, and compare each
+edited file with its copy using `diff -u`. Remove files the run left behind,
+except ones `.gitignore` covers, and undo any edit that isn't part of a
 suggestion you picked.
 
 ## Report

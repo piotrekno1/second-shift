@@ -27,6 +27,7 @@ function run(overrides: Partial<Run>): Run {
     agent_backend: 'pydantic',
     model: 'claude-sonnet-5-5',
     models: ['claude-sonnet-5-5'],
+    effort: '',
     max_turns: null,
     token_budget: null,
     max_spend_cents: null,

@@ -135,6 +135,7 @@ export type TriggerEvent = ApiComponents['schemas']['TriggerEventSchema']
 export type TriggerChange = ApiComponents['schemas']['TriggerChangeSchema']
 export type RunStart = ApiComponents['schemas']['RunStart']
 
+export type Effort = ApiComponents['schemas']['Effort']
 export type AgentConnection = ApiComponents['schemas']['AgentConnectionSchema']
 export type AgentCheck = ApiComponents['schemas']['AgentCheckSchema']
 export type ExecutionChoice = ApiComponents['schemas']['ExecutionChoiceSchema']
