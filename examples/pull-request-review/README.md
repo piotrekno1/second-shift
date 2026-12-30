@@ -1,11 +1,11 @@
 # Pull request review
 
 Review each pull request for bugs and broken project rules. Each problem gets a
-comment on the line it is about, with when it goes wrong and how to fix it. A
-small fix can come as a suggested change to commit on GitHub. A summary in one
-comment begins by saying whether something needs fixing before the merge, and is
-updated after each push. A review has at most five problems. When it finds
-nothing, it says so in one sentence.
+comment on the line it is about, marked **Must fix** or **Minor**, with when it
+goes wrong and how to fix it. A small fix can come as a suggested change to commit
+on GitHub. A summary in one comment begins by saying whether something needs fixing
+before the merge, and is updated after each push. A review has at most five
+problems. When it finds nothing, it says so in one sentence.
 
 After the first review, it checks whether the problems it reported are fixed. It
 adds only new ones that must be fixed before the merge.
