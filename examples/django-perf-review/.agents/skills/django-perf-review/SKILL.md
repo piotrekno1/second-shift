@@ -24,8 +24,10 @@ the findings and describe relevant validation gaps in the coverage summary.
 
 Look for tests that already hold a path to a number of queries, such as
 `assertNumQueries` or a benchmark with a query budget. Don't report a path they
-cover unless you can show the test misses the problem. List the busiest list
-and detail endpoints that have no such test, and say which one to cover first.
+cover unless you can show the test misses the problem. List the endpoints that
+have no such test, up to ten, and say which one to cover first. Order them by
+supplied traffic data. Without it, put endpoints whose queries grow with the
+data first, and say that traffic is unknown.
 
 For each finding, give the location, the path that triggers it, the evidence,
 and a suggested fix. Match severity to the measured or demonstrated impact.

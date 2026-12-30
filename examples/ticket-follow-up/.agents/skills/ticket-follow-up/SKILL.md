@@ -69,8 +69,12 @@ finding when no matching ticket exists.
 
 Omit tickets with no useful new evidence. If the prompt holds previous reports
 from this job, leave out a ticket they already suggested unless its status or
-evidence changed since, and say how many you left out. Without previous
-reports, do not claim a suggestion is new to the reader.
+evidence changed since. End the report with one line that lists every ticket
+suggested in this window, including the ones you left out, with its status and
+the commit or PR behind it. The next run sees only this report, so carry that
+line forward until the changes leave the window. It doesn't count toward the
+word limit. Without previous reports, do not claim a suggestion is new to the
+reader.
 
 Finish with scope, reporting window, history and tracker coverage, and access
 or pagination limits. Say when no candidates were found within complete scope.
