@@ -119,7 +119,7 @@ def test_a_check_without_reported_models_names_the_choice(
     client: Client,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Codex reports no models.
+    # Older runners report no models, and Codex names none if its hook fails.
     _, login, owner = agent_login
     runner, _ = agent_runner({"reason": "completed", "succeeded": True})
     monkeypatch.setattr(agent_logins, "runner_client", lambda target: runner)

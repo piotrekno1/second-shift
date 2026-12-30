@@ -361,7 +361,7 @@ def login_check(
             # The model an alias or the default became, when the CLI says.
             answered=result.models[0] if result.models else chosen,
         ),
-        # Names only, as the CLI reported them. Codex reports none.
+        # Names only, as the CLI reported them.
         "models": result.models,
         "checked_at": timezone.now().isoformat(),
     }

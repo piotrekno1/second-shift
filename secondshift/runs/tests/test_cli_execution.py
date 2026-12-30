@@ -303,7 +303,7 @@ def test_a_login_run_uses_the_model_frozen_into_its_plan(
     execute_cli_step(run.pk, "run-1", "Read the skill")
 
     assert sent[-1]["json"]["model"] == "opus"
-    # Codex reports no models, so the run shows the one chosen for it.
+    # The CLI reported no models, so the run shows the one chosen for it.
     response = serialize_run(
         with_model_usage(Run.objects.select_related("job", "task__repository")).get(
             pk=run.pk

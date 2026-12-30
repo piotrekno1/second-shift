@@ -1,0 +1,8 @@
+
+# Codex names the model it chose only to its hooks, not in its events.
+[[hooks.SessionStart]]
+
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = $command
+timeout = 10

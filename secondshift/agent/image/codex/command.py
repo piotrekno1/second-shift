@@ -1,8 +1,11 @@
 """How to start Codex with only the run's broker and the files beside it."""
 
+import shlex
+import sys
 from pathlib import Path
 
 from secondshift.agent.image import outcomes
+from secondshift.agent.image.codex.events import model_file
 from secondshift.agent.image.outcomes import (
     AUTH_FILES,
     AgentConfig,
@@ -12,6 +15,7 @@ from secondshift.agent.image.outcomes import (
 
 BINARY = "codex"
 HERE = Path(__file__).parent
+MODEL_HOOK = HERE / "model_hook.py"
 BROKER_TOKEN_VAR = "SECONDSHIFT_BROKER_TOKEN"
 # Where codex exec looks for an API key.
 API_KEY_VAR = "CODEX_API_KEY"
@@ -24,6 +28,10 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
     A login check has no broker, so it has no tools at all.
     """
     settings = (HERE / "config.toml").read_text()
+    settings += fill_template(
+        HERE / "hooks.toml",
+        command=shlex.join([sys.executable, str(MODEL_HOOK), str(model_file())]),
+    )
     if config.get("broker_url"):
         settings += fill_template(
             HERE / "broker.toml",
@@ -34,6 +42,9 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
     api_key = config.get("api_key")
     home = codex_home(login=not api_key)
     argv = [BINARY, "exec", "--skip-git-repo-check", "--ephemeral"]
+    # Codex skips hooks nobody approved in its own screens. The only one here is
+    # the wrapper's. The home and the folder Codex starts in are this run's own.
+    argv += ["--dangerously-bypass-hook-trust"]
     argv += [*outcomes.model_options(config), "--strict-config", "--json", "-"]
     env = {"CODEX_HOME": str(home)}
     if config.get("broker_url"):
