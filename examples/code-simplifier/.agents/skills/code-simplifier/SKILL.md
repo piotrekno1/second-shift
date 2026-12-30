@@ -15,9 +15,20 @@ repository's own contributor guidance, such as `AGENTS.md` or `CLAUDE.md`,
 in their place.
 
 Review the code changed by recent commits. Use the scope in the request when
-it gives one. Otherwise use the commits from the last seven days. Skip release
-commits, documentation-only changes, generated files, and lockfiles. Review
-the repository without changing source files or service state.
+it gives one. Otherwise use the commits from the seven days before the
+reporting time, or before now if there is none. Skip release commits,
+documentation-only changes, generated files, and lockfiles. Review the
+repository without changing source files or service state.
+
+Find those commits with `list_commits`, using `since` and `until`, and read
+what each one changed with `get_commit`. In a checkout with full history, use
+`git log` and `git show` instead. A SecondShift workspace holds the files as
+one new commit, so `git log` there says nothing about recent work. The default
+branch can be ahead of the workspace. Suggest a change only for code you can
+read in the workspace.
+
+If you have neither, and the request names no files or commits, say that you
+could not find the recent changes and stop. Do not guess which code is new.
 
 Keep only suggestions that leave behavior unchanged and make the code easier
 to read. Leave out style preferences the project's formatter or guidance
@@ -26,5 +37,5 @@ check it in the code before you report it.
 
 For each suggestion, give the location, what to change, and why it reads
 better. Group them by how much they help, and name any you checked and
-rejected because they would change behavior. Return the review as your final
-report.
+rejected because they would change behavior. State the window and the commits
+you covered. Return the review as your final report.

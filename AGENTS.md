@@ -4,6 +4,25 @@ SecondShift is a control plane for scheduled repository skills. It discovers
 `.secondshift.yaml`, binds explicitly approved secrets, executes jobs in an
 ephemeral sandbox, and delivers results to connected services.
 
+## Working in this repository
+
+- Several agent sessions can share one checkout. Do branch work in a separate
+  Git worktree, and check the branch before you commit. Stage named paths,
+  never `git add -A`. Remove the worktree and the local branch after the merge.
+- Fix a race by removing the write that conflicts. Add a lock, timeout or
+  polling loop only when that write has to happen, and reuse one helper for it.
+- Prefer the simplest change that solves the problem, in code and in the UI.
+
+### Writing
+
+These apply to new text in docs, the dashboard, the site, the changelog and
+pull requests.
+
+- Write short, plain sentences. Avoid em dashes and semicolons.
+- Leave out slogans, reassurance and closing lines that add no fact. Leave out
+  helper text that repeats what a control already says.
+- Show real evidence only. Don't invent runs, results or quotes.
+
 ## Backend
 
 - All Python code lives in the `secondshift` package. Django app labels stay
@@ -45,6 +64,12 @@ ephemeral sandbox, and delivers results to connected services.
   lives in `secondshift/runner_protocol`. An env var read in one settings
   module is written inline there.
 - Every Python function has type hints.
+- New commands use click, through `django-click` for management commands.
+  Programs that run without the project's packages, such as those in
+  `secondshift/agent/image`, use `argparse`.
+- Settings read and check numbers, choices, secrets and sizes with the helpers
+  in `secondshift/config/env_values.py`. Policy rules, such as requiring gVisor
+  on a server, stay explicit checks.
 - Follow [the migration rules](docs/backend-architecture.md#database-migrations)
   before adding or changing a migration.
 
@@ -122,6 +147,9 @@ and [MCP reference](docs/mcp.md). The HTTP routers are composed in
 
 ## Skill Catalogue
 
+- Codex reads the skills linked in `.agents/skills`, which holds the whole
+  catalogue. Claude Code reads `.claude/skills`. Link a skill there only when it
+  is useful for work on this repository. Both link to the copy in `examples/`.
 - Example skills and their manifests live under `examples/`. Update
   [the catalogue index](examples/README.md) when changing its listings.
 - The dashboard Explore catalogue reads

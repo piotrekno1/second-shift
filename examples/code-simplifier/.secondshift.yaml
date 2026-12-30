@@ -5,3 +5,10 @@ jobs:
     skill: .agents/skills/code-simplifier/SKILL.md
     schedule: "0 8 * * 5"
     timezone: UTC
+    # Finds the last week's commits. A run's workspace has no Git history.
+    requires:
+      mcps:
+        - binding: github
+          tools:
+            - list_commits
+            - get_commit

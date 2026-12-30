@@ -18,7 +18,7 @@ than one team.
 | [Repository health](repository-health/README.md) | Prioritizes code defects, unsafe configuration, and test gaps. | Repository source, configuration, project guidance, and tests. |
 | [Django performance review](django-perf-review/README.md) | Traces and validates Django ORM performance problems. | Django source, tests, and any available query evidence. |
 | [Django access review](django-access-review/README.md) | Finds endpoints where one user or tenant can reach another's data. | Django source and tests. |
-| [Code simplifier](code-simplifier/README.md) | Suggests simplifications to recently changed code that keep behavior the same. | Repository source and recent commits. |
+| [Code simplifier](code-simplifier/README.md) | Suggests simplifications to recently changed code that keep behavior the same. | Repository source, and recent commits through the built-in GitHub connection. |
 | [Documentation drift](docs-drift/README.md) | Finds docs that no longer match project files and behavior. | Documentation and the repository files it describes. |
 | [Implicit state machines](implicit-state-machines/README.md) | Finds state machines the code has without naming them. | Repository source. |
 | [Issue fixer](issue-fixer/README.md) | Fixes one issue a maintainer approved and opens a draft pull request. | Open issues and pull requests through the built-in GitHub connection, plus repository source and tests. |

@@ -34,10 +34,17 @@ jobs:
     schedule: "0 8 8 * *"
     timezone: UTC
 
-  # No schedule: choose Run now. It reviews the last week of commits.
+  # No schedule: choose Run now. It reviews the last week of commits, which it
+  # finds through GitHub because a run's workspace has no history.
   code-simplifier:
     name: Code simplifier
     skill: examples/code-simplifier/.agents/skills/code-simplifier/SKILL.md
+    requires:
+      mcps:
+        - binding: github
+          tools:
+            - list_commits
+            - get_commit
 
   docs-drift:
     name: Documentation drift
