@@ -12,6 +12,7 @@ ISSUES_WRITE = {"issues": "write"}
 PULL_REQUESTS_READ = {"pull_requests": "read"}
 # Enough to read a pull request and comment on it, and nothing on issues.
 PULL_REQUESTS_WRITE = {"pull_requests": "write"}
+STATUSES_WRITE = {"statuses": "write"}
 
 
 @dataclass(frozen=True)

@@ -30,8 +30,8 @@ App's credentials encrypted in its database. Web and worker use them at once,
 with nothing to copy and no restart. The App asks for every permission
 SecondShift's features can use, so you don't have to edit it later:
 
-- **Contents**, **Pull requests** and **Issues: Read and write**.
-- **Actions** and **Commit statuses: Read-only**.
+- **Contents**, **Pull requests**, **Issues** and **Commit statuses: Read and write**.
+- **Actions: Read-only**.
 
 Write access is used only where an owner allows it, and each token carries only
 what its step needs.
@@ -216,6 +216,7 @@ checks three things:
   - **Draft pull requests** need write access to Contents and Pull requests.
   - **Issues** need write access to Issues.
   - **Pull request comments** need write access to Pull requests.
+  - **Review statuses** need write access to Commit statuses.
 
 For the App, SecondShift reads the installation's permissions. For a token, it
 makes one read request per permission. A token's write access cannot be checked
@@ -275,6 +276,19 @@ the App posted. With a personal access token, the comments come from its owner,
 and only the owner's are updated. The token is used after the run and never reaches the sandbox or
 the model.
 
+## Review statuses
+
+Reviews that are posted as comments also show with the pull request's checks, as a
+[commit status](repository-configuration.md#see-the-review-with-the-checks). For
+this, the App needs **Commit statuses: Read and write**. An App created before this
+feature has read access only. Change it in the App's settings on GitHub, and have
+each installation owner accept it. Without it, reviews still run and are posted.
+
+Setting a status asks for a token limited to one repository and to commit statuses.
+It never reaches the sandbox or the model. GitHub does not limit the permission to
+one status name, so whoever holds the App's private key could also set a status that
+a branch requires before merging.
+
 ## Disconnect a repository
 
 Disconnecting the source connection blocks future syncs and new run checkouts.
@@ -295,7 +309,8 @@ With the App, add these repository permissions:
 
 - **Pull requests: Read-only**, or read and write if you also open drafts.
 - **Actions: Read-only**, for CI runs and job logs.
-- **Commit statuses: Read-only**.
+- **Commit statuses: Read-only**, or read and write to show
+  [review statuses](#review-statuses).
 - **Issues: Read-only**, for issue tools, or read and write if jobs open issues.
 
 A tool token asks only for the permissions the installation granted, and only
@@ -332,6 +347,7 @@ repository permissions:
 - **Contents** and **Pull requests: Read and write**, for draft pull requests.
   Do not grant **Workflows**, for the reason given above.
 - **Issues: Read and write**, for jobs that open issues.
+- **Commit statuses: Read and write**, to show [review statuses](#review-statuses).
 
 GitHub checks the token before it is saved. It is stored encrypted and never
 returned to the browser or put in a sandbox. Its expiry date shows on

@@ -3,16 +3,17 @@
 from datetime import datetime
 
 from django.db import transaction
-from django.db.models import Count, F, OuterRef, QuerySet, Subquery
+from django.db.models import Count, F, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from secondshift.github.statuses import MAX_CONTEXT_CHARS, CommitState
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import Job
 from secondshift.runs.dao import active_runs
 from secondshift.runs.inputs import RunRequest
 from secondshift.runs.models import Run
-from secondshift.triggers.models import JobTrigger, TriggerEvent
+from secondshift.triggers.models import JobTrigger, ReviewStatus, TriggerEvent
 
 
 def trigger_for_url(public_id: str) -> JobTrigger | None:
@@ -185,3 +186,59 @@ def has_recent_event(
 def recent_events(trigger: JobTrigger, limit: int) -> list[TriggerEvent]:
     """The trigger's newest requests, newest first."""
     return list(trigger.events.defer("body")[:limit])
+
+
+def waiting_reviews() -> list[TriggerEvent]:
+    """Pull request commits in the queue of a job that comments on them."""
+    return list(
+        waiting_requests()
+        .filter(
+            trigger__kind=TriggerKind.GITHUB_PULL_REQUEST,
+            trigger__job__comment_on_pull_request=True,
+        )
+        .select_related(
+            "trigger__job__workspace",
+            "trigger__job__repository__workspace",
+            "trigger__job__repository__github_connection",
+        )
+        .defer("body")
+        .order_by("received_at", "pk")
+    )
+
+
+def unsettled_statuses() -> list[ReviewStatus]:
+    """Statuses that GitHub shows as pending, or that could not be posted."""
+    return list(
+        ReviewStatus.objects.filter(
+            Q(state__in=("", CommitState.PENDING)) | Q(retry_at__isnull=False)
+        ).select_related(
+            "job__workspace",
+            "job__repository__workspace",
+            "job__repository__github_connection",
+        )
+    )
+
+
+def review_status(job: Job, repeat_key: str, context: str) -> ReviewStatus:
+    """The commit's status, created under this name when it is first needed."""
+    status, _ = ReviewStatus.objects.get_or_create(
+        job=job,
+        repeat_key=repeat_key,
+        defaults={"context": context[:MAX_CONTEXT_CHARS]},
+    )
+    # The caller already loaded the job with its repository.
+    status.job = job
+    return status
+
+
+def delete_review_statuses(job: Job, repeat_key: str) -> None:
+    ReviewStatus.objects.filter(job=job, repeat_key=repeat_key).delete()
+
+
+def forget_settled_statuses(before: datetime) -> None:
+    """Drop the statuses whose final state was posted before this time."""
+    ReviewStatus.objects.filter(
+        state__in=(CommitState.SUCCESS, CommitState.ERROR),
+        retry_at__isnull=True,
+        updated_at__lt=before,
+    ).delete()

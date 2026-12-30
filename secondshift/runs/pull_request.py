@@ -78,6 +78,11 @@ def review_request(number: int, pull_request: GitHubPullRequest) -> RunRequest:
     )
 
 
+def reviewed_commit(repeat_key: str) -> str:
+    """The commit a review_request's repeat key names."""
+    return repeat_key.rpartition("@")[2]
+
+
 def reviewed_pull_request(run: Run) -> PullRequestPayload | None:
     """The pull request the run is about, or None if it is about something else.
 
