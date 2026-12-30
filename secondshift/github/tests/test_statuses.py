@@ -5,7 +5,7 @@ import pytest
 
 from secondshift.github import statuses
 from secondshift.github.errors import GitHubError
-from secondshift.github.statuses import CommitState, CommitStatus, StatusRefused
+from secondshift.github.statuses import CommitState, CommitStatus
 
 
 def post(status: CommitStatus) -> None:
@@ -30,12 +30,8 @@ def test_a_status_is_set_on_the_commit(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "target_url" not in second.kwargs["json"]
 
 
-@pytest.mark.parametrize(("code", "one_commit"), [(422, True), (403, False)])
-def test_a_refused_status_says_why(
-    code: int, one_commit: bool, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    refused = httpx.Response(code, json={"message": "Resource not accessible"})
+def test_a_refused_status_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
+    refused = httpx.Response(403, json={"message": "Resource not accessible"})
     monkeypatch.setattr(statuses, "send", Mock(return_value=refused))
-    with pytest.raises(GitHubError, match="Resource not accessible") as raised:
+    with pytest.raises(GitHubError, match="Resource not accessible"):
         post(CommitStatus(CommitState.SUCCESS, "Review posted"))
-    assert isinstance(raised.value, StatusRefused) is one_commit

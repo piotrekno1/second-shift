@@ -6,7 +6,6 @@ A status that was lost is posted again on a later pass.
 """
 
 import logging
-from collections import defaultdict
 from datetime import timedelta
 
 from django.utils import timezone
@@ -14,23 +13,16 @@ from django.utils import timezone
 from secondshift.connections.github import shows_attribution
 from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
-from secondshift.github.statuses import (
-    CommitState,
-    CommitStatus,
-    StatusRefused,
-    post_status,
-)
+from secondshift.github.statuses import CommitState, CommitStatus, post_status
 from secondshift.jobs.models import Job
 from secondshift.repositories.github.access import github_access
-from secondshift.repositories.models import Repository
 from secondshift.runs.dao import recent_comment_deliveries, review_deliveries
 from secondshift.runs.links import run_url
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.pull_request import reviewed_commit
 from secondshift.runs.usage_waits import job_is_held, waits_for_usage
 from secondshift.triggers.dao import (
-    delete_review_statuses,
-    forget_settled_statuses,
+    forget_old_statuses,
     review_status,
     unsettled_statuses,
     waiting_reviews,
@@ -47,8 +39,8 @@ RECENT = timedelta(hours=1)
 # posted twice.
 KEPT = timedelta(days=1)
 RETRY_AFTER = timedelta(minutes=10)
-# Two days of retries, for example while the App lacks the permission.
-MAX_FAILURES = 288
+# When to stop trying, for example while the App lacks the permission.
+GIVE_UP_AFTER = timedelta(days=2)
 
 WAITING_FOR_USAGE = "Waiting for usage"
 WAITING_FOR_LIMIT = "Waiting: hourly limit reached"
@@ -151,102 +143,65 @@ def wanted_status(
     return CommitStatus(CommitState.ERROR, NOT_REVIEWED, details_url(job, None))
 
 
-def changed_statuses() -> list[tuple[ReviewStatus, CommitStatus]]:
-    """The statuses GitHub doesn't show yet, with what each should say."""
-    now = timezone.now()
+def commits_to_check() -> dict[tuple[int, str], tuple[Job, JobTrigger | None]]:
+    """The commits whose status may have changed, by job ID and commit.
+
+    Each has its job, and the trigger whose queue holds its review, if any.
+    """
     # The queue is read before the runs. A request that starts in between is
     # then seen in one of them, never in neither.
-    waiting = {
-        (event.trigger.job_id, reviewed_commit(event.repeat_key)): event.trigger
-        for event in waiting_reviews()
-    }
-    jobs: dict[tuple[int, str], Job] = {
-        key: trigger.job for key, trigger in waiting.items()
-    }
+    commits: dict[tuple[int, str], tuple[Job, JobTrigger | None]] = {}
+    for event in waiting_reviews():
+        job, commit_sha = event.trigger.job, reviewed_commit(event.repeat_key)
+        commits[job.pk, commit_sha] = (job, event.trigger)
     for status in unsettled_statuses():
-        jobs.setdefault((status.job_id, status.commit_sha), status.job)
-    for delivery in recent_comment_deliveries(now - RECENT):
+        commits.setdefault((status.job_id, status.commit_sha), (status.job, None))
+    for delivery in recent_comment_deliveries(timezone.now() - RECENT):
         run = delivery.run
         if run.job is not None and run.inputs.repeat_key:
             commit_sha = reviewed_commit(run.inputs.repeat_key)
-            jobs.setdefault((run.job.pk, commit_sha), run.job)
-
-    changed = []
-    for key, job in jobs.items():
-        _, commit_sha = key
-        if not may_post(job):
-            delete_review_statuses(job, commit_sha)
-            continue
-        status = review_status(job, commit_sha, status_context(job))
-        if status.retry_at is not None and status.retry_at > now:
-            continue
-        wanted = wanted_status(job, commit_sha, waiting.get(key))
-        if status.posted != wanted:
-            changed.append((status, wanted))
-    return changed
+            commits.setdefault((run.job.pk, commit_sha), (run.job, None))
+    return commits
 
 
-def note_failure(status: ReviewStatus) -> None:
-    status.failures += 1
-    if status.failures >= MAX_FAILURES:
-        delete_review_statuses(status.job, status.commit_sha)
-        return
-    status.retry_at = timezone.now() + RETRY_AFTER
-    # GitHub may have taken it and only the reply was lost, so what it shows is
-    # unknown. The next try posts whatever the status should say then.
-    status.state = ""
-    status.save(update_fields=["state", "failures", "retry_at", "updated_at"])
-
-
-def note_posted(status: ReviewStatus, posted: CommitStatus) -> None:
-    status.state = posted.state
-    status.description = posted.description
-    status.url = posted.url
-    status.failures = 0
+def post(status: ReviewStatus, wanted: CommitStatus) -> bool:
+    """Set the status on GitHub and save it. False when that failed."""
+    repository = status.job.repository
+    try:
+        access = github_access(repository, credentials.STATUSES_WRITE)
+        post_status(
+            access.token, access.full_name, status.commit_sha, status.context, wanted
+        )
+    except GitHubError as error:
+        logger.warning(
+            "could not post a review status to %s: %s", repository.full_name, error
+        )
+        # GitHub may have taken it and only the reply was lost, so what it shows
+        # is unknown. The next try posts whatever the status should say then.
+        status.state = ""
+        status.retry_at = timezone.now() + RETRY_AFTER
+        status.save()
+        return False
+    status.state = wanted.state
+    status.description = wanted.description
+    status.url = wanted.url
     status.retry_at = None
     status.save()
-
-
-def post_statuses(
-    repository: Repository, changed: list[tuple[ReviewStatus, CommitStatus]]
-) -> int:
-    """Post one repository's statuses with one token. Returns how many it posted."""
-    posted = 0
-    for position, (status, wanted) in enumerate(changed):
-        try:
-            if position == 0:
-                access = github_access(repository, credentials.STATUSES_WRITE)
-            post_status(
-                access.token,
-                access.full_name,
-                status.commit_sha,
-                status.context,
-                wanted,
-            )
-        except StatusRefused as error:
-            logger.warning(
-                "GitHub refused a review status in %s: %s", repository.full_name, error
-            )
-            note_failure(status)
-            continue
-        except GitHubError as error:
-            # Any other error stops them all, such as a missing permission.
-            logger.warning(
-                "could not post review statuses to %s: %s", repository.full_name, error
-            )
-            for left, _ in changed[position:]:
-                note_failure(left)
-            return posted
-        note_posted(status, wanted)
-        posted += 1
-    return posted
+    return True
 
 
 def post_review_statuses() -> int:
     """Bring every review's status on GitHub up to date. Returns how many changed."""
-    by_repository = defaultdict(list)
-    for status, wanted in changed_statuses():
-        by_repository[status.job.repository].append((status, wanted))
-    posted = sum(post_statuses(*item) for item in by_repository.items())
-    forget_settled_statuses(timezone.now() - KEPT)
+    now = timezone.now()
+    posted = 0
+    for (_, commit_sha), (job, waiting) in commits_to_check().items():
+        if not may_post(job):
+            continue
+        status = review_status(job, commit_sha, status_context(job))
+        if status.retry_at is not None and status.retry_at > now:
+            continue
+        wanted = wanted_status(job, commit_sha, waiting)
+        if status.posted != wanted:
+            posted += post(status, wanted)
+    forget_old_statuses(settled_before=now - KEPT, failing_since=now - GIVE_UP_AFTER)
     return posted

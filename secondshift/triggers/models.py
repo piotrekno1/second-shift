@@ -131,8 +131,7 @@ class ReviewStatus(models.Model):
     )
     description = models.CharField(max_length=140, blank=True, default="")
     url = models.URLField(max_length=500, blank=True, default="")
-    # Tries that failed since the last one that worked, and when to try again.
-    failures = models.PositiveSmallIntegerField(default=0)
+    # When to try again after a failure.
     retry_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

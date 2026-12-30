@@ -209,9 +209,7 @@ def waiting_reviews() -> list[TriggerEvent]:
 def unsettled_statuses() -> list[ReviewStatus]:
     """Statuses that GitHub shows as pending, or that could not be posted."""
     return list(
-        ReviewStatus.objects.filter(
-            Q(state__in=("", CommitState.PENDING)) | Q(retry_at__isnull=False)
-        ).select_related(
+        ReviewStatus.objects.filter(state__in=("", CommitState.PENDING)).select_related(
             "job__workspace",
             "job__repository__workspace",
             "job__repository__github_connection",
@@ -231,14 +229,12 @@ def review_status(job: Job, commit_sha: str, context: str) -> ReviewStatus:
     return status
 
 
-def delete_review_statuses(job: Job, commit_sha: str) -> None:
-    ReviewStatus.objects.filter(job=job, commit_sha=commit_sha).delete()
-
-
-def forget_settled_statuses(before: datetime) -> None:
-    """Drop the statuses whose final state was posted before this time."""
-    ReviewStatus.objects.filter(
+def forget_old_statuses(settled_before: datetime, failing_since: datetime) -> None:
+    """Drop statuses settled before one time, and those first needed before the
+    other that still cannot be posted."""
+    settled = Q(
         state__in=(CommitState.SUCCESS, CommitState.ERROR),
-        retry_at__isnull=True,
-        updated_at__lt=before,
-    ).delete()
+        updated_at__lt=settled_before,
+    )
+    failing = Q(state="", created_at__lt=failing_since)
+    ReviewStatus.objects.filter(settled | failing).delete()

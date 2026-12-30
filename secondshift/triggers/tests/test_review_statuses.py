@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from secondshift.connections.models import Connection
 from secondshift.github.errors import GitHubError
-from secondshift.github.statuses import CommitStatus, StatusRefused
+from secondshift.github.statuses import CommitStatus
 from secondshift.github.webhooks import GitHubPullRequest
 from secondshift.jobs.models import Job
 from secondshift.repositories.github.access import GitHubAccess
@@ -72,7 +72,7 @@ class GitHub:
         if self.failure:
             raise GitHubError(self.failure)
         if commit_sha == self.refused_commit:
-            raise StatusRefused("No commit found for SHA.")
+            raise GitHubError("No commit found for SHA.")
         self.contexts.add(context)
         self.urls.append(status.url)
         self.posted.append((commit_sha, str(status.state), status.description))
@@ -290,10 +290,11 @@ def test_a_status_lost_before_it_was_saved_is_posted_again(
     send(client, event)
     with monkeypatch.context() as crashing:
 
-        def crash(status: ReviewStatus, posted: CommitStatus) -> None:
+        def post_and_crash(*args: Any) -> None:
+            github.post(*args)
             raise RuntimeError("The worker stopped.")
 
-        crashing.setattr(review_statuses, "note_posted", crash)
+        crashing.setattr(review_statuses, "post_status", post_and_crash)
         with pytest.raises(RuntimeError):
             post_review_statuses()
 
@@ -319,11 +320,10 @@ def test_a_missing_permission_is_tried_again_later(
     # Found by its own row, however long ago the run ended.
     RunDelivery.objects.update(updated_at=timezone.now() - timedelta(days=1))
     assert github.news() == [(HEAD_SHA, "success", "Review posted")]
-    saved = ReviewStatus.objects.get()
-    assert (saved.failures, saved.retry_at) == (0, None)
+    assert ReviewStatus.objects.get().retry_at is None
 
 
-def test_it_gives_up_after_many_failures(
+def test_it_gives_up_after_two_days_of_failures(
     client: Client,
     event: dict[str, Any],  # noqa: F811
     github: GitHub,
@@ -331,9 +331,11 @@ def test_it_gives_up_after_many_failures(
     github.failure = "Resource not accessible by integration"
     send(client, event)
     github.news()
-    ReviewStatus.objects.update(
-        failures=review_statuses.MAX_FAILURES - 1, retry_at=None
-    )
+    # Its review ended long ago, so only its own row still asks for it.
+    finish(only_run(), Run.Status.SUCCEEDED, RunDelivery.Status.DELIVERED)
+    past = timezone.now() - timedelta(days=3)
+    RunDelivery.objects.update(updated_at=past)
+    ReviewStatus.objects.update(created_at=past)
     github.news()
     assert not ReviewStatus.objects.exists()
 
@@ -423,7 +425,7 @@ def test_a_refused_commit_does_not_hold_back_the_others(
 
     assert {item[0] for item in github.news()} == {HEAD_SHA, "e" * 40}
     failed = ReviewStatus.objects.get(retry_at__isnull=False)
-    assert (failed.commit_sha, failed.failures) == (SECOND_SHA, 1)
+    assert failed.commit_sha == SECOND_SHA
 
 
 def test_a_review_still_being_posted_comes_before_an_earlier_one(
@@ -467,3 +469,21 @@ def test_a_lost_reply_is_corrected_when_the_status_changes_back(
     github.failure = ""
     ReviewStatus.objects.update(retry_at=None)
     assert github.news() == [(HEAD_SHA, "success", "Review posted")]
+
+
+def test_a_status_catches_up_when_writes_are_allowed_again(
+    client: Client,
+    event: dict[str, Any],  # noqa: F811
+    github: GitHub,
+) -> None:
+    send(client, event)
+    waiting = revision(event, 8, "d")
+    send(client, waiting)
+    github.news()
+
+    Repository.objects.update(allow_github_writes=False)
+    send(client, {**waiting, "action": "closed"})
+    assert github.news() == []
+
+    Repository.objects.update(allow_github_writes=True)
+    assert github.news() == [(SECOND_SHA, "error", "Not reviewed")]
