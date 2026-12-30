@@ -6,16 +6,21 @@ from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 
 
 def skip_undelivered(apps: Apps, schema_editor: BaseDatabaseSchemaEditor) -> None:
-    """Close deliveries that a canceled run left waiting for its result.
+    """Close GitHub deliveries that wait for a result their run never had.
 
-    Failed runs close theirs when they deliver, which may still be under way.
+    A failed run that is still delivering saves its own outcome over this one.
     """
     deliveries = apps.get_model("runs", "RunDelivery").objects.using(
         schema_editor.connection.alias
     )
-    deliveries.filter(status="pending", run__status="canceled").update(
-        status="skipped", message="The run was canceled."
-    )
+    waiting = deliveries.filter(status="pending").exclude(kind="notification")
+    for run_status, message in (
+        ("canceled", "The run was canceled."),
+        ("failed", "The run did not succeed."),
+    ):
+        waiting.filter(run__status=run_status).update(
+            status="skipped", message=message
+        )
 
 
 class Migration(migrations.Migration):
