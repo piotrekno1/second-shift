@@ -9,7 +9,10 @@ also hold the notes for alphas, betas and release candidates.
 
 ### New
 
-- Select one or more inline review findings and request one draft fix. Add `fix_with: default` to the review job to turn it on, or name your own fixing skill. GitHub threads show progress and the result, and failed attempts can be retried from the review. A fix starts from the newest commit, so you can still ask for one after a push. ([#792](https://github.com/piotrekno1/second-shift/pull/792))
+- Select one or more inline review findings and request one draft fix. Add `fix_with: default` to the review job to turn it on, or name your own fixing skill. GitHub threads show progress and the result, and failed attempts can be retried from the review. ([#792](https://github.com/piotrekno1/second-shift/pull/792))
+- You can still ask for a fix after a push to the pull request. It starts from the
+  newest commit. If someone pushes while a fix runs, the thread offers a retry.
+  ([#802](https://github.com/piotrekno1/second-shift/pull/802))
 - A fix for a review finding runs the review job's `setup` commands first, so it can
   run tests that need installed packages.
   ([#795](https://github.com/piotrekno1/second-shift/pull/795))

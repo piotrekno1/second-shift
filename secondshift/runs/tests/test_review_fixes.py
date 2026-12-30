@@ -356,9 +356,14 @@ def test_a_push_while_the_fix_runs_prevents_publishing(
     fix = completed_fix(review)
     publisher = Mock()
     monkeypatch.setattr(publishing, "publish_pull_request", publisher)
+    monkeypatch.setattr(review_fix_delivery, "line_comments", lambda *args: [])
+    posted = Mock(return_value="https://github.com/current/project/pull/7")
+    monkeypatch.setattr(review_fix_delivery, "reply_to_comment", posted)
     github.state = pull_request("c" * 40)
     workflows.publish_pull_request_step(fix.pk)
     publisher.assert_not_called()
+    # Publishing updates the thread itself, as a retried delivery ends here.
+    assert "Review and retry" in posted.call_args.args[-1]
     draft = fix.deliveries.get(kind="pull_request")
     assert (draft.status, draft.message) == (
         "skipped",

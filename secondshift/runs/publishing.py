@@ -228,6 +228,8 @@ def publish_run(run_id: int) -> None:
     if opened is None:
         # Not a failure to retry: the changes fit an older commit.
         finish_delivery(delivery, RunDelivery.Status.SKIPPED, PULL_REQUEST_CHANGED)
+        # A retried delivery has no later step that updates the thread.
+        reply_to_finding(run)
         return
     delivery.external_url = opened.url
     count = run.collected.changes.file_count
