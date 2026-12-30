@@ -1,3 +1,4 @@
+import type { components } from '../generated/api'
 import { defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 import { api, data } from '../services/api'
 import { Root, runsChanged } from './changes'
@@ -20,16 +21,16 @@ export function useFixFinding() {
     mutation: ({
       runId,
       position,
-      instructions,
+      request,
     }: {
       runId: number
       position: number
-      instructions: string
+      request: components['schemas']['FixRequestSchema']
     }) =>
       data(
         api.POST('/api/runs/{run_id}/findings/{position}/fix', {
           params: { path: { run_id: runId, position } },
-          body: { instructions },
+          body: request,
         }),
       ),
     onSettled: () => runsChanged(cache),

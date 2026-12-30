@@ -191,6 +191,9 @@ def post_submitted(
             access, run, pull_request, full_review(review, comments)
         )
         return url, f"{message} It holds every finding. {error}"
+    eligible = [i for i, comment in enumerate(comments, 1) if not comment.suggestion]
+    if len(eligible) > 1 and fix_links_enabled(run):
+        review += f"\n\n[Fix multiple findings]({run_url(run)}?fix={eligible[0]}&all=1)"
     url, message = post_comment(access, run, pull_request, review)
     return url, f"{message} Added {plural(len(comments), 'line comment')}."
 

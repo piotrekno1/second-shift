@@ -68,7 +68,14 @@ def fix_finding(
     require(request, Action.RUN_JOBS)
     run = run_for_request(request, run_id)
     try:
-        result = start_fix(run, position, payload.instructions, request.user)
+        result = start_fix(
+            run,
+            position,
+            payload.instructions,
+            request.user,
+            payload.positions,
+            payload.retry_run_id,
+        )
     except RunRefused as error:
         raise HttpError(409, str(error)) from error
     return serialize_submission(result.run, result.started)

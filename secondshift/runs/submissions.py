@@ -33,9 +33,11 @@ from secondshift.runs.dao import (
     find_submitted_task,
     first_attempt,
 )
+from secondshift.runs.deliveries import queue_fix_update
 from secondshift.runs.inputs import ReviewFix, RunInput
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration.dispatch import enqueue_run
+from secondshift.runs.review_fix_requests import check_selection
 from secondshift.runs.services import RunNotReady, RunRefused, create_attempt
 
 
@@ -92,13 +94,22 @@ def submission_fingerprint(submission: SkillSubmission, user: User) -> str:
 
 
 def admission(
-    repository: Repository, submission: SkillSubmission, fingerprint: str
+    repository: Repository,
+    submission: SkillSubmission,
+    fingerprint: str,
+    review_fix: ReviewFix | None = None,
 ) -> SubmissionResult | None:
     """Called with the repository row locked, before and after source access."""
     if not repository.accepts_runs:
         raise RunRefused("Enable the repository before submitting a task.")
+    if review_fix and (existing := check_selection(repository.pk, review_fix)):
+        return SubmissionResult(existing, False)
     task = find_submitted_task(repository.pk, submission.idempotency_key)
     if task is not None:
+        if review_fix:
+            raise RunRefused(
+                "An unrelated task already uses this finding's request key."
+            )
         if task.fingerprint != fingerprint:
             raise RunRefused(
                 "This idempotency key was already used for a different submission."
@@ -164,7 +175,7 @@ def submit_skill(
         ).hexdigest()
     with transaction.atomic():
         repository = lock_repository(repository.pk)
-        if existing := admission(repository, submission, fingerprint):
+        if existing := admission(repository, submission, fingerprint, review_fix):
             return existing
     definition = submission.definition
     source = external_source(repository.workspace_id, definition)
@@ -186,7 +197,7 @@ def submit_skill(
         raise RunRefused("The pull request changed. Use its newest review.")
     with transaction.atomic():
         repository = lock_repository(repository.pk, with_workspace=True)
-        if existing := admission(repository, submission, fingerprint):
+        if existing := admission(repository, submission, fingerprint, review_fix):
             return existing
         plan = build_skill_execution_plan(
             repository,
@@ -218,6 +229,10 @@ def submit_skill(
             commit_sha=commit,
             scheduled_for=submission.not_before or timezone.now(),
         )
+        if review_fix:
+            transaction.on_commit(
+                lambda: queue_fix_update(run.pk, Run.Status.QUEUED), robust=True
+            )
         transaction.on_commit(lambda: enqueue_run(run))
     return SubmissionResult(run, True)
 
@@ -232,7 +247,9 @@ def resubmission(run: Run, idempotency_key: str) -> SkillSubmission:
         raise RunRefused("Start a job's run from the job.")
     inputs = run.inputs
     if inputs.review_fix:
-        raise RunRefused("Start a fix from a new review of the pull request.")
+        raise RunRefused(
+            "Retry through the original review or start a fix from a new review."
+        )
     if inputs.definition is None:
         raise RunRefused("This run did not keep its task, so it cannot run again.")
     try:

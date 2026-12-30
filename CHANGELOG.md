@@ -9,10 +9,7 @@ also hold the notes for alphas, betas and release candidates.
 
 ### New
 
-- Request a fix from an inline review finding. Set `fix_with` to a fixing
-  skill, then confirm **Fix with SecondShift** to propose a draft against the
-  reviewed branch. The original thread links the result. Existing suggested
-  changes still work on GitHub. ([#792](https://github.com/piotrekno1/second-shift/pull/792))
+- Select one or more inline review findings and request one draft fix using your repository’s fixing skill. GitHub threads show progress and the result, and failed attempts can be retried from the review. ([#792](https://github.com/piotrekno1/second-shift/pull/792))
 
 - **Models** warns you before you save a Claude Code or Codex subscription that
   running a team's jobs on a personal plan can break the provider's terms.

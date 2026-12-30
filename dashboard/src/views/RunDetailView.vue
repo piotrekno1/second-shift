@@ -75,6 +75,7 @@ const fixPosition = computed(() => {
 function closeFix(): void {
   const query = { ...route.query }
   delete query.fix
+  delete query.all
   void router.replace({ query })
 }
 function showFixRun(id: number): void {
@@ -424,6 +425,7 @@ onUnmounted(stopPolling)
       :key="`${runId}-${fixPosition}`"
       :run-id="runId"
       :position="fixPosition"
+      :select-all="route.query.all === '1'"
       @close="closeFix"
       @started="showFixRun"
     />

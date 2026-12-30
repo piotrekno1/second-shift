@@ -2518,14 +2518,12 @@ export interface components {
     }
     /** FindingSchema */
     FindingSchema: {
+      /** Findings */
+      findings: components['schemas']['FixOptionSchema'][]
       /** Number */
       number: number
       /** Head Sha */
       head_sha: string
-      /** Place */
-      place: string
-      /** Body */
-      body: string
       /** Skill */
       skill: string
       /** Skill Url */
@@ -2538,6 +2536,24 @@ export interface components {
       max_spend_cents: number | null
       /** Existing Run Id */
       existing_run_id: number | null
+      /**
+       * Retry Instructions
+       * @default
+       */
+      retry_instructions: string
+    }
+    /** FixOptionSchema */
+    FixOptionSchema: {
+      /** Position */
+      position: number
+      /** Place */
+      place: string
+      /** Body */
+      body: string
+      /** Existing Run Id */
+      existing_run_id: number | null
+      /** Retryable */
+      retryable: boolean
     }
     /** TaskSubmissionSchema */
     TaskSubmissionSchema: {
@@ -2549,6 +2565,10 @@ export interface components {
     }
     /** FixRequestSchema */
     FixRequestSchema: {
+      /** Positions */
+      positions?: number[] | null
+      /** Retry Run Id */
+      retry_run_id?: number | null
       /** Instructions */
       instructions?: string
     }

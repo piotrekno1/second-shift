@@ -657,6 +657,11 @@ def fail_run_step(
     return not failed and was_stopped(run_id)
 
 
+@durable.step(name="secondshift.acknowledge_review_fix")
+def acknowledge_review_fix_step(run_id: int) -> None:
+    comment_on_run_pull_request(run_id)
+
+
 def execute_run(run_id: int) -> None:
     session_id: str | None = None
     deadline: datetime | None = None
@@ -665,6 +670,9 @@ def execute_run(run_id: int) -> None:
     try:
         if not mark_run_started_step(run_id):
             return
+        if get_run(run_id).inputs.review_fix:
+            # Recover a missed acknowledgement after the submission commit.
+            acknowledge_review_fix_step(run_id)
         stage = RunFailure.CHECKOUT
         prepare_source_step(run_id)
         stage = RunFailure.SANDBOX

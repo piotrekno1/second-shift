@@ -241,20 +241,30 @@ class RunInProgressSchema(Schema):
     run_id: int
 
 
-class FindingSchema(Schema):
-    number: int
-    head_sha: str
+class FixOptionSchema(Schema):
+    position: int
     place: str
     body: str
+    existing_run_id: int | None
+    retryable: bool
+
+
+class FindingSchema(Schema):
+    findings: list[FixOptionSchema]
+    number: int
+    head_sha: str
     skill: str
     skill_url: str
     model: str
     token_budget: int
     max_spend_cents: int | None
     existing_run_id: int | None
+    retry_instructions: str = ""
 
 
 class FixRequestSchema(Schema):
+    positions: list[int] | None = Field(default=None, min_length=1, max_length=20)
+    retry_run_id: int | None = Field(default=None, gt=0)
     instructions: str = Field(default="", max_length=2000)
 
 

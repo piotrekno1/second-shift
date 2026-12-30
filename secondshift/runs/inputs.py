@@ -93,7 +93,11 @@ class ReviewFix(Record):
 
     number: int
     head_sha: str
-    comment_id: int
+    review_id: int
+    positions: tuple[int, ...]
+    comment_ids: tuple[int, ...]
+    retry_run_id: int | None = None
+    instructions: str = ""
 
 
 class RunInput(Record):

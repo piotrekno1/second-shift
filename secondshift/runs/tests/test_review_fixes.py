@@ -67,6 +67,7 @@ def review(
     )
     monkeypatch.setattr(submissions, "skill_commit", lambda *args: FIRST_SHA)
     monkeypatch.setattr(submissions, "enqueue_run", lambda run: None)
+    monkeypatch.setattr(submissions, "queue_fix_update", Mock())
     monkeypatch.setattr(publishing, "published_pull_request", lambda *args: None)
     return run
 
@@ -135,7 +136,12 @@ def test_preview_spends_nothing_and_submission_pins_source_and_target(
     assert fix.plan.capabilities == ()
     assert fix.plan.runner.setup == ()
     assert fix.inputs.review_fix == ReviewFix(
-        number=7, head_sha=FIRST_SHA, comment_id=42
+        review_id=review.pk,
+        number=7,
+        head_sha=FIRST_SHA,
+        positions=(2,),
+        comment_ids=(42,),
+        instructions="Add a regression test.",
     )
     assert "Needed." in fix.inputs.submission_input
     assert "Add a regression test." in fix.inputs.submission_input
@@ -409,3 +415,88 @@ def test_a_crash_after_publication_is_recovered_after_a_new_push(
     publisher.assert_not_called()
     draft = fix.deliveries.get(kind="pull_request")
     assert (draft.status, draft.external_url) == ("delivered", opened.url)
+
+
+def test_batch_uses_one_task_and_can_retry_the_same_selection(
+    review: Run,
+    github: GitHub,
+    monkeypatch: pytest.MonkeyPatch,
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    delivery = review.deliveries.get(kind="comment")
+    delivery.line_comments.append({**delivery.line_comments[1], "body": "Also needed."})
+    delivery.save(update_fields=["line_comments"])
+    second = thread(
+        review, github, id=44, body=finding_marker(review, 3) + "\nAlso needed."
+    )
+    threads = [thread(review, github), second]
+    monkeypatch.setattr(review_fixes, "line_comments", lambda *args: threads)
+    user = workspace_owner(review.repository.workspace)
+    with django_capture_on_commit_callbacks(execute=True):
+        fix = review_fixes.start_fix(review, 2, "", user, [3, 2]).run
+    submissions.queue_fix_update.assert_called_once_with(fix.pk, Run.Status.QUEUED)
+    preview = review_fixes.preview_finding(review, 3)
+    assert [item.existing_run_id for item in preview.findings] == [fix.pk, fix.pk]
+    assert fix.inputs.review_fix.comment_ids == (42, 44)
+    assert "Also needed." in fix.inputs.submission_input
+    assert fix.deliveries.filter(kind="pull_request").count() == 1
+    assert review_fixes.start_fix(review, 2, "", user, [2, 3]).run.pk == fix.pk
+    with pytest.raises(RunRefused, match="different fix"):
+        start(review)
+    with pytest.raises(RunRefused, match="failed or canceled"):
+        review_fixes.start_fix(review, 2, "", user, [2, 3], fix.pk)
+    fix.status = Run.Status.FAILED
+    fix.save(update_fields=["status"])
+    github.state = pull_request("c" * 40)
+    with pytest.raises(RunRefused, match="changed"):
+        review_fixes.start_fix(review, 2, "", user, [2, 3], fix.pk)
+    github.state = pull_request(FIRST_SHA)
+    retry = review_fixes.start_fix(review, 2, "", user, [2, 3], fix.pk)
+    assert retry.started and retry.run.pk != fix.pk
+    duplicate = review_fixes.start_fix(review, 2, "", user, [3, 2], fix.pk)
+    assert not duplicate.started and duplicate.run.pk == retry.run.pk
+
+
+def test_progress_replies_update_each_thread_with_agent_reported_checks(
+    review: Run,
+    github: GitHub,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fix = start(review)
+    fix.input_snapshot = fix.inputs.model_copy(
+        update={
+            "review_fix": fix.inputs.review_fix.model_copy(
+                update={"comment_ids": (42, 44)}
+            ),
+        }
+    ).stored()
+    fix.save(update_fields=["input_snapshot"])
+    fix = Run.objects.get(pk=fix.pk)
+    replies = []
+    monkeypatch.setattr(review_fix_delivery, "line_comments", lambda *args: replies)
+
+    def reply(token: str, repository: str, number: int, parent: int, body: str) -> str:
+        replies.append(
+            thread(review, github, id=parent + 50, in_reply_to_id=parent, body=body)
+        )
+        return f"https://github.com/current/project/pull/7#discussion_r{parent + 50}"
+
+    edited = Mock()
+    monkeypatch.setattr(review_fix_delivery, "reply_to_comment", reply)
+    monkeypatch.setattr(review_fix_delivery, "edit_review_comment", edited)
+    review_fix_delivery.reply_to_finding(fix)
+    assert [item.reply_to for item in replies] == [42, 44]
+    assert all("Fix requested" in item.body for item in replies)
+    fix.status = Run.Status.SUCCEEDED
+    fix.output_excerpt = "Changes: Added locking.\nChecks: pytest passed (3 tests)."
+    fix.save(update_fields=["status", "output_excerpt"])
+    draft = fix.deliveries.get(kind="pull_request")
+    draft.status = RunDelivery.Status.DELIVERED
+    draft.external_url = "https://github.com/current/project/pull/8"
+    draft.save()
+    review_fix_delivery.reply_to_finding(fix)
+    assert len(replies) == 2
+    assert [call.args[2] for call in edited.call_args_list] == [92, 94]
+    assert all(
+        "pytest passed (3 tests)" in call.args[3] for call in edited.call_args_list
+    )
