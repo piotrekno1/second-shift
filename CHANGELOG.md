@@ -38,10 +38,10 @@ also hold the notes for alphas, betas and release candidates.
   open, the next run only reports.
   ([#776](https://github.com/piotrekno1/second-shift/pull/776))
 - Draft pull requests from those two examples have a title that says what changed.
-  ([#PRNUM](https://github.com/piotrekno1/second-shift/pull/PRNUM))
+  ([#783](https://github.com/piotrekno1/second-shift/pull/783))
 - The documentation drift example reads a few guides closely in each run and saves
   which ones, so later runs cover the rest. Keep `history: 1` on the job.
-  ([#PRNUM](https://github.com/piotrekno1/second-shift/pull/PRNUM))
+  ([#783](https://github.com/piotrekno1/second-shift/pull/783))
 - The pull request review example comments on the changed lines by default.
   ([#776](https://github.com/piotrekno1/second-shift/pull/776))
 - A review that is posted on its pull request also shows with the pull request's
