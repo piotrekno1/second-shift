@@ -121,6 +121,12 @@ async function start(): Promise<void> {
         </div>
       </fieldset>
       <p v-if="spendLimit" class="fix-finding-budget">{{ spendLimit }}</p>
+      <div v-if="finding.setup.length && (!existingId || retry)" class="fix-finding-setup">
+        <p>
+          The review job's setup runs on this PR's code first. It can reach package registries only.
+        </p>
+        <code v-for="(command, index) in finding.setup" :key="index">{{ command }}</code>
+      </div>
       <details v-if="!existingId || retry">
         <summary>Add instructions</summary>
         <label class="agent-field">
@@ -186,6 +192,17 @@ async function start(): Promise<void> {
 .fix-finding-budget {
   color: var(--muted);
   font-size: var(--text-sm);
+}
+.fix-finding-setup {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.fix-finding-setup code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .fix-finding-list {
   min-width: 0;

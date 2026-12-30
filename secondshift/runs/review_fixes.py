@@ -84,7 +84,7 @@ def fixing_definition(run: Run) -> TaskManifest:
             name="Fix review finding", environment=run.plan.runner.environment
         )
     # The skill comes from the merged commit used by the reviewer, never the PR.
-    # Task plans have no inherited tools or setup commands.
+    # Task plans have no inherited tools.
     return TaskManifest(
         name="Fix review finding",
         skill=run.plan.fix_skill_path,
@@ -101,6 +101,7 @@ def fixing_plan(run: Run, finding: Review) -> ExecutionPlan:
         fixing_definition(run),
         key=finding.key,
         commit_sha=finding.pull_request.head_sha,
+        inherited_setup=run.plan.runner.setup,
     )
 
 
@@ -127,6 +128,7 @@ def preview_finding(run: Run, position: int) -> FindingSchema:
             for i, item in finding.comments.items()
         ],
         skill=skill,
+        setup=list(plan.runner.setup),
         skill_url=blob_url(run.repository.full_name, run.commit_sha, skill)
         if skill
         else "",
@@ -236,6 +238,8 @@ def start_fix(
             user,
             RunStart.MANUAL,
             review_fix=fix.model_copy(update={"comment_ids": tuple(ids)}),
+            # From the review's own plan, so the pull request can't change it.
+            inherited_setup=run.plan.runner.setup,
         )
     except GitHubError as error:
         raise RunRefused(str(error)) from error

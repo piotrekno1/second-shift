@@ -56,6 +56,14 @@ A run can use three things. Nothing else is reachable from it.
    request inside, and the CDN in front of PyPI can answer for other sites
    there. So setup could send that content to one of them too.
    That is content anyone who can merge can already read.
+
+   A [fix from a review](repository-configuration.md#request-a-fix-from-a-finding)
+   is the one run whose setup sees code that isn't merged. The commands come from
+   the merged review job, but they run on the pull request's commit, so its author
+   controls the dependency files and build scripts they use. That code runs in the
+   setup container, with no credentials and only the package registries in reach.
+   Fixes are refused for forks, so the author can already push to the repository
+   and read it. An owner or admin sees the commands and confirms each fix.
 2. **The model.** The built-in agent reaches the model provider only through
    the gateway. A run authenticates with its own token, which only works while
    that run is active. The gateway forwards only a fixed list of provider paths
