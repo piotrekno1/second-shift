@@ -8,7 +8,7 @@ using live GitHub MCP data. Deliver the result through a webhook.
 1. SecondShift's root manifest already includes this job. Commit the changes,
    then import or resync your SecondShift checkout to discover it. For another
    repository, copy this directory's `.secondshift.yaml` and
-   `.agents/skills/engineering-briefing` into its root and commit them. Merge the
+   `.agents/skills/engineering-briefing` into its root and omit `schedule` before committing. Merge the
    job into an existing manifest if needed. The example directory is a template,
    not an independent Git repository.
 2. Connect a model provider and select its default model.

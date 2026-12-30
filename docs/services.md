@@ -10,7 +10,7 @@ with the arguments the owner allows. Adding the services is covered in
 
 A run can call a tool only when all of these hold:
 
-1. The job's committed `.secondshift.yaml` asks for it.
+1. The job's committed `.secondshift.yaml` requests it, or a one-off task selects it.
 2. An owner allowed the tool on the connection.
 3. An owner approved the job's request, or the connection doesn't require
    approval.
@@ -39,8 +39,8 @@ grants fewer scopes than you ticked. If it grants more, the connection shows
 **Broader access than requested** with the extra scopes. See
 [connect any MCP server](connections.md#connect-any-mcp-server).
 
-The credential is encrypted in the database and decrypted only inside the
-broker call. The agent and the sandbox never see it.
+The credential is encrypted in the database and decrypted for connection
+checks and broker calls. The agent and the sandbox never see it.
 
 ## Allowed tools
 
@@ -54,8 +54,7 @@ read-only. GitHub and Sentry offer only read tools.
 Each MCP and API connection has **Require approval for each job**. It is off
 for new connections. With it off, a job that asks only for allowed tools is
 ready once its manifest syncs, so merging the change is the review. With it on,
-every job that asks for the connection waits for an owner, and so does any
-change to what it asks for.
+new requests and requests for additional tools wait for an owner.
 
 Turn it on for connections whose tools change data, or when people who can
 merge shouldn't decide access on their own. Find it under **Connections**, in
@@ -69,7 +68,7 @@ sidebar shows how many jobs are waiting.
 
 ![Connections, with two that jobs are waiting to use](screenshots/control/connections-awaiting-approval.png)
 
-Turning approval back on keeps existing grants, and new or changed requests
+Turning approval back on keeps existing grants, and new or expanded requests
 wait again. An owner's denial is never overridden. Teams that leave approval
 off and want a specific reviewer can require one with a `CODEOWNERS` entry for
 `.secondshift.yaml`:

@@ -40,7 +40,7 @@ ends inside the sandbox and the agent can carry on.
 
 A job runs in the server's default image unless it names another with
 `environment:` in `.secondshift.yaml`. It can only pick a name the server
-offers, never an image. Images are pinned by digest, so a pushed tag can't
+offers, never an image. On a server, images are pinned by digest, so a pushed tag can't
 change what runs. The defaults are `python`, Python 3.13, and `python_node`,
 which adds Node 24, git and make for jobs that run a project's full checks.
 
@@ -84,7 +84,7 @@ its tool calls to the broker. See [isolation](agent-subscriptions.md#isolation).
 | `SECONDSHIFT_RUNNER_COMMAND_TIMEOUT_SECONDS` | `300` | Time limit for each command |
 | `SECONDSHIFT_SANDBOX_<NAME>` | `python`, `python_node` | An image jobs can choose by name |
 | `SECONDSHIFT_SANDBOX_DEFAULT` | `python` | The image for jobs that name none |
-| `SECONDSHIFT_RUNNER_SETUP_PROXY_ADDRESS` | Unset | Allows setup commands |
+| `SECONDSHIFT_RUNNER_SETUP_PROXY_ADDRESS` | Unset | Enables setup on a Docker server |
 | `SECONDSHIFT_RUN_CONCURRENCY` | `2` | Runs at once per worker |
 
 [Configure](server-configuration.md) explains each one, and

@@ -43,7 +43,7 @@ lists anything uncertain in the description. Add this to the job:
           required: false
 ```
 
-Approve the job's access, and have an owner turn on **GitHub writes** in the
+Approve the job's access if required, and have an owner turn on **GitHub writes** in the
 repository's settings. The job uses `search_pull_requests` to find its last
 draft. While that one is open, or without the tool, a run only reports, so
 drafts don't pile up. See
@@ -60,7 +60,7 @@ a `notify` entry to the job:
         required: false
 ```
 
-Then approve the job's notification access. See
+Then approve the job's notification access if required. See
 [Deliver reports to a webhook](../../docs/repository-configuration.md#deliver-reports-to-a-webhook) for the details.
 
 ## Make it yours

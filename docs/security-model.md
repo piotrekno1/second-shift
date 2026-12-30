@@ -92,9 +92,9 @@ All credentials are encrypted in the database with `SECONDSHIFT_ENCRYPTION_KEY`.
 
 | Secret | During a run, decrypted by | Never reaches |
 | --- | --- | --- |
-| Model provider key, built-in agent | The gateway service | The agent loop, the sandbox, the model |
+| Model provider key, built-in agent | The gateway for model calls and the control plane for model discovery | The agent loop, the sandbox, the model |
 | Model provider key, Claude Code or Codex | The control plane, to seal it for the runner. The runner, for its agent container. Not kept on disk | The sandbox, the model, plans, logs, API responses |
-| MCP and API credentials | The worker or gateway, inside the broker call | The sandbox, the model, audit events |
+| MCP and API credentials | The control plane for connection checks and the broker for tool calls | The sandbox, the model, audit events |
 | OAuth refresh tokens | The worker, when a token expires | The sandbox, the model |
 | Webhook URL | The worker, when delivering | The sandbox, the model |
 | GitHub App key and secrets | The web app and worker, to make short-lived tokens and check events | The sandbox, the model, API responses, the runner |
@@ -164,7 +164,7 @@ see what went wrong without rerunning the job:
 
 A tool becomes available to a run only when all of these hold:
 
-- the job's committed configuration requests it,
+- the job's committed configuration requests it, or a one-off task selects it,
 - the owner allowed it on the connection,
 - the owner approved the job's request, or the connection does not require
   approval,
@@ -172,7 +172,7 @@ A tool becomes available to a run only when all of these hold:
 
 Without approval, a request is granted at sync when every tool it asks for is
 allowed on the connection. A request for any other tool waits for an owner.
-Turning approval back on keeps existing grants, and new or changed requests wait
+Turning approval back on keeps existing grants, and new or expanded requests wait
 again. An owner's denial is never overridden.
 
 Teams that turn approval off and want a specific reviewer can require one with
@@ -305,8 +305,8 @@ requests and issues use short-lived tokens.
 
 - **A runner on [Namespace](sandbox-namespace.md) holds a Namespace token.** It can create and
   destroy VMs in your Namespace workspace. Use a workspace for SecondShift
-  alone. Each VM gets a token that can do nothing there, no network, and a
-  deadline. A VM for a job with setup commands can reach the package
+  alone. Each VM gets a token limited to reading workspace metadata,
+  restricted network access and a deadline. A VM for a job with setup commands can reach the package
   registries for the whole session, not only during setup. Its sandbox stays
   offline, so only code that escapes the sandbox onto the VM could use that.
   The same holds for the provider hosts on a VM whose job runs Claude Code or
@@ -388,14 +388,13 @@ requests and issues use short-lived tokens.
 - **A draft pull request is untrusted code.** A prompt injection can make the
   agent write a patch that steals secrets when CI runs it. So the first push
   skips CI, and a person must review the patch before checks run. An owner who
-  lets CI run at once for a repository accepts that risk. GitHub refuses
-  changes to workflow files, because SecondShift never asks for that
-  permission. Other files CI runs, such as build scripts and tests, can still
-  change.
+  lets CI run at once for a repository accepts that risk. The GitHub App lacks
+  workflow write permission. Personal tokens retain their granted permissions.
+  Other files CI runs, such as build scripts and tests, can still change.
 - **An issue is model output.** Injected text can steer what the agent files,
   and anyone who can read the repository can read its issues. An issue only
-  goes to the run's own repository, at most 10 per run, and each one names the
-  run that opened it.
+  goes to the run's own repository, at most 10 per run, and names the run
+  that opened it when attribution is on.
 
 - **A skill from another repository is someone else's instructions.** Its
   author decides what the agent is told to do. SecondShift pins it to a

@@ -20,7 +20,7 @@ schedule if useful.** The skill has not been trialed against a live monitoring s
 
 1. Copy this example's `.agents/skills/monitoring-coverage-review` into your repository's
    `.agents/skills`, and merge this example's `.secondshift.yaml` into your root
-   manifest. Copy the actual example directory, not the discovery symlink from
+   manifest without `schedule`. Copy the actual example directory, not the discovery symlink from
    this repository's root `.agents` directory. Commit the files.
 2. Connect a model provider and choose a default model. Configure and declare
    any service access described above. Connection endpoints and credentials

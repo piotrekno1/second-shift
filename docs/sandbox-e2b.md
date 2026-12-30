@@ -85,8 +85,8 @@ Each sandbox gets:
 
 [Setup commands](runners.md#setup-commands) work with nothing to configure.
 The runner starts the setup proxy in the session's sandbox, and each command
-reaches the package registries through it, as on Docker. The sandbox itself
-can reach only those registries, for the whole session. The agent's sandbox
+reaches the package registries through it, as on Docker. The VM can reach those
+registries throughout the session, plus provider hosts for Claude Code or Codex. The agent's sandbox
 stays offline.
 
 The proxy allows the default registries only.

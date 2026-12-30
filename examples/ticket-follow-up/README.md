@@ -13,7 +13,7 @@ when the team wants approved automatic updates under a defined workflow.
 
 1. Copy this example's actual `.agents/skills/ticket-follow-up` directory into
    your repository's `.agents/skills`, then merge its `.secondshift.yaml` into
-   your root manifest and commit the files.
+   your root manifest without `schedule` and commit the files.
 2. Connect a model provider. The sample requests GitHub read tools for commits
    and merged PRs. Connect binding `github` and approve those operations, or
    replace that declaration with equivalent source-control operations. Local

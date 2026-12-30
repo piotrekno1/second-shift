@@ -54,7 +54,7 @@ to personal event details.
 ## Try the proposal
 
 1. Copy this example's actual `.agents/skills/on-call-coverage` into your
-   repository's `.agents/skills` and merge the sample job into the root manifest.
+   repository's `.agents/skills` and merge the sample job without `schedule` into the root manifest.
 2. Add the team policy and exact required read operations, then commit the files.
 3. Connect a model provider, configure the service connections, import or resync,
    and approve the job's requested access.

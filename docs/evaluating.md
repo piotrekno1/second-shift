@@ -52,7 +52,7 @@ tools. The [security model](security-model.md) covers each one.
   container with no network, no credentials, a read-only root filesystem and
   capped memory, CPU and processes. A server isolates it with gVisor or a
   fresh VM, and refuses to start without that.
-- **The agent never holds your credentials.** Service tokens stay in the
+- **The agent never holds your service tokens.** Service tokens stay in the
   control plane. The agent asks a broker to call a tool, and the broker checks
   every call against the run's frozen plan.
 - **Owners decide access.** A repository can ask for tools. Only a workspace

@@ -19,15 +19,15 @@ and no credentials, and capped memory, CPU and processes.
 | What you install | Docker and gVisor | Nothing. You need a Namespace token | Nothing. You need an E2B API key, and build a template |
 | Setup commands | Yes | Yes | Yes |
 | Sandbox images | Any registry | Docker Hub only | Any registry, built into the template |
-| Claude Code and Codex | Yes | Yes, with the runner's relay on | Yes, with the runner's relay on |
-| Longest session | No limit | No limit | 1 hour on E2B's Hobby plan, 24 hours on Pro |
+| Claude Code and Codex | Yes | Yes, relay enabled automatically | Yes, relay enabled automatically |
+| Longest session | No backend limit | Run limit plus setup allowance and 30 minutes | 1 hour on E2B's Hobby plan, 24 hours on Pro |
 | Extra time | None | About 10 seconds to start a session, and a round trip to the VM for each command | About 5 seconds to start a session, and a round trip to E2B for each command |
 
 ## Which one to pick
 
 Pick Docker and gVisor if you have a Linux host for the runner. It's the
-default, and the [Compose deployment](production-deployment.md) sets it up for
-you.
+default, and the [Compose deployment](production-deployment.md) requires you to
+install gVisor on the host.
 
 Pick Namespace or E2B if you'd rather keep repository code off your own
 machines, or can't install gVisor. E2B starts sessions faster and takes images

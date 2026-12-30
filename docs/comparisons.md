@@ -4,13 +4,13 @@
 
 SecondShift is built on a few ideas:
 
-- **Repositories ask, owners approve.** A job asks for tools in Git. Limits,
+- **Repositories ask, owners set access rules.** A job asks for tools in Git. Limits,
   credentials and access live in SecondShift, where the people who govern
   usage control them. This follows
   [separation of duties](security-model.md#separation-of-duties) and OWASP's
   advice to [authorize outside the agent](security-model.md#owasp-excessive-agency).
-- **The agent holds no keys.** A [broker](architecture.md#the-security-boundary)
-  calls tools for it, and an owner approves each job's access, down to
+- **The agent gets no service tokens.** A [broker](architecture.md#the-security-boundary)
+  calls tools for it, and an owner can approve access per job, down to
   [arguments](security-model.md#tool-restrictions).
 - **Your models, your machines.** Use an API key or a local model on a
   server you host. We recommend [personal subscriptions](agent-subscriptions.md)
@@ -27,8 +27,8 @@ SecondShift is built on a few ideas:
 | Runs on | <ul><li>AWS, GCP, Azure or on premises</li><li>Sandboxes there, or on Namespace or E2B</li></ul> | GitHub Actions runners | GitLab runners, hosted or your own | Harness Cloud, or your own Kubernetes |
 | Models | <ul><li><strong>Any API key or local model</strong></li><li>Claude Code or Codex subscription (private use recommended)</li></ul> | <ul><li>Copilot</li><li>Your API key</li></ul> | <ul><li>GitLab's models</li><li>Self-hosted models</li><li>Claude Code or Codex, through GitLab</li></ul> | <ul><li>Harness's managed models</li><li>Your Anthropic, OpenAI or Copilot key</li></ul> |
 | Other services | <ul><li>MCP servers</li><li>HTTP APIs</li></ul> | MCP servers | Approved MCP servers from GitLab's catalog | MCP servers |
-| Agent holds credentials | No. A broker calls tools for it | No, by design | A GitLab token limited to the lower of the user's and the agent's roles | Yes, a token limited to the pipeline's grants and the user's roles |
-| Who approves access | **An owner, per job, down to arguments** | Whoever merges the workflow | A Maintainer who turns on the flow | Whoever edits the pipeline, within admin policies |
+| Agent holds credentials | A broker holds service tokens. CLI agents can receive model keys or logins | No, by design | A GitLab token limited to the lower of the user's and the agent's roles | Yes, a token limited to the pipeline's grants and the user's roles |
+| Who approves access | **An owner sets allowed tools and can require per-job review down to arguments** | Whoever merges the workflow | A Maintainer who turns on the flow | Whoever edits the pipeline, within admin policies |
 | Where limits and access are set | **By an owner in SecondShift** | In the workflow file | <ul><li>In the repository's agent config</li><li>In GitLab settings</li></ul> | <ul><li>In the pipeline</li><li>In OPA policies</li></ul> |
 | Spend limits | Per run:<ul><li>Dollars</li><li>Tokens</li><li>Turns</li><li>Tool calls</li><li>Time</li></ul>Per month:<ul><li>Dollars</li></ul> | <ul><li>Dollars per run</li><li>Dollars per day</li></ul> | Credits per month:<ul><li>Per subscription</li><li>Per user</li></ul> | Turns |
 

@@ -93,7 +93,7 @@ Each VM gets:
 - no network, apart from the package registries when the job has setup
   commands, and the provider when Claude Code or Codex runs the job. See
   [Setup commands](#setup-commands) and [Claude Code and Codex](#claude-code-and-codex).
-- a token that can't do anything in your Namespace workspace. Namespace's
+- a token that can only read Namespace workspace metadata. Namespace's
   default would let it create VMs and run commands in them.
 - a deadline: the run's time limit, plus time for its setup commands and half
   an hour to spare. Namespace deletes the VM then, so nothing is left running
@@ -103,8 +103,8 @@ Each VM gets:
 
 [Setup commands](runners.md#setup-commands) work with nothing to configure.
 The runner starts the setup proxy on the session's VM, and each command
-reaches the package registries through it, as on Docker. The VM itself can
-reach only those registries, for the whole session. The agent's sandbox stays
+reaches the package registries through it, as on Docker. The VM can reach those
+registries throughout the session, plus provider hosts for Claude Code or Codex. The agent's sandbox stays
 offline.
 
 The proxy allows the default registries only. A private index doesn't work on
