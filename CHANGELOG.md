@@ -27,6 +27,12 @@ also hold the notes for alphas, betas and release candidates.
   request's number. Turns, budgets and the commit moved off the rows and stay on
   the run's page.
   ([#771](https://github.com/piotrekno1/second-shift/pull/771))
+- The documentation drift example can fix clear drift in a draft pull request, and
+  the code simplifier example can make its safest changes in one. While a draft is
+  open, the next run only reports.
+  ([#776](https://github.com/piotrekno1/second-shift/pull/776))
+- The pull request review example comments on the changed lines by default.
+  ([#776](https://github.com/piotrekno1/second-shift/pull/776))
 
 ### Fixed
 
