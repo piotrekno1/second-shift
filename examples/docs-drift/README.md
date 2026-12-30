@@ -31,7 +31,8 @@ and `timezone` to suit you, or remove `schedule` to run it only with
 
 With a GitHub connection, the job can fix clear drift, such as a broken link or
 an old default, in a draft pull request. It edits documentation files only, and
-lists anything uncertain in the description. Add this to the job:
+lists anything uncertain in the description. A draft has about 10 edits at most,
+and later runs fix the rest. Add this to the job:
 
 ```yaml
     open_pull_request: true
