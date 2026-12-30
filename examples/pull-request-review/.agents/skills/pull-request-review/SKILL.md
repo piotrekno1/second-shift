@@ -3,7 +3,7 @@ name: pull-request-review
 description: Reviews a pull request for bugs and broken project rules.
 ---
 
-Find problems the author should fix before merging.
+Find problems the author should act on, and say which must be fixed before merging.
 
 1. Read the description, the diff, the changed files and what people already said.
 2. Read the project's rules for contributors, such as `AGENTS.md`, `CLAUDE.md`
@@ -17,14 +17,26 @@ Find problems the author should fix before merging.
      secrets
    - project rules that the change breaks
    - docs, examples or changelog notes that the change makes wrong or leaves out
+   - code that is clearly more complicated than the problem needs, when you can
+     name a simpler version that does the same
 5. Check each one against the code again. Drop it if you cannot say what goes
-   wrong and when.
+   wrong and when, or for complicated code, what the simpler version is.
 6. Weigh how likely it is against what it costs. Drop a problem that needs a
    rare coincidence, such as two events in the same moment, when the worst
    result is one failed run or a repeated message. Keep a rare one that loses
    data, exposes a secret, widens access or spends money.
+7. Judge it by how this repository is set up. If it only matters under a setting
+   you have not seen in use, such as a required check, say so and rank it lower.
+8. If you reviewed an earlier commit, report only problems in what changed since
+   then, and serious ones you missed. Don't look for smaller ones in code you
+   already reviewed.
+
+Begin with a verdict in one sentence: fix something before merging, or fine to
+merge, with or without small notes. Ask for a fix before merging only when a
+problem is likely, or is one of the rare ones step 6 keeps.
 
 For each problem, give the file and line, what has to happen for it to go
-wrong, what goes wrong then, and how to fix it.
+wrong, what goes wrong then, and the simplest fix. For complicated code, describe
+the simpler version instead.
 Put the worst first, at most five. Leave out style, praise, and anything lint,
 types or tests already catch. If nothing is left, say so in one sentence.

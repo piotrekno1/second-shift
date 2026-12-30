@@ -15,6 +15,11 @@ also hold the notes for alphas, betas and release candidates.
 - The pull request review example says what has to happen for each problem to occur,
   and leaves out rare ones that do little harm. Copy the new version to use it.
   ([#769](https://github.com/piotrekno1/second-shift/pull/769))
+- The pull request review example begins with whether something needs fixing before
+  the merge. After the first review it keeps to the new changes and serious problems,
+  and it points out code that is more complicated than it needs to be. Copy the new
+  version to use it.
+  ([#776](https://github.com/piotrekno1/second-shift/pull/776))
 - The CI failure, production error, ticket follow-up and Django performance examples
   read their previous report, so they lead with what changed.
   ([#769](https://github.com/piotrekno1/second-shift/pull/769))

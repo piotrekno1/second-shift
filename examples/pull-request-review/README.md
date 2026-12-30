@@ -1,13 +1,18 @@
 # Pull request review
 
 Review each pull request for bugs and broken project rules. The review is one
-comment on the pull request, and it is updated after each push. It lists at most
-five problems, worst first, each with the file and line, what goes wrong and how
-to fix it. When it finds nothing, it says so in one sentence.
+comment on the pull request, and it is updated after each push. It begins by saying
+whether something needs fixing before the merge. Then it lists at most five problems,
+worst first, each with the file and line, what goes wrong and how to fix it. When it
+finds nothing, it says so in one sentence.
+
+After the first review, it reports only problems in the new changes, and serious
+ones it missed.
 
 The skill reads the changes, the code around them, and your rules for
-contributors, such as `AGENTS.md`. It leaves out style and anything your linter
-or tests already catch.
+contributors, such as `AGENTS.md`. It also points out code that is clearly more
+complicated than it needs to be. It leaves out style and anything your linter or
+tests already catch.
 
 It also reads the comments on the pull request, so it doesn't repeat what others
 said. If a finding is wrong or intended, say so in a comment, and the next
