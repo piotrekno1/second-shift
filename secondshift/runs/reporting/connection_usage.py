@@ -10,21 +10,16 @@ from secondshift.gateway.dao import usage_by_connection
 from secondshift.jobs.dao import approved_jobs_per_connection
 from secondshift.runs.dao import workspace_connection_calls
 from secondshift.runs.models import ConnectionCall
+from secondshift.runs.reporting.tool_calls import (
+    RunCall,
+    ToolCalls,
+    connection_tool_calls,
+)
 from secondshift.workspaces.models import Workspace
 
 WINDOW = timedelta(days=7)
+TOOL_CALLS_WINDOW = timedelta(days=30)
 # The window an agent login's run cap counts over.
-
-
-@dataclass(frozen=True)
-class RunCall:
-    """A run's call through a connection."""
-
-    at: datetime
-    message: str
-    # Empty once the run is deleted.
-    run_id: int | None
-    run_name: str
 
 
 @dataclass(frozen=True)
@@ -40,6 +35,8 @@ class ConnectionUsage:
     # Services: the latest run call that worked, and the latest that failed.
     last_success: RunCall | None = None
     last_failure: RunCall | None = None
+    # Services: what runs called over the last 30 days. Empty when nothing.
+    tool_calls_30d: ToolCalls | None = None
 
 
 def run_call(call: ConnectionCall) -> RunCall:
@@ -54,15 +51,17 @@ def run_call(call: ConnectionCall) -> RunCall:
 def connection_usage(
     workspace: Workspace, now: datetime | None = None
 ) -> dict[int, ConnectionUsage]:
-    start = (now or timezone.now()) - WINDOW
+    now = now or timezone.now()
     jobs = approved_jobs_per_connection(workspace.pk)
-    models = usage_by_connection(workspace.pk, start)
+    models = usage_by_connection(workspace.pk, now - WINDOW)
+    tool_calls = connection_tool_calls(workspace.pk, now - TOOL_CALLS_WINDOW)
     calls = {
         (call.connection_id, call.ok): run_call(call)
         for call in workspace_connection_calls(workspace.pk)
     }
     usage: dict[int, ConnectionUsage] = {}
-    for connection_id in jobs.keys() | models.keys() | {key[0] for key in calls}:
+    called = tool_calls.keys() | {key[0] for key in calls}
+    for connection_id in jobs.keys() | models.keys() | called:
         row = models.get(connection_id, {})
         usage[connection_id] = ConnectionUsage(
             jobs=jobs.get(connection_id, 0),
@@ -72,5 +71,6 @@ def connection_usage(
             last_used_at=row.get("last"),
             last_success=calls.get((connection_id, True)),
             last_failure=calls.get((connection_id, False)),
+            tool_calls_30d=tool_calls.get(connection_id),
         )
     return usage

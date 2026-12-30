@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   connectionHealth,
   connectionJobs,
+  failingToolLine,
   fixLabel,
   jobLabel,
   isFailing,
@@ -13,6 +14,7 @@ import {
   sourceDisconnectLine,
   sourceImpact,
   testLabel,
+  toolCallsLine,
   writingTools,
 } from '../src/utils/connectionRow'
 import {
@@ -201,4 +203,25 @@ test('marks the asked tools that may change data', () => {
   assert.deepEqual(writingTools(customServer, ['list_issues']), [])
   // A built-in provider keeps no list of its own. All its tools only read.
   assert.deepEqual(writingTools(connected, ['search_issues']), [])
+})
+
+test('the calls of the last 30 days are counted, with failures only when there are some', () => {
+  const calls = customServer.usage!.tool_calls_30d!
+  assert.equal(toolCallsLine(calls), '1,369 tool calls in 30 days, 33 failed')
+  assert.equal(toolCallsLine({ ...calls, calls: 1, failed: 0 }), '1 tool call in 30 days')
+  assert.equal(toolCallsLine({ ...calls, calls: 0, failed: 0 }), '')
+  assert.equal(toolCallsLine(null), '')
+  assert.deepEqual(calls.failing_tools.map(failingToolLine), [
+    '32 of 1,184 failed, 2 not sent',
+    '1 of 185 failed',
+    '1 not sent',
+  ])
+})
+
+test('failed tool calls alone do not make a connection look broken', () => {
+  const usage = {
+    ...connected.usage!,
+    tool_calls_30d: customServer.usage!.tool_calls_30d,
+  }
+  assert.equal(connectionHealth({ ...connected, usage }), 'working')
 })

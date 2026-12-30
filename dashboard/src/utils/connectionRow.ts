@@ -1,4 +1,10 @@
-import type { CapabilityNeed, CapabilityNeedJob, Connection, ConnectionCheck } from '../types'
+import type {
+  CapabilityNeed,
+  CapabilityNeedJob,
+  Connection,
+  ConnectionCheck,
+  ConnectionUsage,
+} from '../types'
 import { countLabel, expiresSoon, needsReconnect } from './format'
 
 // What a connection's row says and offers. ConnectionRow draws it.
@@ -52,6 +58,25 @@ export function appUnavailable(
     connection.status === 'connected' &&
     !access.githubApp
   )
+}
+
+type ToolCalls = NonNullable<ConnectionUsage['tool_calls_30d']>
+
+/** Such as "1,369 tool calls in 30 days, 36 failed". Empty when runs sent none. */
+export function toolCallsLine(calls: ToolCalls | null | undefined): string {
+  if (!calls?.calls) return ''
+  const total = `${calls.calls.toLocaleString('en')} tool ${calls.calls === 1 ? 'call' : 'calls'}`
+  return `${total} in 30 days${calls.failed ? `, ${calls.failed.toLocaleString('en')} failed` : ''}`
+}
+
+/** Such as "26 of 480 failed, 2 not sent". */
+export function failingToolLine(tool: ToolCalls['failing_tools'][number]): string {
+  const failed = tool.failed
+    ? `${tool.failed.toLocaleString('en')} of ${tool.calls.toLocaleString('en')} failed`
+    : ''
+  return [failed, tool.not_sent ? `${tool.not_sent.toLocaleString('en')} not sent` : '']
+    .filter(Boolean)
+    .join(', ')
 }
 
 /** What the newest evidence says: the last check, or the last run that used it. */

@@ -22,8 +22,10 @@ from secondshift.jobs.tool_policy import AuthorizedTool, resolve_tool
 from secondshift.outbound.failures import FailureKind, status_kind
 from secondshift.repositories.github.scope import repository_ref
 from secondshift.runs.constants import (
+    EVENT_CONNECTION,
     EVENT_DURATION,
     EVENT_FAILURE_KIND,
+    EVENT_NOT_SENT,
     EVENT_REASON,
     EVENT_REMOTE_REASON,
     EVENT_RESULT_BYTES,
@@ -97,6 +99,12 @@ def call_external_tool_step(
         authorization,
         sessions=RunMCPSessions(run.pk, authorization.connection.pk, str(tool.binding)),
     )
+    refused = {
+        EVENT_TOOL: name,
+        EVENT_CONNECTION: authorization.connection.pk,
+        EVENT_NOT_SENT: True,
+        "ok": False,
+    }
     # Owner rules first. The provider's own scope rules run last, inside call,
     # so a restriction can never loosen them.
     try:
@@ -107,7 +115,7 @@ def call_external_tool_step(
             run.pk,
             f"Tool blocked by a restriction: {name}",
             level="warning",
-            metadata={EVENT_TOOL: name, "ok": False, EVENT_REASON: str(error)},
+            metadata={**refused, EVENT_REASON: str(error)},
         )
         raise
     try:
@@ -117,16 +125,12 @@ def call_external_tool_step(
             run.pk,
             f"Tool arguments refused: {name}",
             level="warning",
-            metadata={
-                EVENT_TOOL: name,
-                "ok": False,
-                EVENT_REASON: schema_problem(error),
-            },
+            metadata={**refused, EVENT_REASON: schema_problem(error)},
         )
         raise ToolArgumentError(schema_problem(error)) from None
     evidence = {
         EVENT_TOOL: name,
-        "connection_id": authorization.connection.pk,
+        EVENT_CONNECTION: authorization.connection.pk,
         "call_id": hashlib.sha256(call_id.encode()).hexdigest(),
     }
     started = time.monotonic()

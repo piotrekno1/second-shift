@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { workspacePath } from '../services/workspace'
 import type { Connection } from '../types'
 import SourceAccess from './SourceAccess.vue'
-import { hasGaps, isWebhook } from '../utils/connectionRow'
+import { failingToolLine, hasGaps, isWebhook } from '../utils/connectionRow'
 import {
   formatDate,
   formatRelative,
@@ -34,6 +34,8 @@ const calls = computed(() =>
     { label: 'Last failed', call: props.connection.usage?.last_failure },
   ].flatMap(({ label, call }) => (call ? [{ label, call }] : [])),
 )
+
+const failingTools = computed(() => props.connection.usage?.tool_calls_30d?.failing_tools ?? [])
 
 function when(at: string): string {
   return `${formatDate(at)} · ${utcTitle(at)}`
@@ -91,6 +93,31 @@ function when(at: string): string {
         >
       </dd>
     </div>
+    <div v-if="failingTools.length">
+      <dt>Failed in 30 days</dt>
+      <dd>
+        <ul>
+          <li v-for="tool in failingTools" :key="tool.name" class="failing-tool">
+            <code>{{ tool.name }}</code>
+            <span>{{ failingToolLine(tool) }}</span>
+            <p>
+              {{ tool.last_failure.message }}
+              <span :title="when(tool.last_failure.at)"
+                >{{ formatRelative(tool.last_failure.at)
+                }}<template v-if="tool.last_failure.run_id">
+                  in
+                  <RouterLink
+                    :to="workspacePath(`/runs/${tool.last_failure.run_id}`)"
+                    class="need-job"
+                    >{{ tool.last_failure.run_name }}</RouterLink
+                  ></template
+                ></span
+              >
+            </p>
+          </li>
+        </ul>
+      </dd>
+    </div>
   </dl>
 </template>
 
@@ -129,6 +156,12 @@ li code {
   margin-right: 8px;
   color: var(--ink);
   font-size: var(--text-xs);
+}
+.failing-tool + .failing-tool {
+  margin-top: 6px;
+}
+.failing-tool p {
+  margin: 0;
 }
 @container (max-width: 640px) {
   .connection-details {

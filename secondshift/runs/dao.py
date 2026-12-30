@@ -11,6 +11,7 @@ from django.db.models import (
     Exists,
     F,
     IntegerField,
+    Max,
     OuterRef,
     Q,
     QuerySet,
@@ -30,7 +31,10 @@ from secondshift.runner_protocol.agents import AgentBackend
 from secondshift.runs.constants import (
     AGENT_PROGRESS,
     COMMAND_CALL,
+    EVENT_CONNECTION,
+    EVENT_NOT_SENT,
     EVENT_OUTPUT_TAIL,
+    EVENT_TOOL,
     RunStart,
 )
 from secondshift.runs.inputs import PULL_REQUEST_SUBJECT
@@ -696,6 +700,40 @@ def workspace_connection_calls(workspace_id: int) -> list[ConnectionCall]:
 
 def forget_connection_calls(connection_id: int) -> None:
     ConnectionCall.objects.filter(connection_id=connection_id).delete()
+
+
+def tool_call_counts(workspace_id: int, since: datetime) -> list[dict[str, Any]]:
+    """Calls of each connection's tools by the workspace's runs since then: how many
+    were sent, failed and were not sent, and the event of the last failure."""
+    not_sent = Q(metadata__has_key=EVENT_NOT_SENT)
+    failed = Q(metadata__ok=False)
+    return list(
+        RunEvent.objects.filter(
+            run__task__repository__workspace_id=workspace_id,
+            created_at__gte=since,
+            metadata__has_keys=[EVENT_TOOL, EVENT_CONNECTION],
+        )
+        .order_by()
+        .values(
+            connection=Cast(KT(f"metadata__{EVENT_CONNECTION}"), IntegerField()),
+            tool=KT(f"metadata__{EVENT_TOOL}"),
+        )
+        .annotate(
+            calls=Count("pk", filter=~not_sent),
+            failed=Count("pk", filter=failed & ~not_sent),
+            not_sent=Count("pk", filter=not_sent),
+            last_failure=Max("pk", filter=failed),
+        )
+    )
+
+
+def events_by_id(event_ids: Iterable[int]) -> dict[int, RunEvent]:
+    """These events, with what a run's name needs."""
+    return (
+        RunEvent.objects.select_related("run__job")
+        .defer("run__execution_plan", "run__outputs", "run__output_excerpt")
+        .in_bulk(list(event_ids))
+    )
 
 
 # MCP sessions

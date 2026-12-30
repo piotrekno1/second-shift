@@ -22,6 +22,7 @@ const unused: ConnectionUsage = {
   last_used_at: null,
   last_success: null,
   last_failure: null,
+  tool_calls_30d: null,
 }
 
 function call(ago: number, message = ''): NonNullable<ConnectionUsage['last_success']> {
@@ -186,6 +187,42 @@ export const customServer = connection({
     jobs: 1,
     last_success: call(2 * hour),
     last_failure: call(3 * day, 'The service took too long to answer. Try again, or ask for less.'),
+    tool_calls_30d: {
+      calls: 1369,
+      failed: 33,
+      failing_tools: [
+        {
+          name: 'list_issues',
+          calls: 1184,
+          failed: 32,
+          not_sent: 2,
+          last_failure: call(
+            2 * hour,
+            'invalid cursor: the page it points to has expired, start again without a cursor',
+          ),
+        },
+        {
+          name: 'get_issue',
+          calls: 185,
+          failed: 1,
+          not_sent: 0,
+          last_failure: call(
+            3 * day,
+            'The service took too long to answer. Try again, or ask for less.',
+          ),
+        },
+        {
+          name: 'create_issue',
+          calls: 0,
+          failed: 0,
+          not_sent: 1,
+          last_failure: call(
+            9 * day,
+            "The tool arguments do not match its schema: 'team' is a required property.",
+          ),
+        },
+      ],
+    },
   },
 })
 export const apiOperations = [

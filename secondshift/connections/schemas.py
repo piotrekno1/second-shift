@@ -40,6 +40,22 @@ class RunCallSchema(Schema):
     run_name: str
 
 
+class FailingToolSchema(Schema):
+    name: str
+    calls: int
+    failed: int
+    # Stopped by an owner's rule or the tool's schema, so never sent.
+    not_sent: int
+    last_failure: RunCallSchema
+
+
+class ToolCallsSchema(Schema):
+    calls: int
+    failed: int
+    # The tools that failed most, first. Not every tool.
+    failing_tools: list[FailingToolSchema]
+
+
 class ConnectionUsageSchema(Schema):
     jobs: int
     runs_7d: int
@@ -49,6 +65,7 @@ class ConnectionUsageSchema(Schema):
     # Services: the latest run call that worked, and the latest that failed.
     last_success: RunCallSchema | None
     last_failure: RunCallSchema | None
+    tool_calls_30d: ToolCallsSchema | None
 
 
 class OfferedToolSchema(Schema):

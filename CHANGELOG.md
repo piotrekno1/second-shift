@@ -48,6 +48,10 @@ also hold the notes for alphas, betas and release candidates.
   subscriptions, and override it on a job's page. The run's page shows it. Update
   your runners before you set it.
   ([#774](https://github.com/piotrekno1/second-shift/pull/774))
+- **Connections** shows how many tool calls runs made through each connection in the
+  last 30 days, and how many failed. Open one for the tools that failed most, with
+  the latest reason and a link to its run.
+  ([#NEXT](https://github.com/piotrekno1/second-shift/pull/NEXT))
 
 ### Fixed
 

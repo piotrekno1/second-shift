@@ -43,6 +43,13 @@ webhook delivery, or a run's call.
 - **Not tried yet**: nothing has used the credential. Checking an HTTP API
   only loads its spec again, so its first call from a job settles this.
 
+The row also counts the tool calls runs made in the last 30 days and how many
+failed. Some failures are normal, because an agent may try a query that turns out
+to be wrong, so they don't change the status. Open the connection's name for the
+tools that failed most, with the latest reason and its run. **Not sent** calls were
+stopped by a tool restriction or had arguments the tool doesn't take. The numbers
+come from the runs' logs, so a deleted run no longer counts.
+
 Whether a job then needs an owner's approval is set on each connection. See
 [require approval for each job](services.md#require-approval-for-each-job).
 

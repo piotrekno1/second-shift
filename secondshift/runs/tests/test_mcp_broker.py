@@ -530,6 +530,10 @@ def test_a_call_that_breaks_an_owner_rule_never_reaches_mcp(
     event = planned_run.events.get()
     assert event.message == f"Tool blocked by a restriction: {NAME}"
     assert "someone" not in json.dumps(event.metadata)
+    # Connections counts it apart from the calls the service failed.
+    connection = planned_run.plan.capability("mcp", "github").connection_id
+    assert event.metadata["connection_id"] == connection
+    assert event.metadata["not_sent"] is True
 
 
 @pytest.mark.django_db

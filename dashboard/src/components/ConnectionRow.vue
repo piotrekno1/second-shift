@@ -35,6 +35,7 @@ import {
   sourceDisconnectLine,
   sourceImpact,
   testLabel,
+  toolCallsLine,
   unmetNeed,
   writingTools,
   type ConnectionAccess,
@@ -146,6 +147,8 @@ const expires = computed(() => {
   const { kind, status, expires_at: at } = props.connection
   return kind === 'source' && (status === 'expired' || expiresSoon(at)) ? at : null
 })
+
+const toolCalls = computed(() => toolCallsLine(props.connection.usage?.tool_calls_30d))
 
 const failedCall = computed(() =>
   props.connection.status === 'connected' && connectionHealth(props.connection) === 'call_failed'
@@ -318,6 +321,7 @@ const menu = computed<{ items: MenuItem[]; danger: MenuItem[] }>(() => {
             }}<code>{{ askedWrites.join(', ') }}</code></small
           >
           <span v-if="!jobLines.length">No job uses it yet</span>
+          <small v-if="toolCalls" class="job-line">{{ toolCalls }}</small>
         </template>
       </div>
       <template #status>

@@ -1874,6 +1874,7 @@ export interface components {
       last_used_at: string | null
       last_success: components['schemas']['RunCallSchema'] | null
       last_failure: components['schemas']['RunCallSchema'] | null
+      tool_calls_30d: components['schemas']['ToolCallsSchema'] | null
     }
     /**
      * Effort
@@ -1882,6 +1883,18 @@ export interface components {
      * @enum {string}
      */
     Effort: '' | 'low' | 'medium' | 'high' | 'xhigh'
+    /** FailingToolSchema */
+    FailingToolSchema: {
+      /** Name */
+      name: string
+      /** Calls */
+      calls: number
+      /** Failed */
+      failed: number
+      /** Not Sent */
+      not_sent: number
+      last_failure: components['schemas']['RunCallSchema']
+    }
     /** FeatureCheckSchema */
     FeatureCheckSchema: {
       /** Feature */
@@ -1974,6 +1987,15 @@ export interface components {
       enforced: boolean
       /** Login */
       login: string
+    }
+    /** ToolCallsSchema */
+    ToolCallsSchema: {
+      /** Calls */
+      calls: number
+      /** Failed */
+      failed: number
+      /** Failing Tools */
+      failing_tools: components['schemas']['FailingToolSchema'][]
     }
     /** AllowedRuleSchema */
     AllowedRuleSchema: {
