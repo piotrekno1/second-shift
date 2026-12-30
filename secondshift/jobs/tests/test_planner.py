@@ -83,6 +83,7 @@ def test_plan_contains_only_effective_approved_tools(db) -> None:
             "timeout_seconds": 900,
             "max_spend_cents": 200,
         },
+        "effort": "",
         "subagents": 0,
         "tools": [
             "mcp.observability.query_metrics",

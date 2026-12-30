@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 from secondshift.runner_protocol.environments import DEFAULT_ENVIRONMENT
 from secondshift.runner_protocol.sandbox import SANDBOX_SKILL_DIR
 from secondshift.workspaces.limits import RunLimit
@@ -84,6 +84,7 @@ class AgentPlan(Frozen):
     # The only tool names the agent may call.
     tools: tuple[str, ...]
     subagents: int = 0
+    effort: Effort = Effort.DEFAULT
 
 
 class SkillSourcePlan(Frozen):

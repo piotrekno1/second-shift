@@ -119,6 +119,9 @@ on it, such as a local model, has no price, so only the token limit applies to
 it. Runs on a subscription login spend the login's allowance, not dollars, so
 the spend limit doesn't apply to them.
 
+Higher [effort](models.md#effort) uses more tokens, so a job can reach these
+limits sooner.
+
 A run's limits are frozen when it is created. Changing one affects the next
 run, not one that is queued or running. Each run's prompt states its limits, so
 the agent can size its work.

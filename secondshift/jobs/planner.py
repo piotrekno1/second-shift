@@ -41,6 +41,7 @@ from secondshift.jobs.models import CapabilityRequest, Job, JobGrant
 from secondshift.jobs.tool_policy import plan_tools
 from secondshift.repositories.github.scope import repository_ref
 from secondshift.repositories.models import Repository
+from secondshift.runner_protocol.agents import Effort
 from secondshift.runner_protocol.environments import DEFAULT_ENVIRONMENT
 from secondshift.runner_protocol.sandbox import COMMIT_SHA_PATTERN
 from secondshift.workspaces.limits import RunLimit, workspace_limits
@@ -251,6 +252,7 @@ def compile_execution_plan(
     approved_issues: ApprovedIssuesPlan | None = None,
     comment_on_pull_request: bool = False,
     comments_on_lines: bool = False,
+    effort: Effort = Effort.DEFAULT,
     shared: WorkspacePlanning | None = None,
 ) -> ExecutionPlan:
     """Compile server-resolved policy into the plan a run keeps.
@@ -290,6 +292,7 @@ def compile_execution_plan(
             if selection.backend.starts_subagents
             else 0
         ),
+        effort=effort or selection.effort,
     )
     return ExecutionPlan(
         execution=ExecutionChoice(
@@ -411,6 +414,7 @@ def build_execution_plan(
         ),
         comment_on_pull_request=job.comment_on_pull_request,
         comments_on_lines=job.comments_on_lines,
+        effort=Effort(job.effort),
         shared=shared,
     )
 

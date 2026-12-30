@@ -327,6 +327,7 @@ def execute_cli_step(run_id: int, session_id: str, prompt: str) -> dict[str, Any
                     token_budget=limits.token_budget,
                     timeout_seconds=remaining,
                     subagents=run.plan.agent.subagents,
+                    effort=run.plan.agent.effort,
                     **access.sealed(client),
                 )
             except ValidationError:

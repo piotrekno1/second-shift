@@ -2,7 +2,7 @@ import { defineQueryOptions, useMutation, useQueryCache } from '@pinia/colada'
 
 import { api, data } from '../services/api'
 import type { components } from '../generated/api'
-import type { RunLimitUpdate } from '../types'
+import type { Effort, RunLimitUpdate } from '../types'
 import { jobsChanged, Root } from './changes'
 
 export const jobsQuery = defineQueryOptions({
@@ -39,6 +39,21 @@ export function useSaveJobLimits() {
         api.POST('/api/jobs/{job_id}/limits', {
           params: { path: { job_id: jobId } },
           body: values,
+        }),
+      ),
+    onSuccess: (job) => cache.setQueryData(jobQuery(job.id).key, job),
+  })
+}
+
+/** Change how hard the model works on a job. The answer is the job page itself. */
+export function useSaveJobEffort() {
+  const cache = useQueryCache()
+  return useMutation({
+    mutation: ({ jobId, effort }: { jobId: number; effort: Effort }) =>
+      data(
+        api.POST('/api/jobs/{job_id}/effort', {
+          params: { path: { job_id: jobId } },
+          body: { effort },
         }),
       ),
     onSuccess: (job) => cache.setQueryData(jobQuery(job.id).key, job),

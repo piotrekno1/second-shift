@@ -32,6 +32,10 @@ also hold the notes for alphas, betas and release candidates.
   merge. For an existing GitHub App, change **Commit statuses** to **Read and write**
   and accept it on each installation. Reviews work without it.
   ([#775](https://github.com/piotrekno1/second-shift/pull/775))
+- Choose how hard the model works with **Effort** on **Models**, for API keys and
+  subscriptions, and override it on a job's page. The run's page shows it. Update
+  your runners before you set it.
+  ([#774](https://github.com/piotrekno1/second-shift/pull/774))
 
 ### Fixed
 

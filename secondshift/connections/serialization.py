@@ -16,6 +16,7 @@ from secondshift.connections.services import (
 from secondshift.gateway.pricing import spend_ceiling
 from secondshift.gateway.schemas import SpendCeilingSchema
 from secondshift.gateway.serialization import serialize_ceiling
+from secondshift.runner_protocol.agents import Effort
 from secondshift.runs.reporting.connection_usage import ConnectionUsage
 from secondshift.workspaces.limits import RunLimit, workspace_value
 
@@ -80,6 +81,7 @@ def serialize_connection(
         target=connection_target(connection),
         allowed_models=connection.allowed_models,
         default_model=connection.default_model,
+        effort=Effort(connection.effort),
         agent=connection.agent_backend,
         is_default=connection.kind == Connection.Kind.MODEL
         and connection.workspace.default_model_connection_id == connection.pk,

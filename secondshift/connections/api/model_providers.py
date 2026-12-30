@@ -88,6 +88,7 @@ def create_model_provider(
             endpoint_url=payload.base_url,
             allowed_models=payload.allowed_models,
             default_model=payload.default_model,
+            effort=payload.effort,
             agent=payload.agent,
         )
     except ModelProviderError as error:
@@ -113,6 +114,7 @@ def update_model_provider(
             endpoint_url=payload.base_url,
             allowed_models=payload.allowed_models,
             default_model=payload.default_model,
+            effort=payload.effort,
             agent=payload.agent,
         )
     except ModelProviderError as error:

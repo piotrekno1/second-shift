@@ -167,3 +167,30 @@ def test_a_new_model_drops_a_passed_check_but_not_a_refused_sign_in(
     choose_model(client, owner, login, "opus")
 
     assert (AgentConnection.objects.get(pk=login.pk).last_check is not None) is kept
+
+
+def test_a_check_tries_the_chosen_effort(
+    agent_login: tuple[Workspace, AgentConnection, User],
+    client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, login, owner = agent_login
+    runner, sent = agent_runner({"reason": "completed", "succeeded": True})
+    monkeypatch.setattr(agent_logins, "runner_client", lambda target: runner)
+    login.last_check = {"ok": True, "message": "Signed in.", "models": []}
+    login.save()
+    client.force_login(owner)
+    url = f"/api/agent-connections/{login.pk}"
+
+    def choose(**body: str) -> dict[str, Any]:
+        return client.post(f"{url}/model", body, content_type="application/json").json()
+
+    saved = choose(model="opus", effort="high")
+    assert saved["effort"] == "high"
+    # The passed check tried another effort.
+    assert saved["last_check"] is None
+    client.post(f"{url}/check")
+    assert sent[-1]["json"]["effort"] == "high"
+
+    # A client that doesn't know effort leaves it alone.
+    assert choose(model="sonnet")["effort"] == "high"
