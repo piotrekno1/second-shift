@@ -374,7 +374,7 @@ def execute_cli_step(run_id: int, session_id: str, prompt: str) -> dict[str, Any
     access.record_spend(run)
     details = {"backend": backend, "reason": reason, "usage": result.usage}
     if succeeded:
-        agent_result = AgentResult.success(run, report, details)
+        agent_result = AgentResult.finished(run, report, details)
     else:
         agent_result = AgentResult.stopped(
             run, outcome_failure(run, reason, paused), details=details

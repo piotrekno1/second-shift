@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 from django.contrib.auth.models import User
+from django.core.files.storage import storages
 
 from secondshift.connections.agents import (
     AgentConnectionError,
@@ -70,6 +71,25 @@ def test_cli_run_sends_sealed_login_and_stores_the_report(
     assert decrypt_agent_auth(request["json"]["auth"]) == TOKEN
     assert AgentLease.objects.get(run=run).active is False
     assert RunEvent.objects.filter(run=run, metadata__backend="claude_code").exists()
+
+
+def test_tool_calls_written_as_text_fail_the_run_and_stay_readable(
+    agent_run: tuple[Run, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run, _ = agent_run
+    written = "<tool_call>\n{}\n</tool_call>"
+    fake_runner(
+        monkeypatch,
+        {"report": written, "succeeded": True, "reason": "completed", "usage": {}},
+    )
+
+    result = execute_cli_step(run.pk, "run-1", "Read the skill")
+
+    assert result["succeeded"] is False
+    assert result["failure"] == RunFailure.SKILL
+    assert "wrote its tool calls as text" in result["reason"]
+    with storages["run_artifacts"].open(result["output"]["path"]) as stored:
+        assert stored.read().decode() == written
 
 
 def test_cli_run_explains_an_exhausted_subscription(

@@ -74,7 +74,7 @@ def test_the_submitted_review_is_the_runs_report(job: Job) -> None:  # noqa: F81
     submit_review(context(run), "First try")
     submit_review(context(run), "  - `a.py:3`: rename it.\n")
 
-    result = AgentResult.success(run, "Wait, let me re-read that.")
+    result = AgentResult.finished(run, "Wait, let me re-read that.")
 
     assert submitted_report(run) == "- `a.py:3`: rename it."
     assert result.summary == "- `a.py:3`: rename it."

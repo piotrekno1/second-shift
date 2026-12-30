@@ -304,7 +304,7 @@ def test_a_finished_run_keeps_its_report_when_the_runner_stop_fails(
     monkeypatch.setattr(
         workflows,
         "execute_agent_run",
-        lambda run, session_id: AgentResult.success(run, "All checks passed."),
+        lambda run, session_id: AgentResult.finished(run, "All checks passed."),
     )
     monkeypatch.setattr(workflows, "stop_runner_session_step", broken_stop)
     monkeypatch.setattr(
