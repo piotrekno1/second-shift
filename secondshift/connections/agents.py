@@ -315,8 +315,19 @@ def check_agent_connection(
     never the CLI's text, so nothing from the provider is stored.
     """
     connection.last_check = login_check(connection, runner_for_login)
-    connection.save(update_fields=["last_check", "updated_at"])
+    keep_login_check(connection, connection.last_check)
     return connection
+
+
+def keep_login_check(connection: AgentConnection, result: dict[str, object]) -> bool:
+    """Save the result, unless the login, model or effort it tried has changed."""
+    return finish_login_check(
+        connection.pk,
+        connection.credential_key,
+        connection.default_model,
+        connection.effort,
+        result,
+    )
 
 
 def login_check(
@@ -456,13 +467,7 @@ def run_login_check(connection_id: int, runner_for_login: RunnerForLogin) -> Non
     except BaseException:
         clear_login_check(connection_id)
         raise
-    if not finish_login_check(
-        connection_id,
-        connection.credential_key,
-        connection.default_model,
-        connection.effort,
-        result,
-    ):
+    if not keep_login_check(connection, result):
         clear_login_check(connection_id)
 
 

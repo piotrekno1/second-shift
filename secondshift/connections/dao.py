@@ -291,6 +291,20 @@ def find_login(connection_id: int) -> AgentConnection | None:
     return AgentConnection.objects.filter(pk=connection_id).first()
 
 
+def save_model_check(
+    connection_id: int, checked_version: datetime, metadata: dict[str, object]
+) -> bool:
+    """Keep a model key's check, unless its settings changed while it ran.
+
+    Saving settings moves updated_at. This doesn't, so checks don't drop each other.
+    """
+    return bool(
+        Connection.objects.filter(pk=connection_id, updated_at=checked_version).update(
+            metadata=metadata
+        )
+    )
+
+
 def finish_login_check(
     connection_id: int,
     credential_key: uuid.UUID,

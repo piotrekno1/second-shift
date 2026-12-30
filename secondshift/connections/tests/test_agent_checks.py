@@ -203,6 +203,22 @@ def test_a_check_of_another_model_or_effort_is_dropped(
     assert (stored.last_check, stored.check_started_at) == (None, None)
 
 
+def test_a_check_after_a_run_does_not_pass_a_newer_effort(
+    agent_login: tuple[Workspace, AgentConnection, User],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, login, _ = agent_login
+    during_run = AgentConnection.objects.get(pk=login.pk)
+    set_agent_model(login, "", Effort.HIGH)
+    fake_runner(monkeypatch, {"reason": "completed", "succeeded": True})
+
+    checked = agent_logins.check_agent_connection(during_run, runner_for_login)
+
+    # The run still learns the result. The login's new settings don't.
+    assert checked.last_check["ok"] is True
+    assert AgentConnection.objects.get(pk=login.pk).last_check is None
+
+
 def test_a_queue_outage_refuses_the_check(
     agent_login: tuple[Workspace, AgentConnection, User],
     client: Client,
