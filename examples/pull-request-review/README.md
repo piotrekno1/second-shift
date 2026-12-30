@@ -1,9 +1,10 @@
 # Pull request review
 
-Review each pull request for bugs and broken project rules. The review is one
-comment on the pull request, and it is updated after each push. It lists at most
-five problems, worst first, each with the file and line, what goes wrong and how
-to fix it. When it finds nothing, it says so in one sentence.
+Review each pull request for bugs and broken project rules. Each problem gets a
+comment on the line it is about, with when it goes wrong and how to fix it. A
+small fix can come as a suggested change to commit on GitHub. A summary stays in
+one comment, which is updated after each push. A review has at most five
+problems. When it finds nothing, it says so in one sentence.
 
 The skill reads the changes, the code around them, and your rules for
 contributors, such as `AGENTS.md`. It leaves out style and anything your linter
@@ -48,8 +49,8 @@ added a monthly spend limit:
    repository's settings, or you add `comment_on_pull_request` back. From then
    on, reviews are posted as comments.
 
-To put each finding on the line it is about, set `comment_on_pull_request` to
-`{inline: true}`. See
+To keep every finding in the one comment instead, set `comment_on_pull_request`
+to `true`. See
 [comment on the changed lines](../../docs/repository-configuration.md#comment-on-the-changed-lines).
 
 The job starts active. Once it is synced, new pull requests and pushes start a
