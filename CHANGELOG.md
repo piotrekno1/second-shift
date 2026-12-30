@@ -59,6 +59,9 @@ also hold the notes for alphas, betas and release candidates.
 
 ### Fixed
 
+- Changing a model or its effort while a check runs no longer lets the old check's
+  result count for the new settings.
+  ([#777](https://github.com/piotrekno1/second-shift/pull/777))
 - A pull request review that was canceled, or that failed before it started, said
   its comment was **Sending** for good. It now says why the comment was skipped,
   and so do older runs.

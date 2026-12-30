@@ -610,3 +610,30 @@ def test_an_unreachable_provider_does_not_make_the_key_rejected(
     monkeypatch.setattr(model_providers, "validate_outbound_url", lambda url, noun: url)
     fake_client(monkeypatch, handle)
     assert not model_providers.key_rejected(connect_model(owner[1], provider="openai"))
+
+
+@pytest.mark.django_db
+def test_a_slow_check_does_not_replace_the_result_for_newer_settings(
+    client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    owner: tuple[AbstractUser, Workspace],
+) -> None:
+    client.force_login(owner[0])
+    connection_id = compatible_provider(client, monkeypatch, effort="xhigh")
+    slow = Connection.objects.get(pk=connection_id)
+    client.post(
+        f"/api/connections/{connection_id}/model",
+        data=json.dumps({"effort": "high"}),
+        content_type="application/json",
+    )
+    fake_provider(monkeypatch, FakeResponse(200, {}))
+    client.post(f"/api/connections/{connection_id}/test")
+
+    fake_provider(monkeypatch, FakeResponse(400, {}))
+    assert model_providers.check_model_connection(slow).ok is False
+
+    stored = Connection.objects.get(pk=connection_id)
+    assert stored.last_check["ok"] is True
+    # A check moves no version, so the next one with these settings counts.
+    assert model_providers.check_model_connection(stored).ok is False
+    assert Connection.objects.get(pk=connection_id).failed_last_check

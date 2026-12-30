@@ -11,8 +11,9 @@ from django.conf import settings
 from django.db import transaction
 
 from secondshift.agent.image.outcomes import MODEL_NAME
-from secondshift.connections.checks import forget_check, record_check
+from secondshift.connections.checks import forget_check, note_check
 from secondshift.connections.credential_store import Secret, read_secret
+from secondshift.connections.dao import save_model_check
 from secondshift.connections.models import Connection
 from secondshift.fleet.registry import agents_offered
 from secondshift.outbound.client import (
@@ -408,7 +409,8 @@ def closest_model(model: str, models: list[str]) -> str | None:
 def check_model_connection(connection: Connection) -> ModelProviderCheck:
     """Check the key lists models and can run the default one. Never echoes the key."""
     check = run_model_check(connection)
-    record_check(connection, check.ok, check.message)
+    note_check(connection, check.ok, check.message)
+    save_model_check(connection.pk, connection.updated_at, connection.metadata)
     return check
 
 
@@ -473,7 +475,7 @@ def key_rejected(connection: Connection) -> bool:
 
 
 def fetch_models(connection: Connection) -> list[str]:
-    """The provider's models, saved on the connection."""
+    """The provider's models, also put on the connection. The caller saves it."""
     try:
         models = list_models(connection)
     except anthropic.AuthenticationError as error:
@@ -495,8 +497,6 @@ def fetch_models(connection: Connection) -> list[str]:
         raise CheckFailed("The provider could not be reached.") from error
     models = sorted(set(models))
     connection.metadata = {**connection.metadata, "available_models": models}
-    if connection.pk:
-        connection.save(update_fields=["metadata", "updated_at"])
     return models
 
 

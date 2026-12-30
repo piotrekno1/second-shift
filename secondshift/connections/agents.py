@@ -20,9 +20,9 @@ from secondshift.connections.dao import (
     clear_usage_pause,
     count_cleanup_attempt,
     find_login,
-    finish_login_check,
     pending_cleanups,
     queue_cleanup,
+    save_login_check,
 )
 from secondshift.connections.models import AgentConnection, AgentCredentialCleanup
 from secondshift.connections.usage_pauses import (
@@ -315,8 +315,19 @@ def check_agent_connection(
     never the CLI's text, so nothing from the provider is stored.
     """
     connection.last_check = login_check(connection, runner_for_login)
-    connection.save(update_fields=["last_check", "updated_at"])
+    keep_login_check(connection, connection.last_check)
     return connection
+
+
+def keep_login_check(connection: AgentConnection, result: dict[str, object]) -> None:
+    """Save the result, unless the login, model or effort it tried has changed."""
+    save_login_check(
+        connection.pk,
+        connection.credential_key,
+        connection.default_model,
+        connection.effort,
+        result,
+    )
 
 
 def login_check(
@@ -444,25 +455,19 @@ def run_login_check(connection_id: int, runner_for_login: RunnerForLogin) -> Non
     if connection is None:
         return
     try:
-        result = login_check(connection, runner_for_login)
-    except AgentConnectionError as error:
-        result = {
-            "ok": False,
-            "reason": AgentOutcome.AGENT_FAILED,
-            "message": str(error),
-            "models": [],
-            "checked_at": timezone.now().isoformat(),
-        }
-    except BaseException:
-        clear_login_check(connection_id)
-        raise
-    if not finish_login_check(
-        connection_id,
-        connection.credential_key,
-        connection.default_model,
-        connection.effort,
-        result,
-    ):
+        try:
+            result = login_check(connection, runner_for_login)
+        except AgentConnectionError as error:
+            result = {
+                "ok": False,
+                "reason": AgentOutcome.AGENT_FAILED,
+                "message": str(error),
+                "models": [],
+                "checked_at": timezone.now().isoformat(),
+            }
+        keep_login_check(connection, result)
+    finally:
+        # After the result, so a page that waits for the check finds it.
         clear_login_check(connection_id)
 
 
