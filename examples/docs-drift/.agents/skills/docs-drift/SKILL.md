@@ -116,8 +116,8 @@ Make at most 10 edits in one draft, so a person can check each of them. Each
 place you change counts as one edit. Choose from all confirmed findings, new and
 earlier. Start with those that would break a reader's setup or mislead them
 about security, then the ones that affect most readers. When the same wrong
-value appears in several places, fix all of them together or leave them all for
-a later draft. If that value alone needs more than 10 edits, fix only that one
+value appears in several places, fix every one you may edit together, or leave
+them all for a later draft. If that value alone needs more than 10 edits, fix only that one
 in this draft. The rest stay in `open` for later runs.
 
 - Edit documentation files only. Never change code, configuration or generated
