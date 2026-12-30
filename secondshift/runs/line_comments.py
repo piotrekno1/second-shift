@@ -234,6 +234,9 @@ def submitted_comments(delivery: RunDelivery) -> list[LineComment]:
 
 def submitted_report(run: Run) -> str:
     """Everything the agent submitted, or an empty string."""
+    if run.inputs.review_fix:
+        # For a fix, the comment delivery body stores the thread reply.
+        return ""
     delivery = run_delivery(run, RunDelivery.Kind.COMMENT)
     if delivery is None:
         return ""

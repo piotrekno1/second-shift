@@ -19,6 +19,7 @@ from secondshift.repositories.pull_requests import PublishedPullRequest
 from secondshift.runs import publishing, review_fix_delivery, review_fixes, submissions
 from secondshift.runs.artifacts import store_run_text
 from secondshift.runs.conversation import comment_marker, finding_marker, without_marker
+from secondshift.runs.execution.result import AgentResult
 from secondshift.runs.inputs import ReviewFix
 from secondshift.runs.models import Run, RunDelivery, Task
 from secondshift.runs.orchestration import dispatch, workflows
@@ -487,9 +488,12 @@ def test_progress_replies_update_each_thread_with_agent_reported_checks(
     review_fix_delivery.reply_to_finding(fix)
     assert [item.reply_to for item in replies] == [42, 44]
     assert all("Fix requested" in item.body for item in replies)
-    fix.status = Run.Status.SUCCEEDED
-    fix.output_excerpt = "Changes: Added locking.\nChecks: pytest passed (3 tests)."
-    fix.save(update_fields=["status", "output_excerpt"])
+    fix.status = Run.Status.RUNNING
+    fix.save(update_fields=["status"])
+    result = AgentResult.finished(
+        fix, "Changes: Added locking.\nChecks: pytest passed (3 tests)."
+    )
+    workflows.finish_run_step(fix.pk, result.model_dump())
     draft = fix.deliveries.get(kind="pull_request")
     draft.status = RunDelivery.Status.DELIVERED
     draft.external_url = "https://github.com/current/project/pull/8"
