@@ -37,8 +37,8 @@ notification policy. People still get the alert right away, and the triage
 report follows a few minutes later.
 
 The alert's labels and annotations are written by whoever edits alert rules.
-The skill treats them as data, and the run shows the exact alert it received on
-its **Input** tab.
+The skill treats them as data, and the run's **Agent input** shows the exact alert it
+received.
 
 ## Use in another project
 

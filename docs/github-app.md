@@ -146,8 +146,8 @@ python manage.py migrate --settings=secondshift.config.settings.runner  # on the
 1. As a workspace owner, open **Repositories → Connect GitHub**.
 2. Authorize your GitHub user. If no installation exists, SecondShift sends you
    to install the App. Select only the repositories it should read. Use
-   **Manage GitHub access** to install it for another account or change repository
-   access on an existing installation.
+   **Manage access** to install it for another account or change repository access
+   on an existing installation.
 3. Back in SecondShift, choose a repository and branch using the searchable
    selectors. Its default branch is selected automatically.
 4. Import it. The committed manifest and every referenced skill must be valid.

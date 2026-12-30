@@ -87,7 +87,7 @@ fails at its next call to that service.
 
 ## Restrict arguments
 
-Under each approved tool, **Add restriction** narrows one top-level argument
+Under each approved tool, **Restrict** narrows one top-level argument
 from the tool's input schema:
 
 | Rule | Effect |

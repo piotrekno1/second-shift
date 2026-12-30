@@ -23,7 +23,7 @@ The idea comes from Steve Ruiz, who suggested asking an agent to
 4. Open the job and choose **Run now**. The run page shows each step and the
    report when it finishes.
 
-The job runs on the first day of each month at 08:00 UTC once you enable it.
+The job starts active and runs on the first day of each month at 08:00 UTC.
 Change `schedule` and `timezone` to suit you, or remove `schedule` to run it
 only with **Run now**.
 

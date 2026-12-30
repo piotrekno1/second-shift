@@ -13,7 +13,7 @@ using live GitHub MCP data. Deliver the result through a webhook.
    not an independent Git repository.
 2. Connect a model provider and select its default model.
 3. In **Connections**, choose **Add connection**, then **MCP server** and
-   **GitHub**. Use capability name `github` and provide a fine-grained GitHub
+   **GitHub**. Use binding `github` and provide a fine-grained GitHub
    PAT that can read the repositories your jobs use. Classic tokens are refused.
    Under Repository permissions, grant read-only access to Pull requests,
    Commit statuses, and Contents. Check-run data may be unavailable with this

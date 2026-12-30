@@ -15,7 +15,7 @@ also declares this job in its own root manifest.
 The job needs an agent or model connection to run. It finds the last week's
 commits through the built-in GitHub connection, because a run's workspace holds
 one commit without history. In **Connections**, add the **GitHub** MCP server
-with capability name `github`, then approve the job's request for
+with binding `github`, then approve the job's request for
 `list_commits`, `get_commit` and `search_pull_requests`.
 
 ## Draft pull requests
