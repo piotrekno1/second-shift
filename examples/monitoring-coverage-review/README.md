@@ -14,7 +14,7 @@ Use monitoring configuration committed in the repository, or connect your monito
 Mondays at 09:00 UTC. Reviews the preceding seven days. Remove `schedule` for manual use only.
 
 **Begin with a manual run, check its findings and coverage, then add its
-schedule if useful.**
+schedule if useful.** The skill has not been trialed against a live monitoring service.
 
 ## Use in another project
 

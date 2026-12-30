@@ -7,7 +7,7 @@ and report actionable findings without changing files or service state.
 
 An explicit release target, baseline, rollout instructions, and the relevant repository changes.
 
-Provide a committed release plan identifying target and baseline, or supply them in the interactive request. External release plans need a separately declared, approved read connection. Without release scope, the skill reports the limitation and checks current documentation for concrete inconsistencies.
+Keep a changelog with an unreleased section, or commit a release plan that names the target and baseline. You can also start a task with this skill and name them in its input. External release plans need a separately declared, approved read connection. Without release scope, the skill reports the limitation and checks current documentation for concrete inconsistencies.
 
 ## When to run
 

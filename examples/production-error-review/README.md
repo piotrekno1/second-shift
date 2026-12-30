@@ -11,7 +11,7 @@ The sample requests the built-in Sentry read tools. Create a connection with bin
 
 ## Suggested schedule
 
-Daily at 08:00 UTC. Reviews the preceding 24 hours. Remove `schedule` for manual use only.
+Daily at 08:00 UTC. Reviews the preceding 24 hours, and reads the previous report to lead with new errors. Remove `schedule` for manual use only.
 
 **Begin with a manual run, check its findings and coverage, then add its
 schedule if useful.**

@@ -14,7 +14,7 @@ Commit incident records and acceptance criteria, or connect an approved incident
 Mondays at 10:00 UTC. Checks items completed in the preceding seven days. Remove `schedule` for manual use only.
 
 **Begin with a manual run, check its findings and coverage, then add its
-schedule if useful.**
+schedule if useful.** The skill has not been trialed against real incident records.
 
 ## Use in another project
 

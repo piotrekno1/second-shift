@@ -3,3 +3,5 @@ jobs:
   django-perf-review:
     name: Django performance review
     skill: .agents/skills/django-perf-review/SKILL.md
+    # Starts each run with the previous report, to mark findings new or still open.
+    history: 1

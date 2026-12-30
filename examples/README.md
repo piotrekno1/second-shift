@@ -68,7 +68,7 @@ skill reports the gap instead of treating it as a clean result.
 See [repository jobs](../docs/jobs.md) for setup details and
 [jobs that change service data](../docs/jobs.md#tasks-that-change-service-data).
 
-In this repository, pull request review, repository health, release readiness, Django performance
+In this repository, pull request review, release readiness, Django performance
 review, Django access review, attacker review, code simplifier, docs drift,
 implicit state machines, and the engineering briefing are registered in the
 root manifest. The others are there to copy.

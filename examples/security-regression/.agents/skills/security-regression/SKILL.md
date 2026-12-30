@@ -72,30 +72,20 @@ budget and disclose omitted areas.
 
 ## Optional observability context
 
-Discover the approved observability read tools available to this job. Choose
-tools by the evidence they expose, not the provider name. Sentry, Grafana,
-Datadog, Splunk, and other MCP or API connections may supply logs, traces,
-metrics, deployment markers, or security events. Do not assume a connection
-exists or request broader access just to complete the review.
+Use logs, traces, metrics, deployment markers or security events when this job
+has read tools for them. Do not require them, and do not ask for more access.
 
-Use targeted queries for candidate code paths within the reporting window and
-the approved project, service, and environment. For example, check relevant
-authorization failures, unexpected access patterns, or errors near a changed
-input handler when those signals are available. Do not scan unrelated logs or
-copy raw events containing sensitive data into the report. Query only tools
-approved for reading evidence, without changing dashboards, alerts, or services.
+Query only for the code paths you are checking, inside the reporting window and
+the approved project, service and environment. Look for authorization failures,
+unexpected access, or errors near a changed input handler. Never copy raw
+events with sensitive data into the report.
 
-Use returned resource IDs and links. Match release or commit metadata to the
-reviewed code before attributing runtime behavior to a change. Distinguish when
-an event happened from when it was ingested. State missing environment or release
-mapping, retention limits, sampling, and incomplete query results.
-
-Observability can establish observed failures and help prioritize an
-investigation. It does not prove exploitability or causation. Error volume is
-not an error rate without traffic data. An empty result, sampled data, or an
-absence of exceptions does not show that a vulnerability is absent. Do not
-require telemetry to report a defect supported by code. If unavailable, proceed
-with code evidence and state that runtime impact was not checked.
+Match a release or commit to the reviewed code before you link runtime behavior
+to a change. Say when that mapping is missing, or when sampling, retention or
+incomplete results limit the evidence. An error count is not a rate without
+traffic data, and an empty result does not show that a vulnerability is absent.
+Without these tools, report from the code and say that runtime impact was not
+checked.
 
 ## Report
 

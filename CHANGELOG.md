@@ -12,6 +12,12 @@ also hold the notes for alphas, betas and release candidates.
 - **Models** warns you before you save a Claude Code or Codex subscription that
   running a team's jobs on a personal plan can break the provider's terms.
   ([#760](https://github.com/piotrekno1/second-shift/pull/760))
+- The pull request review example says what has to happen for each problem to occur,
+  and leaves out rare ones that do little harm. Copy the new version to use it.
+  ([#769](https://github.com/piotrekno1/second-shift/pull/769))
+- The CI failure, production error, ticket follow-up and Django performance examples
+  read their previous report, so they lead with what changed.
+  ([#769](https://github.com/piotrekno1/second-shift/pull/769))
 
 ### Fixed
 
