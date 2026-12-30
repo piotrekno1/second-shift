@@ -18,7 +18,10 @@ with capability name `github`, then approve the job's request for `list_commits`
 and `get_commit`.
 
 **Run now** always reviews the last seven days. To review a different range,
-start a task with this skill and name the commits or files in its input.
+start a task with this skill and name the commits or files in its input. Do the
+same for another branch, because the job finds commits only on the default
+branch. In a busy week the job reads the largest changes and names the commits
+it skipped.
 
 The review method is by Sentry. This example includes an unmodified copy of
 [Sentry's code simplifier skill](https://github.com/getsentry/skills/blob/e94f22214528d69899d09c627b3315ddc3544816/skills/code-simplifier/SKILL.md)

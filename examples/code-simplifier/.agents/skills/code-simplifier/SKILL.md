@@ -21,11 +21,16 @@ documentation-only changes, generated files, and lockfiles. Review the
 repository without changing source files or service state.
 
 Find those commits with `list_commits`, using `since` and `until`, and read
-what each one changed with `get_commit`. In a checkout with full history, use
+every page. Pick the ones to read from their messages, largest code changes
+first, and fetch them with `get_commit`. Keep at least half of the run's tool
+calls for reading the workspace, and name the commits you skipped. In a checkout with full history, use
 `git log` and `git show` instead. A SecondShift workspace holds the files as
-one new commit, so `git log` there says nothing about recent work. The default
-branch can be ahead of the workspace. Suggest a change only for code you can
-read in the workspace.
+one new commit, so `git log` there says nothing about recent work.
+
+`list_commits` covers only the default branch, which can be ahead of the
+workspace. Suggest a change only for code you can read in the workspace. When
+the request is about another branch, use the commits or files it names. If it
+names none, ask for them in the report and stop.
 
 If you have neither, and the request names no files or commits, say that you
 could not find the recent changes and stop. Do not guess which code is new.
