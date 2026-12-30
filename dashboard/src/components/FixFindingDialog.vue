@@ -131,9 +131,14 @@ async function start(): Promise<void> {
       <details>
         <summary>Execution details</summary>
         <p>
-          <a :href="finding.skill_url" target="_blank" rel="noopener noreferrer">{{
-            finding.skill
-          }}</a>
+          <a
+            v-if="finding.skill"
+            :href="finding.skill_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ finding.skill }}</a
+          >
+          <template v-else>SecondShift's default instructions</template>
         </p>
         <p>{{ finding.model }} · {{ finding.token_budget.toLocaleString() }} token limit</p>
       </details>

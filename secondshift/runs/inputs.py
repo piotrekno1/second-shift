@@ -98,6 +98,9 @@ class ReviewFix(Record):
     comment_ids: tuple[int, ...]
     retry_run_id: int | None = None
     instructions: str = ""
+    # SecondShift's own fixing instructions, as this run got them. Empty when
+    # the repository names a fixing skill.
+    default_instructions: str = ""
 
 
 class RunInput(Record):

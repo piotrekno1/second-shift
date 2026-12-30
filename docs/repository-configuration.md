@@ -681,20 +681,31 @@ job's one comment.
 
 #### Request a fix from a finding
 
-An inline finding can link to **Fix with SecondShift**. Add a fixing skill to the
-branch SecondShift follows and name its path in the review job:
+An inline finding can link to **Fix with SecondShift**. Add one line to the
+review job:
 
 ```yaml
     comment_on_pull_request:
       inline: true
+      fix_with: default
+```
+
+Merge the setting and resync the repository. With `default`, the task follows
+SecondShift's own fixing instructions. It rechecks each finding, follows the
+repository's rules, makes the smallest change that works and runs the tests it
+can. New reviews keep this choice in their run plan. Remove the setting and
+resync to stop accepting new fix requests.
+
+To set your own rules for fixes, such as which tests must pass, name a fixing
+skill instead:
+
+```yaml
       fix_with: .agents/skills/fix-review-finding/SKILL.md
 ```
 
 The [pull request review example](../examples/pull-request-review/README.md#fix-a-finding)
-includes a fixing skill you can copy. The path is in the reviewed repository,
-even when the review skill comes from another repository. Merge the fixing skill
-and the setting, then resync the repository. New reviews keep this choice in their
-run plan. Remove the setting and resync to stop accepting new fix requests.
+has the default instructions as a skill you can copy and change. The path is in
+the reviewed repository, even when the review skill comes from another repository.
 
 Findings without a native suggested change offer **Fix with SecondShift**. When
 several findings qualify, the review summary also offers **Fix multiple findings**.
@@ -704,15 +715,16 @@ starts no work. The links need a dashboard address reachable from GitHub and a
 connection that shows SecondShift's attribution.
 
 A fix is a separate task, using the workspace's current model and limits. It checks
-out the reviewed pull request commit. Its fixing skill comes from the merged commit
-used by the reviewer, mounted read-only. It inherits the review's sandbox
-environment, but no setup commands or access to connected tools. Put the tests it
-needs in the configured environment. Repository code and the finding remain
-untrusted input.
+out the reviewed pull request commit. A fixing skill comes from the merged commit
+used by the reviewer, mounted read-only. The task inherits the review's sandbox
+environment, but not its `setup` commands or connected tools. If the project's
+tests need packages that `setup` installs, they can't run in a fix, and the draft
+says so. Put those packages in the configured environment. Repository code and the
+finding remain untrusted input.
 
 SecondShift acknowledges the request in each selected GitHub thread. The task
-rechecks the findings together, makes a focused change and runs the checks its
-skill requests. When it finishes, SecondShift updates the replies with the draft
+rechecks the findings together, makes a focused change and runs the checks it
+can. When it finishes, SecondShift updates the replies with the draft
 link, the agent's reported changes and checks when available, and a link to the
 run. Read the diff and test results before merging.
 

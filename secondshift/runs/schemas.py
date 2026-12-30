@@ -253,6 +253,7 @@ class FindingSchema(Schema):
     findings: list[FixOptionSchema]
     number: int
     head_sha: str
+    # Both empty when SecondShift's default instructions do the fixing.
     skill: str
     skill_url: str
     model: str

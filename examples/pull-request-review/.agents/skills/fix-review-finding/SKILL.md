@@ -38,5 +38,6 @@ confirmed problem, the fix and the regression test. List the commands you ran an
 their actual results. State any remaining limits or checks a person must run.
 End with two brief plain text lines starting with `Changes:` and `Checks:` so
 SecondShift can relay your summary and actual check results in the review threads.
+If no test ran, write `Checks: Tests not run` and the reason.
 SecondShift will publish the collected changes as a draft PR. Do not commit, push,
 merge or resolve the original review thread yourself.

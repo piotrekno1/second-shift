@@ -2,10 +2,12 @@
 
 # ruff: noqa: F811
 
+from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from django.conf import settings as django_settings
 from django.test import Client
 from django.utils import timezone
 from pydantic import ValidationError
@@ -13,18 +15,20 @@ from pydantic import ValidationError
 from secondshift.github.conversation import LineComment as GitHubComment
 from secondshift.github.errors import GitHubError
 from secondshift.jobs.execution_plan import SkillSourcePlan
-from secondshift.jobs.manifest import JobManifest
+from secondshift.jobs.manifest import DEFAULT_FIXER, JobManifest
 from secondshift.jobs.models import Job
 from secondshift.repositories.pull_requests import PublishedPullRequest
 from secondshift.runs import publishing, review_fix_delivery, review_fixes, submissions
 from secondshift.runs.artifacts import store_run_text
 from secondshift.runs.conversation import comment_marker, finding_marker, without_marker
 from secondshift.runs.execution.result import AgentResult
+from secondshift.runs.execution.run import run_prompt
 from secondshift.runs.inputs import ReviewFix
 from secondshift.runs.models import Run, RunDelivery, Task
 from secondshift.runs.orchestration import dispatch, workflows
+from secondshift.runs.review_fix_instructions import DEFAULT_FIX_INSTRUCTIONS
 from secondshift.runs.services import RunRefused
-from secondshift.runs.submissions import resubmission
+from secondshift.runs.submissions import external_source, resubmission
 from secondshift.runs.tests.test_collection import artifact_root  # noqa: F401
 from secondshift.runs.tests.test_comment_delivery import (
     FIRST_SHA,
@@ -157,6 +161,56 @@ def test_preview_spends_nothing_and_submission_pins_source_and_target(
     assert repeat.json()["run"]["id"] == fix.pk
     with pytest.raises(RunRefused, match="new review"):
         resubmission(fix, "again")
+
+
+def use_default_fixer(review: Run) -> Run:
+    """The review as a job with fix_with: default would have left it."""
+    Job.objects.filter(pk=review.job_id).update(fix_skill_path=DEFAULT_FIXER)
+    review.execution_plan = {**review.execution_plan, "fix_skill_path": DEFAULT_FIXER}
+    review.save(update_fields=["execution_plan"])
+    return Run.objects.get(pk=review.pk)
+
+
+def test_the_default_fixer_needs_no_skill(
+    review: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    review = use_default_fixer(review)
+    monkeypatch.setattr(submissions, "external_source", external_source)
+    preview = review_fixes.preview_finding(review, 2)
+    assert (preview.skill, preview.skill_url) == ("", "")
+    fix = Run.objects.get(pk=start(review, "Keep the API stable.").pk)
+    assert fix.plan.job.skill_path == ""
+    assert fix.plan.job.skill_source is None
+    assert fix.commit_sha == FIRST_SHA
+    assert fix.plan.capabilities == ()
+    assert fix.plan.pull_request.base == "fix"
+    # The run keeps the text it got, apart from the findings and their limit.
+    assert fix.inputs.review_fix.default_instructions == DEFAULT_FIX_INSTRUCTIONS
+    assert DEFAULT_FIX_INSTRUCTIONS not in fix.inputs.submission_input
+    prompt = run_prompt(fix)
+    assert prompt.index(DEFAULT_FIX_INSTRUCTIONS) < prompt.index("Needed.")
+    assert "Keep the API stable." in prompt
+
+
+def test_a_repository_fixer_replaces_the_default_instructions(review: Run) -> None:
+    fix = start(review)
+    assert DEFAULT_FIX_INSTRUCTIONS not in run_prompt(fix)
+    assert FIX_SKILL.rsplit("/", 1)[1] in run_prompt(fix)
+
+
+def test_changing_the_fixer_stops_older_reviews_from_starting_fixes(
+    review: Run,
+) -> None:
+    Job.objects.filter(pk=review.job_id).update(fix_skill_path=DEFAULT_FIXER)
+    with pytest.raises(RunRefused, match="does not offer fixes"):
+        start(Run.objects.get(pk=review.pk))
+
+
+def test_the_example_skill_starts_as_the_default_instructions() -> None:
+    example = Path(django_settings.BASE_DIR, "examples/pull-request-review", FIX_SKILL)
+    assert example.read_text().split("---\n", 2)[2].strip() == (
+        DEFAULT_FIX_INSTRUCTIONS.strip()
+    )
 
 
 @pytest.mark.parametrize("position", [0, -1, 3, 1])
@@ -347,7 +401,7 @@ def test_publish_targets_original_branch_and_replies_with_draft(
     assert fix.deliveries.get(kind="comment").status == "delivered"
 
 
-@pytest.mark.parametrize("fixer", ["../SKILL.md", "/tmp/SKILL.md", "fix.py"])
+@pytest.mark.parametrize("fixer", ["../SKILL.md", "/tmp/SKILL.md", "fix.py", "Default"])
 def test_fixer_must_be_a_repository_skill(fixer: str) -> None:
     with pytest.raises(ValidationError):
         JobManifest(
@@ -358,13 +412,14 @@ def test_fixer_must_be_a_repository_skill(fixer: str) -> None:
         )
 
 
-def test_fixer_needs_inline_comments() -> None:
+@pytest.mark.parametrize("fixer", [FIX_SKILL, DEFAULT_FIXER])
+def test_fixer_needs_inline_comments(fixer: str) -> None:
     with pytest.raises(ValidationError, match="inline"):
         JobManifest(
             name="Review",
             skill="review/SKILL.md",
             triggers=["github_pull_request"],
-            comment_on_pull_request={"fix_with": FIX_SKILL},
+            comment_on_pull_request={"fix_with": fixer},
         )
 
 

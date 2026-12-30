@@ -65,19 +65,26 @@ pull requests from forks are skipped.
 
 ## Fix a finding
 
-Copy this example's `.agents/skills/fix-review-finding` folder into your repository's
-`.agents/skills`, then uncomment `fix_with` in the sample manifest. Merge both and
-resync the repository. New inline findings without a suggested change offer
-**Fix with SecondShift**.
+Uncomment `fix_with: default` in the sample manifest, merge it and resync the
+repository. New inline findings without a suggested change offer
+**Fix with SecondShift**. You don't need a fixing skill.
 
 An owner or admin opens the link, selects findings and confirms one run.
-The fixing skill rechecks the selected problems, adds a regression test when possible and
+The task rechecks the selected problems, adds a regression test when possible and
 reports the checks it ran. Changes become a draft PR against the reviewed branch.
 The original threads show progress and link the draft and run. Review both before merging.
 
 The task uses the workspace's current model and limits. It has no connected tools
 or setup commands, so its environment must already provide the tools the tests
-need. New pushes prevent an old fix from being published. Failed or stopped attempts can be retried while the review is current. See [request a fix from a finding](../../docs/repository-configuration.md#request-a-fix-from-a-finding).
+need. If it doesn't, the draft says the tests did not run. New pushes prevent an old fix from being published. Failed or stopped attempts can be retried while the review is current. See [request a fix from a finding](../../docs/repository-configuration.md#request-a-fix-from-a-finding).
+
+To change how fixes are made, copy this example's
+`.agents/skills/fix-review-finding` folder into your repository's `.agents/skills`
+and edit it. It starts as the default instructions. Then name it in the manifest:
+
+```yaml
+      fix_with: .agents/skills/fix-review-finding/SKILL.md
+```
 
 ## What it costs
 

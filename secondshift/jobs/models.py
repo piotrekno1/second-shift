@@ -72,6 +72,8 @@ class Job(RunLimitOverrides):
     comment_on_pull_request = models.BooleanField(default=False)
     # Those reviews may also comment on the changed lines.
     comments_on_lines = models.BooleanField(default=False)
+    # The skill that fixes a finding, or "default" for SecondShift's own
+    # instructions. Empty when the job offers no fixes.
     fix_skill_path = models.CharField(max_length=500, blank=True, default="")
     # Off when someone paused the job, which stops its schedule and triggers.
     # Run now still works.

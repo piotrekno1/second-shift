@@ -182,6 +182,11 @@ class OpenIssuesManifest(BaseModel):
         return value
 
 
+# In fix_with, SecondShift's own fixing instructions instead of a repository
+# skill. A skill path always ends in SKILL.md, so the two can't be confused.
+DEFAULT_FIXER = "default"
+
+
 class PullRequestCommentManifest(BaseModel):
     """How a job's review is posted on its pull request."""
 
@@ -189,6 +194,7 @@ class PullRequestCommentManifest(BaseModel):
 
     # Also comment on the changed lines, not only on the pull request.
     inline: bool = False
+    # What fixes a finding once someone asks: default, or a skill's path.
     fix_with: str | None = Field(default=None, min_length=1, max_length=500)
 
     @model_validator(mode="after")
@@ -196,7 +202,8 @@ class PullRequestCommentManifest(BaseModel):
         if self.fix_with:
             if not self.inline:
                 raise ValueError("fix_with needs inline: true")
-            JobManifest.validate_skill_path(self.fix_with)
+            if self.fix_with != DEFAULT_FIXER:
+                JobManifest.validate_skill_path(self.fix_with)
         return self
 
 
