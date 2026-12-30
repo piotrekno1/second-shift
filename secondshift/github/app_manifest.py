@@ -25,7 +25,7 @@ APP_PERMISSIONS = {
     "pull_requests": "write",
     "issues": "write",
     "actions": "read",
-    "statuses": "read",
+    "statuses": "write",
 }
 # GitHub refuses longer names.
 APP_NAME_LENGTH = 34

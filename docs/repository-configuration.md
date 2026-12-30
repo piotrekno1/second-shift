@@ -623,6 +623,26 @@ Each job keeps one comment per pull request. The review of the next commit
 replaces the text of that comment, so the page does not fill up. GitHub notifies
 people about a new comment but not about an update.
 
+#### See the review with the checks
+
+A job that posts its reviews also sets a commit status, named after the job's key. GitHub
+lists it with the pull request's checks:
+
+| Status | When |
+| --- | --- |
+| Pending | The review waits or runs. While it waits, the status says for what, such as the hourly limit. |
+| Success | The review was posted, also when it has findings. |
+| Error | The review failed, was stopped or was not posted. This includes a commit that a newer one replaced, and a pull request that was closed first. |
+
+The status links to the run, or to the job while no run has started. It has no link
+when the GitHub connection hides SecondShift's name, which is the default for a
+personal token, or when GitHub can't reach the dashboard's address. It needs
+[write access to Commit statuses](github-app.md#review-statuses). Without it,
+reviews are still posted.
+
+The status does not block merging unless the branch requires it. If you require it, a
+review that fails blocks the merge until you run it again.
+
 #### Comment on the changed lines
 
 Set `inline` to put each finding on the line it is about:

@@ -81,7 +81,10 @@ Issues work the same way. The agent only proposes them through a tool, and the
 worker opens them after the run with a token limited to the repository's
 issues. A review's comment is posted by the worker too, with a token limited to
 the repository's pull requests. It goes only to the pull request that started the
-run, and the model cannot choose another.
+run, and the model cannot choose another. The commit status that shows the review
+with the pull request's checks uses its own App token, limited to the repository's
+commit statuses. A personal access token can't be narrowed, so there it is used with
+all its permissions. Its text comes from SecondShift, never from the model.
 
 ## Where secrets live
 

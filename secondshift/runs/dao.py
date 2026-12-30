@@ -776,6 +776,42 @@ def run_delivery(run: Run, kind: str, delivered: bool = False) -> RunDelivery | 
     return deliveries.first()
 
 
+def comment_deliveries() -> QuerySet[RunDelivery]:
+    """Reviews for pull requests, without their text, with the run and its job."""
+    return (
+        RunDelivery.objects.filter(
+            kind=RunDelivery.Kind.COMMENT, run__job__isnull=False
+        )
+        .select_related(
+            "run__job__repository__github_connection",
+            "run__job__repository__workspace",
+            "run__task__repository__workspace",
+        )
+        .defer("body", "line_comments")
+    )
+
+
+def recent_comment_deliveries(since: datetime) -> list[RunDelivery]:
+    """Reviews whose run is not finished, or whose delivery changed since then."""
+    return list(
+        comment_deliveries().filter(
+            Q(run__status__in=Run.ACTIVE_STATUSES) | Q(updated_at__gte=since)
+        )
+    )
+
+
+def review_deliveries(job: Job, commit_sha: str) -> list[RunDelivery]:
+    """The job's reviews of one commit, newest run first. Two pull requests can
+    share it."""
+    return list(
+        comment_deliveries()
+        .filter(
+            run__job=job, run__input_snapshot__repeat_key__endswith=f"@{commit_sha}"
+        )
+        .order_by("-run_id")
+    )
+
+
 def save_submitted_review(
     run_id: int, review: str, line_comments: list[dict[str, Any]] | None = None
 ) -> None:

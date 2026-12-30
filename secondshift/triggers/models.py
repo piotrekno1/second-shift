@@ -3,6 +3,7 @@ import secrets
 from django.db import models
 from encrypted_model_fields.fields import EncryptedTextField
 
+from secondshift.github.statuses import CommitState, CommitStatus
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import Job
 from secondshift.runs.models import Run
@@ -106,3 +107,47 @@ class TriggerEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.trigger} at {self.received_at:%Y-%m-%d %H:%M}: {self.outcome}"
+
+
+class ReviewStatus(models.Model):
+    """The commit status GitHub shows for one job's review of one commit.
+
+    Only review_statuses writes these. A row is dropped a while after its
+    review ended.
+    """
+
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="+")
+    # GitHub keeps one status per commit and name, also when two pull requests
+    # share the commit.
+    commit_sha = models.CharField(max_length=64)
+    # The name GitHub shows, kept so a change to it never leaves one pending.
+    context = models.CharField(max_length=255)
+    # What GitHub shows. Empty when that is not known, such as after a failed try.
+    state = models.CharField(
+        max_length=16,
+        choices=[(item.value, item.value.title()) for item in CommitState],
+        blank=True,
+        default="",
+    )
+    description = models.CharField(max_length=140, blank=True, default="")
+    url = models.URLField(max_length=500, blank=True, default="")
+    # When to try again after a failure.
+    retry_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["job", "commit_sha"], name="one_review_status_per_commit"
+            )
+        ]
+
+    @property
+    def posted(self) -> CommitStatus | None:
+        if not self.state:
+            return None
+        return CommitStatus(CommitState(self.state), self.description, self.url)
+
+    def __str__(self) -> str:
+        return f"{self.job}: {self.commit_sha}"
