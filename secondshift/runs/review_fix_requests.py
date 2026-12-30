@@ -3,6 +3,7 @@
 from secondshift.runs.dao import review_fix_runs
 from secondshift.runs.inputs import ReviewFix
 from secondshift.runs.models import Run
+from secondshift.runs.review_fix_delivery import retryable
 from secondshift.runs.services import RunRefused
 
 
@@ -18,10 +19,6 @@ def latest_fixes(repository_id: int, review_id: int) -> dict[int, Run]:
             for position in fix.positions:
                 latest[position] = run
     return latest
-
-
-def retryable(run: Run) -> bool:
-    return run.status in (Run.Status.FAILED, Run.Status.CANCELED)
 
 
 def check_selection(repository_id: int, fix: ReviewFix) -> Run | None:
@@ -40,5 +37,7 @@ def check_selection(repository_id: int, fix: ReviewFix) -> Run | None:
         if previous.pk == fix.retry_run_id and retryable(previous):
             return None
     if fix.retry_run_id is not None:
-        raise RunRefused("Only the latest failed or canceled fix can be retried.")
+        raise RunRefused(
+            "Only the latest fix that failed or opened no draft can be retried."
+        )
     return None

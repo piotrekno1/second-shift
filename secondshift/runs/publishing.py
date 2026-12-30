@@ -21,6 +21,7 @@ from secondshift.github.pulls import MAX_BODY_CHARS
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.repositories.pull_requests import (
     DraftPullRequest,
+    PublishedPullRequest,
     PublishError,
     publish_pull_request,
     published_pull_request,
@@ -98,6 +99,7 @@ def handed_back_instead(run: Run) -> bool:
 
 
 MAX_TITLE_CHARS = 200
+PULL_REQUEST_CHANGED = "The pull request got new commits while the fix ran."
 # SecondShift's own GitHub account. GitHub lists a commit's co-authors among
 # a repository's contributors.
 CO_AUTHOR = "SecondShift <359045448+secondshift-bot@users.noreply.github.com>"
@@ -179,6 +181,25 @@ def branch_name(run: Run, title: str, attribution: bool) -> str:
     return f"{slug}-{run.pk}"
 
 
+def open_run_pull_request(
+    run: Run, draft: DraftPullRequest
+) -> PublishedPullRequest | None:
+    """None when it is a fix and its pull request got new commits meanwhile."""
+    if fix := run.inputs.review_fix:
+        # Recover a successful publication before checking a newer target.
+        # A crash can happen after GitHub creates the PR but before we save it.
+        if opened := published_pull_request(run.repository, draft):
+            return opened
+        current = fix_target(run.repository, fix.number, draft.base)
+        if current.head_sha != fix.head_sha:
+            return None
+    with tempfile.TemporaryDirectory(prefix="secondshift-patch-") as folder:
+        patch = Path(folder) / "changes.patch"
+        with artifact_storage().open(run.collected.changes.path, "rb") as src:
+            patch.write_bytes(src.read())
+        return publish_pull_request(run.repository, run.commit_sha, patch, draft)
+
+
 def publish_run(run_id: int) -> None:
     run = get_run(run_id, "job", "task__repository__github_connection")
     delivery = pull_request_delivery(run)
@@ -194,21 +215,7 @@ def publish_run(run_id: int) -> None:
     delivery.attempts += 1
     try:
         draft = draft_for(run)
-        opened = None
-        if fix := run.inputs.review_fix:
-            # Recover a successful publication before checking a newer target.
-            # A crash can happen after GitHub creates the PR but before we save it.
-            opened = published_pull_request(run.repository, draft)
-            if opened is None:
-                fix_target(run.repository, fix.number, fix.head_sha, draft.base)
-        if opened is None:
-            with tempfile.TemporaryDirectory(prefix="secondshift-patch-") as folder:
-                patch = Path(folder) / "changes.patch"
-                with artifact_storage().open(run.collected.changes.path, "rb") as src:
-                    patch.write_bytes(src.read())
-                opened = publish_pull_request(
-                    run.repository, run.commit_sha, patch, draft
-                )
+        opened = open_run_pull_request(run, draft)
     except (PublishError, GitHubError) as error:
         finish_delivery(delivery, RunDelivery.Status.FAILED, str(error))
         return
@@ -217,6 +224,10 @@ def publish_run(run_id: int) -> None:
         finish_delivery(
             delivery, RunDelivery.Status.FAILED, "Publishing failed unexpectedly."
         )
+        return
+    if opened is None:
+        # Not a failure to retry: the changes fit an older commit.
+        finish_delivery(delivery, RunDelivery.Status.SKIPPED, PULL_REQUEST_CHANGED)
         return
     delivery.external_url = opened.url
     count = run.collected.changes.file_count

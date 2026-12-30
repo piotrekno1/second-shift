@@ -240,17 +240,13 @@ def test_unknown_findings_and_native_suggestions_cannot_start_tasks(
         )
 
 
-@pytest.mark.parametrize(
-    "change", ["push", "closed", "fork", "writes", "removed", "opt-out"]
-)
-def test_revoked_access_and_stale_reviews_do_not_create_tasks(
+@pytest.mark.parametrize("change", ["closed", "fork", "writes", "removed", "opt-out"])
+def test_revoked_access_does_not_create_tasks(
     review: Run,
     github: GitHub,
     change: str,
 ) -> None:
-    if change == "push":
-        github.state = pull_request("c" * 40)
-    elif change == "closed":
+    if change == "closed":
         github.state = pull_request(FIRST_SHA, "closed")
     elif change == "fork":
         github.state = github.state.model_copy(update={"head_repository": 99})
@@ -270,12 +266,11 @@ def test_revoked_access_and_stale_reviews_do_not_create_tasks(
     "change",
     [
         {"user": {"login": "stranger"}},
-        {"line": None},
         {"body": "wrong marker"},
         {"in_reply_to_id": 9},
     ],
 )
-def test_only_the_original_current_bot_thread_can_be_fixed(
+def test_only_the_original_bot_thread_can_be_fixed(
     review: Run,
     github: GitHub,
     monkeypatch: pytest.MonkeyPatch,
@@ -284,7 +279,7 @@ def test_only_the_original_current_bot_thread_can_be_fixed(
     monkeypatch.setattr(
         review_fixes, "line_comments", lambda *args: [thread(review, github, **change)]
     )
-    with pytest.raises(RunRefused, match="current diff"):
+    with pytest.raises(RunRefused, match="no longer on GitHub"):
         start(review)
 
 
@@ -292,8 +287,27 @@ def test_push_between_github_read_and_branch_fetch_is_refused(
     review: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(submissions, "skill_commit", lambda *args: "c" * 40)
-    with pytest.raises(RunRefused, match="changed"):
+    with pytest.raises(RunRefused, match="new commits"):
         start(review)
+
+
+@pytest.mark.parametrize("line", [9, None])
+def test_an_open_finding_can_be_fixed_after_a_push(
+    review: Run, github: GitHub, monkeypatch: pytest.MonkeyPatch, line: int | None
+) -> None:
+    newest = "c" * 40
+    github.state = pull_request(newest)
+    # GitHub drops the line once a push changes it. The finding may still be open.
+    monkeypatch.setattr(
+        review_fixes, "line_comments", lambda *args: [thread(review, github, line=line)]
+    )
+    monkeypatch.setattr(submissions, "skill_commit", lambda *args: newest)
+    fix = start(review)
+    assert fix.commit_sha == newest
+    assert fix.inputs.review_fix.head_sha == newest
+    assert f"reported at {FIRST_SHA}" in fix.inputs.submission_input
+    # The fixing skill still comes from the merged commit the reviewer used.
+    assert fix.plan.job.skill_source.commit_sha == review.commit_sha
 
 
 def test_source_failure_creates_no_task(
@@ -346,8 +360,31 @@ def test_a_push_while_the_fix_runs_prevents_publishing(
     workflows.publish_pull_request_step(fix.pk)
     publisher.assert_not_called()
     draft = fix.deliveries.get(kind="pull_request")
-    assert draft.status == "failed"
-    assert "changed" in draft.message
+    assert (draft.status, draft.message) == (
+        "skipped",
+        publishing.PULL_REQUEST_CHANGED,
+    )
+    # The thread offers a new fix. The old changes can't be published again.
+    reply = review_fix_delivery.reply_body(fix)
+    assert f"{draft.message} [Review and retry](" in reply
+    assert f"/runs/{review.pk}?fix=2)" in reply
+    [finding] = review_fixes.preview_finding(review, 2).findings
+    assert (finding.existing_run_id, finding.retryable) == (fix.pk, True)
+    monkeypatch.setattr(submissions, "skill_commit", lambda *args: "c" * 40)
+    user = workspace_owner(review.repository.workspace)
+    retry = review_fixes.start_fix(review, 2, "", user, [2], fix.pk)
+    assert retry.started
+    assert retry.run.commit_sha == "c" * 40
+
+
+def test_a_failed_publication_keeps_its_own_retry(review: Run) -> None:
+    fix = completed_fix(review)
+    fix.deliveries.filter(kind="pull_request").update(
+        status=RunDelivery.Status.FAILED, message="GitHub is down."
+    )
+    [finding] = review_fixes.preview_finding(review, 2).findings
+    assert not finding.retryable
+    assert "retry publication" in review_fix_delivery.reply_body(fix)
 
 
 def completed_fix(review: Run) -> Run:
@@ -516,14 +553,10 @@ def test_batch_uses_one_task_and_can_retry_the_same_selection(
     assert review_fixes.start_fix(review, 2, "", user, [2, 3]).run.pk == fix.pk
     with pytest.raises(RunRefused, match="different fix"):
         start(review)
-    with pytest.raises(RunRefused, match="failed or canceled"):
+    with pytest.raises(RunRefused, match="opened no draft"):
         review_fixes.start_fix(review, 2, "", user, [2, 3], fix.pk)
     fix.status = Run.Status.FAILED
     fix.save(update_fields=["status"])
-    github.state = pull_request("c" * 40)
-    with pytest.raises(RunRefused, match="changed"):
-        review_fixes.start_fix(review, 2, "", user, [2, 3], fix.pk)
-    github.state = pull_request(FIRST_SHA)
     retry = review_fixes.start_fix(review, 2, "", user, [2, 3], fix.pk)
     assert retry.started and retry.run.pk != fix.pk
     duplicate = review_fixes.start_fix(review, 2, "", user, [3, 2], fix.pk)
