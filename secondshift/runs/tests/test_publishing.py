@@ -425,6 +425,40 @@ def test_a_report_heading_names_the_draft(
     assert draft.message.startswith("Reject queued cron ticks\n")
 
 
+@pytest.mark.parametrize(
+    ("report", "body"),
+    [
+        ("# Fix prices\n\nDetails.", "Details."),
+        ("# Fix prices", ""),
+        ("All done.\n\n---\n\n# Fix prices\n\nDetails.", "All done.\n\nDetails."),
+        ("All done.\n# Fix prices\nDetails.", "All done.\n\nDetails."),
+        ("Two bugs.\nBoth real.\n\n# Fix prices", "Two bugs.\nBoth real."),
+        ("---\n\n# Fix prices\n\nDetails.", "Details."),
+    ],
+)
+def test_a_heading_near_the_start_names_the_draft(report: str, body: str) -> None:
+    assert publishing.title_and_report(report, "Job") == ("Fix prices", body)
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        "",
+        "Details.",
+        "# \n\nDetails.",
+        "#377 is fixed.",
+        "One.\n\nTwo.\n\n# Findings",
+        "## Summary\n\n# Findings",
+        "Summary\n\n## Fix\n\n# Findings",
+        "```sh\n# Install\nmake\n```",
+        "Ran:\n\n```sh\n# Install\nmake\n```",
+        "Ran:\n```sh\n\n# Install\nmake\n```",
+    ],
+)
+def test_later_headings_and_code_do_not_name_the_draft(report: str) -> None:
+    assert publishing.title_and_report(report, "Job") == ("Job", report.strip())
+
+
 def test_sandbox_links_become_repository_paths() -> None:
     report = (
         "**Fix.** See [services.py](/workspace/secondshift/runs/services.py:45) "

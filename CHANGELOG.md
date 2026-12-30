@@ -64,9 +64,20 @@ also hold the notes for alphas, betas and release candidates.
 - Pull requests, issues and comments from a job link the skill it used, so whoever
   reads them can find what to change. Pull requests and issues also name the job.
   ([#789](https://github.com/piotrekno1/second-shift/pull/789))
+- The documentation drift example makes at most 10 edits in one draft, unless one
+  wrong value appears in more places, and leaves the rest for later runs. It reports wording that presents or compares your
+  product and doesn't edit it. Copy the new version to use it.
+  ([#793](https://github.com/piotrekno1/second-shift/pull/793))
+- See which version a server runs, and whether its worker, gateway and runners work,
+  with `secondshift status` or at `/-/status/` as a superuser. `/-/health/` now also
+  fails when the worker is down, so an uptime monitor on it alerts you then too.
+  ([#794](https://github.com/piotrekno1/second-shift/pull/794))
 
 ### Fixed
 
+- A draft pull request kept the job's name as its title when the report had a sentence
+  before its heading. It now takes the heading.
+  ([#796](https://github.com/piotrekno1/second-shift/pull/796))
 - Changing a model or its effort while a check runs no longer lets the old check's
   result count for the new settings.
   ([#777](https://github.com/piotrekno1/second-shift/pull/777))

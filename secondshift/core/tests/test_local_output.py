@@ -10,7 +10,7 @@ import pytest
 from django.core.management import call_command
 from django.test import override_settings
 
-from secondshift.config.constants import Service
+from secondshift.config.constants import Environment, Service
 from secondshift.core import launcher, local_output
 from secondshift.core.management.commands import up
 from secondshift.core.management.commands.logs import read_new
@@ -37,7 +37,7 @@ def test_status_ignores_stale_state_without_active_lock(
 ) -> None:
     (tmp_path / local_output.LOCK_FILE).touch()
     (tmp_path / local_output.STATE_FILE).write_text(json.dumps({"url": "http://stale"}))
-    with override_settings(DATA_DIR=tmp_path):
+    with override_settings(DATA_DIR=tmp_path, ENVIRONMENT=Environment.LOCAL):
         call_command("status")
     output = capsys.readouterr().out
     assert "stopped" in output
@@ -107,7 +107,7 @@ def test_status_uses_saved_custom_url_and_service_health(
     (tmp_path / local_output.STATE_FILE).write_text(json.dumps(state))
     monkeypatch.setattr(launcher, "is_healthy", lambda url: True)
     with (
-        override_settings(DATA_DIR=tmp_path),
+        override_settings(DATA_DIR=tmp_path, ENVIRONMENT=Environment.LOCAL),
         (tmp_path / local_output.LOCK_FILE).open("a") as lock,
     ):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -49,6 +49,8 @@ class RunnerEnvironments:
     # name one this control plane doesn't know. None from a runner too old to
     # say.
     sandbox: str | None = None
+    # Its version and commit. None from a runner too old to say.
+    build: str | None = None
 
     def offers(self, name: str) -> bool:
         return name == DEFAULT_ENVIRONMENT or name in self.images

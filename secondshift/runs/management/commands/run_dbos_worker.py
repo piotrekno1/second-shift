@@ -15,6 +15,7 @@ from django.db import connections
 
 from secondshift.connections.agents import retry_credential_cleanups
 from secondshift.connections.mcp.client import refresh_built_in_tools
+from secondshift.core.health import WORKER_REPORT_SECONDS, report_worker
 from secondshift.fleet.registry import sync_configured_runner
 from secondshift.jobs.autosync import request_moved_syncs, server_syncs
 from secondshift.jobs.repository_sync import run_requested_syncs
@@ -125,6 +126,7 @@ def worker_tasks(client: DBOSClient, every_pass: float) -> list[PeriodicTask]:
             every=RUNNER_SYNC_SECONDS,
             run=sync_configured_runner,
         ),
+        PeriodicTask("report", every=WORKER_REPORT_SECONDS, run=report_worker),
         # Placement sends a run only to a runner that answers and offers its
         # environment, pages read the environments it stores, logins are
         # sealed only to a runner's pinned key, and runs on a runner that

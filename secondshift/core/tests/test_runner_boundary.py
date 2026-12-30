@@ -19,8 +19,8 @@ import secondshift
 PACKAGE = Path(secondshift.__file__).parent
 SKIPPED_PARTS = {"tests", "migrations", "benchmarks"}
 AGENT_IMAGE = "secondshift.agent.image"
-# Names every part may use: settings and launcher names.
-SHARED = {"secondshift.config.constants"}
+# What every part may use: settings and launcher names, and the build.
+SHARED = {"secondshift.config.constants", "secondshift.version"}
 # What each part may import from SecondShift, besides SHARED.
 ALLOWED = {
     "runner_protocol": ("secondshift.runner_protocol", AGENT_IMAGE),

@@ -43,6 +43,7 @@ from secondshift.runner_protocol.sessions import (
     RunnerProtocolError,
     RunnerSessionSpec,
 )
+from secondshift.version import build
 
 
 class RunnerBearer(HttpBearer):
@@ -84,7 +85,8 @@ def health(request: HttpRequest) -> dict[str, bool]:
 @api.get("/v1/environments", response=dict[str, dict[str, str] | str | bool])
 def environments(request: HttpRequest) -> dict[str, dict[str, str] | str | bool]:
     """Each environment this runner offers, its image, the default's name,
-    whether it can run Claude Code and Codex, and how it isolates sandboxes.
+    whether it can run Claude Code and Codex, how it isolates sandboxes, and
+    its build.
     """
     offered = settings.RUNNER_ENVIRONMENTS
     return {
@@ -92,6 +94,7 @@ def environments(request: HttpRequest) -> dict[str, dict[str, str] | str | bool]
         "default": offered.default,
         "agents": agents_configured(get_hosts()),
         "sandbox": sandbox_isolation(),
+        "build": build(),
     }
 
 

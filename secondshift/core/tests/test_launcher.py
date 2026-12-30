@@ -148,9 +148,14 @@ def test_configured_ports_drive_local_services_and_health_checks() -> None:
         service.name: service
         for service in launcher.services("127.0.0.1", 9000, parent)
     }
-    for name, port in [("web", 9400), ("gateway", 9501), ("runner", 9502)]:
+    for name, port, path in [
+        # Web's own check also fails when the worker is down.
+        ("web", 9400, "/-/health/up/"),
+        ("gateway", 9501, "/-/health/"),
+        ("runner", 9502, "/-/health/"),
+    ]:
         assert services[name].env["SECONDSHIFT_HTTP_BIND"] == f"127.0.0.1:{port}"
-        assert services[name].health_url == f"http://127.0.0.1:{port}/-/health/"
+        assert services[name].health_url == f"http://127.0.0.1:{port}{path}"
     assert (
         services["worker"].env["SECONDSHIFT_MODEL_GATEWAY_URL"]
         == parent["SECONDSHIFT_MODEL_GATEWAY_URL"]
