@@ -222,8 +222,12 @@ elif SERVICE in ASGI_SERVICES:
     }
 # Sign-in rate limits and the health check use the cache. Every process must
 # see the same counts, so the default is a table in the application database.
+# Past max_entries Django deletes active entries too, which resets rate limits.
+# Its own default is 300.
 CACHES = {
-    "default": env.cache_url(AppEnv.CACHE_URL, default="dbcache://secondshift_cache")
+    "default": env.cache_url(
+        AppEnv.CACHE_URL, default="dbcache://secondshift_cache?max_entries=10000"
+    )
 }
 
 DBOS_SYSTEM_DATABASE_URL = sqlalchemy_url(
