@@ -86,8 +86,8 @@ finish, check three things:
   one you edited with its copy using `diff -u`. Undo any edit that isn't part of
   a suggestion you picked.
 - If a check deleted a file, or changed one you have no copy of, you can't
-  restore it. Start the report by naming the file and the check, so the reviewer
-  can leave that change out.
+  restore it. Name the file and the check right below the report's heading, so
+  the reviewer can leave that change out.
 
 ## Report
 
