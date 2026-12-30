@@ -18,6 +18,9 @@ also hold the notes for alphas, betas and release candidates.
 - The CI failure, production error, ticket follow-up and Django performance examples
   read their previous report, so they lead with what changed.
   ([#769](https://github.com/piotrekno1/second-shift/pull/769))
+- A run on Codex's default model shows which model that was, on its page and in run
+  lists. **Models** shows it too after a check.
+  ([#773](https://github.com/piotrekno1/second-shift/pull/773))
 
 - **Runs**, **Overview** and a job's page show what each successful run reported,
   and link the pull request it reviewed. Search finds reviews by the pull

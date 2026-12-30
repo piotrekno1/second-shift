@@ -180,8 +180,7 @@ A login runs the CLI's default model until its owner chooses another under
   version. Runs fail if your plan doesn't offer it.
 
 After a check, the login shows the model the choice became, such as
-**Opus → claude-opus-5-5**. Codex doesn't report its model, so a Codex login
-shows only the choice.
+**Opus → claude-opus-5-5** or **Default model → gpt-6.3-astra**.
 
 Runs planned after the change use the new model. Queued and running runs keep
 the model they were planned with. Repository configuration never chooses a
@@ -192,8 +191,9 @@ Changing the model clears a passed check, because it tried the old model.
 with that reason and runs fail the same way, without stopping the login.
 
 A run's page shows the models it used. Claude Code reports them, including a
-small model it uses for its own chores. Codex reports none, so its runs show
-the model chosen for the login, if any.
+small model it uses for its own chores. Codex reports the model it started
+with. Codex runs from before SecondShift recorded it show the model chosen for
+the login, if any.
 
 ## What runs jobs
 

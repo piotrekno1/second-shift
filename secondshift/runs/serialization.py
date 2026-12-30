@@ -96,8 +96,8 @@ def run_models(run: Run) -> list[str]:
     """The models that ran, the agent's own first.
 
     The built-in agent and its sub-agents call only the plan's model. A CLI's
-    run keeps the ones it reported. Codex reports none, so its run shows the
-    model chosen for the key or login, if any.
+    run keeps the ones it reported. One that reported none shows the model
+    chosen for the key or login, if any.
     """
     plan = run.plan
     models = getattr(run, "agent_models", None)
