@@ -32,6 +32,7 @@ from secondshift.config.constants import (
     settings_module,
 )
 from secondshift.core import local_output
+from secondshift.core.middleware import LIVENESS_PATH
 from secondshift.runner_protocol.environments import SANDBOX_PREFIX
 
 CONTROL_SETTINGS = settings_module(Environment.LOCAL)
@@ -152,7 +153,9 @@ def services(
             service,
             [python, "-m", "gunicorn", "--config", GUNICORN_CONFIG],
             environment,
-            f"http://127.0.0.1:{http_port}/-/health/",
+            # Web's own health check also covers the worker.
+            f"http://127.0.0.1:{http_port}"
+            f"{LIVENESS_PATH if service == Service.WEB else '/-/health/'}",
         )
 
     return [

@@ -1,11 +1,13 @@
 from django.conf import settings
 from django.contrib import admin
+from django.contrib.auth.decorators import user_passes_test
 from django.http import FileResponse, Http404, HttpRequest, JsonResponse
 from django.urls import include, path
 from django.views.decorators.csrf import csrf_exempt
 from health_check.views import HealthCheckView
 
 from secondshift.config.api import api
+from secondshift.core.health import HEALTH_CHECKS, STATUS_CHECKS
 from secondshift.core.signin import sign_in
 from secondshift.core.views import password_reset
 from secondshift.mcp_server.api import api as mcp_api
@@ -33,6 +35,10 @@ def unknown_api(request: HttpRequest, path: str) -> JsonResponse:
     return JsonResponse({"detail": "Not found."}, status=404)
 
 
+superuser_required = user_passes_test(
+    lambda user: user.is_superuser, login_url="admin:login"
+)
+
 urlpatterns = [
     path("github/connect/", github_start),
     path("github/callback/", github_callback, name="github-callback"),
@@ -45,11 +51,10 @@ urlpatterns = [
     path("api/", api.urls),
     path("api/<path:path>", unknown_api),
     path("mcp", mcp_api.urls),
+    path("-/health/", HealthCheckView.as_view(checks=HEALTH_CHECKS)),
     path(
-        "-/health/",
-        HealthCheckView.as_view(
-            checks=["health_check.checks.Database", "health_check.checks.Cache"]
-        ),
+        "-/status/",
+        superuser_required(HealthCheckView.as_view(checks=STATUS_CHECKS)),
     ),
     path("", spa),
     path("<path:path>", spa),

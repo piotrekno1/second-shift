@@ -168,6 +168,9 @@ The worker checks each runner every minute:
 - Draining and activating are your choice. A drained runner that comes back
   stays drained.
 
+[`secondshift status`](production-deployment.md#check-the-server) shows each
+runner's version, and warns when it differs from the server's.
+
 ## Add a runner
 
 A runner on another host needs Docker, and gVisor unless it uses the

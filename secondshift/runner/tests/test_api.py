@@ -1,3 +1,4 @@
+from importlib.metadata import version
 from unittest.mock import Mock
 
 import pytest
@@ -59,6 +60,7 @@ def test_the_runner_lists_its_environments_to_the_control_plane_only(
         "default": "python",
         "agents": False,
         "sandbox": "gvisor",
+        "build": version("secondshift"),
     }
 
 

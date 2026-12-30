@@ -63,6 +63,10 @@ also hold the notes for alphas, betas and release candidates.
   wrong value appears in more places, and leaves the rest for later runs. It reports wording that presents or compares your
   product and doesn't edit it. Copy the new version to use it.
   ([#793](https://github.com/piotrekno1/second-shift/pull/793))
+- See which version a server runs, and whether its worker, gateway and runners work,
+  with `secondshift status` or at `/-/status/` as a superuser. `/-/health/` now also
+  fails when the worker is down, so an uptime monitor on it alerts you then too.
+  ([#794](https://github.com/piotrekno1/second-shift/pull/794))
 
 ### Fixed
 

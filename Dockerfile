@@ -47,6 +47,7 @@ LABEL org.opencontainers.image.source="https://github.com/piotrekno1/second-shif
     org.opencontainers.image.licenses="Apache-2.0"
 ENV PATH="/app/.venv/bin:$PATH" \
     SECONDSHIFT_ENV=production \
+    SECONDSHIFT_REVISION=$REVISION \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     SECONDSHIFT_DATA_DIR=/var/lib/secondshift \

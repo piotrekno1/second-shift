@@ -43,7 +43,7 @@ pull requests.
   and migration history.
 - Server code runs Git through `secondshift.git.commands`. Shared Docker
   questions live in `secondshift.docker.commands`. Neither imports anything
-  else from SecondShift.
+  else from SecondShift. `secondshift.version` holds the build, for every part.
 - Calls to a service a person configured go through `secondshift.outbound`,
   which also imports nothing else from SecondShift.
 - Each app keeps every query on its models in `dao.py`, named for what it
