@@ -119,6 +119,41 @@ def test_runs_search_by_number(client: Client, runs: dict[str, object]) -> None:
     assert target in ids(client.get("/api/runs", {"q": f"#{target}"}))
 
 
+def make_review(
+    job: Job, started_by: RunStart, day: int, subject: str = "pull/9042"
+) -> Run:
+    run = make_run(job, Run.Status.SUCCEEDED, day=day)
+    run.started_by = started_by
+    run.input_snapshot = {"subject": subject}
+    run.save(update_fields=["started_by", "input_snapshot"])
+    return run
+
+
+@pytest.mark.django_db
+def test_a_review_names_its_pull_request_and_is_found_by_its_number(
+    client: Client, runs: dict[str, object]
+) -> None:
+    client.force_login(workspace_owner(runs["workspace"]))  # type: ignore[attr-defined]
+    health = runs["health"]
+    Repository.objects.update(source_type=Repository.SourceType.GITHUB)
+    review = make_review(health, RunStart.GITHUB_PULL_REQUEST, 5)  # type: ignore[arg-type]
+    make_review(health, RunStart.GITHUB_PULL_REQUEST, 6, "pull/904")  # type: ignore[arg-type]
+    # Whoever holds a webhook's secret chooses its subject.
+    webhook = make_review(health, RunStart.WEBHOOK, 7)  # type: ignore[arg-type]
+
+    found = client.get("/api/runs", {"q": "#9042"})
+    everything = client.get("/api/runs").json()["items"]
+
+    assert ids(found) == {review.pk}
+    links = {item["id"]: item["pull_request"] for item in everything}
+    assert links[review.pk] == {
+        "number": 9042,
+        "url": "https://github.com/acme/api/pull/9042",
+    }
+    assert links[webhook.pk] is None
+    assert links[runs["health_ok"].pk] is None  # type: ignore[attr-defined]
+
+
 @pytest.mark.django_db
 def test_runs_paginate_newest_first_and_clamp_the_page(
     client: Client, runs: dict[str, object]

@@ -245,7 +245,7 @@ const allRuns = Object.values(runs)
       <h2>RunRow</h2>
       <GallerySample
         title="Runs list"
-        note="The run number leads. Queued, running with a budget near its end, succeeded with files, failed, and canceled."
+        note="The run number leads, then what came out. Queued, running, succeeded with files, a pull request review, failed, and canceled."
       >
         <section class="panel table-panel">
           <div class="data-list">
@@ -255,7 +255,7 @@ const allRuns = Object.values(runs)
       </GallerySample>
       <GallerySample
         title="Compact, as on the Overview"
-        note="No usage or files. A failure replaces the repository."
+        note="No usage or files. The result or failure replaces the repository."
       >
         <section class="panel list-panel">
           <PanelHeader title="Recent runs"><a href="#run-row">All runs</a></PanelHeader>

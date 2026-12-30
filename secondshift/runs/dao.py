@@ -33,6 +33,7 @@ from secondshift.runs.constants import (
     EVENT_OUTPUT_TAIL,
     RunStart,
 )
+from secondshift.runs.inputs import PULL_REQUEST_SUBJECT
 from secondshift.runs.models import (
     AgentLease,
     ConnectionCall,
@@ -496,9 +497,12 @@ def search_runs(runs: QuerySet[Run], q: str) -> QuerySet[Run]:
         | Q(input_snapshot__name__icontains=q)
         | Q(summary__icontains=q)
     )
-    # "#42" or "42" also finds run 42.
+    # "#42" or "42" also finds run 42, and the reviews of pull request 42.
     if (number := q.removeprefix("#")).isdigit():
         match |= Q(pk=int(number))
+        match |= Q(
+            input_snapshot__subject=f"{PULL_REQUEST_SUBJECT}/{int(number)}"
+        ) & ~Q(started_by=RunStart.WEBHOOK)
     return runs.filter(match)
 
 

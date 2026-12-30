@@ -1,3 +1,4 @@
+import { Lexer, type Token } from 'marked'
 import type { Connection, Run, RunLimitItem } from '../types'
 
 // Dates read in English like the rest of the UI, always with their timezone.
@@ -432,6 +433,50 @@ export function runStats(run: RunStatSource, now = Date.now()): RunStat[] {
     })
   }
   return stats
+}
+
+/** What a list row has room for. The run page also has the limits and turns. */
+export function runRowStats(run: RunStatSource, now = Date.now()): string[] {
+  const stats: string[] = []
+  if (run.started_at) stats.push(formatDuration(run.started_at, run.finished_at, now))
+  if (run.model_tokens) stats.push(`${formatTokens(run.model_tokens)} tokens`)
+  if (run.model_cost_usd !== null)
+    stats.push(formatCost(run.model_cost_usd, run.model_cost_partial))
+  return stats
+}
+
+const HEADLINE_CHARS = 300
+
+/** Inline Markdown as the text a reader sees. Code keeps every character. */
+function plainText(tokens: Token[]): string {
+  return tokens
+    .map((token) => ('tokens' in token && token.tokens ? plainText(token.tokens) : textOf(token)))
+    .join('')
+}
+
+function textOf(token: Token): string {
+  return 'text' in token ? token.text : token.raw
+}
+
+/**
+ * The start of a report as one plain line, for a list row to cut where it ends.
+ * Lines keep a dot between them, unless the one before ends its sentence.
+ */
+export function reportHeadline(report: string): string {
+  let headline = ''
+  for (const line of report.split('\n')) {
+    const text = plainText(
+      Lexer.lexInline(line.replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+/, '')),
+    ).trim()
+    // Rules, code fences and table borders say nothing.
+    if (!/[\p{L}\p{N}]/u.test(text)) continue
+    if (headline) headline += /[.!?:…]$/.test(headline) ? ' ' : ' · '
+    headline += text
+    if (headline.length >= HEADLINE_CHARS) break
+  }
+  return headline.length > HEADLINE_CHARS
+    ? `${headline.slice(0, HEADLINE_CHARS - 1).trimEnd()}…`
+    : headline
 }
 
 /** The seven days the overview numbers cover, ending today: "21–27 Oct". */

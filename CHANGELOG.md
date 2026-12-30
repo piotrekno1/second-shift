@@ -19,6 +19,12 @@ also hold the notes for alphas, betas and release candidates.
   read their previous report, so they lead with what changed.
   ([#769](https://github.com/piotrekno1/second-shift/pull/769))
 
+- **Runs**, **Overview** and a job's page show what each successful run reported,
+  and link the pull request it reviewed. Search finds reviews by the pull
+  request's number. Turns, budgets and the commit moved off the rows and stay on
+  the run's page.
+  ([#771](https://github.com/piotrekno1/second-shift/pull/771))
+
 ### Fixed
 
 - A canceled pull request review said its comment was **Sending** for good. It now

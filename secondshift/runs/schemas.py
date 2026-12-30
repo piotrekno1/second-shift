@@ -24,12 +24,19 @@ class RunFailureSchema(Schema):
     next_step: str = ""
 
 
+class RunPullRequestSchema(Schema):
+    number: int
+    url: str
+
+
 class RunSchema(Schema):
     id: int
     job_id: int | None
     job: str
     repository_id: int
     repository: str
+    # The pull request it reviews.
+    pull_request: RunPullRequestSchema | None
     status: Run.Status
     scheduled_for: datetime
     started_by: RunStart

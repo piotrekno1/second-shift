@@ -25,6 +25,7 @@ from secondshift.runs.artifacts import read_text, run_payload, store_diff_lines
 from secondshift.runs.constants import RunStart
 from secondshift.runs.conversation import run_conversation
 from secondshift.runs.inputs import (
+    PULL_REQUEST_SUBJECT,
     Conversation,
     PullRequestFiles,
     PullRequestPayload,
@@ -72,7 +73,7 @@ def review_request(number: int, pull_request: GitHubPullRequest) -> RunRequest:
         payload.model_dump_json().encode(),
         # One commit of a pull request, however many times it is reported.
         repeat_key=f"pull/{number}@{pull_request.head_sha}",
-        subject=f"pull/{number}",
+        subject=f"{PULL_REQUEST_SUBJECT}/{number}",
         occurred_at=pull_request.updated_at,
     )
 

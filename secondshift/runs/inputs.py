@@ -6,6 +6,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+# The subject of a run about pull request 7 is "pull/7".
+PULL_REQUEST_SUBJECT = "pull"
+
 
 class Record(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -102,6 +105,15 @@ class RunInput(Record):
     definition: dict[str, Any] | None = None
     submission_input: str = ""
     requested_revision: str | None = None
+
+    @property
+    def subject_pull_request(self) -> int | None:
+        """The number in a pull request's subject. A webhook's sender chooses
+        its subject, so ask only about runs that no webhook started."""
+        kind, _, number = (self.subject or "").partition("/")
+        return (
+            int(number) if kind == PULL_REQUEST_SUBJECT and number.isdigit() else None
+        )
 
     def stored(self) -> dict[str, Any]:
         """The JSON saved on the run. Queries read repeat_key, subject and name."""
