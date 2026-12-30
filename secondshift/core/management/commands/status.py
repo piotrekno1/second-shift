@@ -19,9 +19,9 @@ COLORS = {"ok": "green", "warn": "yellow", "fail": "red"}
 @click.command()
 @click.option("--json", "as_json", is_flag=True, help="Print the checks as JSON.")
 def command(as_json: bool) -> None:
-    """Show each service's health. On a server, also what is deployed.
+    """Show each service's health.
 
-    Exits 1 when something is down.
+    On a server, also show what is deployed, and exit 1 when something is down.
     """
     if settings.ENVIRONMENT == Environment.LOCAL and not as_json:
         local_status()

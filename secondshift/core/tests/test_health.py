@@ -11,7 +11,11 @@ from django.core.management import call_command
 from django.test import Client
 
 from secondshift.core import health
-from secondshift.fleet.dao import mark_runner_failing, set_runner_environments
+from secondshift.fleet.dao import (
+    mark_runner_failing,
+    set_runner_environments,
+    set_runner_state,
+)
 from secondshift.fleet.models import Runner
 from secondshift.fleet.registry import add_runner
 from secondshift.version import build
@@ -125,3 +129,21 @@ def test_status_fails_when_a_service_is_down(
     assert checks["runners"]["status"] == "fail"
     assert checks["runners"]["detail"].startswith("Not answering: main.")
     assert checks["worker"]["status"] == "ok"
+
+
+@pytest.mark.parametrize(
+    ("state", "result"),
+    [(Runner.State.DRAINING, "fail"), (Runner.State.DOWN, "ok")],
+)
+def test_a_draining_runner_must_still_answer(
+    state: str,
+    result: str,
+    report: Callable[..., None],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # It may still be finishing runs. One marked down is not expected to answer.
+    report()
+    mark_runner_failing(make_runner("main", build()).pk)
+    set_runner_state("main", state)
+
+    assert status(capsys)[1]["runners"]["status"] == result

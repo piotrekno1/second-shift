@@ -116,7 +116,7 @@ class Runners(DetailedCheck):
         silent = [
             runner.name
             for runner in runners
-            if runner.state == Runner.State.ACTIVE and runner.failing_since
+            if runner.state != Runner.State.DOWN and runner.failing_since
         ]
         if silent:
             raise ServiceUnavailable(f"Not answering: {', '.join(silent)}.")
