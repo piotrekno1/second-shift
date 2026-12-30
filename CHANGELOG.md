@@ -78,6 +78,9 @@ also hold the notes for alphas, betas and release candidates.
 
 ### Fixed
 
+- A commit counted as reviewed even when its review could not be posted. A new event
+  for it, such as reopening the pull request, now reviews it again.
+  ([#806](https://github.com/piotrekno1/second-shift/pull/806))
 - Many sign-in attempts from several addresses could reset the limit on failed
   passwords. If you set `SECONDSHIFT_CACHE_URL` to a `dbcache://` address, add
   `?max_entries=10000` to it.

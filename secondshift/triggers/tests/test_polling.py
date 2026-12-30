@@ -21,7 +21,7 @@ from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import Job
 from secondshift.jobs.tests.factories import make_job
 from secondshift.repositories.tests.factories import make_repository
-from secondshift.runs.models import Run
+from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.services import start_manual_run
 from secondshift.triggers.models import JobTrigger, TriggerEvent
 from secondshift.triggers.polling import ALREADY_OPEN, find_pull_requests
@@ -394,6 +394,44 @@ def test_a_review_someone_asked_for_counts_unless_it_was_not_posted(
     github.open(7, "c")
     finish_all()
     assert find_pull_requests() == 1
+
+
+@pytest.mark.parametrize(
+    ("status", "again"),
+    [
+        (RunDelivery.Status.PENDING, False),
+        (RunDelivery.Status.RETRYING, False),
+        (RunDelivery.Status.DELIVERED, False),
+        (RunDelivery.Status.FAILED, True),
+        (RunDelivery.Status.SKIPPED, True),
+    ],
+)
+def test_a_review_that_was_not_posted_does_not_count(
+    watched: Job,
+    github: FakeGitHub,
+    monkeypatch: pytest.MonkeyPatch,
+    status: RunDelivery.Status,
+    again: bool,
+) -> None:
+    Job.objects.filter(pk=watched.pk).update(comment_on_pull_request=True)
+    watched.refresh_from_db()
+    opened = GitHubPullRequest.model_validate(github.open(7, "b"))
+    monkeypatch.setattr(
+        "secondshift.runs.services.read_pull_request", lambda *args: opened
+    )
+    run = start_manual_run(watched, pull_request=7, comment=True)
+    finish_all()
+    # Only the comment decides, not the run's other deliveries.
+    RunDelivery.objects.create(
+        run=run,
+        kind=RunDelivery.Kind.NOTIFICATION,
+        status=RunDelivery.Status.FAILED,
+    )
+    comment = RunDelivery.objects.get(run=run, kind=RunDelivery.Kind.COMMENT)
+    comment.status = status
+    comment.save()
+
+    assert find_pull_requests() == int(again)
 
 
 def test_a_failed_review_someone_asked_for_does_not_count(
