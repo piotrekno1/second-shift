@@ -39,6 +39,9 @@ merge, with or without small notes. Ask for a fix before merging only when a
 problem is likely, or is one of the rare ones step 6 keeps. One that is still
 open from an earlier review counts too.
 
+Start each problem with "Must fix:" if it is one to fix before merging, or
+"Minor:" if it can wait. The verdict asks for a fix only when a problem has the
+first label.
 For each problem, give the file and line, what has to happen for it to go
 wrong, what goes wrong then, and the simplest fix. For complicated code, describe
 the simpler version instead.

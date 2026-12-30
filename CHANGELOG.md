@@ -52,6 +52,9 @@ also hold the notes for alphas, betas and release candidates.
   last 30 days, and how many failed. Open one for the tools that failed most, with
   the latest reason and a link to its run.
   ([#782](https://github.com/piotrekno1/second-shift/pull/782))
+- The pull request review example marks each problem **Must fix** or **Minor**. Copy
+  the new version to use it.
+  ([#780](https://github.com/piotrekno1/second-shift/pull/780))
 
 ### Fixed
 
