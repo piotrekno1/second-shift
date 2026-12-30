@@ -335,19 +335,26 @@ def test_a_run_that_fails_before_it_starts_no_longer_waits_to_comment(
     assert delivery(run).message == "The run did not succeed."
 
 
-def test_the_upgrade_closes_only_what_canceled_runs_left_waiting(
-    job: Job, github: GitHub
+@pytest.mark.parametrize(
+    ("status", "expected", "message"),
+    [
+        (Run.Status.CANCELED, "skipped", "The run was canceled."),
+        # Such as a run the queue refused, which no worker ever delivers.
+        (Run.Status.FAILED, "skipped", "The run did not succeed."),
+        (Run.Status.RUNNING, "pending", ""),
+        (Run.Status.SUCCEEDED, "pending", ""),
+    ],
+)
+def test_the_upgrade_closes_comments_their_run_can_no_longer_post(
+    job: Job, github: GitHub, status: str, expected: str, message: str
 ) -> None:
-    canceled = finished_review(job)
-    waiting = finished_review(job, SECOND_SHA)
-    Run.objects.filter(pk=canceled.pk).update(status=Run.Status.CANCELED)
-    Run.objects.filter(pk=waiting.pk).update(status=Run.Status.RUNNING)
+    run = finished_review(job)
+    Run.objects.filter(pk=run.pk).update(status=status)
     migration = import_module("secondshift.runs.migrations.0010_skip_undelivered")
 
     migration.skip_undelivered(apps, SimpleNamespace(connection=connection))
 
-    assert delivery(canceled).status == RunDelivery.Status.SKIPPED
-    assert delivery(waiting).status == RunDelivery.Status.PENDING
+    assert (delivery(run).status, delivery(run).message) == (expected, message)
 
 
 def test_missing_write_access_says_what_to_fix(
