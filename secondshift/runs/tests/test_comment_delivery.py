@@ -1,9 +1,13 @@
 """Posting a finished review on its pull request."""
 
+from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from django.apps import apps
+from django.db import connection
 from django.utils import timezone
 
 from secondshift.connections.models import Connection
@@ -25,9 +29,11 @@ from secondshift.runs.inputs import PullRequestPayload, RunRequest
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.orchestration import workflows
 from secondshift.runs.services import start_manual_run, start_run
+from secondshift.runs.stopping import cancel_run
 from secondshift.runs.tests.test_collection import artifact_root  # noqa: F401
 from secondshift.runs.tests.test_publishing import github_source, queue  # noqa: F401
 from secondshift.runs.tests.test_workflows import execution_run
+from secondshift.runs.transitions import finish_run
 from secondshift.workspaces.dao import workspace_owner
 
 FIRST_SHA = "b" * 40
@@ -303,6 +309,45 @@ def test_a_failed_review_leaves_the_comment_alone(job: Job, github: GitHub) -> N
 
     assert github.comments == {}
     assert delivery(run).message == "The run did not succeed."
+
+
+def test_a_canceled_review_no_longer_waits_to_comment(job: Job, github: GitHub) -> None:
+    run = finished_review(job)
+    Run.objects.filter(pk=run.pk).update(status=Run.Status.QUEUED)
+    assert delivery(run).status == RunDelivery.Status.PENDING
+
+    cancel_run(run, "Stopped because a newer commit replaced it.")
+
+    assert github.comments == {}
+    assert delivery(run).status == RunDelivery.Status.SKIPPED
+    assert delivery(run).message == "The run was canceled."
+
+
+def test_a_run_that_fails_before_it_starts_no_longer_waits_to_comment(
+    job: Job, github: GitHub
+) -> None:
+    run = finished_review(job)
+    Run.objects.filter(pk=run.pk).update(status=Run.Status.QUEUED)
+
+    finish_run(run.pk, Run.Status.FAILED, "Not queued.")
+
+    assert delivery(run).status == RunDelivery.Status.SKIPPED
+    assert delivery(run).message == "The run did not succeed."
+
+
+def test_the_upgrade_closes_only_what_canceled_runs_left_waiting(
+    job: Job, github: GitHub
+) -> None:
+    canceled = finished_review(job)
+    waiting = finished_review(job, SECOND_SHA)
+    Run.objects.filter(pk=canceled.pk).update(status=Run.Status.CANCELED)
+    Run.objects.filter(pk=waiting.pk).update(status=Run.Status.RUNNING)
+    migration = import_module("secondshift.runs.migrations.0010_skip_undelivered")
+
+    migration.skip_undelivered(apps, SimpleNamespace(connection=connection))
+
+    assert delivery(canceled).status == RunDelivery.Status.SKIPPED
+    assert delivery(waiting).status == RunDelivery.Status.PENDING
 
 
 def test_missing_write_access_says_what_to_fix(

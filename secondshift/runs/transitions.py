@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from secondshift.gateway.dao import revoke_run_tokens
 from secondshift.runs.constants import RunSandbox
-from secondshift.runs.dao import lock_run_in
+from secondshift.runs.dao import lock_run_in, skip_pending_deliveries
 from secondshift.runs.models import Run, RunFailure
 
 # The statuses each status may move to. A finished status has no entry.
@@ -23,6 +23,13 @@ NEXT_STATUSES: dict[str, frozenset[str]] = {
     Run.Status.RUNNING: frozenset(
         {Run.Status.SUCCEEDED, Run.Status.FAILED, Run.Status.CANCELED}
     ),
+}
+
+
+# What a delivery says when its run ended without a result to deliver.
+UNDELIVERED = {
+    Run.Status.FAILED: "The run did not succeed.",
+    Run.Status.CANCELED: "The run was canceled.",
 }
 
 
@@ -67,6 +74,7 @@ def finish_run(
     Returns None and changes nothing when the run is not in `only_from`,
     usually because it already finished. `fields` are saved with the status.
     A failed run also records why. The reason defaults to the summary.
+    Deliveries that waited for a result are skipped unless the run succeeded.
     """
     if status in Run.ACTIVE_STATUSES:
         raise TransitionRefused(f"{status} is not a final status.")
@@ -85,4 +93,6 @@ def finish_run(
         setattr(run, name, value)
     run.save(update_fields=["status", "summary", "finished_at", *extra])
     revoke_run_tokens(run_id)
+    if message := UNDELIVERED.get(run.status):
+        skip_pending_deliveries(run_id, message, run.finished_at)
     return run

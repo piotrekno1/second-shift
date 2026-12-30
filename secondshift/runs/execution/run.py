@@ -395,7 +395,7 @@ def execute_agent_run(run: Run, session_id: str) -> AgentResult:
     details: dict[str, Any] = {}
     if reached := reached_budget(result.usage, limits.max_turns, limits.max_tool_calls):
         details["budget_reached"] = str(reached)
-    return AgentResult.success(run, report, details)
+    return AgentResult.finished(run, report, details)
 
 
 def refused_limit(plan: ExecutionPlan, budget: Budget) -> int:
