@@ -31,7 +31,7 @@ from secondshift.runs.dao import (
     run_delivery,
     run_hand_back,
 )
-from secondshift.runs.links import attribution_footer, repository_paths
+from secondshift.runs.links import repository_paths, run_footer
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.reporting.collection import plural
 
@@ -118,7 +118,7 @@ def draft_for(run: Run) -> DraftPullRequest:
         paragraphs.append(SKIP_CI)
         body = f"{body}\n\n{CI_WAITS_NOTE}"
     if attribution:
-        body = f"{body}\n\n---\n\n{footer(run)}"
+        body = f"{body}\n\n---\n\n{run_footer('Opened', run)}"
         paragraphs.append(trailers(run))
     return DraftPullRequest(
         branch=branch_name(run, title, attribution),
@@ -129,10 +129,6 @@ def draft_for(run: Run) -> DraftPullRequest:
         # The same date on every attempt gives the same commit.
         committed_at=run.finished_at,
     )
-
-
-def footer(run: Run) -> str:
-    return attribution_footer("Opened", run)
 
 
 def trailers(run: Run) -> str:
