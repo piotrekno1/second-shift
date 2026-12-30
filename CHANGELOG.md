@@ -51,7 +51,7 @@ also hold the notes for alphas, betas and release candidates.
 - **Connections** shows how many tool calls runs made through each connection in the
   last 30 days, and how many failed. Open one for the tools that failed most, with
   the latest reason and a link to its run.
-  ([#NEXT](https://github.com/piotrekno1/second-shift/pull/NEXT))
+  ([#782](https://github.com/piotrekno1/second-shift/pull/782))
 
 ### Fixed
 
