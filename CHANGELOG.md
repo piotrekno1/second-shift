@@ -19,7 +19,7 @@ also hold the notes for alphas, betas and release candidates.
   the merge. After the first review it keeps to the new changes and serious problems,
   and it points out code that is more complicated than it needs to be. Copy the new
   version to use it.
-  ([#776](https://github.com/piotrekno1/second-shift/pull/776))
+  ([#778](https://github.com/piotrekno1/second-shift/pull/778))
 - The CI failure, production error, ticket follow-up and Django performance examples
   read their previous report, so they lead with what changed.
   ([#769](https://github.com/piotrekno1/second-shift/pull/769))
