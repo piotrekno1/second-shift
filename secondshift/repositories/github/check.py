@@ -73,6 +73,7 @@ def features(
             FeatureCheck(
                 "pull_request_comments", "Pull request comments", None, unknown
             ),
+            FeatureCheck("review_statuses", "Review statuses", None, unknown),
         ]
     missing_tools = [name for name in permissions.TOOLS if not reads[name]]
     sync = (
@@ -121,7 +122,15 @@ def features(
         "Can comment on pull requests.",
         "a comment is posted",
     )
-    return [sync, tools, drafts, issues, comments]
+    statuses = write_feature(
+        writes,
+        "review_statuses",
+        "Review statuses",
+        permissions.REVIEW_STATUSES,
+        "Can show reviews with a pull request's checks.",
+        "a review starts or waits",
+    )
+    return [sync, tools, drafts, issues, comments, statuses]
 
 
 def write_feature(
@@ -219,7 +228,10 @@ def check_installation(
     checked = features(
         permissions.granted_reads(granted, permissions.SYNC + permissions.TOOLS),
         permissions.granted_writes(
-            granted, permissions.DRAFT_PULL_REQUESTS + permissions.ISSUES
+            granted,
+            permissions.DRAFT_PULL_REQUESTS
+            + permissions.ISSUES
+            + permissions.REVIEW_STATUSES,
         ),
     )
     ok, message = summary(repositories, unreachable, checked)

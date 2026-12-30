@@ -173,6 +173,10 @@ runs on each worker pass and starts the oldest requests that fit through
 older commit of the same pull request. The run and the request change in one transaction. If
 DBOS refuses the run, it stays queued and the worker hands it over again later.
 
+`triggers.review_statuses` shows posted reviews as commit statuses. A worker thread
+compares the queue and the runs with the last posted `ReviewStatus` and posts what
+changed. It is the only writer, so triggers and runs never call GitHub for a status.
+
 While a subscription login has no usage left, `runs.usage_waits` holds every
 start except **Run now**. A trigger request waits as above, and an ad hoc task
 stays in its repository's queue. A cron tick creates no run. It sets

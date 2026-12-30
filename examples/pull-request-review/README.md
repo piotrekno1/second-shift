@@ -2,13 +2,18 @@
 
 Review each pull request for bugs and broken project rules. Each problem gets a
 comment on the line it is about, with when it goes wrong and how to fix it. A
-small fix can come as a suggested change to commit on GitHub. A summary stays in
-one comment, which is updated after each push. A review has at most five
-problems. When it finds nothing, it says so in one sentence.
+small fix can come as a suggested change to commit on GitHub. A summary in one
+comment begins by saying whether something needs fixing before the merge, and is
+updated after each push. A review has at most five problems. When it finds
+nothing, it says so in one sentence.
+
+After the first review, it reports only problems in the new changes, and serious
+ones it missed.
 
 The skill reads the changes, the code around them, and your rules for
-contributors, such as `AGENTS.md`. It leaves out style and anything your linter
-or tests already catch.
+contributors, such as `AGENTS.md`. It also points out code that is clearly more
+complicated than it needs to be. It leaves out style and anything your linter or
+tests already catch.
 
 It also reads the comments on the pull request, so it doesn't repeat what others
 said. If a finding is wrong or intended, say so in a comment, and the next

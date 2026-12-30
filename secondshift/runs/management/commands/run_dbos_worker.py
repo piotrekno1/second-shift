@@ -43,6 +43,7 @@ from secondshift.runs.runner_health import (
     stop_sessions_of_stopped_runs,
 )
 from secondshift.triggers.polling import find_pull_requests
+from secondshift.triggers.review_statuses import post_review_statuses
 from secondshift.triggers.waiting import start_waiting_requests
 
 logger = logging.getLogger(__name__)
@@ -59,6 +60,8 @@ RUNNER_SYNC_SECONDS = 60 * 60
 RUNNER_CHECK_SECONDS = 60
 # How often to stop the sessions of runs someone stopped.
 STOPPED_SESSION_SECONDS = 2
+# How often to bring the reviews' commit statuses on GitHub up to date.
+REVIEW_STATUS_SECONDS = 5
 # How often each loop wakes. Requested syncs start within this, and the other
 # tasks wait for their own interval.
 TICK_SECONDS = 1
@@ -194,6 +197,18 @@ def repository_tasks() -> list[PeriodicTask]:
     ]
 
 
+def status_tasks() -> list[PeriodicTask]:
+    """What the status thread repeats. Waiting for GitHub here never holds back
+    dispatch, and a long Git fetch never holds back a status."""
+    return [
+        PeriodicTask(
+            "post review statuses",
+            every=REVIEW_STATUS_SECONDS,
+            run=post_review_statuses,
+        )
+    ]
+
+
 def run_until_stopped(tasks: list[PeriodicTask], stopped: threading.Event) -> None:
     """Repeat the tasks on this thread until `stopped` is set."""
     try:
@@ -206,8 +221,10 @@ def run_until_stopped(tasks: list[PeriodicTask], stopped: threading.Event) -> No
         connections.close_all()
 
 
-def start_repository_thread(stopped: threading.Event) -> threading.Thread:
-    """Start the repository tasks beside the main loop.
+def start_thread(
+    name: str, tasks: list[PeriodicTask], stopped: threading.Event
+) -> threading.Thread:
+    """Start these tasks beside the main loop.
 
     The thread is a daemon, so a fetch in flight never keeps a stopping
     worker alive. The OS drops the mirror's lock with the process, and a sync
@@ -215,8 +232,8 @@ def start_repository_thread(stopped: threading.Event) -> threading.Thread:
     """
     thread = threading.Thread(
         target=run_until_stopped,
-        args=(repository_tasks(), stopped),
-        name="repository syncs",
+        args=(tasks, stopped),
+        name=name,
         daemon=True,
     )
     thread.start()
@@ -285,7 +302,8 @@ def command(sync_interval: int, ready_file: Path | None) -> None:
             cleanup.callback(client.destroy)
             tasks = worker_tasks(client, every_pass=sync_interval)
             cleanup.callback(stopped.set)
-            start_repository_thread(stopped)
+            start_thread("repository syncs", repository_tasks(), stopped)
+            start_thread("review statuses", status_tasks(), stopped)
             if ready_file is not None:
                 ready_file.touch(mode=0o600)
             while True:

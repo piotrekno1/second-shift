@@ -68,13 +68,26 @@ those that help most and that existing tests cover.
   after, undo that change. If they can't run, make no changes and say why.
 - Then run the project's linter and type checks once, when they are installed.
 
-Tests and tools can leave files behind, and new files end up in the draft too.
-Run `touch /tmp/started` before your first test, and copy each file to a folder
-under `/tmp` before you first edit it. Before you finish, list what changed with
-`find . -type f -newer /tmp/started -not -path './.git/*'`, and compare each
-edited file with its copy using `diff -u`. Remove files the run left behind,
-except ones `.gitignore` covers, and undo any edit that isn't part of a
-suggestion you picked.
+Tests and tools can add, change or delete files, and all of that ends up in the
+draft. Before your first test, run this from the repository root:
+
+```sh
+find . -type f -not -path './.git/*' | sort > /tmp/files-before
+touch /tmp/started
+```
+
+Copy each file to a folder under `/tmp` before you first edit it. Before you
+finish, check three things:
+
+- Run the same `find` into `/tmp/files-after` and compare the lists with `diff`.
+  Remove files the run left behind, except ones `.gitignore` covers.
+- List changed files with
+  `find . -type f -newer /tmp/started -not -path './.git/*'`, and compare each
+  one you edited with its copy using `diff -u`. Undo any edit that isn't part of
+  a suggestion you picked.
+- If a check deleted a file, or changed one you have no copy of, you can't
+  restore it. Start the report by naming the file and the check, so the reviewer
+  can leave that change out.
 
 ## Report
 

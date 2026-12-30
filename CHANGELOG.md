@@ -15,6 +15,11 @@ also hold the notes for alphas, betas and release candidates.
 - The pull request review example says what has to happen for each problem to occur,
   and leaves out rare ones that do little harm. Copy the new version to use it.
   ([#769](https://github.com/piotrekno1/second-shift/pull/769))
+- The pull request review example begins with whether something needs fixing before
+  the merge. After the first review it keeps to the new changes and serious problems,
+  and it points out code that is more complicated than it needs to be. Copy the new
+  version to use it.
+  ([#778](https://github.com/piotrekno1/second-shift/pull/778))
 - The CI failure, production error, ticket follow-up and Django performance examples
   read their previous report, so they lead with what changed.
   ([#769](https://github.com/piotrekno1/second-shift/pull/769))
@@ -33,6 +38,11 @@ also hold the notes for alphas, betas and release candidates.
   ([#776](https://github.com/piotrekno1/second-shift/pull/776))
 - The pull request review example comments on the changed lines by default.
   ([#776](https://github.com/piotrekno1/second-shift/pull/776))
+- A review that is posted on its pull request also shows with the pull request's
+  checks, from the moment it waits. You can see that one is still coming before you
+  merge. For an existing GitHub App, change **Commit statuses** to **Read and write**
+  and accept it on each installation. Reviews work without it.
+  ([#775](https://github.com/piotrekno1/second-shift/pull/775))
 - Choose how hard the model works with **Effort** on **Models**, for API keys and
   subscriptions, and override it on a job's page. The run's page shows it. Update
   your runners before you set it.

@@ -104,7 +104,7 @@ def test_the_form_proposes_an_app_ready_for_every_feature(client: Client) -> Non
             "pull_requests": "write",
             "issues": "write",
             "actions": "read",
-            "statuses": "read",
+            "statuses": "write",
         },
         "hook_attributes": {
             "url": f"https://secondshift.example.com{WEBHOOK_PATH}",
