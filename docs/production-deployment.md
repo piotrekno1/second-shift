@@ -115,8 +115,8 @@ tool calls through the proxy to the runner's relay. They reach the internet only
 through the `agent-proxy` service at `AGENT_PROXY_ADDRESS` (default
 `172.30.0.3`, inside `AGENT_SUBNET`). The proxy opens HTTPS tunnels only to
 `api.anthropic.com`, `api.openai.com`, `chatgpt.com` and `auth.openai.com`, and
-only to public addresses. It also joins the relay network to reach the runner and a separate
-egress network for internet access. Run `dc logs agent-proxy` to see each
+only to public addresses. It also joins the relay network to reach the runner and
+a separate egress network for internet access. Run `dc logs agent-proxy` to see each
 tunnel it opened or refused. The reason `server_name` means the client asked for
 another site inside a tunnel to an allowed host. The runner refuses to start
 agents when the agent network isn't internal or no proxy address is set. Built-in CLI tools are

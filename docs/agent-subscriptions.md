@@ -87,7 +87,8 @@ See [Codex authentication](https://developers.openai.com/codex/auth/) and
 Docker publishes an image of each CLI on Docker Hub:
 [`sbx/claude-image`](https://hub.docker.com/r/sbx/claude-image) and
 [`sbx/codex-image`](https://hub.docker.com/r/sbx/codex-image). Each release of
-SecondShift pins both by digest, and a Docker runner configured for these agents pulls missing images at startup.
+SecondShift pins both by digest, and a Docker runner configured for these agents
+pulls missing images at startup.
 Together they take about 7 GB. SecondShift's own code, a small wrapper that
 starts the CLI and reports its result, is mounted into the container
 read-only. A new release that pins newer images brings newer CLIs.
@@ -353,7 +354,8 @@ reconnect message. Real provider logins and gVisor have not been tested end to
 end.
 
 The [production Compose guide](production-deployment.md#optional-subscription-agents)
-configures a single-runner server with shared artifact storage and an internal agent network linked to the runner through the proxy. The gateway reads payloads
+configures a single-runner server with shared artifact storage and an internal
+agent network linked to the runner through the proxy. The gateway reads payloads
 from S3 or a read-only local artifact volume; agent containers receive neither
 storage credentials nor the artifact volume. Back up runner login files with
 server secrets.
