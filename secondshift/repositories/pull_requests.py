@@ -17,7 +17,7 @@ same commit and pushes the same branch again instead of making a new one.
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from secondshift.git import commands
@@ -44,6 +44,9 @@ TOKEN_PUSH_HINT = (
     "else changed is refused too, and so are workflow files unless the token "
     "has Workflows write access."
 )
+
+# How far this server's clock may run ahead of GitHub's.
+CLOCK_DIFFERENCE = timedelta(minutes=5)
 
 
 class PublishError(Exception):
@@ -296,13 +299,19 @@ def open_draft(
 
 
 def published_pull_request(
-    repository: Repository, branch: str
+    repository: Repository, draft: DraftPullRequest
 ) -> PublishedPullRequest | None:
-    """Read the draft an earlier attempt may have opened before its reply was lost."""
+    """Read the draft an earlier attempt may have opened before its reply was lost.
+
+    Branches are named after run numbers, which repeat after a reinstall or
+    when two servers share a repository. So the pull request must also have the
+    draft's base, and be no older than the run's changes.
+    """
     access = github_access(repository, credentials.PULL_REQUESTS_READ)
-    opened = pulls.pull_request_for_head(access.token, access.full_name, branch)
-    return (
-        PublishedPullRequest(number=opened["number"], url=opened["html_url"])
-        if opened
-        else None
-    )
+    oldest = draft.committed_at - CLOCK_DIFFERENCE
+    for found in pulls.pull_requests_for_head(
+        access.token, access.full_name, draft.branch
+    ):
+        if found.base_branch == draft.base and found.created_at >= oldest:
+            return PublishedPullRequest(number=found.number, url=found.html_url)
+    return None
