@@ -51,7 +51,7 @@ connections. Never commit personnel exports or access inventories to the repo.
 ## Try it
 
 1. Copy this example's actual `.agents/skills/quarterly-access-review` into your
-   repository's `.agents/skills` and merge its manifest into the root manifest.
+   repository's `.agents/skills` and merge its manifest without `schedule` into the root manifest.
 2. Add the scope and policy guidance and actual required read operations.
    Commit the configuration and skill.
 3. Connect a model provider and the approved data sources, import or resync,

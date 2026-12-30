@@ -5,7 +5,7 @@ repository, adapt it to your services and rules, and run it as a
 [repository job](../docs/jobs.md).
 
 Each example has the skill, a sample `.secondshift.yaml` and setup steps. To
-run one on your code before copying it, open it in
+try a listed skill on your code before copying it, open it in
 [Explore](../docs/explore.md), the dashboard's list of skills.
 Skills are grouped by the team that usually owns them. Many are useful to more
 than one team.
@@ -57,8 +57,8 @@ than one team.
 1. Copy the skill directory from `examples/<name>/.agents/skills` into your
    repository's `.agents/skills`. Copy the directory itself, not this
    repository's discovery symlink.
-2. Add the job to your `.secondshift.yaml` and commit both.
-3. Connect the services it needs and approve its access.
+2. Add the job to your `.secondshift.yaml` without `schedule` and commit both.
+3. Connect the services it needs and approve its access if required.
 4. Choose **Run now** and check the report before you turn on a schedule.
 
 The skills work with any codebase and the tools an owner approves. They also

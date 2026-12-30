@@ -14,7 +14,7 @@ provider.
 
 Choose **Add API key**. Anthropic, OpenAI and OpenRouter need only the key. For
 other providers with an OpenAI-compatible chat completions API, choose
-**OpenAI-compatible** and enter the base URL and key.
+**OpenAI-compatible** and enter the base URL and, if required, the key.
 
 | Provider | Connection | Base URL |
 | --- | --- | --- |
@@ -34,9 +34,9 @@ budgets need.
 Amazon SageMaker endpoints use AWS request signing, not an API key. Put an
 OpenAI-compatible proxy such as LiteLLM in front of them.
 
-The key is encrypted in the database. With the built-in agent, only the model
-gateway decrypts it, for each model call, and the agent, the sandbox and the
-model never see it. See [where secrets live](security-model.md#where-secrets-live).
+The key is encrypted in the database. With the built-in agent, the model
+gateway reads it for model calls and the control plane reads it for model
+discovery. The agent, the sandbox and the model never see it. See [where secrets live](security-model.md#where-secrets-live).
 
 ### Agent
 

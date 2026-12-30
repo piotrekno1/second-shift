@@ -1,14 +1,14 @@
 # Explore skills
 
 Explore is the list of skills in the dashboard. Run one once on your own
-code, and if you like the result, schedule it as a job. It has the examples
+code, and if you like the result, schedule it as a job. It has selected examples
 from the [skill catalog](../examples/README.md) and skills other people
 published on GitHub, each pinned to a commit.
 
 <video src="https://github.com/user-attachments/assets/2e48124d-489f-449b-be66-25107697e9b0" poster="/media/ci-fixer-walkthrough.jpg" controls playsinline preload="metadata" width="100%"></video>
 
 [Watch the 48-second walkthrough](https://github.com/user-attachments/assets/2e48124d-489f-449b-be66-25107697e9b0). A CI check fails on two pull
-requests. The CI failure fixer from Explore traces both failures to one bug,
+requests. The CI failure fixer in the video traces both failures to one bug,
 opens a draft fix, and a second draft schedules it.
 
 ![Explore](screenshots/explore.jpg)
@@ -90,7 +90,7 @@ Anywhere else, select **Copy**, add the job to `.secondshift.yaml` in that
 repository and commit it.
 
 The job doesn't list the tools the skill needs. If it uses a service, add
-the tools under `requires`, and an owner approves them. See
+the tools under `requires`, and obtain owner approval if required. See
 [skills from another repository](repository-configuration.md#skills-from-another-repository).
 
 ## Skills that aren't listed
@@ -129,4 +129,4 @@ A skill gets listed when:
   Then the skill's own license counts.
 - It names the services it needs and what it changes in each.
 - A maintainer ran it on a real repository and the result was worth reading.
-  The skill's panel shows an excerpt from that run's report.
+  The skill's panel may show an excerpt from that run's report.

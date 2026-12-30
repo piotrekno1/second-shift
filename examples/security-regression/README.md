@@ -16,8 +16,8 @@ so coding agents discover the same skill we ship for users to copy.
 
 1. Copy this directory's `.agents/skills/security-regression` and
    `.secondshift.yaml` into your repository root. Merge the job into an existing
-   manifest if necessary. Commit both files. To try it in this repository, merge
-   the sample job into the root manifest and set its skill path to
+   manifest if necessary. Omit `schedule` and commit both files. To try it in this repository, merge
+   the sample job without `schedule` into the root manifest and set its skill path to
    `examples/security-regression/.agents/skills/security-regression/SKILL.md`.
 2. Connect a model provider, choose its default model, and import or resync the
    repository in SecondShift.

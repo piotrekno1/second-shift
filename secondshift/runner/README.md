@@ -5,10 +5,10 @@ installed apps, database, credentials, and network policy. Reusing Django gives
 it models, generated migrations, transactions, validation, and a typed Ninja
 API without giving it access to the control-plane applications.
 
-Only the runner deployment receives `/var/run/docker.sock`. The web, worker,
+Only the Docker runner receives `/var/run/docker.sock`. The web, worker,
 gateway, and runner use separate settings and database credentials. The runner
-does not receive provider keys, OAuth credentials, encrypted connection data, or
-the control-plane database URL.
+receives sealed provider keys or subscription logins for CLI agents, but no
+control-plane database URL.
 
 The specs, schemas, paths and limits this API shares with the control plane
 live in `secondshift/runner_protocol`. The runner imports no control plane
@@ -27,7 +27,8 @@ Its API is deliberately narrow:
 - `DELETE /v1/sessions/{id}` destroys the container and workspace
 - `GET /-/health/` is the only unauthenticated endpoint.
 
-All other routes require `SECONDSHIFT_RUNNER_SERVICE_TOKEN`. Session and command
+All `/v1` routes require `SECONDSHIFT_RUNNER_SERVICE_TOKEN`.
+The agent relay checks the agent's broker token. Session and command
 state live in runner-owned Django models and a runner-only database.
 
 The runner keeps no repositories. When a run starts, the control plane uploads a
@@ -38,7 +39,7 @@ use. The runner never accepts a checkout path or clone credential.
 
 Production runners must:
 
-- verify `runsc` is registered and refuse to start otherwise
+- on the Docker backend, verify `runsc` is registered and refuse to start otherwise
 - unpack only the uploaded snapshot named in the session spec
 - accept only server-owned images, mounts and OCI flags
 - give command sandboxes no network and no credentials
@@ -57,20 +58,20 @@ DJANGO_SETTINGS_MODULE=secondshift.config.settings.runner uv run python manage.p
 SECONDSHIFT_SERVICE=runner uv run gunicorn --config python:secondshift.config.gunicorn
 ```
 
-Required configuration is in `secondshift/config/settings/runner.py`. Production should use
+Required configuration is in `secondshift/config/settings/runner.py`. Production Docker runners require
 `runsc`. Standard Docker is reserved for trusted development and single-tenant
 self-hosting. Service startup verifies the selected runtime and fails closed.
 With plain Docker, the runner uses the daemon's seccomp profile. If the daemon
 default is unconfined, the runner requests Docker's built-in profile for its
 containers. The runner requires Docker and the kernel to support seccomp.
 The runner uses the same image as the control plane, with its own command,
-root user override, database and network identity.
+a root user override on Docker, database and network identity.
 Each sandbox is one `SECONDSHIFT_SANDBOX_<NAME>` image in the runner's env. A
 job chooses one by name, and `SECONDSHIFT_SANDBOX_DEFAULT` names the one for
 jobs that choose none.
 Generated `runner.env` files start with `secondshift/config/runner_images.env`. The
-runner pulls every one at startup, refuses to start if a pull fails, and runs no
-other image. Only the runner maps environment names to images. The control
+Docker runner checks for each image at startup, pulls missing images and
+refuses to start if a pull fails. Only the runner maps environment names to images. The control
 plane reads the names from `GET /v1/environments` and sends one with each
 session.
 

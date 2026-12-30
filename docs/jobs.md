@@ -121,7 +121,7 @@ connection reads pull requests, commits, and GitHub Actions runs and job logs.
 The [CI failures example](../examples/ci-failure-review/README.md) uses it.
 
 To send the report somewhere, add a webhook connection and approve each job's
-notification access. See
+notification access if required. See
 [deliver reports to a webhook](repository-configuration.md#deliver-reports-to-a-webhook).
 
 ## Tasks that change service data

@@ -244,7 +244,7 @@ For this, the App needs two more repository permissions:
 - **Pull requests: Read and write**, to open the draft.
 
 Do not grant **Workflows**. Without it, GitHub refuses any push that changes
-`.github/workflows`, so an agent cannot change what CI runs. After you change
+`.github/workflows`. Changes to scripts and tests can still affect CI. After you change
 the App's permissions, each installation owner must accept them on GitHub.
 
 Only publishing asks for a write token. It is scoped to one repository and
@@ -391,13 +391,14 @@ person. To change it, open the connection's menu on **Connections** and choose
   machines. On `localhost` it is named only. The line also links the job's
   skill, at the commit the run used, and so does a review comment. A one-off task
   gets neither a name nor a skill link. Commits carry
-  `SecondShift-Run` and `SecondShift-Job` trailers, and a `Co-authored-by`
+  a `SecondShift-Run` trailer, a `SecondShift-Job` trailer for jobs, and a `Co-authored-by`
   trailer for the `secondshift-bot` account. GitHub then lists SecondShift
   among the repository's contributors once a commit merges. A squash merge
   keeps the trailer.
-- When it is off, nothing names SecondShift. The branch is named after the job,
-  such as `weekly-docs-review-42`. The description is the report alone, and the
-  commit message is the job's name.
+- When it is off, nothing names SecondShift. The branch uses the pull request
+  title and run ID, such as `weekly-docs-review-42`. The description uses the
+  report and the commit message uses the title. When CI waits, the description
+  includes a note and the commit message includes `[skip ci]`.
 
 Repository sync uses polling, not webhooks. Each sync fetches only new
 commits into a mirror kept by SecondShift. A run's files may be up to 64 MiB

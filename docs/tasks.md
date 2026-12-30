@@ -124,7 +124,7 @@ link runs nothing.
 After a run, choose **Schedule this skill** on the run page, or **Schedule it**
 after a successful try. Choose when it runs and where results go, and it
 shows a job for `.secondshift.yaml` that pins the commit the run used. Commit
-it to the repository and approve its access as for any job. See
+it to the repository and obtain approval if required. See
 [Keep it running](explore.md#keep-it-running). See
 [skills from another repository](repository-configuration.md#skills-from-another-repository).
 
@@ -193,8 +193,9 @@ Then set `pull_request` to `true` when you submit the task.
 
 - The draft targets the branch the task ran on. A task pinned to a commit
   targets the followed branch.
-- The branch is named `secondshift/run-<id>`, or after the task when the
-  GitHub connection hides [attribution](github-app.md#attribution). The report
+- The branch name is `secondshift/run-<id>`. When the GitHub connection hides
+  [attribution](github-app.md#attribution), the name comes from the pull request
+  title and run ID. The report
   becomes the pull request description.
 - The agent never gets the write token. SecondShift builds the commit from the
   stored patch after the sandbox stops, then pushes it.
@@ -202,10 +203,10 @@ Then set `pull_request` to `true` when you submit the task.
   why.
 - CI is skipped on the first push, because nobody has reviewed the patch yet.
   After you review it, push a commit to the branch to run CI. The description
-  ends with a line saying so. An owner can let CI run at once for trusted
+  includes a note saying so. An owner can let CI run at once for trusted
   repositories.
-- Changes to `.github/workflows` are refused by GitHub, since SecondShift never
-  asks for workflow access.
+- The GitHub App lacks write access to `.github/workflows`. Personal tokens
+  retain their granted permissions.
 
 If publishing fails, choose **Retry** next to the delivery. A retry uses the
 stored patch, so the agent does not run again.

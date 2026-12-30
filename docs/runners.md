@@ -77,8 +77,8 @@ Rules the runner checks when it starts:
 - `SECONDSHIFT_SANDBOX_DEFAULT` must name one of the sandboxes.
 - A server refuses an image that is not pinned by digest. `secondshift up` on
   one machine also accepts tags.
-- The runner pulls every image when it starts, and refuses to run any other
-  image.
+- The Docker runner checks each configured image at startup and pulls missing
+  images.
 - Only the runner knows the images. The worker asks each runner which
   environments it offers once a minute, the web app reads that, and a run
   sends just the name. With several runners, a job's environment needs to be
@@ -208,9 +208,9 @@ dc exec web python manage.py runners add runner-b \
   https://runner-b.example.com --max-sessions 4
 ```
 
-Every runner runs Claude Code and Codex. A runner on Docker pulls their images
+A Docker runner configured for Claude Code and Codex pulls missing agent images
 at startup. A runner on [Namespace](sandbox-namespace.md#claude-code-and-codex)
-runs them on each session's VM. A runner without an agent broker URL can't run
+runs them on each session's VM. A Docker runner without an agent broker URL can't run
 them and refuses their runs, since placement doesn't check yet. `runners add`
 warns about such a runner, and `runners list` shows `agents=no` for it. Owners can
 add Claude Code and Codex logins once a runner runs them.

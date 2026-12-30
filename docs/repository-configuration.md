@@ -95,7 +95,7 @@ the `SKILL.md` and the files beside it, at that commit. The sandbox reads it at
 are allowed, at most 500 files and 20 MB. Links are refused.
 
 The skill's repository cannot grant itself anything. Its access comes from
-`requires` in this file, and an owner approves it as for any other job. Sync
+`requires` in this file and follows the connection's approval settings. Sync
 fetches the skill, so a missing repository, path or commit shows as a sync
 error.
 
@@ -275,7 +275,7 @@ need it.
 Each run then works on the followed branch, and the draft targets it. The
 branch is named `secondshift/run-<id>`, and the report becomes the description.
 When the GitHub connection hides [attribution](github-app.md#attribution), the
-branch is named after the job instead.
+branch uses the pull request title and run ID instead.
 A run that fails or changes nothing opens no pull request.
 
 The configuration only asks. A workspace owner turns on **GitHub writes** in the
@@ -315,7 +315,7 @@ closed issues. The prompt tells the agent to search before each proposal and
 to skip a finding that already has an issue. The job needs no GitHub tool in
 `requires` for this. The agent never gets a GitHub token. After a successful
 run, SecondShift opens each proposed issue in the job's repository, with a
-footer naming the run. The run page and the webhook message link each issue.
+footer naming the run when attribution is on. The run page and the webhook message link each issue.
 
 The configuration only asks. A workspace owner turns on **GitHub writes** in the
 repository's settings, and the GitHub App or token needs write access to

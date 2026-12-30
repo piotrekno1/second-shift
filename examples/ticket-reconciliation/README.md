@@ -14,7 +14,7 @@ The brief does not implicitly authorize the action job.
 
 1. Copy this example's actual `.agents/skills/ticket-reconciliation` directory
    into your repository's `.agents/skills`. Merge its sample manifest into your
-   root `.secondshift.yaml` and commit the files.
+   root `.secondshift.yaml` without `schedule` and commit the files.
 2. Connect a model provider and source-control access. The sample requests
    GitHub read tools. Replace that declaration for another provider with its
    actual operations. Local Git history is usable when available, but is absent

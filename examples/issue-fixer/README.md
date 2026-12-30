@@ -62,7 +62,7 @@ the schedule.**
 
 1. Copy this example's `.agents/skills/issue-fixer` into your repository's
    `.agents/skills`, and merge this example's `.secondshift.yaml` into your
-   root manifest. Commit the files.
+   root manifest without `schedule`. Commit the files.
 2. Create the `fix-approved` label, or set your own in `approved_issues.label`.
    The skill doesn't name a label. SecondShift tells the agent which one, and
    hands back only issues that have it.
