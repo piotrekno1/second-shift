@@ -371,12 +371,18 @@ def run_for_repeat_key(job: Job, key: str, finished_since: datetime) -> Run | No
 def run_for_review(job: Job, key: str) -> Run | None:
     """The run that reviewed this pull request commit, or is reviewing it.
 
-    A failed or canceled run does not count, so another event for the commit
-    can try again.
+    A failed or canceled run does not count, and neither does a review that was
+    not posted, so another event for the commit can try again.
     """
+    not_posted = RunDelivery.objects.filter(
+        run=OuterRef("pk"),
+        kind=RunDelivery.Kind.COMMENT,
+        status__in=(RunDelivery.Status.FAILED, RunDelivery.Status.SKIPPED),
+    )
     return (
         runs_with_repeat_key(job, key)
         .exclude(status__in=(Run.Status.FAILED, Run.Status.CANCELED))
+        .exclude(Exists(not_posted))
         .first()
     )
 
