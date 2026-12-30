@@ -151,7 +151,7 @@ async function start(): Promise<void> {
       <PageNotice v-if="existingId" tone="warning">
         {{
           retry
-            ? 'The previous attempt failed or was stopped. Retry the same findings.'
+            ? 'The previous attempt opened no draft. Retry the same findings.'
             : 'A fix was already requested for this finding.'
         }}
       </PageNotice>

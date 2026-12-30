@@ -716,8 +716,9 @@ starts no work. The links need a dashboard address reachable from GitHub and a
 connection that shows SecondShift's attribution.
 
 A fix is a separate task, using the workspace's current model and limits. It checks
-out the reviewed pull request commit. A fixing skill comes from the merged commit
-used by the reviewer, mounted read-only. The task inherits the review's sandbox
+out the newest commit of the pull request, so a finding can still be fixed after a
+push. A fixing skill comes from the merged commit used by the reviewer, mounted
+read-only. The task inherits the review's sandbox
 environment and [setup commands](#setup-commands), but not its connected tools.
 Setup comes from the review's run plan, so the pull request can't change the
 commands. They run on the pull request's code, including its dependency files and
@@ -732,13 +733,12 @@ run. Read the diff and test results before merging.
 
 Repeated requests for the same selection open its existing run. A finding in
 that run cannot also be queued in another batch from the same review. Failed or
-stopped attempts can be retried from the finding while the reviewed commit is
-still current. If GitHub publication fails after a successful run, use the run's
+stopped attempts can be retried from the finding. If GitHub publication fails after a successful run, use the run's
 delivery retry to publish the existing changes.
 
 Fixes are limited to open pull requests whose branch is in the same repository.
-The reviewed commit is checked before starting and before publishing. A newer
-push stops publication of the old fix. The task never pushes to the author's
+A push while the fix runs stops its draft. The thread says so, and you can start the
+fix again on the newest commit. The task never pushes to the author's
 branch or resolves the threads. **GitHub writes** must stay on, and draft
 publishing needs **Contents** and **Pull requests** write access on the GitHub App
 or token.

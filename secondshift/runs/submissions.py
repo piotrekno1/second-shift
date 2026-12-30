@@ -195,7 +195,7 @@ def submit_skill(
         )
         raise RunRefused(message) from error
     if review_fix and commit != review_fix.head_sha:
-        raise RunRefused("The pull request changed. Use its newest review.")
+        raise RunRefused("The pull request just got new commits. Start the fix again.")
     with transaction.atomic():
         repository = lock_repository(repository.pk, with_workspace=True)
         if existing := admission(repository, submission, fingerprint, review_fix):

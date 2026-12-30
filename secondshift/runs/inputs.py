@@ -89,7 +89,7 @@ class Conversation(Record):
 
 
 class ReviewFix(Record):
-    """The original GitHub thread and the commit the author agreed to fix."""
+    """The original GitHub threads and the commit the fix starts from."""
 
     number: int
     head_sha: str

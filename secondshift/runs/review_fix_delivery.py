@@ -27,14 +27,13 @@ logger = logging.getLogger(__name__)
 
 
 def fix_target(
-    repository: Repository, number: int, head_sha: str, branch: str = ""
+    repository: Repository, number: int, branch: str = ""
 ) -> GitHubPullRequest:
+    """The pull request as it is now, if a fix can go to its branch."""
     access = github_access(repository, credentials.PULL_REQUESTS_READ)
     current = read_pull_request(access.token, access.full_name, number)
     if current.state != "open":
         raise GitHubError("The pull request is no longer open.")
-    if current.head_sha != head_sha:
-        raise GitHubError("The pull request changed. Use its newest review.")
     if (
         current.base_repository != access.repository_id
         or current.head_repository != access.repository_id
@@ -52,6 +51,24 @@ def record_pending_fix_reply(run: Run) -> None:
         create_delivery(
             run, RunDelivery.Kind.COMMENT, f"Review thread on #{fix.number}"
         )
+
+
+def retryable(run: Run) -> bool:
+    """Whether the same findings can get a new run.
+
+    A run that made changes but skipped its draft, because of a push meanwhile,
+    can't publish them any more. A draft that failed has its own retry.
+    """
+    if run.status in (Run.Status.FAILED, Run.Status.CANCELED):
+        return True
+    if run.status != Run.Status.SUCCEEDED or not run.collected:
+        return False
+    draft = run_delivery(run, RunDelivery.Kind.PULL_REQUEST)
+    return bool(
+        run.collected.changes.path
+        and draft
+        and draft.status == RunDelivery.Status.SKIPPED
+    )
 
 
 def agent_results(run: Run) -> str:
@@ -92,11 +109,16 @@ def reply_body(run: Run) -> str:
         if run.collected:
             outcome += f" · {plural(run.collected.changes.file_count, 'file')} changed"
         outcome += f"\n\n{agent_results(run)}"
-    elif run.status != Run.Status.SUCCEEDED:
+    elif retryable(run):
         url = (
             run_url(run).rsplit("/", 1)[0] + f"/{fix.review_id}?fix={fix.positions[0]}"
         )
-        outcome = f"Fix {run.status}. [Review and retry]({url})"
+        reason = (
+            draft.message
+            if draft and run.status == Run.Status.SUCCEEDED
+            else f"Fix {run.status}."
+        )
+        outcome = f"{reason} [Review and retry]({url})"
     elif draft and draft.status == RunDelivery.Status.FAILED:
         outcome = (
             "The draft could not be published. Check the run to retry publication."
