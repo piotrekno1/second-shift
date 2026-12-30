@@ -73,3 +73,37 @@ def test_only_this_accounts_marked_comment_counts(
     monkeypatch.setattr(reviews, "line_comments", lambda *args: [comment])
     found = reviews.has_own_line_comment("token", "owner/project", 7, "bot", "<m>")
     assert found is expected
+
+
+def test_thread_replies_use_the_review_comment_endpoint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "https://github.com/owner/project/pull/7#discussion_r43"
+    send = Mock(return_value=httpx.Response(201, json={"html_url": url}))
+    monkeypatch.setattr(reviews, "send", send)
+    assert (
+        reviews.reply_to_comment("token", "owner/project", 7, 42, "Draft ready") == url
+    )
+    assert send.call_args.args[1].endswith("/pulls/7/comments/42/replies")
+    assert send.call_args.kwargs["json"] == {"body": "Draft ready"}
+    send.return_value = httpx.Response(200, json={})
+    reviews.edit_review_comment("token", "owner/project", 43, "Draft updated")
+    assert send.call_args.args[:2] == (
+        "PATCH",
+        "https://api.github.com/repos/owner/project/pulls/comments/43",
+    )
+
+
+@pytest.mark.parametrize("status", [403, 404, 422])
+def test_thread_reply_errors_can_be_retried(
+    status: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        reviews,
+        "send",
+        Mock(return_value=httpx.Response(status, json={"message": "Refused"})),
+    )
+    with pytest.raises(GitHubError):
+        reviews.reply_to_comment("token", "owner/project", 7, 42, "Draft ready")
+    with pytest.raises(GitHubError):
+        reviews.edit_review_comment("token", "owner/project", 43, "Draft ready")

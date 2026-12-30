@@ -16,12 +16,14 @@ from pathlib import Path
 from django.utils.text import slugify
 
 from secondshift.connections.github import shows_attribution
+from secondshift.github.errors import GitHubError
 from secondshift.github.pulls import MAX_BODY_CHARS
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
 from secondshift.repositories.pull_requests import (
     DraftPullRequest,
     PublishError,
     publish_pull_request,
+    published_pull_request,
 )
 from secondshift.runner_protocol.sandbox import MAX_CHANGES_BYTES
 from secondshift.runs.artifacts import artifact_storage, read_text
@@ -35,6 +37,7 @@ from secondshift.runs.dao import (
 from secondshift.runs.links import repository_paths, run_footer
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.reporting.collection import plural
+from secondshift.runs.review_fix_delivery import fix_target, reply_to_finding
 
 logger = logging.getLogger(__name__)
 
@@ -190,14 +193,23 @@ def publish_run(run_id: int) -> None:
         return
     delivery.attempts += 1
     try:
-        with tempfile.TemporaryDirectory(prefix="secondshift-patch-") as folder:
-            patch = Path(folder) / "changes.patch"
-            with artifact_storage().open(run.collected.changes.path, "rb") as src:
-                patch.write_bytes(src.read())
-            opened = publish_pull_request(
-                run.repository, run.commit_sha, patch, draft_for(run)
-            )
-    except PublishError as error:
+        draft = draft_for(run)
+        opened = None
+        if fix := run.inputs.review_fix:
+            # Recover a successful publication before checking a newer target.
+            # A crash can happen after GitHub creates the PR but before we save it.
+            opened = published_pull_request(run.repository, draft.branch)
+            if opened is None:
+                fix_target(run.repository, fix.number, fix.head_sha, draft.base)
+        if opened is None:
+            with tempfile.TemporaryDirectory(prefix="secondshift-patch-") as folder:
+                patch = Path(folder) / "changes.patch"
+                with artifact_storage().open(run.collected.changes.path, "rb") as src:
+                    patch.write_bytes(src.read())
+                opened = publish_pull_request(
+                    run.repository, run.commit_sha, patch, draft
+                )
+    except (PublishError, GitHubError) as error:
         finish_delivery(delivery, RunDelivery.Status.FAILED, str(error))
         return
     except Exception:
@@ -213,3 +225,6 @@ def publish_run(run_id: int) -> None:
         RunDelivery.Status.DELIVERED,
         f"Opened draft #{opened.number} with changes to {plural(count, 'file')}.",
     )
+
+    if run.inputs.review_fix:
+        reply_to_finding(run)

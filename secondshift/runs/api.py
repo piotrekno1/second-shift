@@ -14,8 +14,11 @@ from secondshift.runs.constants import RunStart
 from secondshift.runs.deliveries import DeliveryQueueUnavailable, retry_delivery
 from secondshift.runs.models import RunDelivery
 from secondshift.runs.reporting.queries import RunFilters, run_page
+from secondshift.runs.review_fixes import preview_finding, start_fix
 from secondshift.runs.scheduling import schedule_skill
 from secondshift.runs.schemas import (
+    FindingSchema,
+    FixRequestSchema,
     RunAgainSchema,
     RunDeliverySchema,
     RunDetailSchema,
@@ -46,6 +49,36 @@ from secondshift.workspaces.access import (
 )
 
 router = Router(auth=django_auth, tags=["runs"])
+
+
+@router.get("/runs/{run_id}/findings/{position}", response=FindingSchema)
+def finding_preview(request: HttpRequest, run_id: int, position: int) -> FindingSchema:
+    require(request, Action.RUN_JOBS)
+    run = run_for_request(request, run_id)
+    try:
+        return preview_finding(run, position)
+    except RunRefused as error:
+        raise HttpError(409, str(error)) from error
+
+
+@router.post("/runs/{run_id}/findings/{position}/fix", response=TaskSubmissionSchema)
+def fix_finding(
+    request: HttpRequest, run_id: int, position: int, payload: FixRequestSchema
+) -> TaskSubmissionSchema:
+    require(request, Action.RUN_JOBS)
+    run = run_for_request(request, run_id)
+    try:
+        result = start_fix(
+            run,
+            position,
+            payload.instructions,
+            request.user,
+            payload.positions,
+            payload.retry_run_id,
+        )
+    except RunRefused as error:
+        raise HttpError(409, str(error)) from error
+    return serialize_submission(result.run, result.started)
 
 
 @router.post("/runs/{run_id}/stop", response=RunSchema)

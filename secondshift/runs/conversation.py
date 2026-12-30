@@ -44,7 +44,7 @@ MAX_PEOPLE_CHECKED = 50
 # who can push, so it only decides who is checked first.
 KNOWN_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 REVIEW_STATES = {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
-RUN_MARKER = re.compile(r"<!-- run \d+ -->")
+RUN_MARKER = re.compile(r"<!-- run \d+ -->(?:<!-- finding \d+ -->)?")
 
 
 def comment_marker(run: Run) -> str:
@@ -55,6 +55,10 @@ def comment_marker(run: Run) -> str:
 def line_comment_marker(run: Run) -> str:
     """Also says which run's it is, so a retry finds the ones already posted."""
     return f"{comment_marker(run)}<!-- run {run.pk} -->"
+
+
+def finding_marker(run: Run, position: int) -> str:
+    return f"{line_comment_marker(run)}<!-- finding {position} -->"
 
 
 def without_marker(text: str, marker: str) -> str:

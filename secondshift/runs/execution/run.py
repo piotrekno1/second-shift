@@ -202,6 +202,8 @@ def run_prompt(run: Run) -> str:
         + f"\nReporting time (UTC): {reporting_time(run)}"
         + f"\n{commit_note(run.commit_sha)}"
     )
+    if (fix := run.inputs.review_fix) and fix.default_instructions:
+        prompt = f"{prompt}\n\nFixing instructions from SecondShift:\n{fix.default_instructions}"
     if submission_input := run.inputs.submission_input:
         prompt = f"{prompt}\n\nInput from the person submitting this task:\n{submission_input}"
     if pull_request := run.inputs.pull_request:

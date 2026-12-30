@@ -1094,3 +1094,13 @@ def stopped_run_session_cleanups() -> list[SessionCleanup]:
 
 def session_cleanups_on(runner_id: int) -> list[SessionCleanup]:
     return list(SessionCleanup.objects.filter(runner_id=runner_id))
+
+
+def review_fix_runs(repository_id: int, prefix: str) -> list[Run]:
+    return list(
+        Run.objects.filter(
+            task__repository_id=repository_id, task__submission_key__startswith=prefix
+        )
+        .select_related("task")
+        .order_by("pk")
+    )

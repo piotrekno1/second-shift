@@ -70,8 +70,12 @@ def retry_delivery(run: Run, delivery_id: int) -> RunDelivery:
     return delivery
 
 
-def enqueue_retry(workflow: str, name: str, *args: int) -> str:
-    suffix = uuid.uuid4().hex[:12]
+def queue_fix_update(run_id: int, status: str) -> None:
+    enqueue_retry(RETRY_COMMENT_WORKFLOW, f"fix-{run_id}", run_id, suffix=status)
+
+
+def enqueue_retry(workflow: str, name: str, *args: int, suffix: str = "") -> str:
+    suffix = suffix or uuid.uuid4().hex[:12]
     options: EnqueueOptions = {
         "workflow_name": workflow,
         "queue_name": settings.DBOS_QUEUE_NAME,

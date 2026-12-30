@@ -26,7 +26,11 @@ from secondshift.repositories.github.access import (
     posting_account,
 )
 from secondshift.repositories.models import WRITES_NOT_ALLOWED, Repository
-from secondshift.runs.conversation import comment_marker, line_comment_marker
+from secondshift.runs.conversation import (
+    comment_marker,
+    finding_marker,
+    line_comment_marker,
+)
 from secondshift.runs.dao import create_delivery, finish_delivery, get_run, run_delivery
 from secondshift.runs.inputs import PullRequestPayload
 from secondshift.runs.line_comments import (
@@ -34,10 +38,12 @@ from secondshift.runs.line_comments import (
     full_review,
     submitted_comments,
 )
-from secondshift.runs.links import repository_paths, run_reference, skill_link
+from secondshift.runs.links import repository_paths, run_reference, run_url, skill_link
 from secondshift.runs.models import Run, RunDelivery
 from secondshift.runs.pull_request import reviewed_pull_request
 from secondshift.runs.reporting.collection import plural
+from secondshift.runs.review_fix_delivery import reply_to_finding
+from secondshift.workspaces.links import reachable_from_github
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +115,27 @@ def post_comment(
     return url, f"Commented on #{number}."
 
 
+def fix_links_enabled(run: Run) -> bool:
+    return bool(
+        run.plan.fix_skill_path
+        and run.plan.comments_on_lines
+        and shows_attribution(run.repository.github_connection)
+        and reachable_from_github()
+    )
+
+
+def line_body(run: Run, comment: LineComment, position: int) -> str:
+    marker = line_comment_marker(run)
+    parts = [marker, comment.body]
+    if comment.suggestion:
+        parts.append(comment.suggestion)
+    elif fix_links_enabled(run):
+        parts[0] = finding_marker(run, position)
+        link = f"[Fix with SecondShift]({run_url(run)}?fix={position})"
+        parts.append(f"<sub>{link} · {skill_link(run)}</sub>")
+    return "\n\n".join(parts)
+
+
 def post_line_comments(
     access: GitHubAccess,
     run: Run,
@@ -131,18 +158,12 @@ def post_line_comments(
                 path=comment.path,
                 line=comment.line,
                 side=comment.side,
-                body="\n\n".join(
-                    (
-                        marker,
-                        comment.body,
-                        *([comment.suggestion] if comment.suggestion else []),
-                    )
-                ),
+                body=line_body(run, comment, position),
                 start_line=(
                     comment.first_line if comment.first_line < comment.line else None
                 ),
             )
-            for comment in comments
+            for position, comment in enumerate(comments, start=1)
         ],
     )
 
@@ -170,6 +191,9 @@ def post_submitted(
             access, run, pull_request, full_review(review, comments)
         )
         return url, f"{message} It holds every finding. {error}"
+    eligible = [i for i, comment in enumerate(comments, 1) if not comment.suggestion]
+    if len(eligible) > 1 and fix_links_enabled(run):
+        review += f"\n\n[Fix multiple findings]({run_url(run)}?fix={eligible[0]}&all=1)"
     url, message = post_comment(access, run, pull_request, review)
     return url, f"{message} Added {plural(len(comments), 'line comment')}."
 
@@ -180,6 +204,9 @@ def comment_on_run_pull_request(run_id: int) -> None:
         "job__repository__github_connection",
         "task__repository__github_connection",
     )
+    if run.inputs.review_fix:
+        reply_to_finding(run)
+        return
     delivery = run_delivery(run, RunDelivery.Kind.COMMENT)
     pull_request = reviewed_pull_request(run)
     if (

@@ -182,6 +182,11 @@ class OpenIssuesManifest(BaseModel):
         return value
 
 
+# In fix_with, SecondShift's own fixing instructions instead of a repository
+# skill. A skill path always ends in SKILL.md, so the two can't be confused.
+DEFAULT_FIXER = "default"
+
+
 class PullRequestCommentManifest(BaseModel):
     """How a job's review is posted on its pull request."""
 
@@ -189,6 +194,17 @@ class PullRequestCommentManifest(BaseModel):
 
     # Also comment on the changed lines, not only on the pull request.
     inline: bool = False
+    # What fixes a finding once someone asks: default, or a skill's path.
+    fix_with: str | None = Field(default=None, min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def check_fixer(self) -> Self:
+        if self.fix_with:
+            if not self.inline:
+                raise ValueError("fix_with needs inline: true")
+            if self.fix_with != DEFAULT_FIXER:
+                JobManifest.validate_skill_path(self.fix_with)
+        return self
 
 
 class ApprovedIssuesManifest(BaseModel):
@@ -266,6 +282,13 @@ class JobManifest(BaseModel):
     def comments_on_lines(self) -> bool:
         setting = self.comment_on_pull_request
         return isinstance(setting, PullRequestCommentManifest) and setting.inline
+
+    @property
+    def fix_skill_path(self) -> str:
+        setting = self.comment_on_pull_request
+        if isinstance(setting, PullRequestCommentManifest) and setting.fix_with:
+            return setting.fix_with
+        return ""
 
     @field_validator("open_issues", mode="before")
     @classmethod
@@ -499,6 +522,8 @@ def skill_key(job: JobManifest) -> str:
 
 def manifest_hash(job: JobManifest) -> str:
     data = job.model_dump()
+    if isinstance(data["comment_on_pull_request"], dict) and not job.fix_skill_path:
+        del data["comment_on_pull_request"]["fix_with"]
     if data["skill_source"] is None:
         # Jobs written before skill sources keep the hash they had.
         del data["skill_source"]

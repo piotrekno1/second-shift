@@ -95,4 +95,9 @@ def finish_run(
     revoke_run_tokens(run_id)
     if message := UNDELIVERED.get(run.status):
         skip_pending_deliveries(run_id, message, run.finished_at)
+        if run.input_snapshot.get("review_fix"):
+            # Deliveries use the run services, which import these transitions.
+            from secondshift.runs.deliveries import queue_fix_update  # noqa: PLC0415
+
+            transaction.on_commit(lambda: queue_fix_update(run_id, status), robust=True)
     return run
