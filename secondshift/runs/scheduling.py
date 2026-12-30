@@ -54,7 +54,11 @@ def scheduled_job(run: Run, choice: ScheduleSkillSchema) -> dict[str, Any]:
 
 def refusal(run: Run) -> str:
     """Why this run can't be scheduled with a pull request, or an empty string."""
-    if run.job_id is not None or run.plan.job.skill_source is None:
+    if (
+        run.job_id is not None
+        or run.plan.job.skill_source is None
+        or run.inputs.review_fix
+    ):
         return "Only a skill tried from GitHub can be scheduled from its run."
     if run.status != Run.Status.SUCCEEDED:
         return "Schedule a skill once a run of it succeeds."

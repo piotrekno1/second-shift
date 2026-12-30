@@ -206,6 +206,40 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/runs/{run_id}/findings/{position}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Finding Preview */
+    get: operations['secondshift_runs_api_finding_preview']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/runs/{run_id}/findings/{position}/fix': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Fix Finding */
+    post: operations['secondshift_runs_api_fix_finding']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/runs/{run_id}/stop': {
     parameters: {
       query?: never
@@ -2482,6 +2516,45 @@ export interface components {
       /** Repository Id */
       repository_id?: number | null
     }
+    /** FindingSchema */
+    FindingSchema: {
+      /** Findings */
+      findings: components['schemas']['FixOptionSchema'][]
+      /** Number */
+      number: number
+      /** Head Sha */
+      head_sha: string
+      /** Skill */
+      skill: string
+      /** Skill Url */
+      skill_url: string
+      /** Model */
+      model: string
+      /** Token Budget */
+      token_budget: number
+      /** Max Spend Cents */
+      max_spend_cents: number | null
+      /** Existing Run Id */
+      existing_run_id: number | null
+      /**
+       * Retry Instructions
+       * @default
+       */
+      retry_instructions: string
+    }
+    /** FixOptionSchema */
+    FixOptionSchema: {
+      /** Position */
+      position: number
+      /** Place */
+      place: string
+      /** Body */
+      body: string
+      /** Existing Run Id */
+      existing_run_id: number | null
+      /** Retryable */
+      retryable: boolean
+    }
     /** TaskSubmissionSchema */
     TaskSubmissionSchema: {
       /** Task Id */
@@ -2489,6 +2562,15 @@ export interface components {
       run: components['schemas']['RunSchema']
       /** Started */
       started: boolean
+    }
+    /** FixRequestSchema */
+    FixRequestSchema: {
+      /** Positions */
+      positions?: number[] | null
+      /** Retry Run Id */
+      retry_run_id?: number | null
+      /** Instructions */
+      instructions?: string
     }
     /** RunAgainSchema */
     RunAgainSchema: {
@@ -2698,6 +2780,8 @@ export interface components {
       model_cost_usd: number | null
       /** Model Cost Partial */
       model_cost_partial: boolean
+      /** Is Review Fix */
+      is_review_fix: boolean
       /** Waits For Usage */
       waits_for_usage: boolean
       /** Usage Paused Until */
@@ -2934,6 +3018,8 @@ export interface components {
     PullRequestCommentManifest: {
       /** Inline */
       inline?: boolean
+      /** Fix With */
+      fix_with?: string | null
     }
     /** RequirementsManifest */
     RequirementsManifest: {
@@ -4244,6 +4330,56 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SkillInspectionSchema']
+        }
+      }
+    }
+  }
+  secondshift_runs_api_finding_preview: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        run_id: number
+        position: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FindingSchema']
+        }
+      }
+    }
+  }
+  secondshift_runs_api_fix_finding: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        run_id: number
+        position: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FixRequestSchema']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['TaskSubmissionSchema']
         }
       }
     }

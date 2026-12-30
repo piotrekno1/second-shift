@@ -7,3 +7,5 @@ jobs:
     # Findings go on the changed lines, with a summary in one comment.
     comment_on_pull_request:
       inline: true
+      # Uncomment to offer a draft fix for a finding, once someone confirms it.
+      # fix_with: default

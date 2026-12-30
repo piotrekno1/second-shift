@@ -405,3 +405,10 @@ commits into a mirror kept by SecondShift. A run's files may be up to 64 MiB
 compressed, 1 GiB unpacked and 200,000 files. Git LFS objects and submodule
 contents are not downloaded. Repository renames require a new import so
 existing capability approvals cannot silently change scope.
+
+### Fixing an inline finding
+
+A review job can offer a link that starts a fixing task after an owner or admin
+confirms it. Drafts target the reviewed pull request's branch. The GitHub App needs
+**Contents** and **Pull requests** write access, and **GitHub writes** must be on.
+See [request a fix from a finding](repository-configuration.md#request-a-fix-from-a-finding).

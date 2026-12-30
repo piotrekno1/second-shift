@@ -425,6 +425,27 @@ jobs:
     assert (plan.comment_on_pull_request, plan.comments_on_lines) == (True, True)
 
     path.write_text(
+        path.read_text().replace(
+            "{inline: true}", "{inline: true, fix_with: .agents/skills/fix/SKILL.md}"
+        )
+    )
+    job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)
+    assert job.fix_skill_path == ".agents/skills/fix/SKILL.md"
+    assert build_execution_plan(job).fix_skill_path == job.fix_skill_path
+    path.write_text(
+        path.read_text().replace(
+            "fix_with: .agents/skills/fix/SKILL.md", "fix_with: default"
+        )
+    )
+    job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)
+    assert build_execution_plan(job).fix_skill_path == "default"
+    path.write_text(
+        path.read_text().replace("{inline: true, fix_with: default}", "{inline: true}")
+    )
+    job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)
+    assert job.fix_skill_path == ""
+
+    path.write_text(
         path.read_text().replace("\n    comment_on_pull_request: {inline: true}", "")
     )
     job = Job.objects.get(pk=sync_manifest(repository, path)[0].pk)

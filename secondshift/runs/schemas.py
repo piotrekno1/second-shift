@@ -176,6 +176,7 @@ class RunAccessNeedSchema(Schema):
 
 
 class RunDetailSchema(RunSchema):
+    is_review_fix: bool
     # It is queued until its subscription has usage again, and until when that
     # should take. The time is None while another run tries the subscription.
     waits_for_usage: bool
@@ -238,6 +239,34 @@ class RunInProgressSchema(Schema):
     detail: str
     # The run that has not finished yet, so the client can follow it.
     run_id: int
+
+
+class FixOptionSchema(Schema):
+    position: int
+    place: str
+    body: str
+    existing_run_id: int | None
+    retryable: bool
+
+
+class FindingSchema(Schema):
+    findings: list[FixOptionSchema]
+    number: int
+    head_sha: str
+    # Both empty when SecondShift's default instructions do the fixing.
+    skill: str
+    skill_url: str
+    model: str
+    token_budget: int
+    max_spend_cents: int | None
+    existing_run_id: int | None
+    retry_instructions: str = ""
+
+
+class FixRequestSchema(Schema):
+    positions: list[int] | None = Field(default=None, min_length=1, max_length=20)
+    retry_run_id: int | None = Field(default=None, gt=0)
+    instructions: str = Field(default="", max_length=2000)
 
 
 class RunAgainSchema(Schema):

@@ -88,7 +88,23 @@ class Conversation(Record):
     problem: str = ""
 
 
+class ReviewFix(Record):
+    """The original GitHub thread and the commit the author agreed to fix."""
+
+    number: int
+    head_sha: str
+    review_id: int
+    positions: tuple[int, ...]
+    comment_ids: tuple[int, ...]
+    retry_run_id: int | None = None
+    instructions: str = ""
+    # SecondShift's own fixing instructions, as this run got them. Empty when
+    # the repository names a fixing skill.
+    default_instructions: str = ""
+
+
 class RunInput(Record):
+    review_fix: ReviewFix | None = None
     # The earlier runs whose reports the agent reads, newest first.
     history_run_ids: tuple[int, ...] = ()
     history_files: HistoryFiles | None = None

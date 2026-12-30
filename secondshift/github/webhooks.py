@@ -40,6 +40,7 @@ class GitHubPullRequest(BaseModel):
         default=None, validation_alias=AliasPath("head", "repo", "id")
     )
     base_sha: GitHubCommit = Field(validation_alias=AliasPath("base", "sha"))
+    head_branch: str = Field(default="", validation_alias=AliasPath("head", "ref"))
     head_sha: GitHubCommit = Field(validation_alias=AliasPath("head", "sha"))
 
 

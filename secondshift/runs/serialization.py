@@ -283,6 +283,7 @@ def serialize_run_detail(run: Run) -> RunDetailSchema:
         usage_paused_until=paused_until(run.agent_connection_id) if waits else None,
         started_by_person=started_by_person(run),
         submission_input=run.inputs.submission_input,
+        is_review_fix=run.inputs.review_fix is not None,
         job_key=run.job_key,
         skill_path=run.plan.job.skill_path,
         skill_source=run_skill_source(run),

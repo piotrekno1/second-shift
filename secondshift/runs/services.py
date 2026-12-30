@@ -37,6 +37,7 @@ from secondshift.runs.models import Run, Task
 from secondshift.runs.orchestration.dispatch import enqueue_run
 from secondshift.runs.publishing import record_pending_pull_request
 from secondshift.runs.pull_request import review_request
+from secondshift.runs.review_fix_delivery import record_pending_fix_reply
 from secondshift.runs.usage_waits import held_logins, job_is_held, waits_for_usage
 
 
@@ -78,6 +79,7 @@ def create_attempt(
     )
     record_pending_pull_request(run)
     record_pending_issues(run)
+    record_pending_fix_reply(run)
     return run
 
 

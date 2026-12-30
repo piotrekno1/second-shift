@@ -679,7 +679,69 @@ job's one comment.
 - If GitHub refuses the line comments, every finding goes into the one comment.
 - The run's report lists all of them.
 
-Nothing is posted when:
+#### Request a fix from a finding
+
+An inline finding can link to **Fix with SecondShift**. Add one line to the
+review job:
+
+```yaml
+    comment_on_pull_request:
+      inline: true
+      fix_with: default
+```
+
+Merge the setting and resync the repository. With `default`, the task follows
+SecondShift's own fixing instructions. It rechecks each finding, follows the
+repository's rules, makes the smallest change that works and runs the tests it
+can. New reviews keep this choice in their run plan. Remove the setting and
+resync to stop accepting new fix requests.
+
+To set your own rules for fixes, such as which tests must pass, name a fixing
+skill instead:
+
+```yaml
+      fix_with: .agents/skills/fix-review-finding/SKILL.md
+```
+
+The [pull request review example](../examples/pull-request-review/README.md#fix-a-finding)
+has the default instructions as a skill you can copy and change. The path is in
+the reviewed repository, even when the review skill comes from another repository.
+
+Findings without a native suggested change offer **Fix with SecondShift**. When
+several findings qualify, the review summary also offers **Fix multiple findings**.
+An owner or admin can choose findings, optionally add instructions, and select
+**Start fix**. One selection starts one run for one draft PR. Opening either link
+starts no work. The links need a dashboard address reachable from GitHub and a
+connection that shows SecondShift's attribution.
+
+A fix is a separate task, using the workspace's current model and limits. It checks
+out the reviewed pull request commit. A fixing skill comes from the merged commit
+used by the reviewer, mounted read-only. The task inherits the review's sandbox
+environment, but not its `setup` commands or connected tools. If the project's
+tests need packages that `setup` installs, they can't run in a fix, and the draft
+says so. Put those packages in the configured environment. Repository code and the
+finding remain untrusted input.
+
+SecondShift acknowledges the request in each selected GitHub thread. The task
+rechecks the findings together, makes a focused change and runs the checks it
+can. When it finishes, SecondShift updates the replies with the draft
+link, the agent's reported changes and checks when available, and a link to the
+run. Read the diff and test results before merging.
+
+Repeated requests for the same selection open its existing run. A finding in
+that run cannot also be queued in another batch from the same review. Failed or
+stopped attempts can be retried from the finding while the reviewed commit is
+still current. If GitHub publication fails after a successful run, use the run's
+delivery retry to publish the existing changes.
+
+Fixes are limited to open pull requests whose branch is in the same repository.
+The reviewed commit is checked before starting and before publishing. A newer
+push stops publication of the old fix. The task never pushes to the author's
+branch or resolves the threads. **GitHub writes** must stay on, and draft
+publishing needs **Contents** and **Pull requests** write access on the GitHub App
+or token.
+
+The original review is skipped when:
 
 - the pull request got newer commits during the run, or is no longer open
 - the run failed or was stopped. An earlier comment stays, with its own commit

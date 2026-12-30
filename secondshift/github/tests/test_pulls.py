@@ -49,3 +49,27 @@ def test_an_unreadable_pull_request_fails(
 
     with pytest.raises(GitHubError):
         pulls.read_pull_request("token", "owner/project", 7)
+
+
+def test_a_publication_can_be_found_after_a_lost_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    opened = {"number": 8, "html_url": "https://github.com/owner/project/pull/8"}
+    send = Mock(return_value=httpx.Response(200, json=[opened]))
+    monkeypatch.setattr(pulls, "send", send)
+    assert (
+        pulls.pull_request_for_head("token", "owner/project", "secondshift/run-3")
+        == opened
+    )
+    assert send.call_args.kwargs["params"] == {
+        "head": "owner:secondshift/run-3",
+        "state": "all",
+    }
+    send.return_value = httpx.Response(200, json=[])
+    assert (
+        pulls.pull_request_for_head("token", "owner/project", "secondshift/run-3")
+        is None
+    )
+    send.return_value = httpx.Response(403, json={"message": "No"})
+    with pytest.raises(GitHubError):
+        pulls.pull_request_for_head("token", "owner/project", "secondshift/run-3")
