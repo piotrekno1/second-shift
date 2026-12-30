@@ -31,7 +31,7 @@ also hold the notes for alphas, betas and release candidates.
   checks, from the moment it waits. You can see that one is still coming before you
   merge. For an existing GitHub App, change **Commit statuses** to **Read and write**
   and accept it on each installation. Reviews work without it.
-  ([#774](https://github.com/piotrekno1/second-shift/pull/774))
+  ([#775](https://github.com/piotrekno1/second-shift/pull/775))
 
 ### Fixed
 
