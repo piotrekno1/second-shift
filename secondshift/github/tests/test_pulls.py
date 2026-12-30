@@ -51,25 +51,39 @@ def test_an_unreadable_pull_request_fails(
         pulls.read_pull_request("token", "owner/project", 7)
 
 
-def test_a_publication_can_be_found_after_a_lost_reply(
+def test_a_branchs_pull_requests_are_found_open_or_not(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    opened = {"number": 8, "html_url": "https://github.com/owner/project/pull/8"}
-    send = Mock(return_value=httpx.Response(200, json=[opened]))
-    monkeypatch.setattr(pulls, "send", send)
-    assert (
-        pulls.pull_request_for_head("token", "owner/project", "secondshift/run-3")
-        == opened
-    )
-    assert send.call_args.kwargs["params"] == {
-        "head": "owner:secondshift/run-3",
-        "state": "all",
+    listed = {
+        "number": 8,
+        "html_url": "https://github.com/owner/project/pull/8",
+        "state": "closed",
+        "base": {"ref": "main"},
+        "created_at": "2026-12-30T10:00:00Z",
     }
+    send = Mock(return_value=httpx.Response(200, json=[listed]))
+    monkeypatch.setattr(pulls, "send", send)
+
+    [found] = pulls.pull_requests_for_head("token", "owner/project", "fix")
+
+    assert (found.number, found.base_branch) == (8, "main")
+    assert send.call_args.kwargs["params"] == {"head": "owner:fix", "state": "all"}
     send.return_value = httpx.Response(200, json=[])
-    assert (
-        pulls.pull_request_for_head("token", "owner/project", "secondshift/run-3")
-        is None
-    )
-    send.return_value = httpx.Response(403, json={"message": "No"})
+    assert pulls.pull_requests_for_head("token", "owner/project", "fix") == []
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(403, json={"message": "No"}),
+        httpx.Response(200, json={}),
+        httpx.Response(200, json=[{"number": 8}]),
+    ],
+)
+def test_an_unreadable_listing_fails(
+    response: httpx.Response, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pulls, "send", Mock(return_value=response))
+
     with pytest.raises(GitHubError):
-        pulls.pull_request_for_head("token", "owner/project", "secondshift/run-3")
+        pulls.pull_requests_for_head("token", "owner/project", "fix")

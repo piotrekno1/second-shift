@@ -3,7 +3,7 @@
 import logging
 from typing import Any
 
-from pydantic import ValidationError
+from pydantic import AliasPath, AwareDatetime, BaseModel, Field, ValidationError
 
 from secondshift.github.errors import GitHubError, GitHubRateLimited
 from secondshift.github.rest import (
@@ -111,10 +111,19 @@ def checked(payload: object) -> dict[str, Any]:
     return payload
 
 
-def pull_request_for_head(
+class EarlierPullRequest(BaseModel):
+    """A pull request found by its branch, open or not."""
+
+    number: int
+    html_url: str
+    base_branch: str = Field(validation_alias=AliasPath("base", "ref"))
+    created_at: AwareDatetime
+
+
+def pull_requests_for_head(
     token: str, full_name: str, head: str
-) -> dict[str, Any] | None:
-    """Find an earlier publication even if it has since been closed or merged."""
+) -> list[EarlierPullRequest]:
+    """The branch's pull requests, newest first, closed and merged ones too."""
     owner = full_name.split("/", 1)[0]
     response = send(
         "GET",
@@ -127,4 +136,7 @@ def pull_request_for_head(
         raise GitHubError(
             f"GitHub could not find the earlier pull request: {reason(response)}"
         )
-    return checked(found[0]) if found else None
+    try:
+        return [EarlierPullRequest.model_validate(item) for item in found]
+    except ValidationError:
+        raise GitHubError("GitHub returned an invalid pull request.") from None

@@ -1,16 +1,18 @@
 import json
 import subprocess
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import httpx
 import pytest
 
 from secondshift.connections.models import Connection
-from secondshift.github import authors, repos, rest
+from secondshift.github import authors, pulls, repos, rest
 from secondshift.github.authors import GitAuthor
 from secondshift.github.errors import GitHubError
+from secondshift.github.pulls import EarlierPullRequest
 from secondshift.github.tests.factories import configure_app
 from secondshift.repositories import pull_requests
 from secondshift.repositories.mirrors import mirror_path
@@ -159,6 +161,53 @@ def test_a_retry_finds_the_draft_an_earlier_attempt_opened(
 
     assert open_draft("acme/web", "write-token", DRAFT).number == 12
     assert seen[1].url.params["head"] == "acme:secondshift/run-7"
+
+
+def earlier(number: int, base: str, age: timedelta) -> EarlierPullRequest:
+    """A pull request on the draft's branch, opened age after the run's changes."""
+    return EarlierPullRequest.model_validate(
+        {
+            "number": number,
+            "html_url": f"https://github.com/acme/app/pull/{number}",
+            "base": {"ref": base},
+            "created_at": DRAFT.committed_at + age,
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("found", "number"),
+    [
+        ([], None),
+        ([earlier(8, DRAFT.base, timedelta(minutes=1))], 8),
+        # This server's clock runs a little ahead of GitHub's.
+        ([earlier(8, DRAFT.base, timedelta(minutes=-1))], 8),
+        # A run with the same number, from before a reinstall.
+        ([earlier(3, DRAFT.base, timedelta(days=-30))], None),
+        # Another server's run with the same number.
+        ([earlier(9, "another-branch", timedelta(minutes=1))], None),
+        (
+            [
+                earlier(9, "another-branch", timedelta(minutes=2)),
+                earlier(8, DRAFT.base, timedelta(minutes=1)),
+                earlier(3, DRAFT.base, timedelta(days=-30)),
+            ],
+            8,
+        ),
+    ],
+)
+def test_only_the_runs_own_draft_counts_as_published(
+    found: list[EarlierPullRequest],
+    number: int | None,
+    repository: Repository,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pull_requests, "github_access", Mock())
+    monkeypatch.setattr(pulls, "pull_requests_for_head", lambda *args: found)
+
+    published = pull_requests.published_pull_request(repository, DRAFT)
+
+    assert (published.number if published else None) == number
 
 
 def test_github_reasons_are_shown_without_the_token(

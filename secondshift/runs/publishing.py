@@ -198,7 +198,7 @@ def publish_run(run_id: int) -> None:
         if fix := run.inputs.review_fix:
             # Recover a successful publication before checking a newer target.
             # A crash can happen after GitHub creates the PR but before we save it.
-            opened = published_pull_request(run.repository, draft.branch)
+            opened = published_pull_request(run.repository, draft)
             if opened is None:
                 fix_target(run.repository, fix.number, fix.head_sha, draft.base)
         if opened is None:
