@@ -90,7 +90,7 @@ only for private workspaces used by the subscriber alone.
 
 Claude Code and Codex subscriptions work with nothing to build. The runner
 runs each CLI in Docker's own image of it, which each release pins by digest,
-and pulls both when it starts. They take about 7 GB. See
+and pulls any missing images when it starts. They take about 7 GB. See
 [the agent images](agent-subscriptions.md#the-agent-images).
 
 Agents need no DNS. They reach only the egress proxy, at a reserved address,
@@ -110,13 +110,13 @@ creates an internal network named by `AGENT_NETWORK` (default
 with them. The rest of SecondShift stays on the application network. Give each
 installation on one Docker host a distinct agent network name.
 
-The agent network is internal, so it has no route out. Agent containers reach
-the gateway's run-scoped MCP endpoint on it. They reach the internet only
+The agent network is internal, so it has no route out. Agent containers send
+tool calls through the proxy to the runner's relay. They reach the internet only
 through the `agent-proxy` service at `AGENT_PROXY_ADDRESS` (default
 `172.30.0.3`, inside `AGENT_SUBNET`). The proxy opens HTTPS tunnels only to
 `api.anthropic.com`, `api.openai.com`, `chatgpt.com` and `auth.openai.com`, and
-only to public addresses. It joins one other network of its own, so it can't reach
-PostgreSQL or the other services. Run `dc logs agent-proxy` to see each
+only to public addresses. It also joins the relay network to reach the runner and
+a separate egress network for internet access. Run `dc logs agent-proxy` to see each
 tunnel it opened or refused. The reason `server_name` means the client asked for
 another site inside a tunnel to an allowed host. The runner refuses to start
 agents when the agent network isn't internal or no proxy address is set. Built-in CLI tools are
@@ -180,7 +180,7 @@ or App registration. GitHub sign-in is separate and optional.
 ### Personal access token
 
 On **Repositories → Connect GitHub**, paste a fine-grained PAT. Classic tokens
-are refused. Use the **Create a token on GitHub** link and select only the
+are refused. Use the **Create a fine-grained token on GitHub** link and select only the
 repositories this workspace should access. The token needs:
 
 - **Contents: Read-only** for import, checkout and automatic sync.
@@ -257,7 +257,7 @@ curl --fail https://secondshift.example.com/-/health/
 ```
 
 It answers 500 until the worker first reports. Runner startup checks gVisor and
-pulls the sandbox image, so its first start can take longer. Resolve startup
+pulls any missing sandbox images, so its first start can take longer. Resolve startup
 errors in the logs before using the deployment.
 
 One PostgreSQL instance holds two databases, each owned by a separate login

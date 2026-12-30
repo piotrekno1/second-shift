@@ -214,7 +214,7 @@ dc exec web python manage.py runners add runner-b \
 A Docker runner configured for Claude Code and Codex pulls missing agent images
 at startup. A runner on [Namespace](sandbox-namespace.md#claude-code-and-codex)
 runs them on each session's VM. A Docker runner without an agent broker URL can't run
-them and refuses their runs, since placement doesn't check yet. `runners add`
+them. Placement skips runners that report `agents=no` for these runs. `runners add`
 warns about such a runner, and `runners list` shows `agents=no` for it. Owners can
 add Claude Code and Codex logins once a runner runs them.
 
@@ -242,7 +242,7 @@ another key gets no login.
 
 ## Remove a runner
 
-Drain it and wait until `list` shows it has no runs, then:
+Drain it and wait for all its runs to finish, then:
 
 ```bash
 dc exec web python manage.py runners remove runner-b

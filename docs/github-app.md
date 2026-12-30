@@ -335,7 +335,7 @@ On **Repositories**, choose **Connect GitHub**, then paste a
 under **Personal access token**. SecondShift refuses classic tokens, because
 they reach every repository you can.
 
-The **Create a token on GitHub** link opens GitHub's form with the name,
+The **Create a fine-grained token on GitHub** link opens GitHub's form with the name,
 a 90-day expiry and the read-only permissions filled in. You only choose the
 repositories. A second link fills in write access for draft pull requests.
 
