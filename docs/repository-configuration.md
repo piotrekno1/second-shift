@@ -634,7 +634,9 @@ lists it with the pull request's checks:
 | Success | The review was posted, also when it has findings. |
 | Error | The review failed, was stopped or was not posted. This includes a commit that a newer one replaced, and a pull request that was closed first. |
 
-The status links to the run, or to the job while no run has started. It needs
+The status links to the run, or to the job while no run has started. It has no link
+when the GitHub connection hides SecondShift's name, which is the default for a
+personal token, or when GitHub can't reach the dashboard's address. It needs
 [write access to Commit statuses](github-app.md#review-statuses). Without it,
 reviews are still posted.
 
