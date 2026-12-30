@@ -50,7 +50,7 @@ secondshift up
 ```
 
 1. Clone this repo with `git clone https://github.com/piotrekno1/second-shift.git`.
-2. In the dashboard, add the clone under **Repositories → Add repository → Local folder**.
+2. In the dashboard, open **Repositories** and add the clone under **Local folder**.
 3. In **Models**, connect your model. Then open **Jobs → Documentation drift**
    and click **Run now**.
 

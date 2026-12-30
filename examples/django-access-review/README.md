@@ -12,8 +12,8 @@ SecondShift, and choose **Run now**. SecondShift also declares this job in its
 own root manifest.
 
 The job uses repository source and any offline test tools already installed in
-the sandbox. It needs an agent or model connection to run. It runs on the 15th
-of each month at 08:00 UTC once you enable it. The job sets `history: 1`, so
+the sandbox. It needs an agent or model connection to run. It starts active and
+runs on the 15th of each month at 08:00 UTC. The job sets `history: 1`, so
 each run reads the previous report, starts with code that changed since then,
 and marks findings as new, still open, or fixed.
 

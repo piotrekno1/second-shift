@@ -244,8 +244,9 @@ Without explicit settings, SecondShift keeps its state in `~/.secondshift`
 | `.env` | Settings, read after a checkout's `.env`. In development, the first start writes fresh keys here. Back it up: `SECONDSHIFT_ENCRYPTION_KEY` decrypts stored connection credentials |
 | `runner.env` | The runner's token. The runner reads only this file |
 | `secondshift.sqlite3` | The database, unless `SECONDSHIFT_DATABASE_URL` is set |
-| `artifacts/`, `work/` | Run input and output files, and scratch space |
-| `secondshift/runner/` | The runner's database, sandbox workspaces and Git mirrors |
+| `artifacts/` | Run input and output files |
+| `sources/` | Git mirrors of your repositories |
+| `runner/` | The runner's database, sandbox workspaces and agent logins |
 
 The real environment wins over a checkout's `.env`, which wins over the data
 folder's. Development generates keys through `secondshift/config/first_run.py`.

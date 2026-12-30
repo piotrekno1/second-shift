@@ -23,7 +23,7 @@ takes others. Without `history`, every run starts with the same guides.
 4. Open the job and choose **Run now**. The run page shows each step and the
    report when it finishes.
 
-The job runs every Monday at 08:00 UTC once you enable it. Change `schedule`
+The job starts active and runs every Monday at 08:00 UTC. Change `schedule`
 and `timezone` to suit you, or remove `schedule` to run it only with
 **Run now**.
 

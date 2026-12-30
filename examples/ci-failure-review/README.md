@@ -9,7 +9,7 @@ Build history, job logs, attempt numbers, branches, and commit SHAs. The
 manifest reads GitHub Actions through the built-in GitHub connection. Each job
 reads only its own repository.
 
-In **Connections**, add the **GitHub** MCP server with capability name `github`.
+In **Connections**, add the **GitHub** MCP server with binding `github`.
 Use a fine-grained token with read-only Actions, Contents, Commit statuses, and
 Pull requests for the repositories your jobs use. A GitHub connection created
 before Actions support needs **Save** once to pick up the new tools. Then
