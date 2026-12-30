@@ -24,7 +24,7 @@ SecondShift runs on your own server and needs no hosted service of ours.
 - **Standard integrations.** Services connect over MCP or an OpenAPI 3 HTTP
   API, so there are no SecondShift plugins to write.
   [Connections](connections.md) has examples for Linear, Grafana and others.
-- **Your database.** Runs, reports and settings live in your own PostgreSQL.
+- **Your database.** Runs, reports and settings live in your own SQLite or PostgreSQL database.
   Output files go to your disk or S3-compatible storage. Read runs and reports
   through the [MCP endpoint and API tokens](mcp.md).
 
@@ -37,8 +37,8 @@ connect and the places you deliver reports to.
 - Claude Code and Codex can reach only their provider's API and sign-in
   hosts. Claude Code also runs with its telemetry, error reports and update
   checks turned off.
-- The dashboard loads its fonts from Google Fonts, so each viewer's browser
-  contacts Google. The server itself makes no such call.
+- The dashboard serves its own fonts, so viewers' browsers do not contact
+  Google to load them.
 - Prompts and tool results go to the model provider you chose, under that
   provider's terms. To keep them on your network, use a
   [local model](models.md#keep-data-local).
@@ -106,7 +106,7 @@ request. See [roles](access.md#roles).
 ## Try it
 
 1. [Run it locally](../README.md#quick-start) with `secondshift up`. It needs
-   Docker and a model API key or a local model.
+   Docker and a model API key, a local model or a personal subscription.
 2. Try a skill from [Explore](explore.md) on one of your repositories.
 3. Read its run timeline and usage, then follow
    [Before you schedule a job](control.md#before-you-schedule-a-job).
