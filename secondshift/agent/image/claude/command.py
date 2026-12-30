@@ -97,4 +97,6 @@ def start(config: AgentConfig) -> tuple[list[str], dict[str, str]]:
         "--no-session-persistence",
         *outcomes.model_options(config),
     ]
+    if effort := config.get("effort"):
+        argv += ["--effort", effort]
     return argv, model_access(config)

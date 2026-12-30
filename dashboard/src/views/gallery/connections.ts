@@ -42,6 +42,7 @@ function connection(overrides: Partial<Connection>): Connection {
     target: '',
     allowed_models: [],
     default_model: '',
+    effort: '',
     agent: 'pydantic',
     is_default: false,
     available_models: [],

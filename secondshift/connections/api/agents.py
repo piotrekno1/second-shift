@@ -124,7 +124,7 @@ def set_agent_connection_model(
         own_agent_connections(workspace, request.user), pk=connection_id
     )
     try:
-        return set_agent_model(connection, payload.model)
+        return set_agent_model(connection, payload.model, payload.effort)
     except AgentConnectionError as error:
         raise HttpError(422, str(error)) from None
 

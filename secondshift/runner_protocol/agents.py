@@ -16,6 +16,18 @@ def local_agent_broker_url(gateway_url: str) -> str:
     return f"http://{HOST_ALIAS}:{port}/{AGENT_BROKER_PATH}"
 
 
+class Effort(StrEnum):
+    """How hard the model works on a run. Every agent takes these levels, under
+    the same names. Some models offer more, which not every agent accepts."""
+
+    # Nothing is sent, so the model's own default applies.
+    DEFAULT = ""
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    XHIGH = "xhigh"
+
+
 class AgentBackend(StrEnum):
     """Who runs the agent: SecondShift's own loop, or Claude Code or Codex."""
 

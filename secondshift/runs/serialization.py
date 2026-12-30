@@ -161,6 +161,7 @@ def serialize_run(run: Run) -> RunSchema:
         agent_backend=run.plan.execution.backend,
         model=models[0] if models else None,
         models=models,
+        effort=run.plan.agent.effort,
         # Shown only when the turns are known. Codex reports none.
         max_turns=max_turns,
         token_budget=run.plan.limit(RunLimit.TOKEN_BUDGET),

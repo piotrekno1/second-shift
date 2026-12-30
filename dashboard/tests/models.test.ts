@@ -9,6 +9,7 @@ import {
   modelRows,
   OTHER_MODEL,
   requestedRow,
+  effortLabel,
   runModelLabel,
 } from '../src/utils/models'
 import { usageWaitText } from '../src/utils/agents'
@@ -27,6 +28,7 @@ function model(id: number, overrides: Partial<Connection> = {}): Connection {
     target: 'api.anthropic.com',
     allowed_models: [],
     default_model: 'claude-opus-5-5',
+    effort: '',
     agent: 'pydantic',
     is_default: false,
     available_models: [],
@@ -46,6 +48,7 @@ function login(id: number, overrides: Partial<AgentConnection> = {}): AgentConne
     can_manage: true,
     max_runs_per_day: null,
     default_model: '',
+    effort: '',
     model_choices: [{ value: '', label: 'Default', description: 'Codex picks the model.' }],
     recent_runs: 2,
     last_check: null,
@@ -264,4 +267,9 @@ test('run model labels name the subscription CLI and extra models', () => {
 test('usageWaitText says when a waiting run starts, if anyone knows', () => {
   assert.match(usageWaitText('2027-01-04T15:00:00Z'), /starts by itself after 4 Jan 2027/)
   assert.match(usageWaitText(null), /^Waiting for another run/)
+})
+
+test('effortLabel names a chosen level and says nothing for the default', () => {
+  assert.equal(effortLabel('xhigh'), 'Extra high effort')
+  assert.equal(effortLabel(''), '')
 })

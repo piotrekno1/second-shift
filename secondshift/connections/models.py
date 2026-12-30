@@ -71,6 +71,8 @@ class Connection(models.Model):
     # Model providers only. Runs may call just these models. Empty allows any.
     allowed_models = models.JSONField(default=list, blank=True)
     default_model = models.CharField(max_length=200, blank=True)
+    # An Effort for that model. Empty means the model's own default.
+    effort = models.CharField(max_length=16, blank=True, default="")
     # Model providers only: Claude Code or Codex, billed to this key. Empty for
     # SecondShift's built-in agent.
     agent = models.CharField(max_length=24, blank=True, default="")
@@ -230,6 +232,8 @@ class AgentConnection(models.Model):
     )
     # The model the CLI runs, as the owner wrote it. Empty means its default.
     default_model = models.CharField(max_length=200, blank=True)
+    # An Effort for that model. Empty means the model's own default.
+    effort = models.CharField(max_length=16, blank=True, default="")
     # The last login check: ok, reason, message and checked_at. Never CLI output.
     last_check = models.JSONField(null=True, blank=True)
     # When the check running now started. Empty when none runs.

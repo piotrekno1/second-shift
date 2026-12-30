@@ -29,6 +29,7 @@ from secondshift.jobs.schemas import (
 )
 from secondshift.jobs.skill_needs import MAX_INSPECTED_CHARS, SkillInspection
 from secondshift.repositories.github.scope import repository_ref
+from secondshift.runner_protocol.agents import Effort
 from secondshift.runner_protocol.environments import DEFAULT_ENVIRONMENT
 from secondshift.runs.dao import (
     job_with_last_run,
@@ -190,6 +191,8 @@ def serialize_job_detail(job: Job, can_edit_limits: bool) -> JobDetailSchema:
         skill_truncated=job.skill_truncated,
         skill_url=skill_url(job),
         recent_runs=[serialize_run(run) for run in recent_runs],
+        effort=Effort(job.effort),
+        model_effort=execution.effort,
         limits=serialize_limits(job_limit_views(job)),
         can_edit_limits=can_edit_limits,
     )

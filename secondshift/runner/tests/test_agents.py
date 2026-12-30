@@ -95,6 +95,10 @@ def test_agent_container_configuration_is_server_owned(
     ):
         with pytest.raises(ValidationError):
             AgentInput(**values, **{option: "evil"})
+    # Effort becomes a CLI option, so only the known levels pass.
+    for effort in ("max", "high --tools Bash", 'high"\nmodel = "other'):
+        with pytest.raises(ValidationError):
+            AgentInput(**values, effort=effort)
 
 
 @pytest.mark.parametrize("backend", [AgentBackend.CLAUDE_CODE, AgentBackend.CODEX])
@@ -413,6 +417,9 @@ def test_a_request_without_a_model_still_suits_older_runners() -> None:
     assert "model" not in agent_payload(AgentInput(**AGENT_VALUES))
     assert "model" not in agent_payload(AgentCheckInput(**CHECK, auth=TOKEN))
     assert agent_payload(AgentInput(**AGENT_VALUES, model="opus"))["model"] == "opus"
+    assert "effort" not in agent_payload(AgentInput(**AGENT_VALUES))
+    assert "effort" not in agent_payload(AgentCheckInput(**CHECK, auth=TOKEN))
+    assert agent_payload(AgentInput(**AGENT_VALUES, effort="low"))["effort"] == "low"
 
 
 @pytest.mark.django_db
@@ -634,3 +641,9 @@ def test_requests_leave_out_what_older_runners_do_not_know() -> None:
     key = agent_payload(AgentInput(**KEY_VALUES, api_key=KEY))
     assert key["api_key"] == KEY
     assert not {"auth", "credential_key", "spend_limit"} & key.keys()
+
+
+def test_the_effort_reaches_the_container_only_when_chosen() -> None:
+    chosen = agents.run_configuration(AgentInput(**AGENT_VALUES, effort="high"))
+    assert chosen["effort"] == "high"
+    assert "effort" not in agents.run_configuration(AgentInput(**AGENT_VALUES))

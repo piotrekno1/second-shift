@@ -9,7 +9,7 @@ from ninja import Schema
 from pydantic import ConfigDict, Field, SecretStr, model_validator
 
 from secondshift.agent.image.outcomes import MAX_MODELS, MODEL_NAME, AgentOutcome
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 
 # Empty, or a model name. Never an option the CLI would read as its own.
 MODEL_FIELD = Field(default="", pattern=f"^(?:{MODEL_NAME.pattern})?$")
@@ -46,6 +46,7 @@ class AgentInput(Schema):
     subagents: int = Field(default=0, ge=0, le=100)
     # The model the owner chose. Empty means the CLI's default for the login.
     model: str = MODEL_FIELD
+    effort: Effort = Effort.DEFAULT
 
     @model_validator(mode="after")
     def one_way_to_pay(self) -> Self:
@@ -66,6 +67,7 @@ class AgentCheckInput(Schema):
     credential_key: str = Field(pattern=r"^[0-9a-f]{32}$")
     auth: SecretStr = Field(max_length=64000, exclude=True)
     model: str = MODEL_FIELD
+    effort: Effort = Effort.DEFAULT
 
 
 class AgentOutput(Schema):

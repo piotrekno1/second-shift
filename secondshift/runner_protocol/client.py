@@ -50,7 +50,14 @@ def agent_payload(request: AgentInput | AgentCheckInput) -> dict[str, Any]:
     if isinstance(request, AgentInput):
         payload["broker_token"] = request.broker_token.get_secret_value()
         payload["api_key"] = request.api_key.get_secret_value()
-    optional = ("model", "credential_key", "auth", "api_key", "spend_limit")
+    optional = (
+        "model",
+        "effort",
+        "credential_key",
+        "auth",
+        "api_key",
+        "spend_limit",
+    )
     return {
         name: value for name, value in payload.items() if value or name not in optional
     }
@@ -283,10 +290,13 @@ class HttpRunnerClient:
             timeout=request.timeout_seconds + 30,
             json=agent_payload(request),
         )
-        if response.status_code == 422 and request.api_key.get_secret_value():
+        if response.status_code == 422 and (
+            request.api_key.get_secret_value() or request.effort
+        ):
+            needs = "an effort setting" if request.effort else "an API key"
             raise RunnerProtocolError(
-                "The runner refused the API key run. If it is older than this "
-                "server, update it."
+                f"The runner refused a run with {needs}. If it is older than "
+                "this server, update it."
             )
         return AgentOutput.model_validate(self.response_payload(response))
 

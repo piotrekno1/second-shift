@@ -32,7 +32,7 @@ from secondshift.connections.usage_pauses import (
 )
 from secondshift.fleet.models import Runner
 from secondshift.fleet.registry import agents_offered, registered_runners, runner_client
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 from secondshift.runner_protocol.schemas import AgentCheckInput
 from secondshift.runner_protocol.sessions import RunnerProtocolError
 from secondshift.runs.constants import CHECK_AGENT_LOGIN_WORKFLOW
@@ -157,22 +157,27 @@ def save_agent_connection(
     return connection
 
 
-def set_agent_model(connection: AgentConnection, model: str) -> AgentConnection:
-    """Choose the model the login's runs use. Empty keeps the CLI's default."""
+def set_agent_model(
+    connection: AgentConnection, model: str, effort: Effort | None = None
+) -> AgentConnection:
+    """Choose the model the login's runs use, and its effort. An empty model
+    keeps the CLI's default, and no effort keeps the one it has."""
     model = model.strip()
     if model and not MODEL_NAME.fullmatch(model):
         raise AgentConnectionError(
             "Use a model name such as sonnet or claude-sonnet-5-5, "
             "with letters, digits and . _ - : / only."
         )
-    update = ["default_model", "updated_at"]
+    update = ["default_model", "effort", "updated_at"]
     if model != connection.default_model:
         # Some limits cover one model, so the new one may still have usage.
         forget_pause(connection)
         update += PAUSE_FIELDS
     connection.default_model = model
+    if effort is not None:
+        connection.effort = effort
     if (connection.last_check or {}).get("ok"):
-        # A passed check proved another model. A refused sign-in still holds.
+        # A passed check proved the earlier choice. A refused sign-in still holds.
         connection.last_check = None
         update.append("last_check")
     connection.save(update_fields=update)
@@ -334,6 +339,7 @@ def login_check(
                 credential_key=connection.credential_key.hex,
                 auth=client.encrypted_auth(connection.auth_data),
                 model=connection.default_model,
+                effort=connection.effort,
             )
         except ValidationError:
             raise AgentConnectionError(

@@ -2,8 +2,12 @@ from dataclasses import dataclass
 
 from django.conf import settings
 from pydantic_ai.models import Model
-from pydantic_ai.models.anthropic import AnthropicModel
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
+from pydantic_ai.models.openai import (
+    OpenAIChatModel,
+    OpenAIChatModelSettings,
+    OpenAIResponsesModel,
+)
 from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 
@@ -16,6 +20,7 @@ from secondshift.connections.model_providers import (
 from secondshift.connections.models import Connection
 from secondshift.gateway.dao import revoke_run_tokens
 from secondshift.gateway.tokens import issue_token
+from secondshift.runner_protocol.agents import Effort
 from secondshift.runs.execution.deadlines import run_deadline
 from secondshift.runs.models import Run
 from secondshift.workspaces.limits import RunLimit
@@ -46,6 +51,7 @@ class ModelGatewayAccess:
     model: str
     base_url: str
     token: str
+    effort: Effort = Effort.DEFAULT
 
 
 def issue_model_gateway_access(run: Run) -> ModelGatewayAccess:
@@ -75,20 +81,35 @@ def issue_model_gateway_access(run: Run) -> ModelGatewayAccess:
         model=model_plan.default_model,
         base_url=f"{gateway_url}/gateway/{path}",
         token=token,
+        effort=run.plan.agent.effort,
     )
 
 
 def pydantic_model(access: ModelGatewayAccess) -> Model:
     """Build a Pydantic AI model that can reach only SecondShift's gateway."""
+    # The provider's own field, not Pydantic AI's `thinking`, which leaves out
+    # models it doesn't know. A model that can't take the level then says so.
     if access.family == ModelFamily.ANTHROPIC:
         return AnthropicModel(
             access.model,
+            settings=(
+                AnthropicModelSettings(anthropic_effort=access.effort.value)
+                if access.effort
+                else None
+            ),
             provider=AnthropicProvider(
                 api_key=access.token,
                 base_url=access.base_url,
             ),
         )
     provider = OpenAIProvider(api_key=access.token, base_url=access.base_url)
+    model_settings = (
+        OpenAIChatModelSettings(openai_reasoning_effort=access.effort.value)
+        if access.effort
+        else None
+    )
     if model_provider(access.provider).router:
-        return OpenAIChatModel(access.model, provider=provider)
-    return OpenAIResponsesModel(access.model, provider=provider)
+        return OpenAIChatModel(access.model, provider=provider, settings=model_settings)
+    return OpenAIResponsesModel(
+        access.model, provider=provider, settings=model_settings
+    )

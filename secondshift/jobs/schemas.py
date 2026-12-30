@@ -10,7 +10,7 @@ from secondshift.jobs.capability_needs import CapabilityNeedStatus, NeedStatus
 from secondshift.jobs.manifest import TriggerKind
 from secondshift.jobs.models import CapabilityRequest, JobGrant
 from secondshift.jobs.skill_needs import Origin
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 from secondshift.runs.models import Run
 from secondshift.runs.schemas import RunSchema
 from secondshift.workspaces.schemas import LimitSchema
@@ -200,8 +200,16 @@ class JobDetailSchema(JobSchema):
     # The skill on GitHub at the synced commit. Empty for local repositories.
     skill_url: str
     recent_runs: list[RunSchema]
+    # What an owner chose for this job. Empty uses model_effort.
+    effort: Effort
+    # The effort set beside the workspace's model. Empty is the model's default.
+    model_effort: Effort
     limits: list[LimitSchema]
     can_edit_limits: bool
+
+
+class JobEffortSchema(Schema):
+    effort: Effort
 
 
 class SkillInspectionInput(Schema):

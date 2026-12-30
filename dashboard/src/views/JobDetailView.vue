@@ -17,12 +17,13 @@ import JobAccessReview from '../components/JobAccessReview.vue'
 import PageHeader from '../components/PageHeader.vue'
 import RunOutcomes from '../components/RunOutcomes.vue'
 import JobTriggersPanel from '../components/JobTriggersPanel.vue'
+import JobEffortPanel from '../components/JobEffortPanel.vue'
 import RunLimitsPanel from '../components/RunLimitsPanel.vue'
 import RunRow from '../components/RunRow.vue'
 import StatusPill from '../components/StatusPill.vue'
 import { errorMessage } from '../services/api'
 import { useLiveRefresh } from '../composables/useLiveRefresh'
-import { jobQuery, useSaveJobLimits, useSetJobEnabled } from '../queries/jobs'
+import { jobQuery, useSaveJobEffort, useSaveJobLimits, useSetJobEnabled } from '../queries/jobs'
 import { useStartJobRun } from '../queries/runs'
 import type { RunNowResult } from '../services/runs'
 import RunReviewDialog from '../components/RunReviewDialog.vue'
@@ -70,6 +71,7 @@ const {
 const { mutate: setEnabled, isLoading: toggling, error: toggleError } = useSetJobEnabled()
 const { mutateAsync: startRun, isLoading: starting, error: startError } = useStartJobRun()
 const { mutate: saveLimits, isLoading: savingLimits, error: saveLimitsError } = useSaveJobLimits()
+const { mutate: saveEffort, isLoading: savingEffort, error: saveEffortError } = useSaveJobEffort()
 // A refetch that fails keeps the job on screen with the error above it.
 const error = computed(() => {
   if (toggleError.value) return errorMessage(toggleError.value, 'Unable to change job state')
@@ -111,6 +113,10 @@ const spendNote = computed(() =>
 )
 const limitsError = computed(() =>
   saveLimitsError.value ? errorMessage(saveLimitsError.value, 'Unable to save the limits') : null,
+)
+
+const effortError = computed(() =>
+  saveEffortError.value ? errorMessage(saveEffortError.value, 'Unable to save the effort') : null,
 )
 
 const requiredCapabilities = computed(
@@ -489,6 +495,15 @@ useLiveRefresh(
             v-if="job.triggers.length"
             :job-id="job.id"
             :can-manage="app.can(Action.ManageTriggers)"
+          />
+
+          <JobEffortPanel
+            :effort="job.effort"
+            :model-effort="job.model_effort"
+            :can-edit="job.can_edit_limits"
+            :saving="savingEffort"
+            :error="effortError"
+            @save="(effort) => saveEffort({ jobId, effort })"
           />
 
           <RunLimitsPanel

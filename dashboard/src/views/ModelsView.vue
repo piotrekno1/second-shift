@@ -23,13 +23,14 @@ import { deleteConnection, revokeConnection, testConnection } from '../queries/c
 import { agentConfigurationQuery, agentLoginsQuery, useAgentActions } from '../queries/agents'
 import { useRefreshAt } from '../composables/useRefreshAt'
 import { useAppStore } from '../stores/app'
-import type { Notice } from '../types'
+import type { Effort, Notice } from '../types'
 import { parseRunCap } from '../utils/agents'
 import { formatRelative } from '../utils/format'
 import {
   modelRows,
   requestedRow,
   SIGN_IN_REFUSED,
+  EFFORTS,
   OTHER_MODEL,
   modelChoices,
   type ModelRow,
@@ -69,6 +70,7 @@ const limitProblem = ref('')
 const modelKey = ref<string | null>(null)
 // A listed model's name, or OTHER_MODEL to type a full name into modelDraft.
 const modelChoice = ref('')
+const effortChoice = ref<Effort>('')
 const modelDraft = ref('')
 const modelProblem = ref('')
 
@@ -230,12 +232,13 @@ function openModel(row: ModelRow): void {
   const listed = row.login?.model_choices.some((choice) => choice.value === current)
   modelChoice.value = listed ? current : OTHER_MODEL
   modelDraft.value = listed ? '' : current
+  effortChoice.value = row.login?.effort ?? ''
   modelProblem.value = ''
 }
 
 function modelHelp(row: ModelRow): string {
   const choice = modelChoices(row.login!).find((item) => item.value === modelChoice.value)
-  return `${choice?.description ?? ''} New runs and checks use it.`
+  return `${choice?.description ?? ''} Higher effort takes longer and uses more of the plan. New runs and checks use both.`
 }
 
 async function saveModel(row: ModelRow): Promise<void> {
@@ -246,7 +249,7 @@ async function saveModel(row: ModelRow): Promise<void> {
   }
   busy.value = row.key
   try {
-    await agents.setModel(row.login!.id, model)
+    await agents.setModel(row.login!.id, model, effortChoice.value)
     modelKey.value = null
   } catch (error) {
     modelProblem.value = errorMessage(error, 'Unable to save the model.')
@@ -617,6 +620,16 @@ watch(
               :disabled="busy === row.key"
               :aria-invalid="Boolean(modelProblem)"
               @input="modelProblem = ''"
+            />
+            <label :for="`agent-effort-${row.login.id}`">Effort</label>
+            <Select
+              v-model="effortChoice"
+              :input-id="`agent-effort-${row.login.id}`"
+              class="login-model-select"
+              :options="EFFORTS"
+              option-label="label"
+              option-value="value"
+              :disabled="busy === row.key"
             />
             <Button
               label="Cancel"

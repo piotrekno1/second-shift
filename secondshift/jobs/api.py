@@ -16,6 +16,7 @@ from secondshift.jobs.schemas import (
     CapabilityNeedSchema,
     GrantDecisionSchema,
     JobDetailSchema,
+    JobEffortSchema,
     JobEnabledSchema,
     JobSchema,
     NeedJobSchema,
@@ -97,6 +98,20 @@ def set_job_limits(
         save_overrides(job, payload.model_dump(exclude_unset=True))
     except LimitError as error:
         raise HttpError(422, limit_error_detail(request, error)) from error
+    return serialize_job_detail(job_for_request(request, job_id), True)
+
+
+@router.post("/jobs/{job_id}/effort", response=JobDetailSchema)
+def set_job_effort(
+    request: HttpRequest, job_id: int, payload: JobEffortSchema
+) -> JobDetailSchema:
+    """Change how hard the model works on this job. It changes what runs cost,
+    so it needs the same permission as the limits. Runs already created keep
+    theirs."""
+    job = job_for_request(request, job_id)
+    require(request, Action.CHANGE_RUN_LIMITS)
+    job.effort = payload.effort
+    job.save(update_fields=["effort", "updated_at"])
     return serialize_job_detail(job_for_request(request, job_id), True)
 
 

@@ -127,6 +127,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/jobs/{job_id}/effort': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Set Job Effort
+     * @description Change how hard the model works on this job. It changes what runs cost,
+     *     so it needs the same permission as the limits. Runs already created keep
+     *     theirs.
+     */
+    post: operations['secondshift_jobs_api_set_job_effort']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/jobs/{job_id}/enabled': {
     parameters: {
       query?: never
@@ -1807,6 +1829,7 @@ export interface components {
       allowed_models: string[]
       /** Default Model */
       default_model: string
+      effort: components['schemas']['Effort']
       agent: components['schemas']['AgentBackend']
       /** Is Default */
       is_default: boolean
@@ -1852,6 +1875,13 @@ export interface components {
       last_success: components['schemas']['RunCallSchema'] | null
       last_failure: components['schemas']['RunCallSchema'] | null
     }
+    /**
+     * Effort
+     * @description How hard the model works on a run. Every agent takes these levels, under
+     *     the same names. Some models offer more, which not every agent accepts.
+     * @enum {string}
+     */
+    Effort: '' | 'low' | 'medium' | 'high' | 'xhigh'
     /** FeatureCheckSchema */
     FeatureCheckSchema: {
       /** Feature */
@@ -2176,6 +2206,8 @@ export interface components {
       skill_url: string
       /** Recent Runs */
       recent_runs: components['schemas']['RunSchema'][]
+      effort: components['schemas']['Effort']
+      model_effort: components['schemas']['Effort']
       /** Limits */
       limits: components['schemas']['LimitSchema'][]
       /** Can Edit Limits */
@@ -2281,6 +2313,7 @@ export interface components {
       model: string | null
       /** Models */
       models: string[]
+      effort: components['schemas']['Effort']
       /** Max Turns */
       max_turns: number | null
       /** Token Budget */
@@ -2359,6 +2392,10 @@ export interface components {
       timeout_seconds?: number | null
       /** Max Spend Cents */
       max_spend_cents?: number | null
+    }
+    /** JobEffortSchema */
+    JobEffortSchema: {
+      effort: components['schemas']['Effort']
     }
     /** JobEnabledSchema */
     JobEnabledSchema: {
@@ -2622,6 +2659,7 @@ export interface components {
       model: string | null
       /** Models */
       models: string[]
+      effort: components['schemas']['Effort']
       /** Max Turns */
       max_turns: number | null
       /** Token Budget */
@@ -3774,6 +3812,7 @@ export interface components {
       allowed_models?: string[]
       /** Default Model */
       default_model?: string
+      effort?: components['schemas']['Effort']
       agent?: components['schemas']['AgentBackend']
       /** Is Default */
       is_default?: boolean | null
@@ -3790,6 +3829,7 @@ export interface components {
       allowed_models?: string[] | null
       /** Default Model */
       default_model?: string | null
+      effort?: components['schemas']['Effort'] | null
       agent?: components['schemas']['AgentBackend'] | null
       /** Is Default */
       is_default?: boolean | null
@@ -3831,6 +3871,7 @@ export interface components {
       max_runs_per_day: number | null
       /** Default Model */
       default_model: string
+      effort: components['schemas']['Effort']
       /** Model Choices */
       model_choices: components['schemas']['AgentModelChoiceSchema'][]
       /**
@@ -3889,6 +3930,7 @@ export interface components {
     AgentModelInput: {
       /** Model */
       model?: string
+      effort?: components['schemas']['Effort'] | null
     }
     /** ExecutionChoiceSchema */
     ExecutionChoiceSchema: {
@@ -4089,6 +4131,32 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['RunLimitsUpdateSchema']
+      }
+    }
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['JobDetailSchema']
+        }
+      }
+    }
+  }
+  secondshift_jobs_api_set_job_effort: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        job_id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['JobEffortSchema']
       }
     }
     responses: {

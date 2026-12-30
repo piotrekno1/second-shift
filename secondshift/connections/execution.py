@@ -23,7 +23,7 @@ from secondshift.connections.dao import (
 from secondshift.connections.models import AgentConnection, Connection
 from secondshift.connections.usage_pauses import is_paused
 from secondshift.fleet.registry import agents_offered
-from secondshift.runner_protocol.agents import AgentBackend
+from secondshift.runner_protocol.agents import AgentBackend, Effort
 from secondshift.workspaces.models import Workspace
 from secondshift.workspaces.monthly_limit import monthly_limit_problem
 
@@ -50,6 +50,12 @@ class ExecutionSelection:
     def uses_login(self) -> bool:
         """Runs spend a subscription login's allowance, not a provider's key."""
         return self.connection is not None
+
+    @property
+    def effort(self) -> Effort:
+        """What the owner set beside the model. A job can override it."""
+        chosen = self.connection or self.model
+        return Effort(chosen.effort) if chosen else Effort.DEFAULT
 
     @property
     def ready(self) -> bool:

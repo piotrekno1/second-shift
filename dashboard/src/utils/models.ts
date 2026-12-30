@@ -1,4 +1,11 @@
-import type { AgentConfiguration, AgentConnection, Connection, ModelProvider, Run } from '../types'
+import type {
+  AgentConfiguration,
+  AgentConnection,
+  Connection,
+  Effort,
+  ModelProvider,
+  Run,
+} from '../types'
 import { runUsageLabel, usagePauseText } from './agents'
 import { providerLabel } from './format'
 
@@ -73,6 +80,24 @@ export function keyAgents(provider: ModelProvider): AgentOption[] {
   ]
 }
 
+/** How hard a model works, for the selects. Empty leaves it to the model. */
+export const EFFORTS: { value: Effort; label: string }[] = [
+  { value: '', label: 'Default' },
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'xhigh', label: 'Extra high' },
+]
+
+export function effortName(effort: Effort): string {
+  return EFFORTS.find((option) => option.value === effort)?.label ?? effort
+}
+
+/** "High effort", or nothing for the model's default. */
+export function effortLabel(effort: Effort): string {
+  return effort ? `${effortName(effort)} effort` : ''
+}
+
 /** The choice to type a full model name. No model name starts with _. */
 export const OTHER_MODEL = '_other'
 
@@ -104,6 +129,7 @@ function modelSummary(connection: Connection): string {
   const parts = [providerLabel(connection.provider)]
   if (connection.agent !== 'pydantic') parts.push(AGENT_NAMES[connection.agent])
   parts.push(connection.default_model || 'no model selected')
+  if (connection.effort) parts.push(effortLabel(connection.effort))
   if (connection.target) parts.push(connection.target)
   return parts.join(' · ')
 }
@@ -161,6 +187,7 @@ export function modelRows(
       summary: [
         `${SUBSCRIPTION_NAMES[login.backend]} subscription`,
         loginModelLabel(login),
+        ...(login.effort ? [effortLabel(login.effort)] : []),
         runUsageLabel(login.recent_runs, login.max_runs_per_day),
       ].join(' · '),
       chosen: key === selected,
