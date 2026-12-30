@@ -70,5 +70,5 @@ See [repository jobs](../docs/jobs.md) for setup details and
 
 In this repository, pull request review, release readiness, Django performance
 review, Django access review, attacker review, code simplifier, docs drift,
-implicit state machines, the engineering briefing, code review and the issue
-fixer are registered in the root manifest. The others are there to copy.
+implicit state machines, the engineering briefing and the issue fixer are
+registered in the root manifest. The others are there to copy.
