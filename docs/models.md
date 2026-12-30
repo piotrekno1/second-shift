@@ -94,7 +94,8 @@ A runner older than the server refuses runs with an effort. Upgrade it first.
 ### Cost
 
 Runs on an API key show their cost on the job page and in **Runs**, next to
-their tokens, and the Overview totals the week by job. Each run stops at its
+their tokens. **Overview** totals the last seven days, and **Spend** shows this
+month by job. Each run stops at its
 [token and spend limits](spend.md#run-limits), $2.00 by default. Codex is the
 [exception](#agent). Once the month's spend reaches the workspace's
 [monthly limit](spend.md#monthly-limit), new runs on an API key don't start. Runs
