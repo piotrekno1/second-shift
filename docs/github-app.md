@@ -388,8 +388,9 @@ person. To change it, open the connection's menu on **Connections** and choose
 - When it is on, the branch is named `secondshift/run-<id>`. Pull request and
   issue descriptions end with a line naming the run, its commit and its job. The
   run links to its page when `SECONDSHIFT_PUBLIC_URL` is reachable from other
-  machines. On `localhost` it is named only. The line also links the skill the
-  run used, at the commit it used, and so does a review comment. Commits carry
+  machines. On `localhost` it is named only. The line also links the job's
+  skill, at the commit the run used, and so does a review comment. A one-off task
+  gets neither a name nor a skill link. Commits carry
   `SecondShift-Run` and `SecondShift-Job` trailers, and a `Co-authored-by`
   trailer for the `secondshift-bot` account. GitHub then lists SecondShift
   among the repository's contributors once a commit merges. A squash merge

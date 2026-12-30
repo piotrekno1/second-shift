@@ -37,10 +37,14 @@ def attribution_footer(action: str, run: Run) -> str:
 
 
 def skill_link(run: Run) -> str:
-    """The skill as this run used it, or empty when it isn't a file on GitHub."""
+    """The skill as this job's run used it, or empty when it isn't a file on GitHub.
+
+    The repository's own manifest names a job's skill. Nothing there names a
+    task's, which may be in a private repository, so a task gets no link.
+    """
     job = run.plan.job
     repository = run.repository
-    if not job.skill_path:
+    if run.job_id is None or not job.skill_path:
         return ""
     if source := job.skill_source:
         url = blob_url(source.repository, source.commit_sha, job.skill_path)
@@ -52,12 +56,14 @@ def skill_link(run: Run) -> str:
 
 
 def run_footer(action: str, run: Run) -> str:
-    """The attribution, then what ran, such as "Job: `Docs drift` ([skill](…))."."""
+    """The attribution, then the job, such as "Job: `Docs drift` ([skill](…))."."""
+    attribution = attribution_footer(action, run)
+    if run.job_id is None:
+        return attribution
     # A name comes from a repository file. As code it can't mention or link anything.
     name = " ".join(run.display_name.replace("`", "'").split())
-    label = "Job" if run.job_id else "Task"
     skill = f" ({link})" if (link := skill_link(run)) else ""
-    return f"{attribution_footer(action, run)} {label}: `{name}`{skill}."
+    return f"{attribution} Job: `{name}`{skill}."
 
 
 def repository_paths(report: str) -> str:

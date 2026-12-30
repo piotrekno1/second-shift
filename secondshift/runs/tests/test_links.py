@@ -90,3 +90,12 @@ def test_a_job_name_cannot_mention_or_link_anything() -> None:
     run = job_run("Ask `@acme/all`\n#12", skill_path="")
 
     assert run_footer("Opened", run).endswith(" Job: `Ask '@acme/all' #12`.")
+
+
+def test_a_task_does_not_reveal_its_skill_or_name() -> None:
+    source = {"repository": "acme/private-skills", "commit_sha": "b" * 40}
+    run = job_run(skill_source=source)
+    run.job = None
+
+    assert skill_link(run) == ""
+    assert run_footer("Opened", run) == attribution_footer("Opened", run)
