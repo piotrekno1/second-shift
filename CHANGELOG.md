@@ -7,6 +7,8 @@ also hold the notes for alphas, betas and release candidates.
 
 ## Unreleased
 
+## 0.3.2
+
 ### New
 
 - Select one or more inline review findings and request one draft fix. Add `fix_with: default` to the review job to turn it on, or name your own fixing skill. GitHub threads show progress and the result, and failed attempts can be retried from the review. ([#792](https://github.com/piotrekno1/second-shift/pull/792))
