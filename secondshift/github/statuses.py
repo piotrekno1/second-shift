@@ -11,6 +11,10 @@ MAX_CONTEXT_CHARS = 255
 MAX_DESCRIPTION_CHARS = 140
 
 
+class StatusRefused(GitHubError):
+    """GitHub took no status for this commit, such as one that no longer exists."""
+
+
 class CommitState(StrEnum):
     PENDING = "pending"
     SUCCESS = "success"
@@ -40,5 +44,7 @@ def post_status(
             **({"target_url": status.url} if status.url else {}),
         },
     )
+    if created.status_code == 422:
+        raise StatusRefused(f"GitHub refused the commit status: {reason(created)}")
     if created.status_code != 201:
         raise GitHubError(f"GitHub did not set the commit status: {reason(created)}")

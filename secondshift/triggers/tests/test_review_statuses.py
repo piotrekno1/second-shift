@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from secondshift.connections.models import Connection
 from secondshift.github.errors import GitHubError
-from secondshift.github.statuses import CommitStatus
+from secondshift.github.statuses import CommitStatus, StatusRefused
 from secondshift.github.webhooks import GitHubPullRequest
 from secondshift.jobs.models import Job
 from secondshift.repositories.github.access import GitHubAccess
@@ -50,6 +50,7 @@ class GitHub:
         self.urls: list[str] = []
         self.permissions: list[dict[str, str]] = []
         self.failure: str = ""
+        self.refused_commit = ""
         self.tries = 0
 
     def access(
@@ -70,6 +71,8 @@ class GitHub:
         self.tries += 1
         if self.failure:
             raise GitHubError(self.failure)
+        if commit_sha == self.refused_commit:
+            raise StatusRefused("No commit found for SHA.")
         self.contexts.add(context)
         self.urls.append(status.url)
         self.posted.append((commit_sha, str(status.state), status.description))
@@ -146,7 +149,7 @@ def test_a_review_goes_from_waiting_to_posted(
         (("statuses", "write"),)
     }
     [context] = github.contexts
-    assert context == f"SecondShift / {review_trigger.job.name}"
+    assert context == f"SecondShift / {review_trigger.job.key}"
     assert github.urls[0].endswith(f"/runs/{first.pk}")
     assert github.urls[2].endswith(f"/jobs/{review_trigger.job_id}")
 
@@ -367,7 +370,7 @@ def test_a_connection_that_hides_secondshift_gets_a_plain_name(
     send(client, event)
     github.news()
 
-    assert github.contexts == {review_job.name}
+    assert github.contexts == {review_job.key}
     assert github.urls == [""]
 
 
@@ -386,3 +389,38 @@ def test_settled_statuses_are_forgotten_and_not_posted_again(
     assert github.news() == []
     assert not ReviewStatus.objects.exists()
     assert github.news() == []
+
+
+def test_two_pull_requests_with_the_same_commit_share_one_status(
+    client: Client,
+    event: dict[str, Any],  # noqa: F811
+    github: GitHub,
+) -> None:
+    send(client, event)
+    first = only_run()
+    for number in (8, 9):
+        send(client, revision(event, number, "d"))
+    finish(first, Run.Status.SUCCEEDED, RunDelivery.Status.DELIVERED)
+    assert (SECOND_SHA, "pending", "Waiting for the job to be free") in github.news()
+
+    # One closes. The other still waits for its review.
+    send(client, {**revision(event, 8, "d"), "action": "closed"})
+    assert github.news() == []
+
+    send(client, {**revision(event, 9, "d"), "action": "closed"})
+    assert github.news() == [(SECOND_SHA, "error", "Not reviewed")]
+
+
+def test_a_refused_commit_does_not_hold_back_the_others(
+    client: Client,
+    event: dict[str, Any],  # noqa: F811
+    github: GitHub,
+) -> None:
+    send(client, event)
+    send(client, revision(event, 8, "d"))
+    send(client, revision(event, 9, "e"))
+    github.refused_commit = SECOND_SHA
+
+    assert {item[0] for item in github.news()} == {HEAD_SHA, "e" * 40}
+    failed = ReviewStatus.objects.get(retry_at__isnull=False)
+    assert (failed.commit_sha, failed.failures) == (SECOND_SHA, 1)

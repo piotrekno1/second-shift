@@ -117,9 +117,10 @@ class ReviewStatus(models.Model):
     """
 
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="+")
-    # The pull request and its commit, as the review's request names them.
-    repeat_key = models.CharField(max_length=100)
-    # The name GitHub shows, kept so renaming the job never leaves one pending.
+    # GitHub keeps one status per commit and name, also when two pull requests
+    # share the commit.
+    commit_sha = models.CharField(max_length=64)
+    # The name GitHub shows, kept so a change to it never leaves one pending.
     context = models.CharField(max_length=255)
     # What was last posted. Empty until the first one worked.
     state = models.CharField(
@@ -139,7 +140,7 @@ class ReviewStatus(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["job", "repeat_key"], name="one_review_status_per_commit"
+                fields=["job", "commit_sha"], name="one_review_status_per_commit"
             )
         ]
 
@@ -150,4 +151,4 @@ class ReviewStatus(models.Model):
         return CommitStatus(CommitState(self.state), self.description, self.url)
 
     def __str__(self) -> str:
-        return f"{self.job}: {self.repeat_key}"
+        return f"{self.job}: {self.commit_sha}"

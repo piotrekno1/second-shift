@@ -219,11 +219,11 @@ def unsettled_statuses() -> list[ReviewStatus]:
     )
 
 
-def review_status(job: Job, repeat_key: str, context: str) -> ReviewStatus:
+def review_status(job: Job, commit_sha: str, context: str) -> ReviewStatus:
     """The commit's status, created under this name when it is first needed."""
     status, _ = ReviewStatus.objects.get_or_create(
         job=job,
-        repeat_key=repeat_key,
+        commit_sha=commit_sha,
         defaults={"context": context[:MAX_CONTEXT_CHARS]},
     )
     # The caller already loaded the job with its repository.
@@ -231,8 +231,8 @@ def review_status(job: Job, repeat_key: str, context: str) -> ReviewStatus:
     return status
 
 
-def delete_review_statuses(job: Job, repeat_key: str) -> None:
-    ReviewStatus.objects.filter(job=job, repeat_key=repeat_key).delete()
+def delete_review_statuses(job: Job, commit_sha: str) -> None:
+    ReviewStatus.objects.filter(job=job, commit_sha=commit_sha).delete()
 
 
 def forget_settled_statuses(before: datetime) -> None:

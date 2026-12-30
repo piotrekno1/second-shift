@@ -284,10 +284,11 @@ this, the App needs **Commit statuses: Read and write**. An App created before t
 feature has read access only. Change it in the App's settings on GitHub, and have
 each installation owner accept it. Without it, reviews still run and are posted.
 
-Setting a status asks for a token limited to one repository and to commit statuses.
-It never reaches the sandbox or the model. GitHub does not limit the permission to
-one status name, so whoever holds the App's private key could also set a status that
-a branch requires before merging.
+With the App, setting a status asks for a token limited to one repository and to
+commit statuses. A personal access token can't be narrowed, so it is used with all
+the permissions its owner gave it. Neither reaches the sandbox or the model. GitHub
+does not limit the permission to one status name, so whoever holds the App's private
+key or the token could also set a status that a branch requires before merging.
 
 ## Disconnect a repository
 

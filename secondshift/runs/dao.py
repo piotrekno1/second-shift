@@ -800,11 +800,14 @@ def recent_comment_deliveries(since: datetime) -> list[RunDelivery]:
     )
 
 
-def review_deliveries(job: Job, repeat_key: str) -> list[RunDelivery]:
-    """The job's reviews of one pull request commit, newest run first."""
+def review_deliveries(job: Job, commit_sha: str) -> list[RunDelivery]:
+    """The job's reviews of one commit, newest run first. Two pull requests can
+    share it."""
     return list(
         comment_deliveries()
-        .filter(run__job=job, run__input_snapshot__repeat_key=repeat_key)
+        .filter(
+            run__job=job, run__input_snapshot__repeat_key__endswith=f"@{commit_sha}"
+        )
         .order_by("-run_id")
     )
 

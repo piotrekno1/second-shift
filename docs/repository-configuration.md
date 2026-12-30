@@ -625,7 +625,7 @@ people about a new comment but not about an update.
 
 #### See the review with the checks
 
-A job that posts its reviews also sets a commit status, named after the job. GitHub
+A job that posts its reviews also sets a commit status, named after the job's key. GitHub
 lists it with the pull request's checks:
 
 | Status | When |

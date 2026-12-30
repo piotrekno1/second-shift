@@ -14,7 +14,12 @@ from django.utils import timezone
 from secondshift.connections.github import shows_attribution
 from secondshift.github import credentials
 from secondshift.github.errors import GitHubError
-from secondshift.github.statuses import CommitState, CommitStatus, post_status
+from secondshift.github.statuses import (
+    CommitState,
+    CommitStatus,
+    StatusRefused,
+    post_status,
+)
 from secondshift.jobs.models import Job
 from secondshift.repositories.github.access import github_access
 from secondshift.repositories.models import Repository
@@ -68,10 +73,13 @@ def may_post(job: Job) -> bool:
 
 
 def status_context(job: Job) -> str:
-    """The name GitHub shows. It says SecondShift only where comments do."""
+    """The name GitHub shows. It says SecondShift only where comments do.
+
+    It has the job's key, because two jobs may have the same name.
+    """
     if shows_attribution(job.repository.github_connection):
-        return f"SecondShift / {job.name}"
-    return job.name
+        return f"SecondShift / {job.key}"
+    return job.key
 
 
 def details_url(job: Job, run: Run | None) -> str:
@@ -120,14 +128,14 @@ def finished_status(job: Job, delivery: RunDelivery) -> CommitStatus:
 
 
 def wanted_status(
-    job: Job, repeat_key: str, waiting: JobTrigger | None
+    job: Job, commit_sha: str, waiting: JobTrigger | None
 ) -> CommitStatus:
     """What the commit's status should say now.
 
     A review in progress comes first, then one that waits, then one that was
     posted, then whatever became of the newest try.
     """
-    deliveries = review_deliveries(job, repeat_key)
+    deliveries = review_deliveries(job, commit_sha)
     for delivery in deliveries:
         if delivery.run.status in Run.ACTIVE_STATUSES:
             return active_status(job, delivery.run)
@@ -148,29 +156,30 @@ def changed_statuses() -> list[tuple[ReviewStatus, CommitStatus]]:
     # The queue is read before the runs. A request that starts in between is
     # then seen in one of them, never in neither.
     waiting = {
-        (event.trigger.job_id, event.repeat_key): event.trigger
+        (event.trigger.job_id, reviewed_commit(event.repeat_key)): event.trigger
         for event in waiting_reviews()
     }
     jobs: dict[tuple[int, str], Job] = {
         key: trigger.job for key, trigger in waiting.items()
     }
     for status in unsettled_statuses():
-        jobs.setdefault((status.job_id, status.repeat_key), status.job)
+        jobs.setdefault((status.job_id, status.commit_sha), status.job)
     for delivery in recent_comment_deliveries(now - RECENT):
         run = delivery.run
         if run.job is not None and run.inputs.repeat_key:
-            jobs.setdefault((run.job.pk, run.inputs.repeat_key), run.job)
+            commit_sha = reviewed_commit(run.inputs.repeat_key)
+            jobs.setdefault((run.job.pk, commit_sha), run.job)
 
     changed = []
     for key, job in jobs.items():
-        _, repeat_key = key
+        _, commit_sha = key
         if not may_post(job):
-            delete_review_statuses(job, repeat_key)
+            delete_review_statuses(job, commit_sha)
             continue
-        status = review_status(job, repeat_key, status_context(job))
+        status = review_status(job, commit_sha, status_context(job))
         if status.retry_at is not None and status.retry_at > now:
             continue
-        wanted = wanted_status(job, repeat_key, waiting.get(key))
+        wanted = wanted_status(job, commit_sha, waiting.get(key))
         if status.posted != wanted:
             changed.append((status, wanted))
     return changed
@@ -179,7 +188,7 @@ def changed_statuses() -> list[tuple[ReviewStatus, CommitStatus]]:
 def note_failure(status: ReviewStatus) -> None:
     status.failures += 1
     if status.failures >= MAX_FAILURES:
-        delete_review_statuses(status.job, status.repeat_key)
+        delete_review_statuses(status.job, status.commit_sha)
         return
     status.retry_at = timezone.now() + RETRY_AFTER
     status.save(update_fields=["failures", "retry_at", "updated_at"])
@@ -206,12 +215,18 @@ def post_statuses(
             post_status(
                 access.token,
                 access.full_name,
-                reviewed_commit(status.repeat_key),
+                status.commit_sha,
                 status.context,
                 wanted,
             )
+        except StatusRefused as error:
+            logger.warning(
+                "GitHub refused a review status in %s: %s", repository.full_name, error
+            )
+            note_failure(status)
+            continue
         except GitHubError as error:
-            # What stops one mostly stops them all, such as a missing permission.
+            # Any other error stops them all, such as a missing permission.
             logger.warning(
                 "could not post review statuses to %s: %s", repository.full_name, error
             )
