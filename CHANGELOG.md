@@ -48,6 +48,9 @@ also hold the notes for alphas, betas and release candidates.
   subscriptions, and override it on a job's page. The run's page shows it. Update
   your runners before you set it.
   ([#774](https://github.com/piotrekno1/second-shift/pull/774))
+- The pull request review example marks each problem **Must fix** or **Minor**. Copy
+  the new version to use it.
+  ([#780](https://github.com/piotrekno1/second-shift/pull/780))
 
 ### Fixed
 
