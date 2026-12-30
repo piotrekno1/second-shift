@@ -87,9 +87,13 @@ with a breakdown by repository and job.
 ![The Spend page shows this month's model spend and forecast, a daily comparison with last month, and estimated costs by repository and job.](screenshots/control/spend-page.png)
 
 Webhook triggers have a cap on runs per hour, and subscription logins a cap on
-runs per day. The worker runs two runs at once by default. SecondShift has no
-daily or monthly workspace-wide dollar cap, so set a spending limit with your
-model provider as well. See [Spend](spend.md) for all settings.
+runs per day. The worker runs two runs at once by default.
+
+Owners and admins can also set a [monthly limit](spend.md#monthly-limit) for
+the workspace. There is none until someone sets it. Once the month's spend
+reaches it, new runs on an API key don't start. Runs already going finish, so
+the total can end a little above it. Costs are estimates, so set a spending
+limit with your model provider as well. See [Spend](spend.md) for all settings.
 
 ## Who does what
 
