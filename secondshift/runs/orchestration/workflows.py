@@ -610,7 +610,8 @@ def deliver(run_id: int) -> None:
     try:
         # Only runs that ask for it have this step, so a run that started
         # before the step existed keeps its step numbers.
-        if get_run(run_id).plan.comment_on_pull_request:
+        run = get_run(run_id)
+        if run.plan.comment_on_pull_request or run.inputs.review_fix:
             comment_step(run_id)
     except Exception:
         logger.exception("could not comment for run %s", run_id)

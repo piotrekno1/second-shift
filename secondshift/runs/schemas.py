@@ -176,6 +176,7 @@ class RunAccessNeedSchema(Schema):
 
 
 class RunDetailSchema(RunSchema):
+    is_review_fix: bool
     # It is queued until its subscription has usage again, and until when that
     # should take. The time is None while another run tries the subscription.
     waits_for_usage: bool
@@ -238,6 +239,23 @@ class RunInProgressSchema(Schema):
     detail: str
     # The run that has not finished yet, so the client can follow it.
     run_id: int
+
+
+class FindingSchema(Schema):
+    number: int
+    head_sha: str
+    place: str
+    body: str
+    skill: str
+    skill_url: str
+    model: str
+    token_budget: int
+    max_spend_cents: int | None
+    existing_run_id: int | None
+
+
+class FixRequestSchema(Schema):
+    instructions: str = Field(default="", max_length=2000)
 
 
 class RunAgainSchema(Schema):

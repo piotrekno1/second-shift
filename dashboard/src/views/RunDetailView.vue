@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InlineNotice from '../components/InlineNotice.vue'
+import FixFindingDialog from '../components/FixFindingDialog.vue'
 import { workspacePath } from '../services/workspace'
 import PageNotice from '../components/PageNotice.vue'
 import PanelHeader from '../components/PanelHeader.vue'
@@ -67,6 +68,18 @@ const now = ref(Date.now())
 let pollTimer: number | null = null
 
 const runId = computed(() => Number(route.params.id))
+const fixPosition = computed(() => {
+  const position = Number(route.query.fix)
+  return Number.isInteger(position) && position > 0 && position <= 20 ? position : null
+})
+function closeFix(): void {
+  const query = { ...route.query }
+  delete query.fix
+  void router.replace({ query })
+}
+function showFixRun(id: number): void {
+  void router.push(workspacePath(`/runs/${id}`))
+}
 const {
   data: run,
   error: loadError,
@@ -377,7 +390,7 @@ onUnmounted(stopPolling)
         @click="askToStop"
       />
       <Button
-        v-if="run?.job_id === null && run.skill_source && !active && !tried"
+        v-if="run?.job_id === null && !run.is_review_fix && run.skill_source && !active && !tried"
         label="Schedule this skill"
         severity="secondary"
         @click="openSchedule"
@@ -385,7 +398,7 @@ onUnmounted(stopPolling)
         <template #icon><AppIcon name="calendar-clock-outline" /></template>
       </Button>
       <Button
-        v-if="run && !active && app.can(Action.RunJobs)"
+        v-if="run && !run.is_review_fix && !active && app.can(Action.RunJobs)"
         :class="{ 'main-action': !tried }"
         :severity="tried ? 'secondary' : undefined"
         label="Run again"
@@ -406,8 +419,19 @@ onUnmounted(stopPolling)
       title="Run unavailable"
       :text="error ?? undefined"
     />
-    <template v-else>
+    <FixFindingDialog
+      v-if="run && fixPosition && app.can(Action.RunJobs)"
+      :key="`${runId}-${fixPosition}`"
+      :run-id="runId"
+      :position="fixPosition"
+      @close="closeFix"
+      @started="showFixRun"
+    />
+    <template v-if="run">
       <PageNotice v-if="error" tone="error">{{ error }}</PageNotice>
+      <PageNotice v-if="fixPosition && !app.can(Action.RunJobs)" tone="warning">
+        Only workspace owners and admins can request a fix.
+      </PageNotice>
 
       <section class="panel run-status-panel" :class="run.status" aria-live="polite">
         <div class="run-status-line">

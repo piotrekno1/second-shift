@@ -63,6 +63,23 @@ review, also before **GitHub writes** is on. Those reviews stay in SecondShift.
 Only pull requests into the branch SecondShift follows are reviewed. Drafts and
 pull requests from forks are skipped.
 
+## Fix a finding
+
+Copy this example's `.agents/skills/fix-review-finding` folder into your repository's
+`.agents/skills`, then uncomment `fix_with` in the sample manifest. Merge both and
+resync the repository. New inline findings without a suggested change offer
+**Fix with SecondShift**.
+
+An owner or admin opens the link, reads the finding and confirms a separate run.
+The fixing skill rechecks the problem, adds a regression test when possible and
+reports the checks it ran. Changes become a draft PR against the reviewed branch.
+The original thread links the draft and run. Review both before merging.
+
+The task uses the workspace's current model and limits. It has no connected tools
+or setup commands, so its environment must already provide the tools the tests
+need. New pushes prevent an old fix from being published. Each finding accepts
+one request. See [request a fix from a finding](../../docs/repository-configuration.md#request-a-fix-from-a-finding).
+
 ## What it costs
 
 Each push to an open pull request starts a review and stops the one before it.

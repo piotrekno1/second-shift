@@ -109,3 +109,22 @@ def checked(payload: object) -> dict[str, Any]:
     ):
         raise GitHubError("GitHub returned an invalid pull request.")
     return payload
+
+
+def pull_request_for_head(
+    token: str, full_name: str, head: str
+) -> dict[str, Any] | None:
+    """Find an earlier publication even if it has since been closed or merged."""
+    owner = full_name.split("/", 1)[0]
+    response = send(
+        "GET",
+        f"{GITHUB_API_URL}/repos/{full_name}/pulls",
+        token,
+        params={"head": f"{owner}:{head}", "state": "all"},
+    )
+    found = parsed(response)
+    if response.status_code != 200 or not isinstance(found, list):
+        raise GitHubError(
+            f"GitHub could not find the earlier pull request: {reason(response)}"
+        )
+    return checked(found[0]) if found else None

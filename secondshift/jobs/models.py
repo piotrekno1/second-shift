@@ -72,6 +72,7 @@ class Job(RunLimitOverrides):
     comment_on_pull_request = models.BooleanField(default=False)
     # Those reviews may also comment on the changed lines.
     comments_on_lines = models.BooleanField(default=False)
+    fix_skill_path = models.CharField(max_length=500, blank=True, default="")
     # Off when someone paused the job, which stops its schedule and triggers.
     # Run now still works.
     enabled = models.BooleanField(default=True)

@@ -195,6 +195,7 @@ class ExecutionPlan(Frozen):
     comment_on_pull_request: bool = False
     # Whether that review may also comment on changed lines.
     comments_on_lines: bool = False
+    fix_skill_path: str = ""
 
     def limit(self, limit: RunLimit) -> int:
         return self.agent.limits.value(limit)

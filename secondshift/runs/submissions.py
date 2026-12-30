@@ -33,7 +33,7 @@ from secondshift.runs.dao import (
     find_submitted_task,
     first_attempt,
 )
-from secondshift.runs.inputs import RunInput
+from secondshift.runs.inputs import ReviewFix, RunInput
 from secondshift.runs.models import Run
 from secondshift.runs.orchestration.dispatch import enqueue_run
 from secondshift.runs.services import RunNotReady, RunRefused, create_attempt
@@ -152,10 +152,16 @@ def submit_skill(
     submission: SkillSubmission,
     user: User,
     started_by: RunStart,
+    *,
+    review_fix: ReviewFix | None = None,
 ) -> SubmissionResult:
     if repository.pk != submission.repository_id:
         raise RunRefused("The submission does not match the selected repository.")
     fingerprint = submission_fingerprint(submission, user)
+    if review_fix:
+        fingerprint = hashlib.sha256(
+            f"{fingerprint}:{review_fix.model_dump_json()}".encode()
+        ).hexdigest()
     with transaction.atomic():
         repository = lock_repository(repository.pk)
         if existing := admission(repository, submission, fingerprint):
@@ -176,6 +182,8 @@ def submit_skill(
             else "The requested repository revision is unavailable."
         )
         raise RunRefused(message) from error
+    if review_fix and commit != review_fix.head_sha:
+        raise RunRefused("The pull request changed. Use its newest review.")
     with transaction.atomic():
         repository = lock_repository(repository.pk, with_workspace=True)
         if existing := admission(repository, submission, fingerprint):
@@ -204,6 +212,7 @@ def submit_skill(
                 definition=submission.definition.model_dump(mode="json"),
                 submission_input=submission.input,
                 requested_revision=submission.revision,
+                review_fix=review_fix,
             ),
             started_by=started_by,
             commit_sha=commit,
@@ -222,6 +231,8 @@ def resubmission(run: Run, idempotency_key: str) -> SkillSubmission:
     if run.job_id is not None:
         raise RunRefused("Start a job's run from the job.")
     inputs = run.inputs
+    if inputs.review_fix:
+        raise RunRefused("Start a fix from a new review of the pull request.")
     if inputs.definition is None:
         raise RunRefused("This run did not keep its task, so it cannot run again.")
     try:

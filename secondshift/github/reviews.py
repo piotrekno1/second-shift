@@ -5,7 +5,7 @@ from typing import Any
 
 from secondshift.github.conversation import line_comments
 from secondshift.github.errors import GitHubError
-from secondshift.github.rest import GITHUB_API_URL, reason, send
+from secondshift.github.rest import GITHUB_API_URL, parsed, reason, send
 
 # Comments without approving or asking for changes.
 COMMENT_EVENT = "COMMENT"
@@ -76,3 +76,31 @@ def has_own_line_comment(
         and (comment.body or "").startswith(marker)
         for comment in line_comments(token, full_name, number)
     )
+
+
+def reply_to_comment(
+    token: str, full_name: str, number: int, comment_id: int, body: str
+) -> str:
+    response = send(
+        "POST",
+        f"{GITHUB_API_URL}/repos/{full_name}/pulls/{number}/comments/{comment_id}/replies",
+        token,
+        json={"body": body},
+    )
+    if response.status_code != 201:
+        raise GitHubError(f"GitHub did not add the reply: {reason(response)}")
+    payload = parsed(response)
+    if not isinstance(payload, dict) or not isinstance(payload.get("html_url"), str):
+        raise GitHubError("GitHub returned an invalid reply.")
+    return payload["html_url"]
+
+
+def edit_review_comment(token: str, full_name: str, comment_id: int, body: str) -> None:
+    response = send(
+        "PATCH",
+        f"{GITHUB_API_URL}/repos/{full_name}/pulls/comments/{comment_id}",
+        token,
+        json={"body": body},
+    )
+    if response.status_code != 200:
+        raise GitHubError(f"GitHub did not update the reply: {reason(response)}")

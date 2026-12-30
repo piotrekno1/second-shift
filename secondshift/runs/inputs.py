@@ -88,7 +88,16 @@ class Conversation(Record):
     problem: str = ""
 
 
+class ReviewFix(Record):
+    """The original GitHub thread and the commit the author agreed to fix."""
+
+    number: int
+    head_sha: str
+    comment_id: int
+
+
 class RunInput(Record):
+    review_fix: ReviewFix | None = None
     # The earlier runs whose reports the agent reads, newest first.
     history_run_ids: tuple[int, ...] = ()
     history_files: HistoryFiles | None = None

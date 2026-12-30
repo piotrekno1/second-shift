@@ -7,3 +7,5 @@ jobs:
     # Findings go on the changed lines, with a summary in one comment.
     comment_on_pull_request:
       inline: true
+      # Copy the fixing skill and uncomment to offer a confirmed draft fix.
+      # fix_with: .agents/skills/fix-review-finding/SKILL.md

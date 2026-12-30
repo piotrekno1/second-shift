@@ -293,3 +293,16 @@ def open_draft(
         # These messages never contain the token.
         raise PublishError(str(error)) from error
     return PublishedPullRequest(number=opened["number"], url=opened["html_url"])
+
+
+def published_pull_request(
+    repository: Repository, branch: str
+) -> PublishedPullRequest | None:
+    """Read the draft an earlier attempt may have opened before its reply was lost."""
+    access = github_access(repository, credentials.PULL_REQUESTS_READ)
+    opened = pulls.pull_request_for_head(access.token, access.full_name, branch)
+    return (
+        PublishedPullRequest(number=opened["number"], url=opened["html_url"])
+        if opened
+        else None
+    )

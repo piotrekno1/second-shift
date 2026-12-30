@@ -105,6 +105,7 @@ def job_fields(
         ),
         "comment_on_pull_request": bool(item.comment_on_pull_request),
         "comments_on_lines": item.comments_on_lines,
+        "fix_skill_path": item.fix_skill_path,
         "config_hash": manifest_hash(item),
         "removed_at": None,
     }

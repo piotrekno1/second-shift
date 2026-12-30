@@ -281,3 +281,11 @@ Each tool call is recorded with the tool name, the token, its creator and
 whether it succeeded. Arguments and results are not recorded. Requests
 refused by the rate limit are not recorded. Records are deleted after
 `SECONDSHIFT_RUN_RETENTION_DAYS`, like run history.
+
+### Fixes requested from GitHub reviews
+
+**Fix with SecondShift** opens a dashboard confirmation for one inline finding.
+This release does not add an MCP tool for that action. A fix appears in run history
+as a task and can be inspected with the existing run tools. Start another attempt
+from a new review, because **Run again** cannot revalidate the original finding.
+See [request a fix from a finding](repository-configuration.md#request-a-fix-from-a-finding).

@@ -251,6 +251,7 @@ def compile_execution_plan(
     subagents: int = 0,
     approved_issues: ApprovedIssuesPlan | None = None,
     comment_on_pull_request: bool = False,
+    fix_skill_path: str = "",
     comments_on_lines: bool = False,
     effort: Effort = Effort.DEFAULT,
     shared: WorkspacePlanning | None = None,
@@ -329,6 +330,7 @@ def compile_execution_plan(
         approved_issues=approved_issues,
         comment_on_pull_request=comment_on_pull_request,
         comments_on_lines=comments_on_lines,
+        fix_skill_path=fix_skill_path,
         model=None if selection.uses_login else model_plan(workspace),
         capabilities=capabilities,
     )
@@ -414,6 +416,7 @@ def build_execution_plan(
         ),
         comment_on_pull_request=job.comment_on_pull_request,
         comments_on_lines=job.comments_on_lines,
+        fix_skill_path=job.fix_skill_path,
         effort=Effort(job.effort),
         shared=shared,
     )
