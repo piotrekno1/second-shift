@@ -63,8 +63,9 @@ one from GitHub, see [one-off tasks](docs/tasks.md).
 CI can already run a skill on a schedule. The harder question is who decides
 what the agent can do once it starts.
 
-In SecondShift, **the repository requests access and a workspace owner approves
-it separately**. Merging a change to the job cannot grant it new tools.
+In SecondShift, **a workspace owner controls which tools jobs can use**.
+When **Require approval for each job** is off, merging a job change can grant
+it additional tools the owner allowed on that connection.
 SecondShift checks each call against the approved tools and argument limits,
 keeps service credentials outside the sandbox and records tool calls and
 token use. You can [set limits per run](docs/spend.md) and

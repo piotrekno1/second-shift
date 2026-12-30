@@ -37,7 +37,7 @@ jobs:
   repository-review:
     name: Weekly repository review
     skill: .agents/skills/repository-review/SKILL.md
-    schedule: "0 9 * * 1"
+    # schedule: "0 9 * * 1"
     timezone: Europe/Warsaw
 ```
 
@@ -96,7 +96,7 @@ jobs:
   production-error-review:
     name: Production error review
     skill: .agents/skills/production-error-review/SKILL.md
-    schedule: "0 8 * * *"
+    # schedule: "0 8 * * *"
     timezone: UTC
     requires:
       mcps:
@@ -127,7 +127,8 @@ notification access. See
 ## Tasks that change service data
 
 Custom MCP and HTTP API connections can expose write operations. The workspace
-owner must allow the operation on the connection and approve the job's request.
+owner must allow the operation on the connection and, if it requires per-job
+approval, approve the job's request.
 The built-in GitHub and Sentry connections expose read tools only. Use a custom
 connection with the required operations for actions such as Jira transitions.
 
