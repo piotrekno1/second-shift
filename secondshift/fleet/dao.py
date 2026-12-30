@@ -105,6 +105,7 @@ def set_runner_environments(
     default: str,
     agents: bool | None,
     sandbox: str,
+    build: str,
 ) -> None:
     Runner.objects.filter(pk=runner_id).update(
         environments=sorted(images),
@@ -112,6 +113,7 @@ def set_runner_environments(
         default_environment=default,
         agents=agents,
         sandbox=sandbox,
+        build=build,
     )
 
 

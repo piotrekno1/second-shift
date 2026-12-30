@@ -37,6 +37,9 @@ class Runner(models.Model):
     # How it isolates sandboxes, as it last answered. Empty until it answers,
     # or from a runner too old to say.
     sandbox = models.CharField(max_length=32, blank=True)
+    # Its version and commit, as it last answered. Empty until it answers, or
+    # from a runner too old to say.
+    build = models.CharField(max_length=64, blank=True, default="")
     # Its public provisioning key, pinned at first contact. Logins are sealed
     # only to it, so whoever answers in its place can't read them.
     provisioning_key = models.TextField(blank=True)

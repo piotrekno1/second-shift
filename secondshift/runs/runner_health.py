@@ -74,6 +74,7 @@ def check_runner(runner: Runner) -> bool:
         offered.default,
         offered.agents,
         (offered.sandbox or "")[:32],
+        (offered.build or "")[:64],
     )
     if not runner.provisioning_key:
         pin_first_key(runner, key)

@@ -121,6 +121,7 @@ def test_a_check_keeps_what_each_runner_offers(fake: FakeRunners) -> None:
             default="python",
             agents=True,
             sandbox="namespace",
+            build="0.3.1 (abc12345)",
         )
     }
 
@@ -133,6 +134,7 @@ def test_a_check_keeps_what_each_runner_offers(fake: FakeRunners) -> None:
     assert answering.default_environment == "python"
     assert answering.agents is True
     assert answering.sandbox == "namespace"
+    assert answering.build == "0.3.1 (abc12345)"
     # Its key is pinned at first contact.
     assert answering.provisioning_key == KEY
     assert answering.failing_since is None
