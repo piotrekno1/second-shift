@@ -499,7 +499,7 @@ useLiveRefresh(
 
           <JobEffortPanel
             :effort="job.effort"
-            :model-effort="job.model_effort"
+            :inherited="job.inherited_effort"
             :can-edit="job.can_edit_limits"
             :saving="savingEffort"
             :error="effortError"

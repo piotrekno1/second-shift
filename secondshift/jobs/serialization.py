@@ -192,7 +192,7 @@ def serialize_job_detail(job: Job, can_edit_limits: bool) -> JobDetailSchema:
         skill_url=skill_url(job),
         recent_runs=[serialize_run(run) for run in recent_runs],
         effort=Effort(job.effort),
-        model_effort=execution.effort,
+        inherited_effort=execution.effort,
         limits=serialize_limits(job_limit_views(job)),
         can_edit_limits=can_edit_limits,
     )

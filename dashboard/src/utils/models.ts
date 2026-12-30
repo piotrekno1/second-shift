@@ -129,9 +129,8 @@ function modelSummary(connection: Connection): string {
   const parts = [providerLabel(connection.provider)]
   if (connection.agent !== 'pydantic') parts.push(AGENT_NAMES[connection.agent])
   parts.push(connection.default_model || 'no model selected')
-  if (connection.effort) parts.push(effortLabel(connection.effort))
-  if (connection.target) parts.push(connection.target)
-  return parts.join(' · ')
+  parts.push(effortLabel(connection.effort), connection.target)
+  return parts.filter(Boolean).join(' · ')
 }
 
 /**
@@ -187,9 +186,11 @@ export function modelRows(
       summary: [
         `${SUBSCRIPTION_NAMES[login.backend]} subscription`,
         loginModelLabel(login),
-        ...(login.effort ? [effortLabel(login.effort)] : []),
+        effortLabel(login.effort),
         runUsageLabel(login.recent_runs, login.max_runs_per_day),
-      ].join(' · '),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       chosen: key === selected,
       choosable: Boolean(choice && !choice.disabled),
       problem,

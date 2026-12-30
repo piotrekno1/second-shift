@@ -10,7 +10,7 @@ const props = defineProps<{
   /** What the job sets. Empty uses the model's setting. */
   effort: Effort
   /** The setting beside the workspace's model. */
-  modelEffort: Effort
+  inherited: Effort
   canEdit: boolean
   saving: boolean
   error: string | null
@@ -21,18 +21,19 @@ const options = computed(() =>
   EFFORTS.map((option) =>
     option.value
       ? option
-      : { ...option, label: `Same as on Models (${effortName(props.modelEffort)})` },
+      : { ...option, label: `Same as on Models (${effortName(props.inherited)})` },
   ),
 )
-const current = computed(
-  () => options.value.find((option) => option.value === props.effort)?.label ?? props.effort,
-)
+const current = computed(() => options.value.find((option) => option.value === props.effort)?.label)
 </script>
 
 <template>
   <section id="effort" class="panel run-limits">
-    <PanelHeader title="Effort" />
-    <div class="run-limit job-effort">
+    <PanelHeader
+      title="Effort"
+      description="How hard the model works. Higher effort takes longer and uses more tokens."
+    />
+    <div class="job-effort">
       <Select
         v-if="canEdit"
         :model-value="effort"
@@ -44,22 +45,23 @@ const current = computed(
         :disabled="saving"
         @update:model-value="(value: Effort) => emit('save', value)"
       />
-      <strong v-else>{{ current }}</strong>
-      <small
-        >How hard the model works. Higher effort takes longer and uses more tokens. The next run
-        picks up a change.</small
-      >
+      <template v-else>
+        <strong>{{ current }}</strong>
+        <small>Only the workspace owner can change this.</small>
+      </template>
       <InlineNotice v-if="error">{{ error }}</InlineNotice>
-      <small v-if="!canEdit">Only the workspace owner can change this.</small>
     </div>
   </section>
 </template>
 
 <style scoped>
 .job-effort {
-  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+  max-width: 320px;
 }
-.job-effort .p-select {
-  max-width: 22em;
+.job-effort small {
+  color: var(--muted);
+  font-size: var(--text-xs);
 }
 </style>

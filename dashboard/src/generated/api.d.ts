@@ -138,9 +138,9 @@ export interface paths {
     put?: never
     /**
      * Set Job Effort
-     * @description Change how hard the model works on this job. It changes what runs cost,
-     *     so it needs the same permission as the limits. Runs already created keep
-     *     theirs.
+     * @description Change how hard the model works on one job. Runs already created keep theirs.
+     *
+     *     Effort changes what runs cost, so it needs the same permission as the limits.
      */
     post: operations['secondshift_jobs_api_set_job_effort']
     delete?: never
@@ -2207,7 +2207,7 @@ export interface components {
       /** Recent Runs */
       recent_runs: components['schemas']['RunSchema'][]
       effort: components['schemas']['Effort']
-      model_effort: components['schemas']['Effort']
+      inherited_effort: components['schemas']['Effort']
       /** Limits */
       limits: components['schemas']['LimitSchema'][]
       /** Can Edit Limits */

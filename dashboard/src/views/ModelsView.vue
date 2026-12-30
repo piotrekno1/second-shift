@@ -597,40 +597,46 @@ watch(
             class="confirm-strip run-limit login-model"
             @submit.prevent="saveModel(row)"
           >
-            <label :for="`agent-model-${row.login.id}`">Model</label>
-            <Select
-              v-model="modelChoice"
-              :input-id="`agent-model-${row.login.id}`"
-              class="login-model-select"
-              :options="modelChoices(row.login)"
-              option-label="label"
-              option-value="value"
-              :disabled="busy === row.key"
-              @change="modelProblem = ''"
-            />
-            <InputText
-              v-if="modelChoice === OTHER_MODEL"
-              v-model="modelDraft"
-              name="agent-model"
-              aria-label="Full model name"
-              autocomplete="off"
-              size="10"
-              spellcheck="false"
-              :placeholder="row.login.backend === 'claude_code' ? 'claude-opus-5-5' : 'Model name'"
-              :disabled="busy === row.key"
-              :aria-invalid="Boolean(modelProblem)"
-              @input="modelProblem = ''"
-            />
-            <label :for="`agent-effort-${row.login.id}`">Effort</label>
-            <Select
-              v-model="effortChoice"
-              :input-id="`agent-effort-${row.login.id}`"
-              class="login-model-select"
-              :options="EFFORTS"
-              option-label="label"
-              option-value="value"
-              :disabled="busy === row.key"
-            />
+            <div class="login-model-field">
+              <label :for="`agent-model-${row.login.id}`">Model</label>
+              <Select
+                v-model="modelChoice"
+                :input-id="`agent-model-${row.login.id}`"
+                class="login-model-select"
+                :options="modelChoices(row.login)"
+                option-label="label"
+                option-value="value"
+                :disabled="busy === row.key"
+                @change="modelProblem = ''"
+              />
+              <InputText
+                v-if="modelChoice === OTHER_MODEL"
+                v-model="modelDraft"
+                name="agent-model"
+                aria-label="Full model name"
+                autocomplete="off"
+                size="10"
+                spellcheck="false"
+                :placeholder="
+                  row.login.backend === 'claude_code' ? 'claude-opus-5-5' : 'Model name'
+                "
+                :disabled="busy === row.key"
+                :aria-invalid="Boolean(modelProblem)"
+                @input="modelProblem = ''"
+              />
+            </div>
+            <div class="login-model-field">
+              <label :for="`agent-effort-${row.login.id}`">Effort</label>
+              <Select
+                v-model="effortChoice"
+                :input-id="`agent-effort-${row.login.id}`"
+                class="login-model-select"
+                :options="EFFORTS"
+                option-label="label"
+                option-value="value"
+                :disabled="busy === row.key"
+              />
+            </div>
             <Button
               label="Cancel"
               severity="secondary"
@@ -749,10 +755,32 @@ watch(
 .run-limit small[role='alert'] {
   color: var(--danger);
 }
+.login-model-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .login-model .login-model-select,
 .login-model .p-inputtext {
   flex: 0 1 12em;
   width: 12em;
   min-width: 0;
+}
+/* On a phone each label sits above its field, closer to it than to the next one. */
+@media (max-width: 640px) {
+  .login-model {
+    row-gap: 12px;
+  }
+  .login-model-field {
+    display: grid;
+    flex: 1 1 100%;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .login-model .login-model-select,
+  .login-model .p-inputtext {
+    width: 100%;
+  }
 }
 </style>

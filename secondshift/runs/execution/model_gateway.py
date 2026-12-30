@@ -10,6 +10,7 @@ from pydantic_ai.models.openai import (
 )
 from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.settings import ModelSettings
 
 from secondshift.connections.dao import connected_model
 from secondshift.connections.model_providers import (
@@ -85,31 +86,32 @@ def issue_model_gateway_access(run: Run) -> ModelGatewayAccess:
     )
 
 
+def effort_settings(access: ModelGatewayAccess) -> ModelSettings | None:
+    """The chosen effort in the provider's own field, or None for the default.
+
+    Pydantic AI's `thinking` setting is not used, because it does nothing for a
+    model the library doesn't know. This way the provider refuses a bad level.
+    """
+    if not access.effort:
+        return None
+    if access.family == ModelFamily.ANTHROPIC:
+        return AnthropicModelSettings(anthropic_effort=access.effort.value)
+    return OpenAIChatModelSettings(openai_reasoning_effort=access.effort.value)
+
+
 def pydantic_model(access: ModelGatewayAccess) -> Model:
     """Build a Pydantic AI model that can reach only SecondShift's gateway."""
-    # The provider's own field, not Pydantic AI's `thinking`, which leaves out
-    # models it doesn't know. A model that can't take the level then says so.
+    effort = effort_settings(access)
     if access.family == ModelFamily.ANTHROPIC:
         return AnthropicModel(
             access.model,
-            settings=(
-                AnthropicModelSettings(anthropic_effort=access.effort.value)
-                if access.effort
-                else None
-            ),
             provider=AnthropicProvider(
                 api_key=access.token,
                 base_url=access.base_url,
             ),
+            settings=effort,
         )
     provider = OpenAIProvider(api_key=access.token, base_url=access.base_url)
-    model_settings = (
-        OpenAIChatModelSettings(openai_reasoning_effort=access.effort.value)
-        if access.effort
-        else None
-    )
     if model_provider(access.provider).router:
-        return OpenAIChatModel(access.model, provider=provider, settings=model_settings)
-    return OpenAIResponsesModel(
-        access.model, provider=provider, settings=model_settings
-    )
+        return OpenAIChatModel(access.model, provider=provider, settings=effort)
+    return OpenAIResponsesModel(access.model, provider=provider, settings=effort)

@@ -200,10 +200,10 @@ class JobDetailSchema(JobSchema):
     # The skill on GitHub at the synced commit. Empty for local repositories.
     skill_url: str
     recent_runs: list[RunSchema]
-    # What an owner chose for this job. Empty uses model_effort.
+    # What an owner chose for this job. Empty uses inherited_effort.
     effort: Effort
     # The effort set beside the workspace's model. Empty is the model's default.
-    model_effort: Effort
+    inherited_effort: Effort
     limits: list[LimitSchema]
     can_edit_limits: bool
 

@@ -292,12 +292,19 @@ def find_login(connection_id: int) -> AgentConnection | None:
 
 
 def finish_login_check(
-    connection_id: int, credential_key: uuid.UUID, last_check: dict[str, object]
+    connection_id: int,
+    credential_key: uuid.UUID,
+    model: str,
+    effort: str,
+    last_check: dict[str, object],
 ) -> bool:
-    """Keep the check's result, unless the login was replaced while it ran."""
+    """Keep the check's result, unless what it tried changed while it ran."""
     return bool(
         AgentConnection.objects.filter(
-            pk=connection_id, credential_key=credential_key
+            pk=connection_id,
+            credential_key=credential_key,
+            default_model=model,
+            effort=effort,
         ).update(
             last_check=last_check, check_started_at=None, updated_at=timezone.now()
         )

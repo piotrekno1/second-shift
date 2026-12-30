@@ -105,9 +105,10 @@ def set_job_limits(
 def set_job_effort(
     request: HttpRequest, job_id: int, payload: JobEffortSchema
 ) -> JobDetailSchema:
-    """Change how hard the model works on this job. It changes what runs cost,
-    so it needs the same permission as the limits. Runs already created keep
-    theirs."""
+    """Change how hard the model works on one job. Runs already created keep theirs.
+
+    Effort changes what runs cost, so it needs the same permission as the limits.
+    """
     job = job_for_request(request, job_id)
     require(request, Action.CHANGE_RUN_LIMITS)
     job.effort = payload.effort

@@ -160,8 +160,10 @@ def save_agent_connection(
 def set_agent_model(
     connection: AgentConnection, model: str, effort: Effort | None = None
 ) -> AgentConnection:
-    """Choose the model the login's runs use, and its effort. An empty model
-    keeps the CLI's default, and no effort keeps the one it has."""
+    """Choose the model and effort the login's runs use.
+
+    An empty model means the CLI's default. None keeps the current effort.
+    """
     model = model.strip()
     if model and not MODEL_NAME.fullmatch(model):
         raise AgentConnectionError(
@@ -437,11 +439,10 @@ def enqueue_login_check(connection_id: int) -> None:
 
 
 def run_login_check(connection_id: int, runner_for_login: RunnerForLogin) -> None:
-    """The background check. A login replaced meanwhile keeps its new state."""
+    """The background check. A login changed meanwhile keeps its new state."""
     connection = find_login(connection_id)
     if connection is None:
         return
-    key = connection.credential_key
     try:
         result = login_check(connection, runner_for_login)
     except AgentConnectionError as error:
@@ -455,7 +456,13 @@ def run_login_check(connection_id: int, runner_for_login: RunnerForLogin) -> Non
     except BaseException:
         clear_login_check(connection_id)
         raise
-    if not finish_login_check(connection_id, key, result):
+    if not finish_login_check(
+        connection_id,
+        connection.credential_key,
+        connection.default_model,
+        connection.effort,
+        result,
+    ):
         clear_login_check(connection_id)
 
 

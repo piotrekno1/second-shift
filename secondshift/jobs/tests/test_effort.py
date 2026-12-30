@@ -47,7 +47,7 @@ def test_a_job_uses_the_models_effort_until_an_owner_overrides_it(
     assert planned_effort(job) == Effort.MEDIUM
 
     detail = choose_effort(client, job, "xhigh").json()
-    assert (detail["effort"], detail["model_effort"]) == ("xhigh", "medium")
+    assert (detail["effort"], detail["inherited_effort"]) == ("xhigh", "medium")
     assert planned_effort(job) == Effort.XHIGH
 
     choose_effort(client, job, "")
@@ -92,3 +92,17 @@ def test_plans_from_before_effort_still_load(job: Job) -> None:
     del stored["effort"]
 
     assert AgentPlan.model_validate(stored).effort == Effort.DEFAULT
+
+
+def test_the_job_page_keeps_the_inherited_effort_when_the_key_fails(
+    client: Client, job: Job
+) -> None:
+    Connection.objects.filter(kind=Connection.Kind.MODEL).update(
+        effort="high", status=Connection.Status.REVOKED
+    )
+    client.force_login(workspace_owner(job.workspace))
+
+    detail = client.get(f"/api/jobs/{job.pk}").json()
+
+    assert detail["execution_problem"]
+    assert detail["inherited_effort"] == "high"
