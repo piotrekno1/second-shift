@@ -104,7 +104,7 @@ An ID from another workspace is reported as not found.
 | --- | --- | --- | --- |
 | `list_jobs` | `read` | `repository_id?`, `enabled?` | Each job's ID, key, name, repository, schedule, whether it is enabled, and whether it is ready to run. A job that is not ready lists what blocks it. |
 | `get_job` | `read` | `job_id` | The job's details, limits and recent runs, and whether it is ready to run. |
-| `list_runs` | `read` | `job_id?`, `repository_id?`, `status?`, `period?`, `page?`, `page_size?` | A page of runs, newest first, with status, times and token usage. Page size is at most 50. |
+| `list_runs` | `read` | `job_id?`, `repository_id?`, `status?`, `period?`, `page?`, `page_size?` | A page of runs, newest first, with status, times, token usage and the pull request a review is about. Page size is at most 50. |
 | `get_run` | `read` | `run_id` | Status, events, model usage and the start of the output. |
 | `get_run_report` | `read` | `run_id` | The run's Markdown report. A report over 200 KB is cut and marked as cut. |
 | `inspect_skill` | `run` | `repository`, `path`, `ref?`, `repository_id?` | A skill from another GitHub repository, pinned to a commit: its `SKILL.md` text and the MCP tools it names, each with its status in this workspace. |

@@ -118,7 +118,7 @@ useLiveRefresh(
     <div v-if="filtered || total > 0" class="list-toolbar runs-toolbar">
       <SearchInput
         :model-value="query.q ?? ''"
-        placeholder="Search job, repository, summary or #run"
+        placeholder="Search job, repository, result, #run or #PR"
         @update:model-value="list.update({ q: $event })"
       />
       <Select

@@ -2239,6 +2239,13 @@ export interface components {
      */
     RunLimit:
       'max_turns' | 'max_tool_calls' | 'token_budget' | 'timeout_seconds' | 'max_spend_cents'
+    /** RunPullRequestSchema */
+    RunPullRequestSchema: {
+      /** Number */
+      number: number
+      /** Url */
+      url: string
+    }
     /** RunSchema */
     RunSchema: {
       /** Id */
@@ -2251,6 +2258,7 @@ export interface components {
       repository_id: number
       /** Repository */
       repository: string
+      pull_request: components['schemas']['RunPullRequestSchema'] | null
       status: components['schemas']['Status']
       /**
        * Scheduled For
@@ -2591,6 +2599,7 @@ export interface components {
       repository_id: number
       /** Repository */
       repository: string
+      pull_request: components['schemas']['RunPullRequestSchema'] | null
       status: components['schemas']['secondshift__runs__models__Run__Status']
       /**
        * Scheduled For

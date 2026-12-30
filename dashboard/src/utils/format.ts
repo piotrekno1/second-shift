@@ -434,6 +434,42 @@ export function runStats(run: RunStatSource, now = Date.now()): RunStat[] {
   return stats
 }
 
+/** What a list row has room for. The run page also has the limits and turns. */
+export function runRowStats(run: RunStatSource, now = Date.now()): string[] {
+  const stats: string[] = []
+  if (run.started_at) stats.push(formatDuration(run.started_at, run.finished_at, now))
+  if (run.model_tokens) stats.push(`${formatTokens(run.model_tokens)} tokens`)
+  if (run.model_cost_usd !== null)
+    stats.push(formatCost(run.model_cost_usd, run.model_cost_partial))
+  return stats
+}
+
+const HEADLINE_CHARS = 300
+
+/**
+ * The start of a report as one plain line, for a list row to cut where it ends.
+ * Lines keep a dot between them, unless the one before ends its sentence.
+ */
+export function reportHeadline(report: string): string {
+  let headline = ''
+  for (const line of report.split('\n')) {
+    const text = line
+      .replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+/, '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\*\*|`/g, '')
+      .replace(/^\*([^*]+)\*/, '$1')
+      .trim()
+    // Rules, code fences and table borders say nothing.
+    if (!/[\p{L}\p{N}]/u.test(text)) continue
+    if (headline) headline += /[.!?:…]$/.test(headline) ? ' ' : ' · '
+    headline += text
+    if (headline.length >= HEADLINE_CHARS) break
+  }
+  return headline.length > HEADLINE_CHARS
+    ? `${headline.slice(0, HEADLINE_CHARS - 1).trimEnd()}…`
+    : headline
+}
+
 /** The seven days the overview numbers cover, ending today: "21–27 Oct". */
 export function weekRange(now: Date): string {
   const start = new Date(now)

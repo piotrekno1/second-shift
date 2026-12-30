@@ -3,21 +3,27 @@ import { workspacePath } from '../services/workspace'
 import AppIcon from './AppIcon.vue'
 import FailureLabel from './FailureLabel.vue'
 import ListRow from './ListRow.vue'
+import PullRequestLink from './PullRequestLink.vue'
 import { computed } from 'vue'
 import StatusPill from './StatusPill.vue'
 import type { Run } from '../types'
-import { formatDate, formatRelative, runStats, utcTitle } from '../utils/format'
+import { formatDate, formatRelative, reportHeadline, runRowStats, utcTitle } from '../utils/format'
 import { runModelLabel } from '../utils/models'
 
 // One run in a list. Inside a job's own page the job column is redundant, so it can be hidden.
-// Compact rows are for summaries like the Overview: same columns and order, without usage and files.
+// Compact rows are for summaries like the Overview: what came out replaces the repository.
 const props = withDefaults(defineProps<{ run: Run; showJob?: boolean; compact?: boolean }>(), {
   showJob: true,
   compact: false,
 })
 
-const stats = computed(() => runStats(props.run))
-const modelLabel = computed(() => runModelLabel(props.run))
+// A failed run's summary only repeats its failure, which has its own line.
+const headline = computed(() =>
+  props.run.status === 'succeeded' ? reportHeadline(props.run.summary) : '',
+)
+const stats = computed(() =>
+  [...runRowStats(props.run), runModelLabel(props.run)].filter(Boolean).join(' · '),
+)
 const when = computed(() => formatRelative(props.run.scheduled_for))
 const whenTitle = computed(
   () => `${formatDate(props.run.scheduled_for)} · ${utcTitle(props.run.scheduled_for)}`,
@@ -35,16 +41,19 @@ const whenTitle = computed(
       <span class="run-id">#{{ run.id }}</span>
     </template>
     <div v-if="showJob" class="run-links">
-      <RouterLink
-        :to="
-          run.job_id === null
-            ? workspacePath(`/runs/${run.id}`)
-            : workspacePath(`/jobs/${run.job_id}`)
-        "
-        :title="run.job"
-        class="row-title"
-        ><strong>{{ run.job }}</strong></RouterLink
-      >
+      <div class="run-title">
+        <RouterLink
+          :to="
+            run.job_id === null
+              ? workspacePath(`/runs/${run.id}`)
+              : workspacePath(`/jobs/${run.job_id}`)
+          "
+          :title="run.job"
+          class="row-title"
+          ><strong>{{ run.job }}</strong></RouterLink
+        >
+        <PullRequestLink v-if="run.pull_request" :pull-request="run.pull_request" />
+      </div>
       <div
         v-if="compact && run.failure"
         class="run-failure"
@@ -54,41 +63,28 @@ const whenTitle = computed(
         <FailureLabel :label="run.failure.label" :canceled="run.status === 'canceled'" />
         <span class="failure-reason">{{ run.failure.reason }}</span>
       </div>
+      <span v-else-if="compact && headline" class="row-meta run-headline-text" :title="headline">{{
+        headline
+      }}</span>
       <RouterLink v-else :to="workspacePath(`/repositories/${run.repository_id}`)" class="row-meta"
         ><span class="run-id-inline">#{{ run.id }} ·</span
         ><AppIcon name="source-repository" /><span>{{ run.repository }}</span></RouterLink
       >
     </div>
-    <span v-else class="row-title" :title="whenTitle">{{ when }}</span>
+    <div v-else class="run-links">
+      <span class="row-title" :title="whenTitle">{{ when }}</span>
+      <PullRequestLink v-if="run.pull_request" :pull-request="run.pull_request" />
+    </div>
     <template #cells>
       <span v-if="showJob" class="row-cell run-when" :title="whenTitle">{{ when }}</span>
       <div v-if="!compact" class="row-cell run-stats">
-        <div v-if="stats.length" class="run-stat-line">
-          <span
-            v-for="stat in stats"
-            :key="stat.key"
-            class="run-stat"
-            :class="{ warn: stat.warn }"
-            :title="stat.title"
-            >{{ stat.text }}</span
-          >
-        </div>
         <div v-if="run.failure" class="run-failure" :class="run.status" :title="run.summary">
           <FailureLabel :label="run.failure.label" :canceled="run.status === 'canceled'" />
           <span class="failure-reason">{{ run.failure.reason }}</span>
         </div>
-        <small
-          v-else-if="modelLabel || run.commit_sha"
-          class="run-meta"
-          :title="run.models.join(', ')"
-        >
-          <template v-if="modelLabel">{{ modelLabel }}</template><template
-            v-if="modelLabel && run.commit_sha"
-          >
-            · </template
-          ><code v-if="run.commit_sha">{{ run.commit_sha.slice(0, 7) }}</code>
-        </small>
-        <small v-else-if="!stats.length && !run.failure" class="run-meta">Waiting to start</small>
+        <span v-else-if="headline" class="run-result" :title="headline">{{ headline }}</span>
+        <small v-if="stats" class="run-meta" :title="run.models.join(', ')">{{ stats }}</small>
+        <small v-else-if="!run.failure" class="run-meta">Waiting to start</small>
       </div>
     </template>
     <template #status><StatusPill :status="run.status" /></template>
@@ -117,7 +113,15 @@ const whenTitle = computed(
   flex-direction: column;
   min-width: 0;
 }
-.run-links > a {
+/* The pull request moves under a name that needs the whole line. */
+.run-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+}
+.run-links a:not(.pull-request-link) {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -141,7 +145,7 @@ const whenTitle = computed(
   overflow: visible;
 }
 /* These go to the job or repository, not the run, so they show it on hover. */
-.run-links > a:hover strong,
+.run-links a:hover strong,
 .run-links > a:hover > span {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -159,6 +163,22 @@ const whenTitle = computed(
 }
 .run-links .run-failure.canceled .failure-label {
   color: var(--muted);
+}
+.run-headline-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Two lines hold most first findings. The run page has the report. */
+.run-result {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .run-id {
   display: block;

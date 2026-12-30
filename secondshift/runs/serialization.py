@@ -1,7 +1,7 @@
 from secondshift.agent.image.outcomes import cache_reads, usage_budget
 from secondshift.connections.usage_pauses import paused_until
 from secondshift.fleet.dao import several_runners
-from secondshift.github.urls import blob_url
+from secondshift.github.urls import blob_url, pull_request_url
 from secondshift.runs.constants import (
     COMMAND_CALL,
     EVENT_COMMAND_LINE,
@@ -15,6 +15,7 @@ from secondshift.runs.constants import (
     EVENT_TOOL,
     MISSING_COMMAND,
     RunPhase,
+    RunStart,
 )
 from secondshift.runs.dao import run_events
 from secondshift.runs.deliveries import retryable
@@ -36,6 +37,7 @@ from secondshift.runs.schemas import (
     RunFileName,
     RunFileSchema,
     RunIssueSchema,
+    RunPullRequestSchema,
     RunSavedFileSchema,
     RunSchema,
     RunSkillSourceSchema,
@@ -78,6 +80,16 @@ def run_failure(run: Run) -> RunFailureSchema | None:
         login_id=login_id,
         next_step=next_step,
     )
+
+
+def run_pull_request(run: Run) -> RunPullRequestSchema | None:
+    if run.started_by == RunStart.WEBHOOK or not run.repository.is_github:
+        return None
+    number = run.inputs.subject_pull_request
+    if number is None:
+        return None
+    url = pull_request_url(run.repository.full_name, number)
+    return RunPullRequestSchema(number=number, url=url)
 
 
 def run_models(run: Run) -> list[str]:
@@ -137,6 +149,7 @@ def serialize_run(run: Run) -> RunSchema:
         job=run.display_name,
         repository_id=run.repository.pk,
         repository=run.repository.display_name,
+        pull_request=run_pull_request(run),
         status=run.status,
         scheduled_for=run.scheduled_for,
         started_by=run.started_by,

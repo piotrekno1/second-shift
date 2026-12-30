@@ -13,6 +13,12 @@ also hold the notes for alphas, betas and release candidates.
   running a team's jobs on a personal plan can break the provider's terms.
   ([#760](https://github.com/piotrekno1/second-shift/pull/760))
 
+- **Runs**, **Overview** and a job's page show what each successful run reported,
+  and link the pull request it reviewed. Search finds reviews by the pull
+  request's number. Turns, budgets and the commit moved off the rows and stay on
+  the run's page.
+  ([#771](https://github.com/piotrekno1/second-shift/pull/771))
+
 ### Fixed
 
 - When you opened a local server from another device over plain HTTP, a run's

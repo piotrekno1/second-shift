@@ -23,6 +23,8 @@ import {
   zoneName,
   formatBytes,
   providerLabel,
+  reportHeadline,
+  runRowStats,
   runStats,
   statusLabel,
   formatDuration,
@@ -106,6 +108,49 @@ test('runStats lists duration, tokens, cost and turns in order', () => {
     }),
     [],
   )
+})
+
+test('runRowStats leaves limits and turns to the run page', () => {
+  const base = {
+    started_at: '2026-10-23T08:00:00Z',
+    finished_at: '2026-10-23T08:01:02Z',
+    model_tokens: 182_900,
+    model_input_tokens: 180_000,
+    model_output_tokens: 2_900,
+    model_cost_usd: 0.42,
+    model_cost_partial: false,
+    model_requests: 11,
+    max_turns: 12,
+    token_budget: 200_000,
+    max_spend_cents: 200,
+  }
+  assert.deepEqual(runRowStats(base), ['1m 2s', '182.9K tokens', '$0.42'])
+  // A subscription's run has no price, and a waiting one has nothing yet.
+  assert.deepEqual(runRowStats({ ...base, model_cost_usd: null }), ['1m 2s', '182.9K tokens'])
+  assert.deepEqual(
+    runRowStats({ ...base, started_at: null, model_tokens: null, model_cost_usd: null }),
+    [],
+  )
+})
+
+test('reportHeadline turns the start of a report into one plain line', () => {
+  assert.equal(
+    reportHeadline('- `src/a.py:3` drops the **last** row. See [the docs](https://x.test).\n'),
+    'src/a.py:3 drops the last row. See the docs.',
+  )
+  assert.equal(
+    reportHeadline('**Weekly infra review** · Dec 18–25\n✗ 1 to act · ⚠ 2 to watch\n\n---\n'),
+    'Weekly infra review · Dec 18–25 · ✗ 1 to act · ⚠ 2 to watch',
+  )
+  assert.equal(
+    reportHeadline(
+      '## PR #353 review\n\nThree findings.\n\n1. **High** keep snake_case and __init__',
+    ),
+    'PR #353 review · Three findings. High keep snake_case and __init__',
+  )
+  assert.equal(reportHeadline('  \n```\n'), '')
+  const long = reportHeadline('word '.repeat(200))
+  assert.ok(long.length <= 300 && long.endsWith('…'))
 })
 
 test('runStats shows tokens against the run budget', () => {
@@ -274,6 +319,7 @@ function run(
     job: 'Review',
     repository_id: 1,
     repository: 'demo',
+    pull_request: null,
     status,
     scheduled_for: new Date(start).toISOString(),
     started_by: 'schedule',

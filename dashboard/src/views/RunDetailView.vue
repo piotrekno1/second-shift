@@ -12,6 +12,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import PageHeader from '../components/PageHeader.vue'
+import PullRequestLink from '../components/PullRequestLink.vue'
 import RunTimeline from '../components/RunTimeline.vue'
 import StatusPill from '../components/StatusPill.vue'
 import DocsLink from '../components/DocsLink.vue'
@@ -418,6 +419,7 @@ onUnmounted(stopPolling)
           <span v-if="modelLabel" class="run-stat-quiet" :title="run.models.join(', ')">{{
             modelLabel
           }}</span>
+          <PullRequestLink v-if="run.pull_request" :pull-request="run.pull_request" />
           <code class="run-stat-quiet" :title="run.commit_sha">{{
             run.commit_sha.slice(0, 7)
           }}</code>
