@@ -1,7 +1,8 @@
 # Implicit state machines
 
-Find all of the implicit state machines in your app. The skill is the
-original one-line prompt plus a few rules for running it unattended. This
+Find all of the implicit state machines in your app. The skill starts from the
+original one-line prompt. It adds what counts as one, which transitions to
+check, and a limit on the report's length. This
 example needs only a model provider. It reads the repository in the offline
 sandbox and connects to nothing else. The job sets `history: 1`, so each run
 reads the previous report and marks findings as new, still open, or fixed.

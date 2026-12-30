@@ -19,7 +19,12 @@ Find problems the author should fix before merging.
    - docs, examples or changelog notes that the change makes wrong or leaves out
 5. Check each one against the code again. Drop it if you cannot say what goes
    wrong and when.
+6. Weigh how likely it is against what it costs. Drop a problem that needs a
+   rare coincidence, such as two events in the same moment, when the worst
+   result is one failed run or a repeated message. Keep a rare one that loses
+   data, exposes a secret, widens access or spends money.
 
-For each problem, give the file and line, what goes wrong, and how to fix it.
+For each problem, give the file and line, what has to happen for it to go
+wrong, what goes wrong then, and how to fix it.
 Put the worst first, at most five. Leave out style, praise, and anything lint,
 types or tests already catch. If nothing is left, say so in one sentence.

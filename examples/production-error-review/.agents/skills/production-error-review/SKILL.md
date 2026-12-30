@@ -47,6 +47,10 @@ Keep the report under 700 words. For each issue worth attention, include a
 source link, observed impact and trend, affected release if known, relevant
 code, confidence in the explanation, and the next diagnostic step.
 
+If the prompt holds previous reports from this job, lead with errors that are
+new or got worse. Give a known error one line with its current trend and the
+earlier report's date. Check each one against this run's evidence.
+
 Finish with scope, comparison window, and missing evidence. If no useful
 comparison or investigation is possible, say what access or data is missing.
 Return the report. The host handles configured notification delivery.

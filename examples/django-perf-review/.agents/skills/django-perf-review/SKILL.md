@@ -22,6 +22,14 @@ when the workload is stated. Production volume, request frequency, and latency
 require production evidence. Leave suspicions without enough evidence out of
 the findings and describe relevant validation gaps in the coverage summary.
 
+Look for tests that already hold a path to a number of queries, such as
+`assertNumQueries` or a benchmark with a query budget. Don't report a path they
+cover unless you can show the test misses the problem. List the busiest list
+and detail endpoints that have no such test, and say which one to cover first.
+
 For each finding, give the location, the path that triggers it, the evidence,
 and a suggested fix. Match severity to the measured or demonstrated impact.
-Return the review as your final report.
+
+If the prompt holds previous reports from this job, mark each finding **new**
+or **still open**, and list in one line the ones now fixed. Check every finding
+against this commit. Return the review as your final report.

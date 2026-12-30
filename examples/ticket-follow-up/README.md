@@ -33,8 +33,9 @@ when the team wants approved automatic updates under a defined workflow.
 
 **Begin with a manual run, check its results and tool activity, then add its
 schedule if useful.** The sample proposes weekdays at 09:00 UTC and reviews
-the preceding seven days. Overlapping windows can repeat candidates until the
-tracker is updated. Remove `schedule` for manual use only.
+the preceding seven days. The job sets `history: 1`, so a run reads the previous
+report and leaves out tickets it already suggested, unless something changed.
+Remove `schedule` for manual use only.
 
 ## Deliver to Slack
 

@@ -13,7 +13,9 @@ own root manifest.
 The job uses repository source and any offline test tools already installed in
 the sandbox. It needs an agent or model connection to run. The skill reports
 the limits of its evidence when it cannot measure a query or verify production
-impact.
+impact. It also names the busy endpoints that no query-count test covers. The
+job sets `history: 1`, so each run reads the previous report and marks findings
+as new, still open, or fixed.
 
 The review method is by Sentry. This example includes an unmodified copy of
 [Sentry's Django performance review skill](https://github.com/getsentry/skills/blob/3482d8dd35315adf34607f1c12bf793e14890bfe/skills/django-perf-review/SKILL.md)

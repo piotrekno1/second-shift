@@ -6,24 +6,18 @@ jobs:
     name: Release readiness review
     skill: examples/release-readiness-review/.agents/skills/release-readiness-review/SKILL.md
 
-  # No schedule: this job runs only when started with Run now.
-  repository-health:
-    name: Repository health
-    skill: examples/repository-health/.agents/skills/repository-health/SKILL.md
-    history: 1
-    notify:
-      - binding: engineering-alerts
-        required: false
-
   django-perf-review:
     name: Django performance review
     skill: examples/django-perf-review/.agents/skills/django-perf-review/SKILL.md
+    history: 1
 
+  # Quarterly, because the attacker review covers access every month. No history:
+  # the previous report is past the 90-day retention by then. Choose Run now
+  # after changing access rules.
   django-access-review:
     name: Django access review
     skill: examples/django-access-review/.agents/skills/django-access-review/SKILL.md
-    history: 1
-    schedule: "0 8 15 * *"
+    schedule: "0 8 15 1,4,7,10 *"
     timezone: UTC
 
   # Idea from GorvGoyl: https://x.com/GorvGoyl/status/2131991003372384578
@@ -71,12 +65,14 @@ jobs:
       - binding: engineering-reports
         required: true
 
-  # Reviews each pull request into main and keeps one comment on it.
+  # Reviews each pull request into main. Findings go on the changed lines, with a
+  # summary in one comment.
   pull-request-review:
     name: Pull request review
     skill: examples/pull-request-review/.agents/skills/pull-request-review/SKILL.md
     triggers: [github_pull_request]
-    comment_on_pull_request: true
+    comment_on_pull_request:
+      inline: true
 
   # A linked skill, pinned to the commit we tested. It files what it finds as
   # issues. Add fix-approved to one to queue it for the issue fixer.

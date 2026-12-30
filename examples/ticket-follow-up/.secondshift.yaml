@@ -5,6 +5,8 @@ jobs:
     skill: .agents/skills/ticket-follow-up/SKILL.md
     schedule: 0 9 * * 1-5
     timezone: UTC
+    # Starts each run with the previous report, so it leads with what changed.
+    history: 1
     requires:
       mcps:
       - binding: github

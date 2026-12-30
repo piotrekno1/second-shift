@@ -59,6 +59,9 @@ better solved with a person in the loop. Your findings give them a head start.
 - Follow the repository's own guidance, such as `AGENTS.md` or `CLAUDE.md`.
 - Make the smallest change that fixes it. Leave unrelated code alone, even if
   it could be better.
+- Fix the bad state, not only its symptom. If something the issue describes
+  would still be wrong afterwards, such as a container left running, a log line
+  or warning doesn't fix it. Hand the issue back.
 - Add or change a test that fails without the fix and passes with it, when the
   project has tests for that code.
 - Run the tests that cover the change first. Then run the project's full

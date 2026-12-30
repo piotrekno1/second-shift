@@ -67,8 +67,10 @@ For example, explain that a fix was merged and its tests passed, but deployment
 still needs confirmation before closing the ticket. Do not invent an example
 finding when no matching ticket exists.
 
-Omit tickets with no useful new evidence. Do not claim a suggestion is new to
-the reader without prior-report history.
+Omit tickets with no useful new evidence. If the prompt holds previous reports
+from this job, leave out a ticket they already suggested unless its status or
+evidence changed since, and say how many you left out. Without previous
+reports, do not claim a suggestion is new to the reader.
 
 Finish with scope, reporting window, history and tracker coverage, and access
 or pagination limits. Say when no candidates were found within complete scope.

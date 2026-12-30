@@ -90,6 +90,11 @@ Keep the report under 700 words. Use this structure:
   collection limits, and unavailable evidence. Omit failure percentages without
   a reliable denominator.
 
+If the prompt holds previous reports from this job, lead with groups that are
+new or got worse. Give a known group one line with its current status and the
+earlier report's date. Name the groups that stopped failing. Check each one
+against this run's evidence.
+
 If complete collection shows no recurring failures, say so. If history or logs
 are missing, say the review is incomplete and name the access needed. Do not
 claim CI is healthy. Return the report. The host handles configured delivery.

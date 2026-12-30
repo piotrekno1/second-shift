@@ -42,4 +42,4 @@ is a relative symlink for agent discovery. Root jobs reference canonical example
 paths directly. A sample's schedule starts once its manifest is merged. Access
 still needs approval.
 
-This repository already declares this job for manual use in its root manifest.
+This sample is not registered in the root manifest.

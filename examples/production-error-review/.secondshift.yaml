@@ -13,3 +13,5 @@ jobs:
         - get_sentry_resource
     schedule: 0 8 * * *
     timezone: UTC
+    # Starts each run with the previous report, so it leads with what changed.
+    history: 1

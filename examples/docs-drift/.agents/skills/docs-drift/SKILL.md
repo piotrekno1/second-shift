@@ -56,7 +56,11 @@ version.
 5. **Versions.** Language and tool versions stated in the docs should match the
    project's own files, such as `pyproject.toml`, `.nvmrc`, `package.json`, or
    CI workflows.
-6. **Steps.** The inventory cannot read instructions. In the README and the
+6. **Limits and defaults.** Defaults, maximums, prices, retention periods and
+   statements such as "there is no limit" in the docs should match the code.
+   Find each value where the code sets it. When a feature has changed, search
+   every guide for the old statement, not only the feature's own page.
+7. **Steps.** The inventory cannot read instructions. In the README and the
    getting-started guides, check the steps a new user follows: menu items,
    button labels, CLI flags, and the order of steps. Search the UI and CLI
    source for each label or flag the docs name.

@@ -5,6 +5,8 @@ jobs:
     skill: .agents/skills/ci-failure-review/SKILL.md
     schedule: 0 8 * * 1-5
     timezone: UTC
+    # Starts each run with the previous report, so it leads with what changed.
+    history: 1
     requires:
       mcps:
         - binding: github

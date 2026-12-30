@@ -14,8 +14,10 @@ files.
 
 Use an explicitly supplied target and baseline first. Otherwise look for a
 committed release plan or changelog that identifies the upcoming release and its
-previous version. Record the exact scope and source. Do not guess that the
-latest tag or current checkout is the intended release.
+previous version. When the changelog has an unreleased section, that section is
+the target and the newest released version below it is the baseline. Record the
+exact scope and source. Do not guess that the latest tag or current checkout is
+the intended release.
 
 If no release scope can be established, report that limitation. You may identify
 concrete inconsistencies in current rollout documentation, but label that work
@@ -40,6 +42,9 @@ shell networking. Run checks only when the environment supports them.
 - Check whether the release plan names relevant validation and post-deployment
   checks. Distinguish documented checks from checks actually run, and report
   their results only when evidence is available.
+- Check whether the upgrade from the baseline is rehearsed on a copy of real
+  data or by an automated test, and whether the instructions take a backup
+  first and say how to go back. Name the test or the step you found.
 - Tie each finding to an observed change or conflicting instruction. Avoid
   inventing blockers from generic release best practices.
 

@@ -28,7 +28,7 @@ rather than diagnosing failures from code.
 
 ## Suggested schedule
 
-Weekdays at 08:00 UTC. Reviews the preceding seven days. Remove `schedule` for manual use only.
+Weekdays at 08:00 UTC. Reviews the preceding seven days, and reads the previous report to lead with new failures. Remove `schedule` for manual use only.
 
 **Begin with a manual run, check its findings and coverage, then add its
 schedule if useful.**
