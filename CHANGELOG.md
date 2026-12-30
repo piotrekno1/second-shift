@@ -70,6 +70,9 @@ also hold the notes for alphas, betas and release candidates.
 
 ### Fixed
 
+- A draft pull request kept the job's name as its title when the report had a sentence
+  before its heading. It now takes the heading.
+  ([#796](https://github.com/piotrekno1/second-shift/pull/796))
 - Changing a model or its effort while a check runs no longer lets the old check's
   result count for the new settings.
   ([#777](https://github.com/piotrekno1/second-shift/pull/777))
