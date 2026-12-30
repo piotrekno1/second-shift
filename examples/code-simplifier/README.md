@@ -17,11 +17,10 @@ one commit without history. In **Connections**, add the **GitHub** MCP server
 with capability name `github`, then approve the job's request for `list_commits`
 and `get_commit`.
 
-**Run now** always reviews the last seven days. To review a different range,
-start a task with this skill and name the commits or files in its input. Do the
-same for another branch, because the job finds commits only on the default
-branch. In a busy week the job reads the largest changes and names the commits
-it skipped.
+**Run now** always reviews the last seven days on the default branch. To review
+something else, start a task with this skill, choose the revision in **Run
+settings**, and name the files in its input. In a busy week the job picks
+commits by their messages and names the ones it skipped.
 
 The review method is by Sentry. This example includes an unmodified copy of
 [Sentry's code simplifier skill](https://github.com/getsentry/skills/blob/e94f22214528d69899d09c627b3315ddc3544816/skills/code-simplifier/SKILL.md)
