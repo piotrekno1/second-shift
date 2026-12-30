@@ -2528,6 +2528,8 @@ export interface components {
       skill: string
       /** Skill Url */
       skill_url: string
+      /** Setup */
+      setup: string[]
       /** Model */
       model: string
       /** Token Budget */

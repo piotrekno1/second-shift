@@ -10,6 +10,9 @@ also hold the notes for alphas, betas and release candidates.
 ### New
 
 - Select one or more inline review findings and request one draft fix. Add `fix_with: default` to the review job to turn it on, or name your own fixing skill. GitHub threads show progress and the result, and failed attempts can be retried from the review. ([#792](https://github.com/piotrekno1/second-shift/pull/792))
+- A fix for a review finding runs the review job's `setup` commands first, so it can
+  run tests that need installed packages.
+  ([#795](https://github.com/piotrekno1/second-shift/pull/795))
 
 - **Models** warns you before you save a Claude Code or Codex subscription that
   running a team's jobs on a personal plan can break the provider's terms.

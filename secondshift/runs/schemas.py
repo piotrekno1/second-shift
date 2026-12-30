@@ -256,6 +256,8 @@ class FindingSchema(Schema):
     # Both empty when SecondShift's default instructions do the fixing.
     skill: str
     skill_url: str
+    # The review job's setup, which runs on the pull request's code first.
+    setup: list[str]
     model: str
     token_budget: int
     max_spend_cents: int | None

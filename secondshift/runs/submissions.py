@@ -165,6 +165,7 @@ def submit_skill(
     started_by: RunStart,
     *,
     review_fix: ReviewFix | None = None,
+    inherited_setup: tuple[str, ...] = (),
 ) -> SubmissionResult:
     if repository.pk != submission.repository_id:
         raise RunRefused("The submission does not match the selected repository.")
@@ -206,6 +207,7 @@ def submit_skill(
             commit_sha=commit,
             pull_request=pull_request_plan(repository, submission),
             skill_source=source,
+            inherited_setup=inherited_setup,
         )
         if not plan.ready:
             raise RunNotReady(execution_problems(repository, plan))

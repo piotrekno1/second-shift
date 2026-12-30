@@ -74,9 +74,11 @@ The task rechecks the selected problems, adds a regression test when possible an
 reports the checks it ran. Changes become a draft PR against the reviewed branch.
 The original threads show progress and link the draft and run. Review both before merging.
 
-The task uses the workspace's current model and limits. It has no connected tools
-or setup commands, so its environment must already provide the tools the tests
-need. If it doesn't, the draft says the tests did not run. New pushes prevent an old fix from being published. Failed or stopped attempts can be retried while the review is current. See [request a fix from a finding](../../docs/repository-configuration.md#request-a-fix-from-a-finding).
+The task uses the workspace's current model and limits. It has no connected tools.
+If the project's tests need installed packages, add
+[setup commands](../../docs/repository-configuration.md#setup-commands) to the review
+job. The fix runs them on the pull request's code first. Without them, the draft may
+say the tests did not run. New pushes prevent an old fix from being published. Failed or stopped attempts can be retried while the review is current. See [request a fix from a finding](../../docs/repository-configuration.md#request-a-fix-from-a-finding).
 
 To change how fixes are made, copy this example's
 `.agents/skills/fix-review-finding` folder into your repository's `.agents/skills`

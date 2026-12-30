@@ -243,7 +243,8 @@ jobs:
 - Whatever setup changes stays out of the run's changes, so a draft pull
   request holds only the agent's work. Ignore installed folders in
   `.gitignore`, as you would anyway.
-- Only jobs in `.secondshift.yaml` can name setup. A submitted task can't.
+- Only jobs in `.secondshift.yaml` can name setup. A submitted task can't. A
+  [fix from a review](#request-a-fix-from-a-finding) runs its review job's setup.
 - If the server doesn't allow setup, the run fails at setup and says so.
 
 Install scripts run code that package authors wrote. Prefer
@@ -717,10 +718,11 @@ connection that shows SecondShift's attribution.
 A fix is a separate task, using the workspace's current model and limits. It checks
 out the reviewed pull request commit. A fixing skill comes from the merged commit
 used by the reviewer, mounted read-only. The task inherits the review's sandbox
-environment, but not its `setup` commands or connected tools. If the project's
-tests need packages that `setup` installs, they can't run in a fix, and the draft
-says so. Put those packages in the configured environment. Repository code and the
-finding remain untrusted input.
+environment and [setup commands](#setup-commands), but not its connected tools.
+Setup comes from the review's run plan, so the pull request can't change the
+commands. They run on the pull request's code, including its dependency files and
+build scripts, and can reach package registries only. The dialog shows the commands
+before you start the fix. Repository code and the finding remain untrusted input.
 
 SecondShift acknowledges the request in each selected GitHub thread. The task
 rechecks the findings together, makes a focused change and runs the checks it

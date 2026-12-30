@@ -430,6 +430,7 @@ def build_skill_execution_plan(
     commit_sha: str,
     pull_request: PullRequestPlan | None = None,
     skill_source: SkillSourcePlan | None = None,
+    inherited_setup: tuple[str, ...] = (),
 ) -> ExecutionPlan:
     """Plan an ad hoc repository skill without saving jobs, requests or grants.
 
@@ -438,6 +439,8 @@ def build_skill_execution_plan(
     Logical capabilities use only connections that allow automatic approval;
     grants for other jobs are never inherited. Limits and execution selection
     come from the workspace, and sandbox policy comes from server settings.
+    A task can't name setup. inherited_setup is a job's merged setup, which only
+    the server passes on, such as from a review to its fix.
     This does not check out skill files or submit an execution.
     """
     if not re.fullmatch(COMMIT_SHA_PATTERN, commit_sha):
@@ -466,7 +469,7 @@ def build_skill_execution_plan(
             manifest_hash(definition),
             skill_source,
             definition.environment or DEFAULT_ENVIRONMENT,
-            tuple(definition.setup),
+            (*definition.setup, *inherited_setup),
         ),
         capabilities,
         workspace_limits(repository.workspace),

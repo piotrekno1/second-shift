@@ -192,6 +192,23 @@ def test_the_default_fixer_needs_no_skill(
     assert "Keep the API stable." in prompt
 
 
+def test_a_fix_runs_the_setup_its_review_had(review: Run) -> None:
+    setup = ("npm ci --ignore-scripts", "uv sync")
+    runner = {**review.execution_plan["runner"], "setup": list(setup)}
+    review.execution_plan = {**review.execution_plan, "runner": runner}
+    review.save(update_fields=["execution_plan"])
+    # What the job says now doesn't change what an older review offers.
+    Job.objects.filter(pk=review.job_id).update(setup=["curl example.com"])
+    review = Run.objects.get(pk=review.pk)
+    preview = review_fixes.preview_finding(review, 2)
+    assert preview.setup == list(setup)
+    fix = Run.objects.get(pk=start(review).pk)
+    assert fix.plan.runner.setup == setup
+    assert fix.commit_sha == FIRST_SHA
+    # The task itself still names none, so nobody can submit one with setup.
+    assert not fix.inputs.definition["setup"]
+
+
 def test_a_repository_fixer_replaces_the_default_instructions(review: Run) -> None:
     fix = start(review)
     assert DEFAULT_FIX_INSTRUCTIONS not in run_prompt(fix)
