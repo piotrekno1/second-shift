@@ -256,7 +256,7 @@ renews the HTTPS certificate automatically. Check the public service:
 curl --fail https://secondshift.example.com/-/health/
 ```
 
-The worker should log `DBOS worker started`. Runner startup checks gVisor and
+It answers 500 until the worker first reports. Runner startup checks gVisor and
 pulls the sandbox image, so its first start can take longer. Resolve startup
 errors in the logs before using the deployment.
 
@@ -277,6 +277,37 @@ processes. Threads count as processes. Change these with `SECONDSHIFT_RUNNER_MEM
 `SECONDSHIFT_RUNNER_CPUS` and `SECONDSHIFT_RUNNER_PIDS_LIMIT` in `runner.env`.
 Under gVisor, a command that exceeds the memory limit ends the whole sandbox,
 and the run fails with "The sandbox ran out of memory."
+
+## Check the server
+
+See what is deployed and whether it works:
+
+```bash
+dc exec web secondshift status
+```
+
+```text
+ok    build     0.4.0 (60ab18ab)
+ok    database
+ok    cache
+ok    worker    0.4.0 (60ab18ab)
+ok    gateway
+warn  runners   default 0.4.0 (60ab18ab); eu-1 0.3.2 (f4265614), differs from this server
+```
+
+It exits 1 when something is down. A different version is only a warning. Add
+`--json` for scripts. If web itself is down, look at `dc ps`, then run
+`dc run --rm --no-deps web secondshift status`.
+
+| URL | What it answers |
+| --- | --- |
+| `/-/health/up/` | Does the web process answer? |
+| `/-/health/` | Do the database, cache and worker work? Point your uptime monitor here. |
+| `/-/status/` | The same checks as `secondshift status`. Only for superusers. |
+
+The health URLs are public and never show the version. Add `?format=json` or
+`?format=openmetrics` for scripts and Prometheus. To open `/-/status/`, create a
+superuser with `dc exec web secondshift createsuperuser`.
 
 ## Import and verify a job
 

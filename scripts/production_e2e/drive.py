@@ -400,8 +400,6 @@ def check_report(client: Client, job_id: int, marker: str, commit: str) -> dict:
 def first(link: str) -> None:
     edge_checks()
     client = Client()
-    status, _, _ = client.raw("GET", "/-/health/")
-    check("public HTTPS health check", status == 200, status)
     sign_up_owner(client, link)
     connection_id = connect_github(client)
     repository = import_repository(client, connection_id)
@@ -444,6 +442,9 @@ def first(link: str) -> None:
     client.json("POST", f"/api/repositories/{repository['id']}/resync")
     wait_for_sync(client, repository["id"])
     second = check_report(client, jobs["smoke-report"], marker, new_head)
+    # After the runs, so the worker has had time to report.
+    status, _, _ = client.raw("GET", "/-/health/")
+    check("public HTTPS health check", status == 200, status)
 
     state = fake_state()
     check("GitHub fake saw no auth problems", not state["problems"], state["problems"])

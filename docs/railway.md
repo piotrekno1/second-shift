@@ -105,10 +105,9 @@ reads the image from `deploy/hosted/compose.env.example`.
    ```
 
 4. Wait for `web` and `runner` to finish their migrations and deploy. Open
-   `/-/health/` on the public web URL. Check that the database and cache
-   report `OK` and that the worker logs show it listening on the `agent-runs`
-   queue. The Railway deployment health check at `/-/health/up/` only
-   confirms that the web process answers.
+   `/-/health/` on the public web URL. Check that the database, cache
+   and worker report `OK`. The Railway deployment health check at
+   `/-/health/up/` only confirms that the web process answers.
 5. Issue a one-time owner invite in an authenticated Railway SSH session.
    If this is your first SSH connection, register your public key with
    `railway ssh keys add --key ~/.ssh/id_ed25519.pub` first. Open the private

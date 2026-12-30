@@ -22,12 +22,12 @@ def test_liveness_skips_host_validation(client) -> None:
 
 
 @pytest.mark.django_db
-def test_health_check_reports_database_and_cache(client) -> None:
+def test_health_check_reports_each_public_check(client) -> None:
     response = client.get("/-/health/?format=json")
-    assert response.status_code == 200
     assert set(response.json()) == {
         "Database(alias='default')",
         "Cache(alias='default')",
+        "WorkerAlive()",
     }
 
 
