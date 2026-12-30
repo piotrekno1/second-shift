@@ -7,6 +7,10 @@ so each run reads the previous report and marks drift as new, still open, or
 fixed. It can also [open a draft pull request](#open-a-draft-pull-request) with
 the clear fixes.
 
+Each run checks the links and names in every document, and reads a few guides
+closely, about 6,000 words. It saves which guides it has read, and the next run
+takes others. Without `history`, every run starts with the same guides.
+
 ## Try it
 
 1. Copy this directory's `.secondshift.yaml` and `.agents/skills/docs-drift`

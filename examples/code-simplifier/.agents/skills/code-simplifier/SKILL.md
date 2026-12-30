@@ -50,9 +50,10 @@ Do this only when the prompt says that SecondShift opens a draft pull request
 with your changes. Otherwise change no files and go to the report.
 
 First look for an earlier draft with `search_pull_requests`, using
-`is:pr is:open in:title "Simplify recent code"`. Ignore one from a fork. If one
-is open, or you can't search, change nothing. Report as usual and link the open
-draft.
+`is:pr is:open in:body "This draft comes from the code simplifier."`. Count only
+one that has this sentence on a line of its own, and ignore one from a fork. If
+one is open, or you can't search, change nothing. Report as usual and link the
+open draft.
 
 Make at most three of your suggestions, about 80 changed lines in total. Pick
 those that help most and that existing tests cover.
@@ -92,10 +93,16 @@ finish, check three things:
 ## Report
 
 When you changed files, the report becomes the pull request description. Start
-it with the heading `# Simplify recent code`, which later runs search for. For
-each change, give the file and line, why it reads better, and why behavior stays
+it with a `# ` heading, which becomes the title. Say what you changed in a short,
+plain sentence, such as `# Remove a repeated lookup when a run starts`. Don't
+name this skill or count the changes. For each change, give the file and line, why it reads better, and why behavior stays
 the same. Then give the tests you ran with their results, and list the
-suggestions you left out in one line each.
+suggestions you left out in one line each. End with this line, unchanged, because
+later runs search for it:
+
+```text
+This draft comes from the code simplifier.
+```
 
 Otherwise, for each suggestion, give the location, what to change, and why it
 reads better. Group them by how much they help, and name any you checked and
