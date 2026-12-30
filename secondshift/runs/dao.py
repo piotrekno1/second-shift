@@ -784,6 +784,18 @@ def save_submitted_review(
     )
 
 
+def skip_pending_deliveries(run_id: int, message: str, now: datetime) -> None:
+    """Close the GitHub deliveries the run planned and never tried.
+
+    A notification is only created when it is sent, and a failed run sends one.
+    """
+    RunDelivery.objects.filter(
+        run_id=run_id, status=RunDelivery.Status.PENDING
+    ).exclude(kind=RunDelivery.Kind.NOTIFICATION).update(
+        status=RunDelivery.Status.SKIPPED, message=message, updated_at=now
+    )
+
+
 def lock_delivery(run: Run, delivery_id: int) -> RunDelivery:
     """Lock the run's delivery row. Raises when missing."""
     return RunDelivery.objects.select_for_update().get(pk=delivery_id, run=run)

@@ -136,7 +136,7 @@ def test_a_run_stopped_as_its_agent_finishes_delivers_nothing(
 
     def finished_after_stop(run: Run, session_id: str) -> AgentResult:
         stop_run(run, owner)
-        return AgentResult.success(run, "All checks passed.")
+        return AgentResult.finished(run, "All checks passed.")
 
     monkeypatch.setattr(workflows, "execute_agent_run", finished_after_stop)
     monkeypatch.setattr(workflows, "notify", notified.append)

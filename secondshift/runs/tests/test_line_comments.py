@@ -164,7 +164,7 @@ def test_a_submitted_review_and_its_comments_are_the_report(
     assert result["submitted"] is True
     report = "Two bugs.\n\n- `a.py:20-21`: Bug\n- `a.py:3` (removed): Bug"
     assert submitted_report(run) == report
-    assert AgentResult.success(run, "Done.").summary == report
+    assert AgentResult.finished(run, "Done.").summary == report
 
 
 def test_two_problems_on_one_line_are_two_comments(
