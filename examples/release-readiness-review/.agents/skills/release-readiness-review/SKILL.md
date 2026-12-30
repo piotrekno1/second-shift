@@ -14,9 +14,12 @@ files.
 
 Use an explicitly supplied target and baseline first. Otherwise look for a
 committed release plan or changelog that identifies the upcoming release and its
-previous version. When the changelog has an unreleased section, that section is
-the target and the newest released version below it is the baseline. Record the
-exact scope and source. Do not guess that the latest tag or current checkout is
+previous version. A release plan comes first. In a changelog, an unreleased
+section with entries is the target, and the version below it is the baseline.
+When that section is empty, the top version may be the one being released.
+Treat it as the target, with the version below it as the baseline, only when
+something else shows it isn't out yet, such as the request or a release pull
+request. Otherwise report that the scope is missing. Record the exact scope and source. Do not guess that the latest tag or current checkout is
 the intended release.
 
 If no release scope can be established, report that limitation. You may identify
