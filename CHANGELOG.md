@@ -20,7 +20,7 @@ also hold the notes for alphas, betas and release candidates.
   only serious ones, and it points out code that is more complicated than it needs to
   be. Copy the new version to use it.
   ([#778](https://github.com/piotrekno1/second-shift/pull/778),
-  [#NEXT](https://github.com/piotrekno1/second-shift/pull/NEXT))
+  [#779](https://github.com/piotrekno1/second-shift/pull/779))
 - The CI failure, production error, ticket follow-up and Django performance examples
   read their previous report, so they lead with what changed.
   ([#769](https://github.com/piotrekno1/second-shift/pull/769))
