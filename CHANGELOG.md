@@ -80,7 +80,7 @@ also hold the notes for alphas, betas and release candidates.
 
 - A commit counted as reviewed even when its review could not be posted. Reopening
   the pull request or redelivering the event now reviews it again.
-  (#PRNUM)
+  ([#806](https://github.com/piotrekno1/second-shift/pull/806))
 - Many sign-in attempts from several addresses could reset the limit on failed
   passwords. If you set `SECONDSHIFT_CACHE_URL` to a `dbcache://` address, add
   `?max_entries=10000` to it.
