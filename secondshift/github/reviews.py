@@ -26,18 +26,16 @@ class NewLineComment:
     start_line: int | None = None
 
     def payload(self) -> dict[str, Any]:
-        several = (
-            {"start_line": self.start_line, "start_side": self.side}
-            if self.start_line is not None
-            else {}
-        )
-        return {
+        payload = {
             "path": self.path,
             "line": self.line,
             "side": self.side,
             "body": self.body,
-            **several,
         }
+        if self.start_line is not None:
+            payload["start_line"] = self.start_line
+            payload["start_side"] = self.side
+        return payload
 
 
 def post_review(
