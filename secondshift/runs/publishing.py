@@ -9,6 +9,7 @@ branch is named after the title and the description is the report alone.
 """
 
 import logging
+import re
 import tempfile
 from pathlib import Path
 
@@ -143,17 +144,28 @@ def trailers(run: Run) -> str:
     return "\n".join(lines)
 
 
+# A `# ` heading, after at most one paragraph and a rule. Models often write
+# "Done. Here is the report." first. The paragraph has no heading or code fence.
+OPENING_TITLE = re.compile(
+    r"(?P<intro>(?:(?!\s*\n|\s*(?:#|```|~~~|-{3})).+\n)*)"
+    r"\s*(?:-{3,}[ \t]*\n\s*)?"
+    r"#[ \t]+(?P<title>.*\S)"
+)
+
+
 def title_and_report(report: str, fallback: str) -> tuple[str, str]:
     """The pull request's title, and the report without it.
 
-    A report that starts with a `# ` heading names its pull request, so a
-    job that fixes a different issue each run gets a title for each. Other
-    reports keep the job's name.
+    A report that opens with a `# ` heading names its pull request, so a
+    job that fixes a different issue each run gets a title for each. One
+    paragraph may come first, and stays in the report. Other reports keep the
+    job's name, so a later section never becomes the title.
     """
-    first, _, rest = report.strip().partition("\n")
-    if first.startswith("# ") and (heading := first[2:].strip()):
-        return heading[:MAX_TITLE_CHARS], rest.strip()
-    return fallback[:MAX_TITLE_CHARS], report.strip()
+    report = report.strip()
+    if opening := OPENING_TITLE.match(report):
+        parts = (opening["intro"].strip(), report[opening.end() :].strip())
+        return opening["title"][:MAX_TITLE_CHARS], "\n\n".join(filter(None, parts))
+    return fallback[:MAX_TITLE_CHARS], report
 
 
 def branch_name(run: Run, title: str, attribution: bool) -> str:
