@@ -9,16 +9,28 @@ also hold the notes for alphas, betas and release candidates.
 
 ## 0.3.2
 
+### Upgrade from 0.3.1
+
+- Upgrade your runners together with the control plane. An older runner can't use
+  **Effort**.
+- To show reviews with a pull request's checks, change **Commit statuses** to **Read
+  and write** on your GitHub App and accept it on each installation.
+- If you set `SECONDSHIFT_CACHE_URL` to a `dbcache://` address, add
+  `?max_entries=10000` to it.
+
 ### New
 
-- Select one or more inline review findings and request one draft fix. Add `fix_with: default` to the review job to turn it on, or name your own fixing skill. GitHub threads show progress and the result, and failed attempts can be retried from the review. ([#792](https://github.com/piotrekno1/second-shift/pull/792))
+- Select one or more inline review findings and request one draft fix. Add
+  `fix_with: default` to the review job to turn it on, or name your own fixing skill.
+  GitHub threads show progress and the result, and failed attempts can be retried from
+  the review.
+  ([#792](https://github.com/piotrekno1/second-shift/pull/792))
 - You can still ask for a fix after a push to the pull request. It starts from the
   newest commit. If someone pushes while a fix runs, the thread offers a retry.
   ([#802](https://github.com/piotrekno1/second-shift/pull/802))
 - A fix for a review finding runs the review job's `setup` commands first, so it can
   run tests that need installed packages.
   ([#795](https://github.com/piotrekno1/second-shift/pull/795))
-
 - **Models** warns you before you save a Claude Code or Codex subscription that
   running a team's jobs on a personal plan can break the provider's terms.
   ([#760](https://github.com/piotrekno1/second-shift/pull/760))
@@ -37,7 +49,6 @@ also hold the notes for alphas, betas and release candidates.
 - A run on Codex's default model shows which model that was, on its page and in run
   lists. **Models** shows it too after a check.
   ([#773](https://github.com/piotrekno1/second-shift/pull/773))
-
 - **Runs**, **Overview** and a job's page show what each successful run reported,
   and link the pull request it reviewed. Search finds reviews by the pull
   request's number. Turns, budgets and the commit moved off the rows and stay on
@@ -70,8 +81,9 @@ also hold the notes for alphas, betas and release candidates.
   reads them can find what to change. Pull requests and issues also name the job.
   ([#789](https://github.com/piotrekno1/second-shift/pull/789))
 - The documentation drift example makes at most 10 edits in one draft, unless one
-  wrong value appears in more places, and leaves the rest for later runs. It reports wording that presents or compares your
-  product and doesn't edit it. Copy the new version to use it.
+  wrong value appears in more places, and leaves the rest for later runs. It reports
+  wording that presents or compares your product and doesn't edit it. Copy the new
+  version to use it.
   ([#793](https://github.com/piotrekno1/second-shift/pull/793))
 - See which version a server runs, and whether its worker, gateway and runners work,
   with `secondshift status` or at `/-/status/` as a superuser. `/-/health/` now also
