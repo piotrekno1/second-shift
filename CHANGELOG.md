@@ -33,6 +33,10 @@ also hold the notes for alphas, betas and release candidates.
   screen readers did not read out several others. They are now red with an icon,
   and read out.
   ([#765](https://github.com/piotrekno1/second-shift/pull/765))
+- The code simplifier example could not see which code changed in the last week. It
+  now finds the commits through your GitHub connection, so approve its access to
+  `list_commits` and `get_commit` when you copy the new version.
+  ([#768](https://github.com/piotrekno1/second-shift/pull/768))
 
 ## 0.3.1
 
