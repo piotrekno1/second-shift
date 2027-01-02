@@ -26,10 +26,17 @@ other providers with an OpenAI-compatible chat completions API, choose
 | Baseten | OpenAI-compatible | `https://inference.baseten.co/v1` |
 | [CoreWeave Serverless Inference](https://wandb.ai/site/inference/) | OpenAI-compatible | `https://api.inference.wandb.ai/v1` |
 | [Nebius Token Factory](https://dev.nebius.com/token-factory) | OpenAI-compatible | `https://api.tokenfactory.nebius.com/v1` |
+| [Infron](https://infron.ai/docs/frameworks-and-integrations/openai-sdk) | OpenAI-compatible | `https://llm.onerouter.pro/v1` |
+
+For **OpenAI-compatible** connections, SecondShift adds `/chat/completions`
+to the base URL. Keep the full model ID in **Default model**, including
+the vendor prefix, as in `qwen/qwen3.6-plus` on Infron.
 
 Runs call tools, so choose a model that supports tool calling. The endpoint
 must also return token usage in streaming responses, which per-run token
-budgets need.
+budgets need. If **Models** shows **No known price**, the built-in agent
+still enforces the [token limit](spend.md#run-limits). SecondShift cannot
+apply the per-run spend limit to that model.
 
 Amazon SageMaker endpoints use AWS request signing, not an API key. Put an
 OpenAI-compatible proxy such as LiteLLM in front of them.
